@@ -16,8 +16,90 @@ const choice = (row, action = 'approve') => ({ action, identity: row.identity })
 const confirm = row => ({ ...choice(row), rollout: row.rolloutRequest.challenge });
 
 afterEach(() => {
+  delete process.env.GITHUB_ROLLOUT_CONTROLLER;
   delete process.env.MANAGED_PLAY_REVIEW;
   delete process.env.GUARD_MODE;
+});
+
+function submitted() {
+  const { s, row } = fixture();
+  Object.assign(row, { status: 'approved', approvedBy: owner, approvedAt: now, phase: 'submit-play',
+    attemptedAt: now, observed: { apple: 'review', play: 'managed', at: now + 1 } });
+  const reading = { ...input(row, 'ready', 'live'), action: 'advance',
+    snapshot: { apple: { state: 'ready' }, play: { state: 'live', live_build: row.build } } };
+  return { s, row, reading };
+}
+
+function publicPlay() {
+  const result = submitted();
+  const { s, row, reading } = result;
+  assert.deepEqual(advance(s, reading, now + 2, false, '200-1'), { step: 'blocked', rollout: true });
+  row.lastJob = '200-1';
+  assert.equal(row.status, 'pending');
+  assert(!rolloutAllowed(row));
+  return { ...result, consent: { ...confirm(row), afterPlay: true } };
+}
+
+test('only a new protected publisher can request the live Play decision following a verified hold', () => {
+  for (const patch of [{ approvedBy: 22 }, { status: 'authorized' }, { reviewOnly: false }, { pausedAt: now },
+    { retryRequired: true }, { retryAllowed: 'submit-play' }, { observed: { play: 'review', apple: 'review', at: now } },
+    { observed: { play: 'managed', apple: 'review', at: now - 1 } }, { lastJob: '200-1' }]) {
+    const { s, row, reading } = submitted();
+    Object.assign(row, patch);
+    assert.equal(advance(s, reading, now + 2, false, '200-1').step, 'blocked');
+    assert.equal(row.rolloutRequest, undefined);
+  }
+  for (const job of [undefined, '200-2', '200', 200, '0-1', 'abc-1']) {
+    const { s, row, reading } = submitted();
+    assert.equal(advance(s, { ...reading, publisherJob: '200-1' }, now + 2, false, job).step, 'blocked');
+    assert.equal(row.rolloutRequest, undefined);
+  }
+  const { s, row, reading } = submitted();
+  assert.throws(() => advance(s, reading, now + 2, true, '200-1'), /Review jobs/);
+  process.env.GITHUB_ROLLOUT_CONTROLLER = row.sha;
+  assert.equal(advance(s, reading, now + 2, false, '200-1').step, 'blocked');
+  assert.equal(row.rolloutRequest, undefined);
+});
+
+test('only the exact live Play request can authorize Apple and web, never a Play write', () => {
+  const pair = held();
+  assert.throws(() => releaseDecision(pair.s, { ...confirm(pair.row), afterPlay: true }, now + 3));
+  const { s, row, reading, consent } = publicPlay();
+  for (const decision of [choice(row), confirm(row), { ...consent, rollout: confirm(pair.row).rollout },
+    { ...consent, afterPlay: 'true' }]) {
+    assert.throws(() => releaseDecision(s, decision, now + 3));
+  }
+  for (const patch of [{ lastJob: '201-1' }, { web: 'changed' }, { build: row.build + 1 },
+    { observed: { ...row.observed, play: 'managed' } }, { observed: { ...row.observed, at: now } }]) {
+    const copy = structuredClone(s);
+    Object.assign(copy.releases[s.active], patch);
+    assert.throws(() => releaseDecision(copy, consent, now + 3));
+  }
+  process.env.GITHUB_ROLLOUT_CONTROLLER = row.sha;
+  assert.throws(() => releaseDecision(s, consent, now + 3));
+  delete process.env.GITHUB_ROLLOUT_CONTROLLER;
+  releaseDecision(s, choice(row, 'reject'), now + 3);
+  assert.throws(() => releaseDecision(s, consent, now + 4));
+  releaseDecision(s, { ...confirm(row), afterPlay: true }, now + 5);
+  assert(rolloutAllowed(row));
+  assert.equal(progress(s, now + 6)[0].publishOnPlay, undefined);
+  assert.equal(advance(s, reading, now + 7, false, '201-1').step, 'release-apple');
+  assert.equal(s.web, undefined);
+});
+
+test('after approval the same, older or retried run and any changed evidence block publication', () => {
+  for (const job of [undefined, '200-1', '199-1', '201-2', '201-1', '202-1', '203-1', '204-1', '205-1']) {
+    const { s, row, reading, consent } = publicPlay();
+    releaseDecision(s, consent, now + 3);
+    if (job === '201-1') reading.snapshot.play.live_build--;
+    if (job === '202-1') reading.apple = 'live';
+    if (job === '203-1') reading.play = 'absent';
+    if (job === '204-1') row.web = 'changed';
+    if (job === '205-1') process.env.GITHUB_ROLLOUT_CONTROLLER = row.sha;
+    assert.equal(advance(s, reading, now + 4, false, job).step, 'blocked');
+    assert.equal(row.rollout, undefined);
+    assert.equal(s.web, undefined);
+  }
 });
 
 function fixture() {
@@ -160,6 +242,9 @@ test('the lock screen names a rollout only with a safe numeric build and fixed w
   const release = { type: 'push', publication: true, rollout: 1717, title: 'Private', notes: 'Private' };
   const [message] = notices([release]);
   assert.equal(message.title, 'Build 1717 ready for rollout');
+  const [recovery] = notices([{ ...release, rollout: undefined, afterPlay: 1717 }]);
+  assert.equal(recovery.title, 'Build 1717 · Apple and web');
+  assert.doesNotMatch(JSON.stringify(recovery), /Private|Publish only/);
   assert.doesNotMatch(JSON.stringify(message), /Private/);
   for (const bad of [0, -1, 2100000001, 1.5, '1717', 'Private']) {
     assert.equal(notices([{ ...release, rollout: bad }])[0].title, 'Snacklist release approval needed');

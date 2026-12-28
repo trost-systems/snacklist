@@ -400,9 +400,12 @@ function progressCard(row) {
     'submit-play': 'Google Play submission', 'release-apple': 'Releasing on the App Store',
     web: 'Publishing web', record: 'All platforms live', complete: 'Last release',
   };
-  const title = row.nextRead ? 'Checking both stores' : row.publishOnPlay ? 'Rollout approved' :
-    row.status === 'paused' ? 'Paused' : row.status === 'pending' ? 'Needs review' : reviewStage(row) || phase[row.phase];
   const review = row.observed;
+  const stale = reviewStage(row) && Number.isSafeInteger(review.at) && Date.now() - review.at > 8 * 60000;
+  const title = row.nextRead ? 'Checking both stores' : row.publishOnPlay ? 'Rollout approved' :
+    row.status === 'paused' ? 'Paused' : row.status === 'pending' ? 'Needs review' :
+      stale ? 'Store status out of date' : row.phase === 'submit-play' && review?.play === 'live' ?
+        'Verifying Apple and Play' : reviewStage(row) || phase[row.phase];
   box.append(text('span', title + ' · ' + row.sha.slice(0, 12), 'muted'), text('h2', label));
   if (row.nextRead) {
     box.append(text('p', row.nextRead > Date.now() ?
@@ -417,6 +420,9 @@ function progressCard(row) {
   } else if (review) {
     box.append(text('p', 'Apple · ' + review.apple + '   /   Play · ' + review.play,
       'muted'));
+    if (stale) box.append(text('p', 'Last checked ' + new Date(review.at).toLocaleString() +
+      '. Waiting for a successful store check.', 'hint'));
+    if (reviewStage(row)) box.append(text('p', 'Keep both stores on hold until rollout is approved here.', 'muted'));
   }
   box.append(text('p', duration(row.ownedMs) + (row.overBudget ? ' · Over 30 min' : ' of 30 min') +
     (row.verified ? ' to go live' : ' so far'), row.overBudget ? 'hint' : ''));
@@ -521,6 +527,7 @@ function actionCard(row, kind) {
   const job = github && row.rolloutRequest.job;
   const linked = !row.pausedAt && typeof job === 'string' && /^[1-9]\d{0,15}$/.test(job) && Number.isSafeInteger(Number(job));
   const rollout = release && !github && row.rolloutRequest?.challenge;
+  const afterPlay = rollout && row.rolloutRequest.afterPlay;
   const resume = release && (!github || row.pausedAt) && row.resume;
   const recheck = github && resume;
   const review = release && !github && row.reviewOnly && !rollout && !resume;
@@ -529,7 +536,7 @@ function actionCard(row, kind) {
   const retryRead = recheckReview && row.readTicket;
   const appleSent = review && (row.phase === 'submit-apple' && !row.retryRequired || retryPlay) &&
     ['ready', 'review'].includes(row.observed?.apple) && row.observed.play === 'absent';
-  const approve = recheck ? 'Recheck held builds' : rollout ? 'Approve rollout' : resume ? 'Resume rollout' : review ?
+  const approve = recheck ? 'Recheck held builds' : afterPlay ? 'Approve Apple and web' : rollout ? 'Approve rollout' : resume ? 'Resume rollout' : review ?
     (retryPlay ? 'Retry Play review' : retryRead ? 'Retry store checks' : recheckReview ? 'Recheck stores' :
       row.retryRequired ? 'Retry submission' : appleSent ? 'Continue to Play review' :
       row.pausedAt ? 'Resume review' : 'Approve for review') :
@@ -592,11 +599,12 @@ function actionCard(row, kind) {
   if (!release && !failure && !current.watch?.some(w => w.issue === row.issue)) article.append(watchForm(row));
   const decide = action => {
     const yes = action === 'approve';
-    const question = recheck ? 'Recheck held builds?' : rollout ? 'Approve this rollout?' :
+    const question = recheck ? 'Recheck held builds?' : afterPlay ? 'Release on Apple and web?' : rollout ? 'Approve this rollout?' :
       recheckReview ? 'Check both stores again?' : retryPlay ? 'Retry Play submission?' :
       appleSent ? 'Submit to Play for review?' : review ? 'Submit for review?' :
       resume ? 'Resume this rollout?' : 'Publish this build?';
     const detail = recheck ? 'Check both stores again and request a new GitHub review. The build stays on hold.' :
+      afterPlay ? 'Google Play is already live. Recheck both stores, release this build on the App Store, then publish its matching web build.' :
       rollout ? 'You’ll still need to publish only this build in Play Console. The App Store release follows, then web goes live.' :
       resume ? 'Continue the approved rollout of this exact build to the stores and web. Quality checks still apply.' :
       retryRead ? 'Read both stores once. This cannot submit or publish anything. Monitoring resumes if the held builds match.' :
@@ -615,6 +623,7 @@ function actionCard(row, kind) {
       get('decision').close();
       run(async () => {
         await submit({ action, kind, identity: row.identity, ...(yes && retryRead && { action: 'retry-read', ticket: retryRead }),
+          ...(yes && afterPlay && { afterPlay: true }),
           ...(yes && rollout && { rollout }), ...(yes && resume && { resume }),
           ...(yes && readPlay && { play: readPlay() }) });
         if (yes && current && !current.releases.some(r => r.identity === row.identity)) {

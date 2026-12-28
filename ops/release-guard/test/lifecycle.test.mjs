@@ -28,9 +28,9 @@ const base64 = value => Buffer.from(JSON.stringify(value)).toString('base64');
 const json = (v, status = 200) => Response.json(v, { status });
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const scenarios = [[false, false], [true, false], [true, true], [false, true]];
-for (const [inline, github] of scenarios) test('signed main → review → store pair → one web move → one record PR (' +
-  (github ? 'GitHub, ' : 'Guard, ') + (inline ? 'same approved run' : 'separate observation') + ')', async t => {
+const scenarios = [[false, false], [true, false], [true, true], [false, true], [false, false, true]];
+for (const [inline, github, afterPlay] of scenarios) test('signed main → review → store pair → one web move → one record PR (' +
+  (github ? 'GitHub, ' : 'Guard, ') + (afterPlay ? 'Play already public' : inline ? 'same approved run' : 'separate observation') + ')', async t => {
   let reviewedRun;
   t.after(() => {
     delete process.env.GITHUB_ROLLOUT_CONTROLLER;
@@ -442,12 +442,42 @@ for (const [inline, github] of scenarios) test('signed main → review → store
     assert.deepEqual(current.store, evidence.store);
     assert.equal((await send(offer)).ready, true);
     const reading = probe(apple, play);
+    if (afterPlay && apple === 'ready' && play === 'managed') {
+      const live = probe('ready', 'live');
+      const job = { 'run_id': '1140', 'run_attempt': '1' };
+      const changed = structuredClone(live);
+      changed.snapshot.play.live_build--;
+      await send(changed, 409, 'release', job);
+      assert.deepEqual(await send(live, 200, 'release', job), { step: 'wait' });
+      const [pending] = await inboxReleases(data, () => assert.fail('Unexpected GitHub rollout'));
+      assert.equal(pending.status, 'pending');
+      assert.equal(pending.rollout, undefined);
+      assert.equal(pending.rolloutRequest.afterPlay, '1140-1');
+      assert.equal((await send({ action: 'plan' })).candidate, null);
+      assert.equal((await descriptor()).status, 404);
+      const decision = { play: undefined, rollout: pending.rolloutRequest.challenge, afterPlay: true };
+      assert.equal(await approve(decision, { cookie: '' }), 401);
+      assert.equal(await approve({ ...decision, afterPlay: undefined }), 409);
+      assert.equal(await approve(decision), 200);
+      assert.equal(await approve(decision), 409);
+      await send(live, 409, 'release', job);
+      process.env.STORE_REVIEW_WATCH = 'enabled';
+      const status = await send({ rows: [], protocol: 'watch-v1' }, 200, 'ops', {
+        'event_name': 'repository_dispatch', 'actor_id': '371076044', 'run_id': '1141', 'run_attempt': '1',
+      });
+      assert.equal(status.watch, null);
+      assert.equal(status.requestReview, true);
+      delete process.env.STORE_REVIEW_WATCH;
+      assert.equal(publishes.length, 0);
+      continue;
+    }
     if (play === 'managed') {
       reading.snapshot.play.live_build = 1700;
       await send(reading, 409);
       reading.snapshot.play.live_build = null;
     }
-    assert.equal((await send(reading)).step, step);
+    const fresh = afterPlay && step === 'release-apple' ? { 'run_id': '1141', 'run_attempt': '1' } : {};
+    assert.equal((await send(reading, 200, 'release', fresh)).step, step);
     if (inline && step === 'release-apple') {
       const confirm = (a, p) => ({ ...probe(a, p), action: 'confirm-public' });
       const live = confirm('live', 'live');

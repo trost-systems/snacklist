@@ -144,6 +144,12 @@ export function notices(batch) {
       body: 'Open Publishing overview. Publish only if the batch contains just the reviewed changes for this build.',
       tag: 'snacklist-publication',
     });
+  } else if (validBuild(release?.afterPlay)) {
+    messages.push({
+      title: 'Build ' + release.afterPlay + ' · Apple and web',
+      body: 'Google Play is live. Review the matching App Store and web release in your private inbox.',
+      tag: 'snacklist-publication',
+    });
   } else if (validBuild(release?.reader)) {
     messages.push({
       title: 'Build ' + release.reader + ' · Store checks paused',
@@ -204,6 +210,8 @@ export function reserveNotices(s, reviews, now) {
       playCheck: row.build, appleSent: ['review', 'ready'].includes(row.observed?.apple) && row.observed.play === 'absent',
     }),
     ...(publications.has(row) && githubOnly(row) && row.pausedAt && { stopped: row.build }),
+    ...(publications.has(row) && row.rolloutRequest?.afterPlay && row.observed?.play === 'live' &&
+      !row.pausedAt && { afterPlay: row.build }),
     ...(publications.has(row) && (!row.pausedAt || !githubOnly(row)) && row.rolloutRequest && row.observed?.apple === 'ready' &&
       row.observed.play === 'managed' && (row.rolloutRequest.github === true ? { github } : { rollout: row.build })),
     ...(row.kind === 'workflow' && { workflow: row }),

@@ -493,6 +493,22 @@ Keep features behind compatible server and client gates through propagation.
 The Play binary comes from the internal track unchanged, including its
 rating-prompt setting.
 
+### If Play went live before rollout approval
+
+Leave Play alone. In the Guard approval flow, run a fresh protected
+Production check for the active candidate. The job must verify a complete
+Play rollout of the exact build, the approved store text, Apple's manual
+hold and the previous public iOS version. Guard also requires a recorded
+Play hold after the approved submission. The reader alone cannot do this.
+
+The owner reviews **Approve Apple and web** in Guard. This decision covers
+only the matching candidate and artifacts. A new protected run checks both
+stores again before releasing Apple. It promotes the staged web build only
+after both public versions match. No further Play write is needed.
+Stop on a partial rollout, changed notes, a stale check or a different
+build. Keep the existing approval route throughout recovery. The GitHub
+rollout controller does not accept a replacement inbox approval.
+
 ### Use one GitHub decision for rollout
 
 This is an opt-in change between candidates. Leave

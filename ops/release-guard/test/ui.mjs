@@ -347,6 +347,13 @@ try {
     await page.getByText(/Next read-only check after/).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Pause release' }).count(), 1);
     assert.equal(await page.getByRole('button', { name: /Retry|Approve|Publish/ }).count(), 0);
+    Object.assign(progress[0], { status: 'approved', phase: 'submit-play', nextRead: undefined,
+      observed: { apple: 'review', play: 'managed', at: Date.now() - 9 * 60000 } });
+    await page.reload();
+    await page.getByText(/Store status out of date/).waitFor();
+    assert.equal(await page.getByText(/Last checked.*successful store check/).count(), 1);
+    assert.equal(await page.getByText(/Keep both stores on hold/).count(), 1);
+    assert.equal(await page.getByText(/Waiting for Apple review/).count(), 0);
     progress.pop();
     releases.push(held);
     delete held.observed;
@@ -394,6 +401,22 @@ try {
     assert.deepEqual(decisions.pop(), { action: 'approve', kind: 'release', identity: 'tested', rollout });
     assert.equal(decisions.length, count);
     await page.getByText(/Publishing overview/).waitFor();
+    held.rolloutRequest = { challenge: rollout, afterPlay: '1100-1' };
+    held.attention = ['Google Play is already live with build 1717.'];
+    releases.push(held);
+    Object.assign(progress[0], { status: 'pending', publishOnPlay: false, observed: { apple: 'ready', play: 'live' } });
+    await page.reload();
+    await page.getByRole('button', { name: 'Approve Apple and web' }).click();
+    assert.equal(await page.locator('#question').textContent(), 'Release on Apple and web?');
+    assert.match(await page.locator('#subject').textContent(), /Google Play is already live.*matching web build/);
+    assert.equal(await page.getByText(/Publish only build|Play Console/).count(), 0);
+    assert(await page.locator('#decision').evaluate(el => el.scrollWidth <= el.clientWidth));
+    releases.length = 0;
+    Object.assign(progress[0], { status: 'approved' });
+    await save(confirmChoice);
+    assert.deepEqual(decisions.pop(), { action: 'approve', kind: 'release', identity: 'tested', rollout, afterPlay: true });
+    await page.getByText(/Verifying Apple and Play/).waitFor();
+    progress[0].observed = { apple: 'ready', play: 'managed' };
     held.rolloutRequest = { github: true };
     releases.push(held);
     Object.assign(progress[0], { status: 'pending', publishOnPlay: false });
