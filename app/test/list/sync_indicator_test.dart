@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/network.dart';
 import 'package:family_groceries/core/theme.dart';
-import 'package:family_groceries/design/tactile.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -359,7 +358,7 @@ void main() {
       phone(tester);
       await pumpList(tester);
       await goOffline(tester);
-      await tester.tap(node('Offline:'));
+      await tester.tap(node('Offline.'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
       final fading = tester.layers.whereType<OpacityLayer>().where(
@@ -382,7 +381,7 @@ void main() {
       await pumpList(tester);
       await goOffline(tester);
       // By its semantics node: the shell a screen reader and a finger find.
-      Finder shell() => node('Offline:');
+      Finder shell() => node('Offline.');
       expect(shell(), findsOneWidget);
       final card = tester.getRect(shell());
 
@@ -453,7 +452,7 @@ void main() {
       await pumpList(tester);
       await goOffline(tester);
       for (var round = 0; round < 2; round++) {
-        await tester.tap(node('Offline:'));
+        await tester.tap(node('Offline.'));
         for (var ms = 0; ms < 480; ms += 8) {
           await tester.pump(const Duration(milliseconds: 8));
         }
@@ -539,13 +538,16 @@ void main() {
       phone(tester);
       await pumpList(tester);
       await goFailing(tester);
-      expect(find.text('Sync gestört'), findsOneWidget);
-      expect(find.byKey(const ValueKey('sync-retry')), findsOneWidget);
+      expect(find.text('Sync pausiert'), findsOneWidget);
+      expect(
+        find.textContaining('Nochmal', findRichText: true),
+        findsOneWidget,
+      );
       tester.takeAnnouncements();
 
       final held = repo.itemsGate = Completer<void>();
       repo.fetchTrouble = false;
-      await tester.tap(find.byKey(const ValueKey('sync-retry')));
+      await tester.tap(shell());
       await tester.pump();
       expect(find.byIcon(Icons.sync), findsOneWidget, reason: 'busy');
       held.complete();
@@ -715,16 +717,15 @@ void main() {
     for (final (locale, offline, failing, retry, details) in [
       (
         const Locale('de'),
-        'Offline: Änderungen werden synchronisiert, sobald du wieder online '
-            'bist.',
-        'Sync gestört: Deine Änderungen sind auf dem Gerät gespeichert.',
+        'Offline. Sobald du online bist, gleichen wir die Liste ab.',
+        'Sync pausiert. Wir versuchen es weiter.',
         'Erneut versuchen',
         'Details anzeigen',
       ),
       (
         const Locale('en'),
-        "Offline: Your changes will sync once you're back online.",
-        'Sync failing: Your changes are saved on this device.',
+        'Offline. We’ll sync when you’re back online.',
+        'Sync paused. We’ll keep trying.',
         'Try again',
         'Show details',
       ),
@@ -736,9 +737,9 @@ void main() {
         final handle = tester.ensureSemantics();
         await pumpList(tester, locale: locale);
         await goOffline(tester);
-        expect(node('Offline:'), findsOneWidget);
+        expect(node('Offline.'), findsOneWidget);
         expect(
-          tester.getSemantics(node('Offline:')),
+          tester.getSemantics(node('Offline.')),
           matchesSemantics(
             label: offline,
             isButton: true,
@@ -750,12 +751,12 @@ void main() {
         await tester.pump(const Duration(seconds: 3));
         await tester.pumpAndSettle();
         expect(
-          node('Offline:'),
+          node('Offline.'),
           findsOneWidget,
           reason: 'the pill says it all',
         );
         expect(
-          tester.getSemantics(node('Offline:')),
+          tester.getSemantics(node('Offline.')),
           matchesSemantics(
             label: offline,
             hint: details,
@@ -766,9 +767,9 @@ void main() {
         );
 
         await recover(tester);
-        expect(node('Offline:'), findsNothing);
+        expect(node('Offline.'), findsNothing);
         await goFailing(tester);
-        final start = failing.substring(0, failing.indexOf(':') + 1);
+        final start = failing.substring(0, failing.indexOf('.') + 1);
         expect(node(start), findsOneWidget);
         expect(
           tester.getSemantics(node(start)),
@@ -787,41 +788,50 @@ void main() {
       });
     }
 
-    testWidgets('Anpassen and the list stay put in every state', (
-      tester,
-    ) async {
-      phone(tester);
-      await pumpList(tester);
-      final anpassen = tester.getRect(edit());
-      final first = tester.getRect(find.text('Äpfel'));
-      void same(String reason) {
-        for (final (now, was) in [
-          (tester.getRect(edit()), anpassen),
-          (tester.getRect(find.text('Äpfel')), first),
-        ]) {
-          expect(now.left, closeTo(was.left, 0.001), reason: reason);
-          expect(now.top, closeTo(was.top, 0.001), reason: reason);
-          expect(now.right, closeTo(was.right, 0.001), reason: reason);
-          expect(now.bottom, closeTo(was.bottom, 0.001), reason: reason);
+    testWidgets(
+      'the card keeps the first item visible and restores its place',
+      (tester) async {
+        phone(tester);
+        await pumpList(tester);
+        final anpassen = tester.getRect(edit());
+        final first = tester.getRect(find.text('Äpfel'));
+        void same(String reason) {
+          if (reason.endsWith('open')) {
+            expect(
+              tester.getRect(find.text('Äpfel')).top,
+              greaterThanOrEqualTo(tester.getRect(shell()).bottom),
+              reason: reason,
+            );
+          }
+          for (final (now, was) in [
+            (tester.getRect(edit()), anpassen),
+            if (!reason.endsWith('open'))
+              (tester.getRect(find.text('Äpfel')), first),
+          ]) {
+            expect(now.left, closeTo(was.left, 0.001), reason: reason);
+            expect(now.top, closeTo(was.top, 0.001), reason: reason);
+            expect(now.right, closeTo(was.right, 0.001), reason: reason);
+            expect(now.bottom, closeTo(was.bottom, 0.001), reason: reason);
+          }
         }
-      }
 
-      await goOffline(tester);
-      await tester.pumpAndSettle();
-      same('offline, open');
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-      same('offline, collapsed');
-      await recover(tester);
-      same('online');
-      await goFailing(tester);
-      await tester.pumpAndSettle();
-      same('failing, open');
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-      same('failing, collapsed');
-      await recover(tester);
-    });
+        await goOffline(tester);
+        await tester.pumpAndSettle();
+        same('offline, open');
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        same('offline, collapsed');
+        await recover(tester);
+        same('online');
+        await goFailing(tester);
+        await tester.pumpAndSettle();
+        same('failing, open');
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        same('failing, collapsed');
+        await recover(tester);
+      },
+    );
 
     for (final locale in const [Locale('de'), Locale('en')]) {
       testWidgets('fits 320 px at text scale 2 (${locale.languageCode})', (
@@ -855,13 +865,10 @@ void main() {
         await pumpList(tester, brightness: brightness);
         void readable(Finder form) {
           final face = tester
-              .widget<TactileFace>(
-                find
-                    .descendant(of: shell(), matching: find.byType(TactileFace))
-                    .first,
-              )
-              .colors
-              .face;
+              .widget<TextButton>(shell())
+              .style!
+              .backgroundColor!
+              .resolve({})!;
           final texts = tester.widgetList<Text>(
             find.descendant(of: form, matching: find.byType(Text)),
           );

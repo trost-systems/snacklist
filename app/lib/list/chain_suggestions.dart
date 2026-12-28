@@ -1,8 +1,5 @@
 import 'dart:async';
-import 'dart:math' as math;
 
-import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -185,115 +182,11 @@ class const _Suggestion({
 }
 
 class _SuggestionState() extends State<_Suggestion> {
-  /// The focus ring shows; the card's contour turns its colour with it.
-  var _ring = false;
-
-  static Path _outline(Rect rect, double outset) => Path()
-    ..addRRect(
-      RRect.fromRectAndRadius(
-        rect.inflate(outset),
-        Radius.circular(math.max(0, HlRadius.s + outset)),
-      ),
-    );
-
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final text = Theme.of(context).textTheme;
     final _Suggestion(:retailer, :onTap) = widget;
-    final country = l10n.countryName(retailer.country);
-    final app = retailer.apps.firstOrNull;
-    if (activeMarketColors(context) != null) {
-      return MarketChainChoice(retailer, onTap: onTap);
-    }
-    // Its own node: otherwise the button's label and tap go up to the node
-    // around it, and the name field above becomes a child of the button
-    // (the onboarding store step, job 321).
-    return Semantics(
-      container: true,
-      button: true,
-      label: l10n.chainSuggestionPick(retailer.name, country),
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Material(
-        color: t.surfaceRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(HlRadius.s),
-          side: BorderSide(color: _ring ? focusRingColor(t) : t.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: FocusRingInkWell(
-          outline: _outline,
-          contour: 1,
-          onRingChanged: (ring) => setState(() => _ring = ring),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: HlSize.target),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: HlSpace.s3,
-                vertical: HlSpace.s2,
-              ),
-              child: Row(
-                spacing: HlSpace.s3,
-                children: [
-                  Icon(Icons.storefront_outlined, color: t.textMuted),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          retailer.name,
-                          style: text.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        // The app under the country, not beside the name:
-                        // large text keeps a whole line for each.
-                        Wrap(
-                          spacing: HlSpace.s3,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              country,
-                              style: text.bodySmall?.copyWith(
-                                color: t.textMuted,
-                              ),
-                            ),
-                            if (app != null)
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: HlSpace.s1,
-                                children: [
-                                  Icon(
-                                    Icons.open_in_new,
-                                    size: 14,
-                                    color: t.accent,
-                                  ),
-                                  Flexible(
-                                    child: Text(
-                                      app.name,
-                                      style: text.bodySmall?.copyWith(
-                                        color: t.accent,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+
+    return MarketChainChoice(retailer, onTap: onTap);
   }
 }
 

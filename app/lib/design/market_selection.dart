@@ -296,11 +296,7 @@ Widget _row(
   if (sign == null) {
     return row;
   }
-  return row.withMarketFocus(
-    focused,
-    radius,
-    activeMarketColors(context)?.focus ?? Theme.of(context).colorScheme.primary,
-  );
+  return row.withMarketFocus(focused, radius, marketColors(context).focus);
 }
 
 /// Use the same animated mark as a checkbox row without taking over

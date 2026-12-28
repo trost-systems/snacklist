@@ -59,10 +59,9 @@ void main() {
   testWidgets('the shell hears the sheet open and close', (tester) async {
     await pumpTab(tester);
     for (final (how, close) in <(String, Future<void> Function())>[
-      ('scrim', () => tester.tapAt(const Offset(195, 120))),
       (
         'Schließen',
-        () => tester.tap(find.byKey(const ValueKey('add-sheet-close'))),
+        () => tester.tap(find.byKey(const ValueKey('add-sheet-grabber'))),
       ),
       ('Escape', () => tester.sendKeyEvent(LogicalKeyboardKey.escape)),
     ]) {

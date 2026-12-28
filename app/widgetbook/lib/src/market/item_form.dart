@@ -107,7 +107,9 @@ class _MarketItemFormState() extends State<MarketItemForm> {
       child: Material(
         color: colors.paper,
         clipBehavior: Clip.antiAlias,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(sheetRadius)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(sheetRadius),
+        ),
         // Only the open editor needs a height limit. Give the saved row
         // the same natural height it has in the scrolling shopping list.
         child: Column(
@@ -124,7 +126,6 @@ class _MarketItemFormState() extends State<MarketItemForm> {
                   myClaim: _claim,
                   othersBring: claimLine(t, others, _catalog, 'me'),
                   chains: null,
-                  hexQuantity: true,
                   categories: false,
                   placeRun: null,
                 ),

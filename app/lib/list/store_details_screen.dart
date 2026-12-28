@@ -7,7 +7,6 @@ import 'package:family_groceries/design/hex_pill.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/market_setup.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/category_names.dart';
@@ -68,58 +67,38 @@ class const StoreDetailsScreen({required final String? storeId, super.key})
       (f) => f?.isOn(openStoreAppFlag) ?? false,
     );
     if (store != null && !categories) {
-      final palette = MarketPreference.previewOf(context);
-      if (palette != null) {
-        return MarketSetupPage(
-          title: l10n.chipStoreShort,
-          palette: palette,
-          onBack: () => context.pop(),
-          body: SafeArea(
-            top: false,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: pageMaxWidth),
-                child: ListView(
-                  key: const ValueKey('store-details'),
-                  padding: const EdgeInsets.symmetric(vertical: HlSpace.s4),
-                  children: [
-                    _StoreName(store),
-                    if (chains) StoreChainSection(store),
-                    const Divider(indent: HlSpace.s5, endIndent: HlSpace.s5),
-                    Builder(
-                      builder: (context) => MarketMenuRow(
-                        key: ValueKey('store-delete-${store.id}'),
-                        label: l10n.marketStoreRemove,
-                        semanticsLabel: l10n.storeDelete(store.name),
-                        icon: Icons.delete_outline,
-                        destructive: true,
-                        onTap: () =>
-                            unawaited(confirmStoreDeletion(context, store)),
-                      ),
+      final palette = MarketPreference.of(context);
+
+      return MarketSetupPage(
+        title: l10n.chipStoreShort,
+        palette: palette,
+        onBack: () => context.pop(),
+        body: SafeArea(
+          top: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: pageMaxWidth),
+              child: ListView(
+                key: const ValueKey('store-details'),
+                padding: const EdgeInsets.symmetric(vertical: HlSpace.s4),
+                children: [
+                  _StoreName(store),
+                  if (chains) StoreChainSection(store),
+                  const Divider(indent: HlSpace.s5, endIndent: HlSpace.s5),
+                  Builder(
+                    builder: (context) => MarketMenuRow(
+                      key: ValueKey('store-delete-${store.id}'),
+                      label: l10n.marketStoreRemove,
+                      semanticsLabel: l10n.storeDelete(store.name),
+                      icon: Icons.delete_outline,
+                      destructive: true,
+                      onTap: () =>
+                          unawaited(confirmStoreDeletion(context, store)),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ),
-          ),
-        );
-      }
-      return Scaffold(
-        appBar: AppBar(title: Text(store.name)),
-        body: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: pageMaxWidth),
-            child: ListView(
-              key: const ValueKey('store-details'),
-              padding: EdgeInsets.only(
-                bottom: fabClearance + MediaQuery.paddingOf(context).bottom,
-              ),
-              children: [
-                _StoreName(store),
-                if (chains) StoreChainSection(store),
-              ],
             ),
           ),
         ),
@@ -212,15 +191,13 @@ class const _StoreName(final Store store) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+
     final cubit = context.read<ListCubit>();
     void rename() => unawaited(
       showNameDialog(
         context,
-        palette: MarketScope.maybeOf(context),
-        title: activeMarketColors(context) == null
-            ? l10n.storeRename(store.name)
-            : l10n.marketStoreRename,
+        palette: marketPalette(context),
+        title: l10n.marketStoreRename,
         confirm: l10n.save,
         label: l10n.storeNameHint,
         initial: store.name,
@@ -235,56 +212,14 @@ class const _StoreName(final Store store) extends StatelessWidget {
             name == store.name || await cubit.renameStore(store.id, name),
       ),
     );
-    if (activeMarketColors(context) != null) {
-      return MarketMenuRow(
-        key: const ValueKey('store-rename'),
-        label: store.name,
-        detail: l10n.marketStoreRename,
-        icon: Icons.edit_outlined,
-        chevron: true,
-        onTap: rename,
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: HlSpace.s2),
-      child: Semantics(
-        label: l10n.storeRename(store.name),
-        button: true,
-        onTap: rename,
-        excludeSemantics: true,
-        // Drawn as the app's flat hex field, like the edit sheet's, since
-        // it shows a value to edit; the raised pills below are rows.
-        child: GestureDetector(
-          key: const ValueKey('store-rename'),
-          behavior: HitTestBehavior.opaque,
-          onTap: rename,
-          child: Padding(
-            // Lined up with the rows below.
-            padding: HexPill.margin,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: InputDecorator(
-                decoration: InputDecoration(
-                  constraints: const BoxConstraints.tightFor(
-                    height: HlSize.target,
-                  ),
-                  suffixIcon: Icon(Icons.edit_outlined, color: t.textMuted),
-                ),
-                child: Text(
-                  store.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+
+    return MarketMenuRow(
+      key: const ValueKey('store-rename'),
+      label: store.name,
+      detail: l10n.marketStoreRename,
+      icon: Icons.edit_outlined,
+      chevron: true,
+      onTap: rename,
     );
   }
 }
@@ -398,7 +333,7 @@ class _DeleteDialogState() extends State<_DeleteDialog> {
               initialValue: target,
               isExpanded: true,
               // Material's default, which the soft look drops.
-              elevation: HlSticker.elevation(8).round(),
+              elevation: 0,
               decoration: const InputDecoration(),
               items: [
                 for (final c in widget.catalog.categories)

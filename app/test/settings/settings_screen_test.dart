@@ -2,6 +2,7 @@ import 'dart:ui' show CheckedState;
 
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,8 +50,8 @@ void main() {
     await tester.scrollUntilVisible(key('more-settings'), 200);
     await tapKey(tester, 'more-settings');
     expect(path(more), '/more/settings');
-    expect(find.text('Einstellungen'), findsOneWidget, reason: 'the title');
-    expect(find.text('DARSTELLUNG'), findsOneWidget);
+    expect(findLabel('Einstellungen'), findsOneWidget, reason: 'the title');
+    expect(findLabel('Darstellung'), findsOneWidget);
     for (final row in ['theme-system', 'theme-light', 'theme-dark']) {
       expect(key(row), findsOneWidget, reason: row);
     }
@@ -340,10 +341,10 @@ void main() {
       );
       expect(
         tester
-            .widget<ListTile>(
+            .widget<MarketMenuRow>(
               find.descendant(
                 of: key('more-settings'),
-                matching: find.byType(ListTile),
+                matching: find.byType(MarketMenuRow),
                 matchRoot: true,
               ),
             )

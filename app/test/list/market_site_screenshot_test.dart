@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
-import '../design/market_fixture.dart';
 import 'list_preview.dart';
 
 /// The real list for the website's "See the current app" disclosure.
@@ -37,7 +36,6 @@ void main() {
           final fixture = ListPreview();
           await fixture.pumpList(
             tester,
-            market: true,
             returning: true,
             size: size,
             statusBar: 0,
@@ -46,7 +44,6 @@ void main() {
             session: signedIn(membership: InHousehold('peter', home, [home])),
             previewFlags: Flags(
               forced: {
-                ...marketFlags,
                 listDeclutterFlag,
                 hideCategoriesFlag,
                 inputStableRowsFlag,

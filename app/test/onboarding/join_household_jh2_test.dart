@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/events.dart';
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -20,7 +21,7 @@ Flags jh2On() => Flags(forced: {joinHouseholdJh2Flag});
 const atJoin = OnboardingDraft(step: OnboardingStep.join, name: 'Wir');
 
 bool joinEnabled(WidgetTester tester) =>
-    tester.widget<FilledButton>(key('join-code-join')).onPressed != null;
+    tester.widget<MarketButton>(key('join-code-join')).onPressed != null;
 
 Future<Onboarding> pumpJoinStep(
   WidgetTester tester, {
@@ -683,7 +684,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapKey(tester, 'join-confirm');
       expect(key('join-request-waiting'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Zur Liste'), findsOneWidget);
+      expect(find.widgetWithText(MarketButton, 'Zur Liste'), findsOneWidget);
       expect(find.text('Lieber eigene Liste anlegen'), findsNothing);
     });
   });

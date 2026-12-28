@@ -31,10 +31,7 @@ void main() {
         locale: const Locale('de'),
         home: MultiBlocProvider(
           providers: [
-            BlocProvider(
-              create: (_) =>
-                  Flags(forced: {addFeedbackListFlag, inputStableRowsFlag}),
-            ),
+            BlocProvider(create: (_) => Flags(forced: {inputStableRowsFlag})),
             BlocProvider(
               create: (_) =>
                   ListCubit(repo, MemoryListCache(), userId: 'peter')..start(),
@@ -69,7 +66,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('suggestion-milch||')));
       await frames(tester);
-      await tester.tap(find.byKey(const ValueKey('add-sheet-close')));
+      await tester.tap(find.byKey(const ValueKey('add-sheet-grabber')));
       await frames(tester);
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
       await frames(tester);

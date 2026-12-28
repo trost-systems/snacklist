@@ -16,17 +16,14 @@ bool _roundedWith(Path path, Rect rect, double radius) {
 }
 
 void main() {
-  test('a hexagon no wider than its tips is a rhombus, not NaN', () {
+  test('a narrow badge keeps finite bounds', () {
     // A store badge squeezed by large text: 18.5 px wide, 53 px tall.
     const rect = Rect.fromLTWH(0, 0, 18.5, 53);
-    for (final orientation in HexOrientation.values) {
-      final bounds = HexBorder(
-        orientation: orientation,
-        side: const BorderSide(),
-      ).pathFor(rect).getBounds();
-      expect(bounds.isFinite, isTrue, reason: '$orientation');
-      expect(bounds.width, greaterThan(0), reason: '$orientation');
-    }
+    final bounds = const HexBorder(side: BorderSide())
+        .pathFor(rect)
+        .getBounds();
+    expect(bounds.isFinite, isTrue);
+    expect(bounds.width, greaterThan(0));
   });
 
   test('soft radii nest by size', () {
@@ -37,32 +34,22 @@ void main() {
     expect(softRadius(64), HlSoft.lg);
   });
 
-  group('under the soft look', () {
-    setUp(() => appLook = Look.soft);
-    tearDown(() => appLook = Look.hex);
-
-    test('a hex is a rounded rectangle with the table radius', () {
-      for (final orientation in HexOrientation.values) {
-        for (final rect in const [
-          Rect.fromLTWH(0, 0, 120, 48),
-          Rect.fromLTWH(10, 10, 20, 26),
-          Rect.fromLTWH(0, 0, 300, 64),
-        ]) {
-          final path = HexBorder(orientation: orientation).pathFor(rect);
-          final radius = softRadius(rect.shortestSide);
-          expect(path.getBounds(), rect, reason: '$orientation $rect');
-          expect(
-            _roundedWith(path, rect, radius),
-            isTrue,
-            reason: '$orientation $rect',
-          );
-          // Where a hexagon's slanted end leaves the corner empty.
-          expect(
-            path.contains(Offset(rect.left + 1, rect.center.dy - 6)),
-            isTrue,
-            reason: '$orientation $rect',
-          );
-        }
+  group('rounded outlines', () {
+    test('controls use the radius for their size', () {
+      for (final rect in const [
+        Rect.fromLTWH(0, 0, 120, 48),
+        Rect.fromLTWH(10, 10, 20, 26),
+        Rect.fromLTWH(0, 0, 300, 64),
+      ]) {
+        final path = const HexBorder().pathFor(rect);
+        final radius = softRadius(rect.shortestSide);
+        expect(path.getBounds(), rect, reason: '$rect');
+        expect(_roundedWith(path, rect, radius), isTrue, reason: '$rect');
+        expect(
+          path.contains(Offset(rect.left + 1, rect.center.dy - 6)),
+          isTrue,
+          reason: '$rect',
+        );
       }
     });
 
@@ -78,17 +65,5 @@ void main() {
         );
       }
     });
-
-    test('nested shapes move their ends by the outset', () {
-      expect(HexBorder.alongFor(4), 4);
-    });
-  });
-
-  test("a hexagon's ends move further than its sides", () {
-    expect(
-      HexBorder.alongFor(4),
-      closeTo(4 / math.sin(math.atan(1 / (2 * HlHex.tip))), 1e-9),
-    );
-    expect(HexBorder.alongFor(4), greaterThan(4));
   });
 }

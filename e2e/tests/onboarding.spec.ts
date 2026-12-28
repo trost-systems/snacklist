@@ -70,7 +70,7 @@ async function answerQuestions(page: Page, name?: string): Promise<void> {
   if (name !== undefined) await typeInto(field, name);
 }
 
-const inviteSomeone = 'Neue Einladung';
+const inviteSomeone = 'Link und Code erstellen';
 
 async function newPage(browser: Browser, options: Parameters<Browser['newContext']>[0] = {}): Promise<Page> {
   return (await browser.newContext(options)).newPage();
@@ -103,9 +103,9 @@ test('AC1-3: sign-in, consent, Step 1, create with picked stores, invite with a 
   const [code] = await shownInviteCodes(page);
   expect(code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
   const link = `${new URL(page.url()).origin}/join/${code}`;
-  // "Link <url>" is one node.
-  await expect(page.getByText(link)).toBeVisible();
-  await expect(page.getByText(/^gültig bis /)).toBeVisible();
+  // The ticket groups the privacy text, expiry and link in one accessible name.
+  await expect(page.getByRole('group', { name: link })).toHaveAccessibleName(/gültig bis /);
+  await expect(page.getByRole('img', { name: 'QR-Code dieser Einladung' })).toBeVisible();
   await page.getByRole('button', { name: 'Link kopieren' }).click();
   await expect(snack(page, 'Link kopiert')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
@@ -495,13 +495,13 @@ test('AC11: onboarding, the share text and errors in English', async ({ browser 
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: /^New list/ }).click();
   await expect(page.getByRole('textbox', { name: 'List name' })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'EDEKA', exact: true }), 'nothing picked').not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'EDEKA', exact: true }), 'nothing picked').not.toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('button', { name: 'Add your own store' })).toBeVisible();
   await expect(page.getByText(/^We use shop names such as dm, Lidl or EDEKA only/), 'the shop-name note lives in the imprint only').toHaveCount(0);
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await openListSharing(page, 'Shopping list', 'en');
-  await page.getByRole('button', { name: 'New invite', exact: true }).click();
-  await expect(page.getByText(/^valid until /)).toBeVisible();
+  await page.getByRole('button', { name: 'Create link and code', exact: true }).click();
+  await expect(page.getByRole('group', { name: /valid until / })).toBeVisible();
   await page.getByRole('button', { name: 'Copy link' }).click();
   await expect(snack(page, 'Link copied')).toBeVisible();
 });
@@ -513,9 +513,9 @@ for (const [lang, locale] of [['de', 'de-DE'], ['en', 'en-US']] as const) {
       test.skip(!process.env.SCREENSHOT_DIR, 'only when screenshots are asked for');
       const t = lang === 'de'
         ? { withEmail: 'Weiter mit E-Mail', email: 'E-Mail', password: 'Passwort', signIn: 'Anmelden', decline: 'Nicht erlauben', create: 'Neue Liste',
-          save: 'Erstellen', code: 'Einladungscode', next: 'Weiter', list: 'Einkaufsliste', newInvite: 'Neue Einladung' }
+          save: 'Erstellen', code: 'Einladungscode', next: 'Weiter', list: 'Einkaufsliste', firstInvite: inviteSomeone, newInvite: 'Neue Einladung' }
         : { withEmail: 'Continue with email', email: 'Email', password: 'Password', signIn: 'Sign in', decline: "Don't allow", create: 'New list',
-          save: 'Create', code: 'Invite code', next: 'Continue', list: 'Shopping list', newInvite: 'New invite' };
+          save: 'Create', code: 'Invite code', next: 'Continue', list: 'Shopping list', firstInvite: 'Create link and code', newInvite: 'New invite' };
       const shot = (page: Page, n: string, name: string) => screenshot(page, `job22-${lang}-${size}-${n}-${name}`);
       const page = await newPage(browser, { locale, viewport });
       const owner = newEmail(`shots-${lang}`);
@@ -543,10 +543,10 @@ for (const [lang, locale] of [['de', 'de-DE'], ['en', 'en-US']] as const) {
       await cut.restore();
       await create.click();
       await openListSharing(page, t.list, lang);
-      await page.getByRole('button', { name: t.newInvite }).click();
+      await page.getByRole('button', { name: t.firstInvite, exact: true }).click();
       await expect.poll(async () => (await shownInviteCodes(page)).length).toBe(1);
       await shot(page, '06', 'invite-web-fallback');
-      await page.getByRole('button', { name: t.newInvite }).click();
+      await page.getByRole('button', { name: t.newInvite, exact: true }).click();
       await expect.poll(async () => (await shownInviteCodes(page)).length).toBe(2);
       await shot(page, '07', 'invites-revoke');
 

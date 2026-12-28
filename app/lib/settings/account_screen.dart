@@ -4,7 +4,6 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/copy_feedback.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
-import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_feedback.dart';
@@ -35,13 +34,13 @@ class const AccountScreen({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final email = context.read<AccountRepository>().email;
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final copy = email == null
         ? null
         : IconButton(
             key: const ValueKey('account-email-copy'),
             tooltip: l10n.copyEmail,
-            style: c == null ? null : marketMenuIcon(c, quiet: true),
+            style: marketMenuIcon(c, quiet: true),
             icon: const Icon(Icons.copy),
             onPressed: () => unawaited(copyWithNotice(context, email)),
           );
@@ -55,27 +54,18 @@ class const AccountScreen({
           children: [
             const _NameRow(),
             if (email != null)
-              if (c != null)
-                MarketMenuRow(
-                  key: const ValueKey('account-email'),
-                  icon: Icons.account_circle_outlined,
-                  label: l10n.email,
-                  // Copy the exact address. Never hyphenate an identifier.
-                  extra: Text(
-                    email,
-                    style: MarketType.detail.copyWith(color: c.detail),
-                  ),
-                  action: copy,
-                )
-              else
-                ListTile(
-                  key: const ValueKey('account-email'),
-                  leading: const Icon(Icons.account_circle_outlined),
-                  title: Text(email),
-                  trailing: copy,
+              MarketMenuRow(
+                key: const ValueKey('account-email'),
+                icon: Icons.account_circle_outlined,
+                label: l10n.email,
+                // Copy the exact address. Never hyphenate an identifier.
+                extra: Text(
+                  email,
+                  style: MarketType.detail.copyWith(color: c.detail),
                 ),
-            if (c != null)
-              const Divider(indent: HlSpace.s5, endIndent: HlSpace.s5),
+                action: copy,
+              ),
+            const Divider(indent: HlSpace.s5, endIndent: HlSpace.s5),
             Builder(
               builder: (tile) => _AccountRow(
                 rowKey: const ValueKey('account-export'),
@@ -111,29 +101,15 @@ class const _AccountRow({
   @override
   Widget build(BuildContext context) {
     final end = trailing == null ? null : Icon(trailing);
-    if (activeMarketColors(context) != null) {
-      return MarketMenuRow(
-        key: rowKey,
-        label: label,
-        icon: icon,
-        detail: detail,
-        end: end,
-        destructive: destructive,
-        onTap: onTap,
-      );
-    }
-    final warning = destructive ? Theme.of(context).colorScheme.error : null;
-    return FocusRingTile(
+
+    return MarketMenuRow(
       key: rowKey,
-      child: ListTile(
-        leading: Icon(icon),
-        iconColor: warning,
-        textColor: warning,
-        title: Text(label),
-        subtitle: detail == null ? null : Text(detail!),
-        trailing: end,
-        onTap: onTap,
-      ),
+      label: label,
+      icon: icon,
+      detail: detail,
+      end: end,
+      destructive: destructive,
+      onTap: onTap,
     );
   }
 }
@@ -203,24 +179,11 @@ Future<void> _editName(BuildContext context, NameRead name) async {
     value: context.read<YourNameCubit>(),
     child: _NameSheet(initial: name.fromEmail ? '' : name.name),
   );
-  final c = activeMarketColors(context);
-  final saved = c != null
-      ? await showMarketForm<bool>(context, sheet)
-      : await showModalBottomSheet<bool>(
-          context: context,
-          useRootNavigator: true,
-          showDragHandle: true,
-          isScrollControlled: true,
-          useSafeArea: true,
-          builder: (_) => sheet,
-        );
+  final c = marketColors(context);
+  final saved = await showMarketForm<bool>(context, sheet);
   if ((saved ?? false) && context.mounted) {
     final message = AppLocalizations.of(context).yourNameSaved;
-    notices.showSnackBar(
-      c == null
-          ? SnackBar(content: Text(message))
-          : marketConfirmation(c, message),
-    );
+    notices.showSnackBar(marketConfirmation(c, message));
   }
 }
 
@@ -275,7 +238,7 @@ class _NameSheetState() extends State<_NameSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+
     final problem = _problem;
     final audience = nameAudience(context, editing: true);
     final field = YourNameField(
@@ -286,94 +249,44 @@ class _NameSheetState() extends State<_NameSheet> {
       onChanged: (_) => setState(() => _invalid = false),
       onSubmitted: () => unawaited(_save()),
     );
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final save = _busy || !_savable ? null : () => unawaited(_save());
     final cancel = _busy ? null : () => popIfCurrent(context, false);
-    if (c != null) {
-      return MarketFormSheet(
-        key: const ValueKey('your-name-sheet'),
-        keepSummary: true,
-        header: MarketFormTitle(l10n.yourNameTitle),
-        form: Padding(
-          padding: const EdgeInsets.all(HlSpace.s4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: HlSpace.s2,
-            children: [
-              field,
-              if (problem != null)
-                ProblemText(
-                  nameErrorText(l10n, problem),
-                  key: const ValueKey('your-name-sheet-problem'),
-                ),
-              Text(
-                audience,
-                style: MarketType.detail.copyWith(color: c.detail),
-              ),
-            ],
-          ),
-        ),
-        cancel: MarketButton(
-          key: const ValueKey('your-name-sheet-cancel'),
-          colors: c,
-          role: MarketRole.secondary,
-          label: l10n.cancel,
-          onPressed: cancel,
-        ),
-        done: MarketButton(
-          key: const ValueKey('your-name-sheet-save'),
-          colors: c,
-          label: l10n.save,
-          busyLabel: _busy ? l10n.loading : null,
-          onPressed: save,
-        ),
-      );
-    }
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        key: const ValueKey('your-name-sheet'),
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+
+    return MarketFormSheet(
+      key: const ValueKey('your-name-sheet'),
+      keepSummary: true,
+      header: MarketFormTitle(l10n.yourNameTitle),
+      form: Padding(
+        padding: const EdgeInsets.all(HlSpace.s4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HlSpace.s2,
           children: [
-            Semantics(
-              header: true,
-              child: Text(
-                l10n.yourNameLabel,
-                style: theme.textTheme.titleLarge,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(audience, style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 16),
             field,
             if (problem != null)
               ProblemText(
                 nameErrorText(l10n, problem),
                 key: const ValueKey('your-name-sheet-problem'),
               ),
-            const SizedBox(height: 16),
-            FilledButton(
-              key: const ValueKey('your-name-sheet-save'),
-              onPressed: save,
-              child: _busy
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(l10n.save),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
-              key: const ValueKey('your-name-sheet-cancel'),
-              onPressed: cancel,
-              child: Text(l10n.cancel),
-            ),
+            Text(audience, style: MarketType.detail.copyWith(color: c.detail)),
           ],
         ),
+      ),
+      cancel: MarketButton(
+        key: const ValueKey('your-name-sheet-cancel'),
+        colors: c,
+        role: MarketRole.secondary,
+        label: l10n.cancel,
+        onPressed: cancel,
+      ),
+      done: MarketButton(
+        key: const ValueKey('your-name-sheet-save'),
+        colors: c,
+        label: l10n.save,
+        busyLabel: _busy ? l10n.loading : null,
+        onPressed: save,
       ),
     );
   }

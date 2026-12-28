@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/your_name.dart';
@@ -77,7 +78,7 @@ void main() {
       tester.widget<TextField>(field).controller!.text;
 
   bool enabled(WidgetTester tester) =>
-      tester.widget<FilledButton>(primary).onPressed != null;
+      tester.widget<MarketButton>(primary).onPressed != null;
 
   testWidgets("a Google name: one tap on Yes, that's me saves it", (
     tester,

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
-import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/preferences.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -141,7 +140,7 @@ class _HouseholdAddSettingsState() extends State<HouseholdAddSettings> {
       final retry = _loading ? null : () => unawaited(_load(alert));
       const messageKey = ValueKey('settings-push-load-failed');
       const retryKey = ValueKey('settings-push-retry');
-      if (_loadFailed && activeMarketColors(context) != null) {
+      if (_loadFailed) {
         return Padding(
           padding: const EdgeInsets.all(HlSpace.s4),
           child: MarketRetryLine(

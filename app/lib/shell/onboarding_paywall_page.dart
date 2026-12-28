@@ -39,10 +39,8 @@ class _OnboardingPaywallPageState() extends State<OnboardingPaywallPage> {
       InHousehold(:final userId) => userId,
       _ => null,
     };
-    final palette = receipt == null
-        ? null
-        : MarketPreference.previewOf(context);
-    if (_setupFor != null && _setupFor == userId && palette != null && guided) {
+    final palette = MarketPreference.of(context);
+    if (_setupFor != null && _setupFor == userId && guided) {
       return AssistantSetupPage(
         palette: palette,
         onFinish: () => _leave(context),
@@ -50,7 +48,7 @@ class _OnboardingPaywallPageState() extends State<OnboardingPaywallPage> {
     }
     final screen = PremiumScreen(
       key: ValueKey(userId),
-      onOnboardingPurchase: palette == null || !guided
+      onOnboardingPurchase: !guided
           ? null
           : () {
               if (onboarding.offerPaywall && onboarding.receipt == receipt) {
@@ -58,7 +56,7 @@ class _OnboardingPaywallPageState() extends State<OnboardingPaywallPage> {
               }
             },
       entry: PaywallEntry.onboarding,
-      hasOnboardingBackButton: palette != null,
+      hasOnboardingBackButton: true,
       onboardingExample: receipt == null ? null : DinnerRecap(receipt),
       alreadySeen: () =>
           userId == null ? Future.value(false) : seen.seen(userId),
@@ -72,17 +70,12 @@ class _OnboardingPaywallPageState() extends State<OnboardingPaywallPage> {
           _leave(context);
         }
       },
-      child: palette == null
-          ? Scaffold(
-              // This route has no app bar. The free exit owns the bottom inset.
-              body: SafeArea(bottom: false, child: screen),
-            )
-          : MarketSetupPage(
-              palette: palette,
-              title: AppLocalizations.of(context).premiumTitle,
-              onBack: () => _leave(context),
-              body: screen,
-            ),
+      child: MarketSetupPage(
+        palette: palette,
+        title: AppLocalizations.of(context).premiumTitle,
+        onBack: () => _leave(context),
+        body: screen,
+      ),
     );
   }
 

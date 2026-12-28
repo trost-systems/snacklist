@@ -121,13 +121,18 @@ class SlowDictation() implements Dictation {
 }
 
 void main() {
+  setUp(() {
+    final detector = VisibilityDetectorController.instance;
+    final previous = detector.updateInterval;
+    detector.updateInterval = Duration.zero;
+    addTearDown(() => detector.updateInterval = previous);
+  });
   late FakeRepository repo;
 
   Future<void> pumpList(
     WidgetTester tester,
     Dictation? dictation, {
     Locale locale = const Locale('de'),
-    bool market = false,
   }) async {
     // A phone: the microphone is a phone feature.
     tester.view
@@ -135,17 +140,7 @@ void main() {
       ..physicalSize = const Size(390 * 3, 844 * 3);
     addTearDown(tester.view.reset);
     repo = FakeRepository();
-    final flags = Flags(
-      forced: {
-        if (market) ...[
-          marketQuickAddFlag,
-          addFeedbackListFlag,
-          addSheetCompactFlag,
-          addAe2ListPeeksFlag,
-          addMatchRowsFlag,
-        ],
-      },
-    );
+    final flags = Flags();
     addTearDown(flags.close);
     await tester.pumpWidget(
       MaterialApp(
@@ -209,7 +204,7 @@ void main() {
     await pumpList(tester, dictation);
     await tester.tap(find.byTooltip('Diktieren'));
     await tester.pump();
-    expect(find.byTooltip('Diktat beenden'), findsOneWidget);
+    expect(find.byTooltip('Gesprochenes hinzufügen'), findsOneWidget);
     expect(find.text('Ich höre zu …'), findsOneWidget);
 
     dictation.finish.complete(Heard('Milch, 2 Gurken und Klopapier'));
@@ -229,13 +224,14 @@ void main() {
     expect(tester.widget<TextField>(addField()).focusNode!.hasFocus, isTrue);
     expect(dictation.prepared, [SpokenLanguage.de]);
     expect(repo.spokenLanguages, [SpokenLanguage.de]);
+    await tester.pump(const Duration(milliseconds: 1300));
   });
 
   testWidgets('Market: stop cancels, up-arrow sends, both 48 px', (
     tester,
   ) async {
     final dictation = SpeakingDictation();
-    await pumpList(tester, dictation, market: true);
+    await pumpList(tester, dictation);
     await tester.tap(find.byTooltip('Diktieren'));
     await tester.pump();
     expect(find.byKey(const ValueKey('dictation-cancel')), findsOneWidget);
@@ -266,13 +262,8 @@ void main() {
   testWidgets('Market: send highlights spoken adds on the list', (
     tester,
   ) async {
-    final detector = VisibilityDetectorController.instance;
-    final previous = detector.updateInterval;
-    detector.updateInterval = Duration.zero;
-    addTearDown(() => detector.updateInterval = previous);
-
     final dictation = FakeDictation();
-    await pumpList(tester, dictation, market: true);
+    await pumpList(tester, dictation);
     await tester.tap(find.byTooltip('Diktieren'));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('dictation-send')));
@@ -297,6 +288,7 @@ void main() {
     expect(dictation.prepared, [SpokenLanguage.en]);
     expect(repo.spokenLanguages, [SpokenLanguage.en]);
     expect(repo.rows.values.map((i) => i.name), ['Milk', 'cucumbers']);
+    await tester.pump(const Duration(milliseconds: 1300));
   });
 
   testWidgets('while the user speaks, the field shows the latest words', (
@@ -402,7 +394,7 @@ void main() {
     await tester.pump();
     expect(dictation.prepares, 1);
     expect(dictation.listens, 1);
-    expect(find.byTooltip('Diktat beenden'), findsOneWidget);
+    expect(find.byTooltip('Gesprochenes hinzufügen'), findsOneWidget);
 
     dictation.finish.complete(Heard('Milch und Brot'));
     await tester.pumpAndSettle();
@@ -427,7 +419,7 @@ void main() {
     dictation.finish = Completer<Dictated>();
     await tester.tap(find.byTooltip('Diktieren'));
     await tester.pump();
-    expect(find.byTooltip('Diktat beenden'), findsOneWidget);
+    expect(find.byTooltip('Gesprochenes hinzufügen'), findsOneWidget);
     dictation.say('Eier');
     await tester.pump();
 
@@ -441,7 +433,7 @@ void main() {
       isFalse,
       reason: 'no keyboard while the next sentence is heard',
     );
-    expect(find.byTooltip('Diktat beenden'), findsOneWidget);
+    expect(find.byTooltip('Gesprochenes hinzufügen'), findsOneWidget);
 
     dictation.finish.complete(Heard('Eier'));
     await tester.pumpAndSettle();

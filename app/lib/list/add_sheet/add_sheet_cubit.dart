@@ -19,18 +19,11 @@ class const AddSheetState({
   final bool open = false,
   final String text = '',
 
-  /// The store chip's pick. Null: each row keeps its own store;
-  /// `SetTo(null)`: Ohne Laden.
-  final SetTo<String?>? store,
-
-  /// The category chip's pick. Null: each row keeps its own category.
-  final String? category,
-
   /// The rows for [answered], which lags [text] while the next ones load.
   final List<Suggestion> suggestions = const [],
   final String answered = '',
 
-  /// The last add, shown with Undo until the next keystroke.
+  /// The last add, available for editing until the next keystroke.
   final AddResult? added,
 
   /// Job 32b: an open item that is another spelling of [added] ("Möhren"
@@ -39,26 +32,23 @@ class const AddSheetState({
   final DedupeHint? hint,
   final Merge? merge,
 
-  /// The items added since the sheet opened, in order (flag
-  /// `add-feedback-list`): the list behind the sheet shows them last.
+  /// The items added since the sheet opened, in order.
   final List<String> session = const [],
 
   /// The rows answer an earlier text and wait for those of [text]: they
-  /// may still change (shown dimmed with the flag `add-feedback-list`).
+  /// may still change (shown dimmed).
   final bool carried = false,
 
   /// What the user changed in the details of the item just added and that
-  /// is not saved yet (flag `add-feedback-list`).
+  /// is not saved yet.
   final ItemChanges unsaved = const ItemChanges(),
 
   /// The server is asked for the rows of [text] and has not answered.
   final bool fetching = false,
 
-  /// Job 324 (flag `add-match-rows`): the items on the list that are the
-  /// same thing as [text], as what one tap does with each, and the typed
-  /// entry they were found for.
+  /// Job 324: the items on the list that are the
+  /// same thing as [text], as what one tap does with each.
   final List<MatchRow> matches = const [],
-  final ParsedEntry? matched,
 
   /// The last match action. A tick keeps its own brief Undo window.
   final MatchRow? taken,
@@ -95,7 +85,7 @@ class const AddSheetState({
 }
 
 /// The add sheet: what is typed, the rows the server suggests for it, the
-/// chip picks, and the add itself. Rows are fetched while typing (after a
+/// and the add itself. Rows are fetched while typing (after a
 /// short pause) and kept per text until the next add or opening. Without
 /// the server they are made up from the parse on the device and the
 /// household's usuals.
@@ -118,11 +108,6 @@ class AddSheetCubit(
   bool Function() onDeviceCatalog = _off,
   CatalogIndex Function() catalogIndex = _bundled,
   String Function() language = _german,
-  bool Function() addFeedback = _off,
-  bool Function() compact = _off,
-  bool Function() matchRows = _off,
-  bool Function() listPeeks = _off,
-  bool Function() market = _off,
   Duration detailsPause = const Duration(milliseconds: 500),
 }) extends Cubit<AddSheetState> {
   this : super(const AddSheetState()) {
@@ -149,11 +134,6 @@ class AddSheetCubit(
   final _debounce = debounce;
   final _stableRows = stableRows;
   final _onDeviceCatalog = onDeviceCatalog;
-  final _addFeedback = addFeedback;
-  final _compact = compact;
-  final _matchRows = matchRows;
-  final _listPeeks = listPeeks;
-  final _market = market;
   final _detailsPause = detailsPause;
 
   /// The catalog the device parses and guesses with: the bundled one with
@@ -176,39 +156,17 @@ class AddSheetCubit(
   /// What the timing log reads; the field starts it with [key].
   final clock = AddSheetClock();
 
-  /// Whether the flag `add-feedback-list` is on now.
-  bool get addFeedback => _addFeedback();
-
-  /// Whether the flag `add-sheet-compact` (job 322, AS1) is on now; it
-  /// builds on [addFeedback] and counts only with it.
-  bool get compact => addFeedback && _compact();
-
-  /// Whether the flag `add-match-rows` (job 324, AM2) is on now; it builds
-  /// on [compact] and counts only with it.
-  bool get matchRows => compact && _matchRows();
-
-  /// Whether the flag `add-ae2-list-peeks` (job 490, AE2) is on now; it
-  /// builds on [compact] and counts only with it.
-  bool get listPeeks => compact && _listPeeks();
-
-  /// The illustrated picker uses the same adds, ranking and recently used
-  /// actions as the compact sheet. Only a successful add exposes the list.
-  bool get market => listPeeks && matchRows && _market();
-
-  bool get fullHeight => market && detailsItem == null;
+  bool get fullHeight => detailsItem == null;
 
   ItemMatcher? _matcher;
 
   /// The items of the shown list that are the same thing as [key], as
   /// rows, found for the typed row of [rows] (its name without the brand
   /// and details split off), or for the device's reading of [key] when
-  /// [rows] answer another text. None with the flag off.
-  ({ParsedEntry? typed, List<MatchRow> rows}) _match(
-    String key,
-    List<Suggestion>? rows,
-  ) {
-    if (!matchRows || key.isEmpty) {
-      return (typed: null, rows: const []);
+  /// [rows] answer another text.
+  List<MatchRow> _match(String key, List<Suggestion>? rows) {
+    if (key.isEmpty) {
+      return const [];
     }
     final typed =
         rows
@@ -222,12 +180,7 @@ class AddSheetCubit(
       _ => _matcher = ItemMatcher(catalog),
     };
     final (:open, :ticked) = matcher.matches(typed.name, _list.state.items);
-    if (market && open.isNotEmpty) {
-      // One real row per saved variant, including items whose quantities
-      // cannot be merged. The three-action cap belongs to the old picker.
-      return (typed: typed, rows: open.map(TickRow.new).toList());
-    }
-    return (typed: typed, rows: matchRowsFor(open, ticked, typed.quantity));
+    return matchRowsFor(open, ticked);
   }
 
   ParsedEntry _parsedOnDevice(String key) {
@@ -237,32 +190,20 @@ class AddSheetCubit(
 
   /// What Enter takes instead of the first row: the first ticked match
   /// when there is no open one. Never a merge: next to an open one Enter
-  /// adds a second row, with [listPeeks] too (job 498).
+  /// adds a second row, even with the list visible (job 498).
   MatchRow? get enterMatch => switch (state.matches.firstOrNull) {
     final ReaddRow row => row,
     _ => null,
   };
 
-  /// One tap on a match row: merges what is typed into the open item,
-  /// ticks it off, or puts the ticked one back. Then the input clears for
-  /// the next item and the note says what happened. False when the list
+  /// A tap ticks an open item off or puts a ticked one back. The input clears
+  /// for the next item and a note confirms the action. False when the list
   /// refused it (the item went meanwhile); the text stays then.
   bool takeMatch(MatchRow row) {
     saveDetails();
     final MatchRow done;
     final MatchOutcome outcome;
     switch (row) {
-      case MergeRow(:final item):
-        final merged = _list.mergeTyped(
-          item.id,
-          state.matched ?? ParsedEntry(name: item.name),
-        );
-        if (merged == null) {
-          _rematch();
-          return false;
-        }
-        done = MergeRow(merged, merged.quantity ?? '');
-        outcome = MatchOutcome.merge;
       case TickRow(:final item):
         if (_list.state.items[item.id]?.status != ItemStatus.active) {
           _rematch();
@@ -283,7 +224,6 @@ class AddSheetCubit(
     _list.matchTaken(outcome);
     _tickTimer?.cancel();
     if (done is TickRow &&
-        listPeeks &&
         !state.matches.any((m) => m.item.id == done.item.id)) {
       // The shopper already started the next entry during the strike.
       emit(_with(taken: () => done));
@@ -334,15 +274,15 @@ class AddSheetCubit(
   /// now; emitted only when they differ from those shown.
   void _rematch() {
     final key = state.text.trim();
-    if (isClosed || !matchRows || !state.open || key.isEmpty) {
+    if (isClosed || !state.open || key.isEmpty) {
       return;
     }
     final match = _match(key, state.carried ? null : state.suggestions);
     if (!listEquals(
-      match.rows.map(_shown).toList(),
+      match.map(_shown).toList(),
       state.matches.map(_shown).toList(),
     )) {
-      emit(_with(matches: match.rows, matched: () => match.typed));
+      emit(_with(matches: match));
     }
   }
 
@@ -358,7 +298,6 @@ class AddSheetCubit(
       item.brand,
       item.properties,
       item.storeId,
-      row is MergeRow ? row.quantity : null,
     );
   }
 
@@ -416,9 +355,9 @@ class AddSheetCubit(
   }
 
   /// The item whose details the sheet shows instead of rows: the one just
-  /// added, until the next letter (flag `add-feedback-list`).
+  /// added, until the next letter.
   Item? get detailsItem {
-    if (!addFeedback || state.text.trim().isNotEmpty) {
+    if (state.text.trim().isNotEmpty) {
       return null;
     }
     if (state.added case Added(:final item)) {
@@ -510,7 +449,6 @@ class AddSheetCubit(
           added: () => null,
           suggestions: const [],
           matches: const [],
-          matched: () => null,
         ),
       );
       return;
@@ -540,8 +478,7 @@ class AddSheetCubit(
         suggestions: rows,
         answered: known != null || deviceRanked ? key : null,
         carried: carried,
-        matches: match.rows,
-        matched: () => match.typed,
+        matches: match,
       ),
     );
     if (known == null) {
@@ -549,34 +486,18 @@ class AddSheetCubit(
     }
   }
 
-  void pickStore(String? id) => emit(_with(store: () => SetTo(id)));
-
-  void pickCategory(String id) => emit(_with(category: () => id));
-
-  /// Adds [suggestion] with the chips' picks, then clears the input for the
-  /// next item. The picks start over with it.
-  ///
-  /// Next to an open match (flag `add-match-rows`) it is a separate item,
+  /// Adds the selected suggestion and clears the input for the next item.
+  /// Next to an open match it is a separate item,
   /// also when it is the same name, brand and details.
   AddResult take(Suggestion suggestion) {
     saveDetails();
     final entry = suggestion.entry;
-    final store = state.store;
     final separate = state.matches.any((row) => row is! ReaddRow);
     final result =
         (separate ? null : _openWithSameWords(suggestion)) ??
         _list.addParsed(
-          ParsedEntry(
-            name: entry.name,
-            brand: entry.brand,
-            properties: entry.properties,
-            quantity: entry.quantity,
-            storeId: store == null ? entry.storeId : store.value,
-            categoryId: state.category ?? entry.categoryId,
-            deviceParsed: entry.deviceParsed,
-          ),
-          noStore: store != null && store.value == null,
-          autoCategory: state.category == null,
+          entry,
+          autoCategory: true,
           separate: separate,
           source: suggestion.source == SuggestionSource.typed
               ? AddSource.typed
@@ -663,15 +584,6 @@ class AddSheetCubit(
       return null;
     }
     return take(rows.first);
-  }
-
-  /// Removes what was just added.
-  void undo() {
-    if (state.added case Added(:final item)) {
-      _details?.cancel();
-      _list.delete(item.id);
-      emit(_with(added: () => null, unsaved: const ItemChanges()));
-    }
   }
 
   /// Shows [hint] in the note, if the note is about its new item and the
@@ -793,8 +705,7 @@ class AddSheetCubit(
           answered: key,
           carried: false,
           fetching: false,
-          matches: match.rows,
-          matched: () => match.typed,
+          matches: match,
         ),
       );
     }
@@ -972,8 +883,6 @@ class AddSheetCubit(
     MatchRow? Function()? taken,
     bool? open,
     String? text,
-    SetTo<String?>? Function()? store,
-    String? Function()? category,
     List<Suggestion>? suggestions,
     String? answered,
     AddResult? Function()? added,
@@ -983,12 +892,9 @@ class AddSheetCubit(
     ItemChanges? unsaved,
     bool? fetching,
     List<MatchRow>? matches,
-    ParsedEntry? Function()? matched,
   }) => AddSheetState(
     open: open ?? state.open,
     text: text ?? state.text,
-    store: store == null ? state.store : store(),
-    category: category == null ? state.category : category(),
     suggestions: suggestions ?? state.suggestions,
     answered: answered ?? state.answered,
     added: added == null ? state.added : added(),
@@ -1000,7 +906,6 @@ class AddSheetCubit(
     // A new text waits for its own request.
     fetching: fetching ?? (text == null && state.fetching),
     matches: matches ?? state.matches,
-    matched: matched == null ? state.matched : matched(),
     // Keep Undo reachable when the shopper starts typing another item.
     taken: taken != null
         ? taken()

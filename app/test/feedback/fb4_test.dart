@@ -3,6 +3,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/language.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/more/more_screen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
@@ -159,8 +160,8 @@ void main() {
         flags: fb4,
         feedback: fb4Server(),
       );
-      expect(find.text('An Snacklist Support schreiben'), findsOneWidget);
-      expect(find.text('DEINE NOTIZEN'), findsOneWidget);
+      expect(find.text('Support schreiben'), findsOneWidget);
+      expect(find.text('Deine Notizen'), findsOneWidget);
       String statusOf(String id) => tester
           .widget<Text>(
             find.descendant(
@@ -173,7 +174,7 @@ void main() {
           )
           .data!;
       expect(statusOf('n-fixed'), 'Behoben in 1.4.1');
-      expect(statusOf('n-read'), 'Gelesen');
+      expect(statusOf('n-read'), 'Vom Support gelesen');
       expect(statusOf('n-planned'), 'Geplant');
       expect(statusOf('n-sent'), 'Gesendet');
       expect(statusOf('n-fixed-plain'), 'Behoben');
@@ -218,7 +219,7 @@ void main() {
       expect(message.maxLines, 3);
 
       await scrollTo(tester, 'feedback-ideas-note');
-      expect(find.text('IDEEN, DIE WIR ABWÄGEN'), findsOneWidget);
+      expect(find.text('Ideen, die wir abwägen'), findsOneWidget);
       expect(find.text('Liste in der Reihenfolge der Gänge'), findsOneWidget);
       expect(find.text('Wochenplan für Essen'), findsOneWidget);
       expect(find.text('Wird überlegt'), findsOneWidget);
@@ -234,7 +235,7 @@ void main() {
         language: AppLanguage.en,
         feedback: fb4Server(),
       );
-      expect(find.text('Write to Snacklist Support'), findsOneWidget);
+      expect(find.text('Contact support'), findsOneWidget);
       expect(find.text('Fixed in 1.4.1'), findsOneWidget);
       expect(find.text('New reply'), findsOneWidget);
       await scrollTo(tester, 'feedback-ideas-note');
@@ -249,7 +250,7 @@ void main() {
     ) async {
       await pumpMore(tester, location: feedbackPath, flags: fb4);
       expect(key('feedback-no-notes'), findsOneWidget);
-      expect(find.text('IDEEN, DIE WIR ABWÄGEN'), findsNothing);
+      expect(find.text('Ideen, die wir abwägen'), findsNothing);
       expect(key('feedback-ideas-note'), findsNothing);
     });
 
@@ -365,7 +366,7 @@ void main() {
       expect(
         find.descendant(
           of: key('feedback-note-message'),
-          matching: find.textContaining('· gelesen'),
+          matching: find.textContaining(RegExp(r'\d{1,2}:\d{2}')),
         ),
         findsOneWidget,
       );
@@ -379,7 +380,7 @@ void main() {
       expect(
         find.descendant(
           of: key('feedback-note-reply'),
-          matching: find.textContaining('Snacklist Support · '),
+          matching: find.textContaining(RegExp(r'\d{1,2}:\d{2}')),
         ),
         findsOneWidget,
       );
@@ -614,28 +615,14 @@ void main() {
       expect(key('more-screen'), findsOneWidget);
       expect(key('feedback-hub'), findsOneWidget);
       expect(
-        tester
-            .widget<ListTile>(
-              find.descendant(
-                of: key('more-feedback'),
-                matching: find.byType(ListTile),
-              ),
-            )
-            .selected,
+        tester.widget<MarketMenuRow>(key('more-feedback')).selected,
         isTrue,
       );
       await tapKey(tester, 'feedback-note-n-fixed');
       expect(location(more), '/more/feedback/n-fixed');
       expect(key('feedback-note-reply'), findsOneWidget);
       expect(
-        tester
-            .widget<ListTile>(
-              find.descendant(
-                of: key('more-feedback'),
-                matching: find.byType(ListTile),
-              ),
-            )
-            .selected,
+        tester.widget<MarketMenuRow>(key('more-feedback')).selected,
         isTrue,
       );
       await tester.tap(find.byType(BackButton));

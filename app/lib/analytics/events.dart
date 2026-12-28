@@ -45,12 +45,8 @@ String? inputMethodFor(AddSource source) => switch (source) {
   AddSource.suggestion || AddSource.scan => null,
 };
 
-/// What a match row of the add sheet did, or its + row (job 324, flag
-/// `add-match-rows`).
+/// What the shopper did with a match or a separate entry in Quick Add.
 enum MatchOutcome() {
-  /// Folded what is typed into the open item.
-  merge,
-
   /// Ticked the open item off.
   tick,
 
@@ -275,7 +271,7 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
     'actor_role': _roles,
     'household_size': _householdSize,
   },
-  // Job 324 (AM2, flag add-match-rows): the add sheet showed the items
+  // Job 324 (AM2): the add sheet showed the items
   // already on the list that are the same thing as the typed text, and what
   // one tap did with them. Never the text or the items.
   'add_match_shown': const {},

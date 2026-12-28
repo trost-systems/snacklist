@@ -5,7 +5,6 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/design/field_border.dart';
-import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -22,7 +21,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/link.dart';
 
-import '../design/market_fixture.dart';
 import '../household/harness.dart' show TestSession;
 import '../purchases/fakes.dart';
 import '../siri/fake_siri_channel.dart';
@@ -146,11 +144,12 @@ void main() {
     /// False while a read is held open: its spinner never settles.
     bool settle = true,
     bool premium = false,
+    bool openKeys = true,
     SessionCubit? session,
     bool? showChatGpt,
     bool? showClaude,
     String? claudeUrl,
-    Size size = const Size(800, 1400),
+    Size size = const Size(800, 2400),
   }) async {
     // Tall enough for every section without scrolling.
     tester.view.physicalSize = size;
@@ -166,6 +165,7 @@ void main() {
       claudeUrl: claudeUrl,
     );
     final app = MaterialApp(
+      key: UniqueKey(),
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: Locale(language),
@@ -174,9 +174,7 @@ void main() {
           null => screen,
           final on => BlocProvider(
             create: (_) => Flags(forced: on),
-            child: on.containsAll(marketFlags)
-                ? MarketSurface(palette: MarketPalette.pickle, child: screen)
-                : screen,
+            child: screen,
           ),
         },
       ),
@@ -199,9 +197,26 @@ void main() {
     } else {
       await tester.pump();
     }
+    // Market keeps Advanced closed until a key exists. Exercise its
+    // disclosure before checking which keys and endpoints are available.
+    final advanced = find.byKey(const ValueKey('access-advanced'));
+    if (openKeys &&
+        tester.any(advanced) &&
+        !tester.any(find.byKey(const ValueKey('mcp-section')))) {
+      await tester.ensureVisible(advanced);
+      await tester.pump();
+      await tester.tap(advanced);
+      if (settle) {
+        await tester.pumpAndSettle();
+      } else {
+        await tester.pump();
+      }
+    }
   }
 
   Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text));
+    await tester.pump();
     await tester.tap(find.text(text));
     await tester.pumpAndSettle();
   }
@@ -233,21 +248,10 @@ void main() {
       tester,
       session: session,
       language: 'en',
-      flags: {
-        ...marketFlags,
-        unifiedKeysFlag,
-        publicApiFlag,
-        apiSnacklistAppFlag,
-      },
+      flags: {unifiedKeysFlag, publicApiFlag, apiSnacklistAppFlag},
       seed: (r) => r.unified = true,
       size: const Size(358, 812),
     );
-    final advanced = find.byKey(const ValueKey('access-advanced'));
-    if (advanced.evaluate().isNotEmpty) {
-      await tester.ensureVisible(advanced);
-      await tester.tap(advanced);
-      await tester.pumpAndSettle();
-    }
     final endpoint = find.byKey(const ValueKey('api-url'));
     await tester.scrollUntilVisible(endpoint, 160);
     expect(
@@ -395,9 +399,13 @@ void main() {
     expect(find.byKey(const ValueKey('access-listing')), findsOneWidget);
   });
 
-  testWidgets('shows the MCP endpoint and empty sections', (tester) async {
-    await pumpAccess(tester);
-    expect(find.text('MCP-SERVER'), findsOneWidget);
+  testWidgets('Advanced reveals the MCP endpoint and empty sections', (
+    tester,
+  ) async {
+    await pumpAccess(tester, openKeys: false);
+    expect(find.byKey(const ValueKey('mcp-section')), findsNothing);
+    await tapText(tester, 'Erweitert · Schlüssel und API');
+    expect(find.text('MCP-Server'), findsOneWidget);
     expect(find.textContaining('ChatGPT'), findsNothing);
     expect(find.text('Claude'), findsNothing);
     expect(find.byKey(const ValueKey('access-listing')), findsNothing);
@@ -563,9 +571,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tapText(tester, 'Erweitert · Schlüssel und API');
     expect(find.text('Schlüssel für „Zuhause“'), findsOneWidget);
     await session.switchTo('club');
     await tester.pumpAndSettle();
+    await tapText(tester, 'Erweitert · Schlüssel und API');
     expect(find.text('Schlüssel für „Sommerfest“'), findsOneWidget);
     expect(find.text('Schlüssel für „Zuhause“'), findsNothing);
     await tapText(tester, 'Zugriffsschlüssel erstellen');
@@ -637,6 +647,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapText(tester, 'Widerrufen');
     expect(repo.revoked, ['siri']);
+    await tapText(tester, 'Erweitert · Schlüssel und API');
     expect(find.text('Siri'), findsNothing);
     expect(find.text('Kein aktiver Zugriffsschlüssel.'), findsOneWidget);
   });
@@ -664,6 +675,7 @@ void main() {
       await pumpAccess(
         tester,
         session: session,
+        premium: true,
         language: 'en',
         size: const Size(358, 812),
         flags: {'public-api'},
@@ -680,8 +692,8 @@ void main() {
             ),
           ),
       );
-      final instructions = find.textContaining('You don’t need a key');
-      final advanced = find.text('ADVANCED · KEYS AND API');
+      final instructions = find.byKey(const ValueKey('assistant-setup-prompt'));
+      final advanced = find.text('Advanced · Keys and API');
       expect(
         tester.getTopLeft(instructions).dy,
         lessThan(tester.getTopLeft(find.text('Planner')).dy),
@@ -720,7 +732,7 @@ void main() {
       premium: true,
       showChatGpt: true,
       showClaude: false,
-      flags: {...marketFlags},
+      flags: {},
     );
     final manual = find.byKey(const ValueKey('assistant-manual'));
     expect(find.text('You don’t need a key.'), findsNothing);
@@ -798,7 +810,7 @@ void main() {
       size: const Size(358, 780),
       premium: true,
       showChatGpt: false,
-      flags: {...marketFlags},
+      flags: {},
     );
     expect(find.text('Du brauchst keinen Schlüssel.'), findsNothing);
     expect(find.byKey(const ValueKey('assistant-open-listing')), findsNothing);
@@ -818,16 +830,6 @@ void main() {
     expect(find.byKey(const ValueKey('assistant-open-listing')), findsNothing);
     await tester.tap(manual);
     await tester.pumpAndSettle();
-    final advancedOffstage = find.byKey(
-      const ValueKey('access-advanced'),
-      skipOffstage: false,
-    );
-    if (advancedOffstage.evaluate().isNotEmpty) {
-      final advanced = find.byKey(const ValueKey('access-advanced'));
-      await tester.scrollUntilVisible(advanced, 200);
-      await tester.tap(advanced);
-      await tester.pumpAndSettle();
-    }
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('access-keys-household')).first,
       200,
@@ -852,9 +854,13 @@ void main() {
         ),
       );
       await tapText(tester, 'Planner');
-      expect(find.textContaining('No lists shared'), findsNothing);
+      Finder permission(String label) => find.descendant(
+        of: find.byKey(const ValueKey('app-details')),
+        matching: find.textContaining(label),
+      );
+      expect(permission('No lists shared'), findsNothing);
       expect(
-        find.textContaining(switch (access) {
+        permission(switch (access) {
           'create' => 'create and use private lists',
           'all' => 'every list you create or join later',
           _ => 'Couldn’t load all permissions',
@@ -905,7 +911,7 @@ void main() {
     await pumpAccess(
       tester,
       session: session,
-      flags: marketFlags,
+      flags: <String>{},
       seed: (r) => r.apps.add(claude()),
       size: const Size(358, 812),
     );
@@ -943,7 +949,7 @@ void main() {
       tester,
       session: session,
       language: 'en',
-      flags: {...marketFlags, unifiedKeysFlag, apiSnacklistAppFlag},
+      flags: {unifiedKeysFlag, apiSnacklistAppFlag},
       seed: (r) => r.tokens.add(
         AccessToken(
           id: 'key-1',
@@ -989,7 +995,7 @@ void main() {
     await pumpAccess(
       tester,
       session: session,
-      flags: {...marketFlags, 'public-api'},
+      flags: {'public-api'},
       seed: (r) => r.tokens.add(
         AccessToken(
           id: 'key-1',
@@ -1024,12 +1030,18 @@ void main() {
         claude(device: 'Chrome · macOS', lastUsedAt: DateTime(2026, 11, 2)),
       ),
     );
-    expect(
-      find.text(
-        'Chrome · macOS · Verbunden am 21.10.2026 · Zuletzt aktiv 2.11.2026',
-      ),
-      findsOneWidget,
-    );
+    await tapText(tester, 'Claude');
+    final details = find.byKey(const ValueKey('app-details'));
+    for (final line in [
+      'Freigegeben auf Chrome · macOS',
+      'Verbunden am 21.10.2026',
+      'Zuletzt aktiv 2.11.2026',
+    ]) {
+      expect(
+        find.descendant(of: details, matching: find.text(line)),
+        findsOneWidget,
+      );
+    }
     expect(
       find.textContaining('Anmeldung bestätigen'),
       findsNothing,
@@ -1058,7 +1070,7 @@ void main() {
     expect(inSheet('Freigegeben auf Safari · iOS'), findsOneWidget);
     expect(inSheet('Verbunden am 21.10.2026'), findsOneWidget);
     expect(inSheet('Noch nicht aktiv'), findsOneWidget);
-    expect(inSheet('WAS CLAUDE DARF'), findsOneWidget);
+    expect(inSheet('Was Claude darf'), findsOneWidget);
     expect(
       inSheet(
         'Einträge deiner Einkaufsliste lesen. Kann auch Einträge hinzufügen, '
@@ -1110,7 +1122,7 @@ void main() {
     await tapText(tester, 'Claude');
     expect(find.text('Approved on Firefox · Linux'), findsOneWidget);
     expect(find.text('Last active 11/3/2026'), findsOneWidget);
-    expect(find.text('WHAT CLAUDE CAN DO'), findsOneWidget);
+    expect(find.text('What Claude can do'), findsOneWidget);
     expect(find.text('See your email address.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('app-details-disconnect')));
     await tester.pumpAndSettle();
@@ -1395,7 +1407,7 @@ void main() {
       await pumpAccess(
         tester,
         session: session,
-        flags: marketFlags,
+        flags: <String>{},
         siri: thisIphone('here-id'),
         seed: twoIphones,
         size: const Size(320, 568),
@@ -1433,7 +1445,8 @@ void main() {
       expect(find.text('„Öffne meine Snacklist“'), findsOneWidget);
       expect(find.text('„Snacklist add“'), findsOneWidget);
       expect(find.text('Auf Englisch'), findsOneWidget);
-      await tapText(tester, 'Schließen');
+      await tester.tap(find.byKey(const ValueKey('siri-phrases-close')));
+      await tester.pumpAndSettle();
       expect(find.text('Siri-Sätze'), findsNothing);
     });
 
@@ -1547,7 +1560,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    void expectFits(WidgetTester tester) {
+    Future<void> expectFits(WidgetTester tester) async {
       expect(tester.takeException(), isNull);
       final dialog = tester.getRect(
         find
@@ -1557,11 +1570,17 @@ void main() {
             )
             .first,
       );
-      final field = tester.getRect(find.widgetWithText(LabeledField, 'Name'));
-      final buttons = tester.getRect(find.byType(OverflowBar));
       expect(dialog.bottom, lessThanOrEqualTo(568 - 253));
-      expect(field.top, greaterThanOrEqualTo(dialog.top));
-      expect(buttons.bottom, lessThanOrEqualTo(dialog.bottom));
+      // Short viewports put the whole form on one scroll path.
+      for (final target in [
+        find.widgetWithText(LabeledField, 'Name'),
+        find.byKey(const ValueKey('market-cancel')),
+        find.byKey(const ValueKey('market-confirm')),
+      ]) {
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        expect(dialog.contains(tester.getCenter(target)), isTrue);
+      }
     }
 
     testWidgets('the token name: buttons right under the field', (
@@ -1570,15 +1589,18 @@ void main() {
       await pumpAccess(tester);
       await tapText(tester, 'Zugriffsschlüssel erstellen');
       await shrink(tester);
-      expectFits(tester);
+      await expectFits(tester);
       final field = tester.getRect(find.widgetWithText(LabeledField, 'Name'));
       expect(
-        tester.getRect(find.byType(OverflowBar)).top - field.bottom,
+        tester.getRect(find.byKey(const ValueKey('market-confirm'))).top -
+            field.bottom,
         lessThanOrEqualTo(32),
       );
     });
 
-    testWidgets('the API key: scopes scroll, buttons stay', (tester) async {
+    testWidgets('the API key: actions remain reachable past the scopes', (
+      tester,
+    ) async {
       await pumpAccess(tester, flags: {'public-api'});
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('api-create')),
@@ -1587,7 +1609,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('api-create')));
       await tester.pumpAndSettle();
       await shrink(tester);
-      expectFits(tester);
+      await expectFits(tester);
     });
   });
 
@@ -1724,7 +1746,7 @@ void main() {
       await openMcpDialog(tester);
       expect(
         find.descendant(
-          of: find.byType(AlertDialog),
+          of: find.byType(MarketDecision),
           matching: find.text('Zugriffsschlüssel erstellen'),
         ),
         findsOneWidget,
@@ -1800,7 +1822,7 @@ void main() {
       );
       await openMcpDialog(tester);
       await tapText(tester, 'Abbrechen');
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(MarketDecision), findsNothing);
       expect(repo.tokens, isEmpty);
       expect(repo.apiNames, isEmpty);
     });
@@ -1827,7 +1849,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.descendant(
-          of: find.byType(AlertDialog),
+          of: find.byType(MarketDecision),
           matching: find.text('API-Schlüssel erstellen'),
         ),
         findsOneWidget,

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/core/copy_feedback.dart';
 import 'package:family_groceries/core/environment.dart';
-import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -122,9 +121,7 @@ class const InviteJoinPageHint({
       key: const ValueKey('invite-join-page-hint'),
       textAlign: textAlign,
       style: theme.textTheme.bodySmall?.copyWith(
-        color:
-            activeMarketColors(context)?.detail ??
-            SnacklistColors.of(theme.brightness).textMuted,
+        color: marketColors(context).detail,
       ),
     );
   }
@@ -149,171 +146,30 @@ class const InviteCard({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+
     final sharer = context.read<InviteSharer>();
     final link = inviteLink(invite.code);
-    final until = invite.expiresAt.toLocal();
-    if (activeMarketColors(context) != null) {
-      final group = invite.kind == InviteKind.group;
-      return _MarketInviteTicket(
-        key: ValueKey(
-          group ? 'invite-group-${invite.code}' : 'invite-${invite.code}',
-        ),
-        invite: invite,
-        destination: household.inviteTitle(l10n),
-        link: link,
-        joinedBy: joinedBy,
-        showQr: true,
-        onCopyCode: () =>
-            unawaited(_copy(context, invite.code, InviteChannel.copyCode)),
-        onCopyLink: link == null
-            ? null
-            : () => unawaited(_copy(context, link, InviteChannel.copyLink)),
-        onShare: sharer.canShare
-            ? (button) =>
-                  unawaited(shareInvite(button, invite, household, origin))
-            : null,
-        onRevoke: onRevoke,
-      );
-    }
-    return Card.outlined(
-      key: ValueKey('invite-${invite.code}'),
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // One node "Code ABCD2345" for screen readers (and e2e).
-            Semantics(
-              container: true,
-              label: '${l10n.inviteCodeLabel} ${invite.code}',
-              excludeSemantics: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.inviteCodeLabel, style: theme.textTheme.labelLarge),
-                  Text(
-                    invite.code,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      letterSpacing: 4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            // Own nodes, so screen readers (and the web's DOM) read each
-            // line instead of one label for the whole card.
-            if (link != null) ...[
-              const SizedBox(height: 8),
-              Semantics(
-                container: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.inviteLinkLabel,
-                      style: theme.textTheme.labelLarge,
-                    ),
-                    Text(link, key: const ValueKey('invite-link')),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 8),
-            Semantics(
-              container: true,
-              child: Text(
-                l10n.inviteValidUntil(until, until),
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
-            if (joinedBy == null) ...[
-              const SizedBox(height: 16),
-              // Without APP_URL (a local build) the code stands in.
-              Center(
-                child: InviteQr(
-                  link ?? invite.code,
-                  semanticLabel: l10n.inviteQrPerson,
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            if (joinedBy case final name?)
-              Semantics(
-                key: const ValueKey('invite-joined'),
-                container: true,
-                liveRegion: true,
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    Icon(Icons.check_circle, color: theme.colorScheme.primary),
-                    Expanded(
-                      child: Text(
-                        name.trim().isEmpty
-                            ? l10n.inviteJoined
-                            : l10n.inviteJoinedName(name.trim()),
-                        style: theme.textTheme.titleSmall,
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (sharer.canShare)
-                    Builder(
-                      builder: (button) => FilledButton.icon(
-                        key: const ValueKey('invite-share'),
-                        icon: const Icon(Icons.ios_share),
-                        label: Text(l10n.share),
-                        onPressed: () => unawaited(
-                          shareInvite(button, invite, household, origin),
-                        ),
-                      ),
-                    ),
-                  if (link != null)
-                    OutlinedButton.icon(
-                      key: const ValueKey('invite-copy-link'),
-                      icon: const Icon(Icons.link),
-                      label: Text(l10n.copyLink),
-                      onPressed: () => unawaited(
-                        _copy(context, link, InviteChannel.copyLink),
-                      ),
-                    ),
-                  OutlinedButton.icon(
-                    key: const ValueKey('invite-copy-code'),
-                    icon: const Icon(Icons.copy),
-                    label: Text(l10n.copyCode),
-                    onPressed: () => unawaited(
-                      _copy(context, invite.code, InviteChannel.copyCode),
-                    ),
-                  ),
-                  if (onRevoke != null)
-                    TextButton.icon(
-                      key: const ValueKey('invite-revoke'),
-                      style: withFocusRing(
-                        TextButton.styleFrom(
-                          foregroundColor: theme.colorScheme.error,
-                        ),
-                        focusRingColor(SnacklistColors.of(theme.brightness)),
-                      ),
-                      icon: const Icon(Icons.block),
-                      label: Semantics(
-                        label: l10n.inviteRevokeLabel(invite.code),
-                        excludeSemantics: true,
-                        child: Text(l10n.inviteRevoke),
-                      ),
-                      onPressed: onRevoke,
-                    ),
-                ],
-              ),
-          ],
-        ),
+
+    final group = invite.kind == InviteKind.group;
+    return _MarketInviteTicket(
+      key: ValueKey(
+        group ? 'invite-group-${invite.code}' : 'invite-${invite.code}',
       ),
+      invite: invite,
+      destination: household.inviteTitle(l10n),
+      link: link,
+      joinedBy: joinedBy,
+      showQr: true,
+      onCopyCode: () =>
+          unawaited(_copy(context, invite.code, InviteChannel.copyCode)),
+      onCopyLink: link == null
+          ? null
+          : () => unawaited(_copy(context, link, InviteChannel.copyLink)),
+      onShare: sharer.canShare
+          ? (button) =>
+                unawaited(shareInvite(button, invite, household, origin))
+          : null,
+      onRevoke: onRevoke,
     );
   }
 

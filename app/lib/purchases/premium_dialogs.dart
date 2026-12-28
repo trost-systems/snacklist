@@ -60,34 +60,24 @@ class _LinkedTextState() extends State<LinkedText> {
     if (match == null) {
       return Text(widget.text);
     }
-    final theme = Theme.of(context);
-    final market = activeMarketColors(context);
+
+    final market = marketColors(context);
     return Text.rich(
       TextSpan(
         children: [
           TextSpan(text: widget.text.substring(0, match.start)),
-          if (market != null)
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: InlineLink(
-                text: match.group(1)!,
-                color: market.focus,
-                onTap: widget.onTap,
-                style: MarketType.body.copyWith(
-                  color: market.text,
-                  decoration: TextDecoration.underline,
-                ),
-              ),
-            )
-          else
-            TextSpan(
-              text: match.group(1),
-              recognizer: _tap,
-              style: TextStyle(
-                color: theme.colorScheme.primary,
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: InlineLink(
+              text: match.group(1)!,
+              color: market.focus,
+              onTap: widget.onTap,
+              style: MarketType.body.copyWith(
+                color: market.text,
                 decoration: TextDecoration.underline,
               ),
             ),
+          ),
           TextSpan(text: widget.text.substring(match.end)),
         ],
       ),
@@ -119,32 +109,20 @@ Future<bool> confirmLifetimeWhileYearly(
       const buy = ValueKey('premium-lifetime-warning-buy');
       void close() => Navigator.of(dialog).pop(false);
       void confirm() => Navigator.of(dialog).pop(true);
-      if (activeMarketColors(dialog) case final c?) {
-        return MarketDecision(
-          key: key,
-          colors: c,
-          question: l10n.premiumBillingTitle,
-          confirm: l10n.premiumBuyAnyway,
-          confirmKey: buy,
-          confirmAfterContent: true,
-          onConfirm: confirm,
-          cancel: l10n.cancel,
-          cancelKey: cancel,
-          onCancel: close,
-          child: warning,
-        );
-      }
-      return AlertDialog(
+      final c = marketColors(dialog);
+
+      return MarketDecision(
         key: key,
-        content: warning,
-        actions: [
-          TextButton(key: cancel, onPressed: close, child: Text(l10n.cancel)),
-          FilledButton(
-            key: buy,
-            onPressed: confirm,
-            child: Text(l10n.premiumBuyAnyway),
-          ),
-        ],
+        colors: c,
+        question: l10n.premiumBillingTitle,
+        confirm: l10n.premiumBuyAnyway,
+        confirmKey: buy,
+        confirmAfterContent: true,
+        onConfirm: confirm,
+        cancel: l10n.cancel,
+        cancelKey: cancel,
+        onCancel: close,
+        child: warning,
       );
     },
   );
@@ -204,32 +182,20 @@ Future<bool> confirmBillingContinues(
       }
 
       void confirm() => Navigator.of(dialog).pop(true);
-      if (activeMarketColors(dialog) case final c?) {
-        return MarketDecision(
-          key: key,
-          colors: c,
-          question: l10n.premiumBillingTitle,
-          confirm: l10n.premiumContinueAnyway,
-          confirmKey: proceed,
-          confirmAfterContent: true,
-          onConfirm: confirm,
-          cancel: label,
-          cancelKey: cancel,
-          onCancel: stop,
-          child: content,
-        );
-      }
-      return AlertDialog(
+      final c = marketColors(dialog);
+
+      return MarketDecision(
         key: key,
-        content: content,
-        actions: [
-          TextButton(key: cancel, onPressed: stop, child: Text(label)),
-          FilledButton(
-            key: proceed,
-            onPressed: confirm,
-            child: Text(l10n.premiumContinueAnyway),
-          ),
-        ],
+        colors: c,
+        question: l10n.premiumBillingTitle,
+        confirm: l10n.premiumContinueAnyway,
+        confirmKey: proceed,
+        confirmAfterContent: true,
+        onConfirm: confirm,
+        cancel: label,
+        cancelKey: cancel,
+        onCancel: stop,
+        child: content,
       );
     },
   );
@@ -254,23 +220,18 @@ Future<void> showYearlyDetails(BuildContext context, String price) {
 }
 
 Future<void> _details(BuildContext context, String title, Widget body) {
-  final palette = MarketScope.maybeOf(context);
-  final market = activeMarketColors(context);
+  final palette = marketPalette(context);
+  final market = marketColors(context);
   return showDialog<void>(
     context: context,
     builder: (context) {
       final dialog = AlertDialog(
         scrollable: true,
-        backgroundColor: market?.paper,
-        shape: market == null
-            ? null
-            : RoundedRectangleBorder(
-                side: BorderSide(color: market.text, width: HlBorder.width),
-                borderRadius: marketCorners(
-                  MarketTokens.round,
-                  MarketTokens.tight,
-                ),
-              ),
+        backgroundColor: market.paper,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: market.text, width: HlBorder.width),
+          borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
+        ),
         insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
         title: Text(title, style: Theme.of(context).textTheme.titleMedium),
         content: body,
@@ -281,12 +242,10 @@ Future<void> _details(BuildContext context, String title, Widget body) {
           ),
         ],
       );
-      return palette == null
-          ? dialog
-          : MarketSurface(
-              palette: palette,
-              child: MarketSetupForm(child: dialog),
-            );
+      return MarketSurface(
+        palette: palette,
+        child: MarketSetupForm(child: dialog),
+      );
     },
   );
 }

@@ -110,7 +110,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('at 360 px the answers stack, decline first, no label wraps', (
+  testWidgets('at 360 px both answers share the row equally, decline first', (
     tester,
   ) async {
     await pumpApp(
@@ -121,17 +121,10 @@ void main() {
     await reach(tester, accept);
     final declineBox = tester.getRect(decline);
     final acceptBox = tester.getRect(accept);
-    expect(declineBox.bottom, lessThan(acceptBox.top));
+    expect(declineBox.right, lessThan(acceptBox.left));
     expect(declineBox.width, acceptBox.width);
-    expect(declineBox.width, greaterThan(250));
-    for (final button in [decline, accept]) {
-      final text = find.descendant(of: button, matching: find.byType(Text));
-      expect(
-        tester.getSize(text).height,
-        lessThan(24),
-        reason: tester.widget<Text>(text).data,
-      );
-    }
+    expect(declineBox.height, acceptBox.height);
+    expect(declineBox.width, greaterThan(120));
   });
 
   testWidgets('a first sign-in asks before onboarding; yes sends first_open', (
@@ -147,7 +140,7 @@ void main() {
       reason: 'Peter approved the wording on 2026-10-30',
     );
     // A titled page: screen readers start on its heading.
-    expect(find.widgetWithText(AppBar, 'Nutzungsdaten'), findsOneWidget);
+    expect(find.text('Darf Snacklist Nutzungsdaten erfassen?'), findsOneWidget);
     await analytics.flush();
     expect(sink.events, isEmpty);
     expect(await cache.installId(), isNull, reason: 'nothing stored yet');

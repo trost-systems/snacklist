@@ -1,5 +1,6 @@
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/tactile.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cache.dart';
@@ -119,11 +120,11 @@ void main() {
     final name = tester.widget<Text>(
       find.descendant(of: lidl, matching: find.text('Lidl')),
     );
-    final listTitle = Theme.of(tester.element(lidl)).textTheme.bodyLarge;
+    const listTitle = MarketType.section;
     expect(
       (name.style?.fontSize, name.style?.fontWeight),
-      (listTitle?.fontSize, listTitle?.fontWeight),
-      reason: "the name is plain text in „Zuletzt verwendet“'s title style",
+      (listTitle.fontSize, listTitle.fontWeight),
+      reason: 'the name uses the Market section style',
     );
     expect(
       find.descendant(of: lidl, matching: find.byType(StoreBadge)),
@@ -206,7 +207,10 @@ void main() {
       'with its X', (tester) async {
     await pumpList(tester);
     expect(tip(), findsOneWidget);
-    expect(find.text('Öffnet die App des Ladens.'), findsOneWidget);
+    expect(
+      find.text('Der Pfeil neben dem Laden öffnet Lidl Plus.'),
+      findsOneWidget,
+    );
     expect(
       tester.getTopLeft(tip()).dy,
       greaterThanOrEqualTo(tester.getBottomLeft(header('lidl')).dy),

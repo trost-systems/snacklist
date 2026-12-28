@@ -46,6 +46,7 @@ void main() {
 
   Future<void> enterName(WidgetTester tester, String name) async {
     await tester.enterText(key('name-dialog-field'), name);
+    await tester.pumpAndSettle();
     await tester.tap(key('name-dialog-confirm'));
     await tester.pumpAndSettle();
   }
@@ -55,7 +56,10 @@ void main() {
       tester,
     ) async {
       await pump(tester, 'lidl', flags: {hideCategoriesFlag});
-      expect(find.widgetWithText(AppBar, 'Lidl'), findsOneWidget);
+      expect(
+        find.descendant(of: key('store-rename'), matching: find.text('Lidl')),
+        findsOneWidget,
+      );
       expect(key('store-rename'), findsOneWidget);
       expect(shown(tester), isEmpty);
       expect(key('category-add'), findsNothing);
@@ -75,7 +79,10 @@ void main() {
       tester,
     ) async {
       await pump(tester, 'lidl');
-      expect(find.widgetWithText(AppBar, 'Lidl'), findsOneWidget);
+      expect(
+        find.descendant(of: key('store-rename'), matching: find.text('Lidl')),
+        findsOneWidget,
+      );
       expect(shown(tester), isEmpty);
       expect(key('category-add'), findsNothing);
       expect(repo.catalogCalls, isEmpty);
@@ -83,7 +90,7 @@ void main() {
 
     testWidgets('is renamed at the top', (tester) async {
       await pump(tester, 'dm');
-      expect(find.bySemanticsLabel('dm umbenennen'), findsOneWidget);
+      expect(findLabel('Laden umbenennen'), findsOneWidget);
       await tester.tap(key('store-rename'));
       await tester.pumpAndSettle();
       expect(
@@ -92,31 +99,30 @@ void main() {
       );
       await enterName(tester, 'Rossmann');
       expect(repo.catalogCalls, ['renameStore(dm, Rossmann)']);
-      expect(find.widgetWithText(AppBar, 'Rossmann'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: key('store-rename'),
+          matching: find.text('Rossmann'),
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('its name field holds the name centered, no badge, no hint', (
-      tester,
-    ) async {
+    testWidgets('the name and rename action share an edit row', (tester) async {
       await pump(tester, 'dm');
       final pill = key('store-rename');
-      final face = find.descendant(
-        of: pill,
-        matching: find.byType(InputDecorator),
-      );
-      final name = find.descendant(of: pill, matching: find.text('dm'));
       expect(
-        tester.getCenter(name).dy,
-        moreOrLessEquals(tester.getCenter(face).dy, epsilon: 0.5),
+        find.descendant(of: pill, matching: find.text('dm')),
+        findsOneWidget,
       );
       expect(
-        find.descendant(of: pill, matching: find.byType(Text)),
+        find.descendant(of: pill, matching: findLabel('Laden umbenennen')),
         findsOneWidget,
       );
       expect(
         find.descendant(of: pill, matching: find.byType(StoreBadge)),
         findsNothing,
-        reason: 'one hex: the field, no badge inside (job 148)',
+        reason: 'the edit icon identifies the action',
       );
       expect(
         find.descendant(of: pill, matching: find.byIcon(Icons.edit_outlined)),

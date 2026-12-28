@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:family_groceries/core/market_preference.dart';
-import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/market_setup.dart';
@@ -112,7 +111,7 @@ class _ListPermissionPageState() extends State<ListPermissionPage> {
     // A standalone OAuth route reads the same opt-in as the app shell.
     // The component catalogue can scope this screen without a session.
     final palette =
-        MarketScope.maybeOf(context) ?? MarketPreference.previewOf(context);
+        MarketScope.maybeOf(context) ?? MarketPreference.of(context);
     final review = _review;
     final title = review ? t.consentTitle : t.agentAccess;
     final back = _review && !widget.deciding ? _edit : null;
@@ -131,28 +130,19 @@ class _ListPermissionPageState() extends State<ListPermissionPage> {
           _edit();
         }
       },
-      child: palette == null
-          ? Scaffold(
-              appBar: AppBar(
-                title: Text(title),
-                automaticallyImplyLeading: false,
-                leading: back == null ? null : BackButton(onPressed: back),
-              ),
-              body: SafeArea(top: false, child: body),
-            )
-          : MarketSetupPage(
-              palette: palette,
-              title: title,
-              onBack: back,
-              body: body,
-            ),
+      child: MarketSetupPage(
+        palette: palette,
+        title: title,
+        onBack: back,
+        body: body,
+      ),
     );
   }
 
   Widget _body(BuildContext context, {required bool review}) {
     final t = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final colors = activeMarketColors(context);
+    final colors = marketColors(context);
     // On the review, show every scope and the recipient before Allow.
     final pinned = !review && !marketScrollsLegal(context);
     final canReview = _included.isNotEmpty && _included.length <= 20;
@@ -205,9 +195,7 @@ class _ListPermissionPageState() extends State<ListPermissionPage> {
                   header: true,
                   child: HlWordWrapText(
                     widget.client,
-                    style: colors == null
-                        ? theme.textTheme.titleLarge
-                        : MarketType.item.copyWith(color: colors.text),
+                    style: MarketType.item.copyWith(color: colors.text),
                   ),
                 ),
                 if (widget.uri case final uri?)
@@ -246,26 +234,12 @@ class _ListPermissionPageState() extends State<ListPermissionPage> {
     );
   }
 
-  Iterable<Widget> _choices(BuildContext context, MarketColors? colors) {
+  Iterable<Widget> _choices(BuildContext context, MarketColors colors) {
     final t = AppLocalizations.of(context);
     Widget mode(bool all, String label) {
       final key = ValueKey(all ? 'agent-all' : 'agent-selected');
-      if (colors != null) {
-        return MarketRadioRow(
-          key: key,
-          colors: colors,
-          label: label,
-          value: all,
-        );
-      }
-      return FocusRingTile(
-        child: RadioListTile<bool>(
-          key: key,
-          contentPadding: EdgeInsets.zero,
-          title: HlWordWrapText(label),
-          value: all,
-        ),
-      );
+
+      return MarketRadioRow(key: key, colors: colors, label: label, value: all);
     }
 
     Widget toggle(
@@ -276,26 +250,15 @@ class _ListPermissionPageState() extends State<ListPermissionPage> {
       ValueChanged<bool> change,
     ) {
       final key = ValueKey(id);
-      if (colors != null) {
-        return MarketToggleRow(
-          key: key,
-          colors: colors,
-          label: label,
-          subtitle: HlWordWrapText(hint),
-          value: value,
-          onChanged: change,
-          background: colors.field,
-        );
-      }
-      return FocusRingTile(
-        child: CheckboxListTile(
-          key: key,
-          contentPadding: EdgeInsets.zero,
-          title: HlWordWrapText(label),
-          subtitle: HlWordWrapText(hint),
-          value: value,
-          onChanged: (v) => change(v ?? false),
-        ),
+
+      return MarketToggleRow(
+        key: key,
+        colors: colors,
+        label: label,
+        subtitle: HlWordWrapText(hint),
+        value: value,
+        onChanged: change,
+        background: colors.field,
       );
     }
 
@@ -400,16 +363,14 @@ class _ListPermissionPageState() extends State<ListPermissionPage> {
   }
 
   Widget _heading(BuildContext context, String title) {
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     return Semantics(
       header: true,
       child: Padding(
         padding: const EdgeInsets.only(bottom: HlSpace.s2),
         child: HlWordWrapText(
           title,
-          style: c == null
-              ? Theme.of(context).textTheme.titleMedium
-              : MarketType.section.copyWith(color: c.text),
+          style: MarketType.section.copyWith(color: c.text),
         ),
       ),
     );

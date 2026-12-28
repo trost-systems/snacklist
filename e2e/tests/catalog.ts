@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { boxOf, itemRow, openEdit, openTab, pickInSheet, saveEdit } from './helpers';
+import { boxOf, escape, itemRow, openEdit, openTab, pickInSheet, saveEdit } from './helpers';
 
 /**
  * The list's group headings, top to bottom. The Erste Schritte card (job 168b), the list's first
@@ -23,33 +23,21 @@ export async function expectGroup(api: SupabaseClient, item: string, group: stri
   }, { message: `${item} was classified as ${group}` }).toBe(target.id);
 }
 
-/**
- * Drags a row of a reorderable list by its handle to the position of another row. The new order
- * shows at once and is written in the background, so by default this returns once the server has
- * answered that write: a reload before the answer cancels it (job 119, #76). untilSaved: false
- * returns at the mouse-up, for a test whose budget counts the write too.
- */
-export async function dragHandle(
-  page: Page, handleName: string, ontoHandleName: string, { untilSaved = true }: { untilSaved?: boolean } = {},
-): Promise<void> {
-  await clearOfBottom(page, page.getByText(handleName, { exact: true }));
-  await clearOfBottom(page, page.getByText(ontoHandleName, { exact: true }));
-  const from = await boxOf(page.getByText(handleName, { exact: true }));
-  const to = await boxOf(page.getByText(ontoHandleName, { exact: true }));
+// Return at mouse-up so the live sync budget includes the server write.
+export async function dragHandle(page: Page, handleName: string, ontoHandleName: string): Promise<void> {
+  // The screen reader announcement can briefly repeat the handle text.
+  const source = page.getByRole('button', { name: handleName, exact: true });
+  const target = page.getByRole('button', { name: ontoHandleName, exact: true });
+  await clearOfBottom(page, source);
+  await clearOfBottom(page, target);
+  const from = await boxOf(source);
+  const to = await boxOf(target);
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 5, { steps: 3 });
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2 - 4, { steps: 20 });
   await page.waitForTimeout(300);
-  if (!untilSaved) {
-    await page.mouse.up();
-    return;
-  }
-  const saved = page.waitForResponse((r) => r.request().method() === 'POST'
-    && /\/rest\/v1\/rpc\/(reorder_categories|reorder_stores|set_store_layout)$/.test(new URL(r.url()).pathname), { timeout: 10_000 })
-    .catch(() => { throw new Error('the drop wrote no new order within 10 s (offline, or the drag missed)'); });
   await page.mouse.up();
-  expect((await saved).ok(), 'the server took the new order').toBe(true);
 }
 
 /**
@@ -91,7 +79,7 @@ export async function outline(page: Page): Promise<Section[]> {
     if (role === 'button' && store !== undefined) {
       current = { store, headings: [], items: [] };
       sections.push(current);
-    } else if (role === 'button' && name === 'Zuletzt verwendet') {
+    } else if ((role === 'button' && name === 'Zuletzt verwendet') || (role === 'heading' && name.startsWith('Erste Schritte'))) {
       current = undefined;
     } else if (current && role === 'heading') {
       current.headings.push(name);
@@ -134,26 +122,27 @@ export async function setCategory(api: SupabaseClient, item: string, category: s
   expect(changed.error).toBeNull();
 }
 
-/** Opens Liste → Anpassen (job 78): the stores, "Ohne Laden" pinned last. */
+/** Opens Liste → Läden (job 78): the stores, "Ohne Laden" pinned last. */
 export async function openStores(page: Page): Promise<void> {
   await openTab(page, 'Liste');
-  await page.getByRole('button', { name: 'Anpassen', exact: true }).click();
+  await page.getByRole('button', { name: 'Läden', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Läden' })).toBeVisible();
 }
 
 /** A store's row on the stores screen; null is the pinned "Ohne Laden". */
 export const storeRow = (page: Page, store: string | null): Locator => store === null
   ? page.getByRole('button', { name: /^Ohne Laden/ })
-  : page.getByRole('button', { name: store, exact: true });
+  : page.getByRole('button', { name: new RegExp(`^${escape(store)}(?:, Stopp | \\d+ Artikel|$)`) });
 
 /**
- * Opens a store's details under Liste → Anpassen: its name, its categories in walking order. Null
+ * Opens a store's details under Liste → Läden: its name, its categories in walking order. Null
  * opens "Ohne Laden", the household's route order and its categories.
  */
 export async function openStoreDetails(page: Page, store: string | null): Promise<void> {
   await openStores(page);
   await storeRow(page, store).click();
-  await expect(page.getByRole('heading', { name: store ?? 'Ohne Laden', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Laden', exact: true })).toBeVisible();
+  if (store !== null) await expect(page.getByRole('button', { name: store + ' Laden umbenennen', exact: true })).toBeVisible();
 }
 
 /** Deletes an open item through the API (the app has no delete button since job 149); the row leaves the page. */

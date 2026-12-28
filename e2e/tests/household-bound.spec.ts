@@ -34,7 +34,7 @@ async function deleteLastList(page: Page, shown: string, shot: string) {
   await page.getByRole('button', { name: shown + ' verwalten' }).click();
   await page.getByRole('button', { name: 'Liste löschen', exact: true }).click();
   await screenshot(page, shot);
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Liste löschen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Liste löschen' }).click();
   await expect(householdChip(page, shown)).toHaveCount(0);
 }
 
@@ -203,7 +203,7 @@ test('account deletion: an account with its own Premium confirms that it ends an
     .insert({ user_id: user.id, source: 'promotional', premium_source: 'promotional' });
   expect(grant).toBeNull();
   await deleteAccount.click();
-  await expect(page.getByRole('group', { name: /^Du hast Snacklist Premium\. Es gehört zu deinem Konto und endet, wenn du es löschst\. Hast du ein Jahresabo/ })).toBeVisible();
+  await expect(page.getByText(/Du hast Snacklist Premium\. Es gehört zu deinem Konto und endet, wenn du es löschst\. Hast du ein Jahresabo/)).toBeVisible();
   await expect(ack).toBeVisible();
   await expect(page.getByRole('button', { name: 'Abo verwalten' }), 'no yearly plan to manage').toHaveCount(0);
   // Scroll the dialog in Flutter first: a click on the field below the fold would land on the

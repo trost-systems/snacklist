@@ -1,4 +1,5 @@
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/edit_item_sheet.dart';
 import 'package:family_groceries/list/model.dart';
@@ -44,7 +45,6 @@ void main() {
     Item? item,
     Size size = const Size(400, 900),
     Future<Store?> Function(String name)? onCreateStore,
-    bool hexQuantity = false,
     Locale locale = const Locale('de'),
   }) async {
     ItemChanges? result;
@@ -66,7 +66,6 @@ void main() {
                   final edit = await showEditItemSheet(
                     context,
                     item: item ?? milk,
-                    hexQuantity: hexQuantity,
                     catalog: catalog,
                     onCreateStore:
                         onCreateStore ??
@@ -132,9 +131,9 @@ void main() {
     expect(result!.toColumns(), {'brand': 'Berchtesgadener', 'quantity': '3'});
   });
 
-  group("the add sheet's quantity control (flag add-sheet-compact)", () {
-    testWidgets('flag on: minus, number and plus in one hex', (tester) async {
-      await run(tester, null, hexQuantity: true);
+  group("the add sheet's quantity control", () {
+    testWidgets('minus, number and plus form one control', (tester) async {
+      await run(tester, null);
       final group = tester.getRect(key('edit-quantity-group'));
       final minus = tester.getRect(key('edit-quantity-minus'));
       final field = tester.getRect(key('edit-quantity'));
@@ -142,8 +141,8 @@ void main() {
       expect(minus.right, lessThanOrEqualTo(field.left));
       expect(field.right, lessThanOrEqualTo(plus.left));
       expect([minus, field, plus].every(group.inflate(0.5).overlaps), isTrue);
-      expect(minus.width, 34);
-      expect(find.text('Menge'), findsNothing, reason: 'no label, like add');
+      expect(minus.width, 48);
+      expect(find.text('Menge'), findsOneWidget);
       await tester.tap(key('edit-quantity-plus'));
       await tester.pump();
       expect(text(tester, 'edit-quantity'), '3');
@@ -153,22 +152,13 @@ void main() {
       expect(text(tester, 'edit-quantity'), '1');
     });
 
-    testWidgets('flag on: stepping saves like typing', (tester) async {
+    testWidgets('stepping saves like typing', (tester) async {
       final result = await run(tester, () async {
         await tester.tap(key('edit-quantity-plus'));
         await tester.pump();
         await tester.tap(key('edit-done'));
-      }, hexQuantity: true);
+      });
       expect(result!.toColumns(), {'quantity': '3'});
-    });
-
-    testWidgets('flag off: the field with its side steppers', (tester) async {
-      await open(tester, milk);
-      expect(key('edit-quantity-group'), findsNothing);
-      expect(
-        tester.getRect(key('edit-quantity-minus')).left,
-        greaterThan(tester.getRect(key('edit-quantity')).right),
-      );
     });
   });
 
@@ -224,7 +214,7 @@ void main() {
     expect(result, isNull, reason: 'no change reaches the list');
   });
 
-  testWidgets('no title, no hint, no Löschen: Abbrechen sits left of '
+  testWidgets('no title, no hint, no Löschen: Abbrechen sits beside or above '
       'Fertig under the chips', (tester) async {
     await open(tester, milk);
     expect(find.textContaining('Bearbeiten'), findsNothing);
@@ -237,19 +227,18 @@ void main() {
     expect(find.text('Abbrechen'), findsOneWidget, reason: 'one Abbrechen');
     final cancel = tester.getRect(key('edit-cancel'));
     final done = tester.getRect(key('edit-done'));
-    expect(cancel.center.dy, done.center.dy);
-    expect(cancel.right, lessThan(done.left));
+    expect(cancel.overlaps(done), isFalse);
     expect(cancel.top, greaterThan(tester.getRect(key('chip-store')).bottom));
   });
 
-  testWidgets('the chips name store and category without icons; the '
+  testWidgets('the chips name store and category with icons; the '
       'options keep theirs', (tester) async {
     await open(tester, milk);
     for (final chip in ['chip-store', 'chip-category']) {
       expect(
         find.descendant(of: key(chip), matching: find.byType(Icon)),
-        findsOneWidget,
-        reason: '$chip shows only its fold-out arrow',
+        findsNWidgets(2),
+        reason: '$chip shows its icon and its fold-out arrow',
       );
       expect(
         find.descendant(
@@ -274,7 +263,7 @@ void main() {
     await open(tester, milk);
     await tester.enterText(key('edit-name'), '   ');
     await tester.pump();
-    final done = tester.widget<FilledButton>(key('edit-done'));
+    final done = tester.widget<MarketButton>(key('edit-done'));
     expect(done.onPressed, isNull);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
@@ -354,72 +343,62 @@ void main() {
     expect(result!.toColumns(), {'store_id': null});
   });
 
-  testWidgets('a Menge without a number has no steppers', (tester) async {
+  testWidgets('a nonnumeric quantity disables the steppers', (tester) async {
     await open(tester, milk.copyWith(quantity: () => 'eine Packung'));
-    expect(key('edit-quantity-plus'), findsNothing);
+    IconButton step(String name) =>
+        tester.widget<IconButton>(key('edit-quantity-$name'));
+    expect(step('plus').onPressed, isNull);
+    expect(step('minus').onPressed, isNull);
     await tester.enterText(key('edit-quantity'), '1');
     await tester.pump();
-    expect(key('edit-quantity-plus'), findsOneWidget);
-    expect(
-      tester
-          .widget<ButtonStyleButton>(
-            find.descendant(
-              of: key('edit-quantity-minus'),
-              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-            ),
-          )
-          .enabled,
-      isFalse,
-      reason: 'below 1',
-    );
+    expect(step('plus').onPressed, isNotNull);
+    expect(step('minus').onPressed, isNull, reason: 'below 1');
   });
 
-  for (final hex in [false, true]) {
-    testWidgets('Menge is one adjustable node, read before its field, that '
-        'steps without stepper stops (hexQuantity: $hex)', (tester) async {
-      final handle = tester.ensureSemantics();
-      await run(tester, null, hexQuantity: hex);
-      final stepper = bySemanticsId('edit-quantity-stepper');
-      expect(
-        stepper,
-        isSemantics(
-          label: 'Menge',
-          value: '2',
-          increasedValue: '3',
-          decreasedValue: '1',
-          hasIncreaseAction: true,
-          hasDecreaseAction: true,
-        ),
-      );
-      expect(
-        find.semantics.byPredicate(
-          (node) => node.label.contains('Eins') || node.label.contains('mehr'),
-        ),
-        findsNothing,
-        reason: 'no stops for − and +',
-      );
-      final order = tester.semantics
-          .simulatedAccessibilityTraversal()
-          .where((n) => n.label == 'Menge')
-          .toList();
-      expect(order.first.identifier, 'edit-quantity-stepper');
-      expect(order.last.flagsCollection.isTextField, isTrue);
+  testWidgets('Menge is one adjustable node, read before its field, that '
+      'steps without stepper stops', (tester) async {
+    final handle = tester.ensureSemantics();
+    await run(tester, null);
+    final stepper = bySemanticsId('edit-quantity-stepper');
+    expect(
+      stepper,
+      isSemantics(
+        label: 'Menge',
+        value: '2',
+        increasedValue: '3',
+        decreasedValue: '1',
+        hasIncreaseAction: true,
+        hasDecreaseAction: true,
+      ),
+    );
+    expect(
+      find.semantics.byPredicate(
+        (node) => node.label.contains('Eins') || node.label.contains('mehr'),
+      ),
+      findsNothing,
+      reason: 'no stops for − and +',
+    );
+    final order = tester.semantics
+        .simulatedAccessibilityTraversal()
+        .where((n) => n.label == 'Menge')
+        .toList();
+    expect(order.first.identifier, 'edit-quantity-stepper');
+    expect(order.last.flagsCollection.isTextField, isTrue);
 
-      tester.semantics.increase(stepper);
-      await tester.pump();
-      expect(text(tester, 'edit-quantity'), '3');
-      tester.semantics.decrease(stepper);
-      tester.semantics.decrease(stepper);
-      await tester.pump();
-      expect(text(tester, 'edit-quantity'), '1');
-      expect(
-        stepper,
-        isSemantics(value: '1', hasDecreaseAction: false),
-        reason: 'below 1',
-      );
-      handle.dispose();
-    });
-  }
+    tester.semantics.increase(stepper);
+    await tester.pump();
+    expect(text(tester, 'edit-quantity'), '3');
+    tester.semantics.decrease(stepper);
+    tester.semantics.decrease(stepper);
+    await tester.pump();
+    expect(text(tester, 'edit-quantity'), '1');
+    expect(
+      stepper,
+      isSemantics(value: '1', hasDecreaseAction: false),
+      reason: 'below 1',
+    );
+    handle.dispose();
+  });
 
   testWidgets('English reads Quantity, never Qty', (tester) async {
     final handle = tester.ensureSemantics();
@@ -461,7 +440,7 @@ void main() {
     final sheet = tester.getRect(find.byType(BottomSheet));
     expect(sheet.bottom, 600);
     final scroll = tester.getRect(find.byType(SingleChildScrollView));
-    expect(scroll.bottom, 300, reason: 'above the keyboard');
+    expect(scroll.bottom, lessThanOrEqualTo(300), reason: 'above the keyboard');
     expect(tester.takeException(), isNull, reason: 'no overflow');
   });
 

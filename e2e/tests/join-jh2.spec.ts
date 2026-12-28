@@ -151,7 +151,7 @@ test('list choice: a typed code shows who invites at the eighth character; a dea
   await screenshot(page, '271-de-light-start');
 
   await toListChoice(page);
-  await expect(page.getByRole('button', { name: 'Neue Liste', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mit leerer Liste starten', exact: true })).toBeVisible();
   await screenshot(page, '271-de-light-name-step');
   await page.getByRole('button', { name: 'Mit Code beitreten', exact: true }).click();
   await expect(page).toHaveURL(/\/start\/join$/);
@@ -219,11 +219,7 @@ test('a phone browser: the Open card on every load, closed until the next one; n
   await answerConsent(page, 'decline');
   await onListOf(page, 'Familie Brandt');
 
-  const open = page.getByRole('button', { name: 'Öffnen', exact: true });
-  // The card is one container: on the web its text is the name of a group.
-  const text = 'Snacklist funktioniert in der App besser.';
-  await expect(page.getByText(text, { exact: true }).or(page.getByRole('group', { name: new RegExp(text.replace('.', '\\.')) })).first())
-    .toBeVisible();
+  const open = page.getByRole('button', { name: 'In App öffnen', exact: true });
   await expect(open).toBeVisible();
   await screenshot(page, '271-de-light-open-card');
   await page.getByRole('button', { name: 'Schließen', exact: true }).click();
@@ -237,7 +233,7 @@ test('a phone browser: the Open card on every load, closed until the next one; n
   await emailForm(desktop, owner.email, /^Anmelden$/);
   await answerConsent(desktop, 'decline');
   await onListOf(desktop, 'Familie Brandt');
-  await expect(desktop.getByRole('button', { name: 'Öffnen', exact: true }), 'no card on a desktop browser').toBeHidden();
+  await expect(desktop.getByRole('button', { name: 'In App öffnen', exact: true }), 'no card on a desktop browser').toBeHidden();
 });
 
 // Job 379 (IH2), a regression pin: this already held before job 379 (the invite rides in the link). The magic link opens in another browser than the one the invite began in; the

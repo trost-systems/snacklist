@@ -54,7 +54,7 @@ async function openFeedback(page: Page, row = 'Feedback senden', more = 'Mehr', 
   await entry.scrollIntoViewIfNeeded();
   if (shot) await screenshot(page, shot);
   await entry.click();
-  await expect(page.getByRole('group', { name: row, exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Snacklist Support', exact: true })).toBeVisible();
 }
 
 test('a note from More after the list: one row, no screen, the context, no list data (AC1-3, 6, 8, 9, 11)', async ({ browser }) => {
@@ -78,7 +78,7 @@ test('a note from More after the list: one row, no screen, the context, no list 
   const sentAt = Date.now();
   await sendButton(page).click();
   await expect(thanks(page)).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Feedback senden', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Snacklist Support', exact: true })).toHaveCount(0);
   await screenshot(page, 'job21-thanks-de');
 
   // AC6: the service role sees it within a minute.
@@ -128,7 +128,7 @@ test('with analytics consent: one feedback_submitted, without the text (AC8)', a
   await addItem(page, 'Hafermilch');
   await openFeedback(page);
   await typeInto(messageField(page), 'Idee: Hafermilch als Favorit merken');
-  await page.getByRole('checkbox', { name: 'Idee', exact: true }).click();
+  await page.getByRole('button', { name: 'Idee', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Snacklist Support darf mich dazu kontaktieren' }).click();
   await sendButton(page).click();
   await expect(thanks(page)).toBeVisible();
@@ -186,7 +186,7 @@ test('offline: an error, the note stays, Retry works once online, one row (AC7)'
   const userId = await userIdOf(email);
   await openFeedback(page);
   await typeInto(messageField(page), 'Im Keller ohne Netz geschrieben');
-  await page.getByRole('checkbox', { name: 'Bug', exact: true }).click();
+  await page.getByRole('button', { name: 'Bug', exact: true }).click();
   await context.setOffline(true);
   await sendButton(page).click();
   await expect(page.getByText(failedText).first()).toBeVisible();
@@ -290,7 +290,7 @@ test.describe('in English', () => {
 
     await openFeedback(page, 'Send feedback', 'More', 'job21-more-entry-en');
     for (const text of ['Bug', 'Idea', 'Other']) {
-      await expect(page.getByRole('checkbox', { name: text, exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: text, exact: true })).toBeVisible();
     }
     await expect(page.getByRole('checkbox', { name: 'Snacklist Support may contact me about this' })).toBeVisible();
     await expect(page.getByText('App version, device and language.', { exact: false }))
@@ -431,7 +431,7 @@ test('flag on: a screenshot from More is marked up, uploaded and named by the ro
   await typeInto(page.getByRole('textbox'), 'Hier hakt es');
   await screenshot(page, 'job267-annotator-web-de');
   await done.click();
-  await expect(page.getByRole('img', { name: 'Vorschau des Bildschirmfotos' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Bild prüfen' })).toBeVisible({ timeout: 15_000 });
   await typeInto(messageField(page), 'Mit Bildschirmfoto aus dem Menü');
   await screenshot(page, 'job267-form-with-screenshot-web-de');
   const upload = page.waitForResponse(

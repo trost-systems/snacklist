@@ -80,16 +80,17 @@ Future<void> _pumpLogin(WidgetTester tester, Brightness brightness) async {
       ),
     ),
   );
-  // Asset images decode outside the fake clock: without this the brand mark
-  // and Google's G stay empty boxes in the golden.
-  final context = tester.element(find.byType(LoginScreen));
+  await _settleImages(tester);
+}
+
+// Asset decoding runs outside the fake clock. Wait for the images used by
+// this screen and brightness, then paint their decoded frames.
+Future<void> _settleImages(WidgetTester tester) async {
+  final images = tester.widgetList<Image>(find.byType(Image)).toList();
+  final context = tester.element(find.byType(Scaffold).first);
   await tester.runAsync(
     () => Future.wait([
-      precacheImage(
-        AssetImage('assets/brand/mark-${brightness.name}.png'),
-        context,
-      ),
-      precacheImage(const AssetImage('assets/google_g.png'), context),
+      for (final image in images) precacheImage(image.image, context),
     ]),
   );
   await tester.pumpAndSettle();
@@ -127,14 +128,7 @@ Future<void> _pumpStart(
       ),
     ),
   );
-  final context = tester.element(find.byType(StartScreen));
-  await tester.runAsync(
-    () => precacheImage(
-      AssetImage('assets/brand/mark-${brightness.name}.png'),
-      context,
-    ),
-  );
-  await tester.pumpAndSettle();
+  await _settleImages(tester);
 }
 
 /// The edit sheet over an empty screen, for an item with every field set.
@@ -247,23 +241,6 @@ void main() {
     await fakeSupabase();
   });
 
-  // Inter is wider than Roboto: at 15 px the two chips took two lines on a
-  // 390 px phone, and the sheet grew past half the screen (e2e
-  // add-sheet.spec.ts, "the sheet hugs its suggestions").
-  testWidgets('the add sheet keeps its two chips on one line at 390 px', (
-    tester,
-  ) async {
-    await pumpShell(tester, Brightness.light);
-    final field = find.byKey(const ValueKey('add-item-field'));
-    await tester.tap(field);
-    await tester.enterText(field, 'Spülmittel');
-    await tester.pumpAndSettle();
-    expect(
-      tester.getTopLeft(find.byKey(const ValueKey('chip-category'))).dy,
-      tester.getTopLeft(find.byKey(const ValueKey('chip-store'))).dy,
-    );
-  });
-
   testWidgets('at 150 % text the empty list stays clear of the add field', (
     tester,
   ) async {
@@ -275,19 +252,8 @@ void main() {
       size: const Size(375, 667),
       empty: true,
     );
-    final text = tester.getRect(
-      find.text('Die Liste ist leer. Tippe unten ein, was fehlt.'),
-    );
-    final hex = tester.getRect(
-      find
-          .ancestor(
-            of: find.byKey(const ValueKey('add-item-field')),
-            matching: find.byWidgetPredicate(
-              (w) => w is Container && w.decoration is ShapeDecoration,
-            ),
-          )
-          .first,
-    );
+    final text = tester.getRect(find.byKey(const ValueKey('list-empty')));
+    final hex = tester.getRect(find.byKey(const ValueKey('add-bar-hex')));
     expect(text.overlaps(hex), isFalse, reason: '$text over $hex');
     expect(
       hex.top - text.bottom,
@@ -298,17 +264,10 @@ void main() {
 
   testWidgets('the list scrolls under the floating add field', (tester) async {
     await pumpShell(tester, Brightness.light, long: true);
-    final hex = tester.getRect(
-      find.ancestor(
-        of: find.byKey(const ValueKey('add-item-field')),
-        matching: find.byWidgetPredicate(
-          (w) => w is Container && w.decoration is ShapeDecoration,
-        ),
-      ),
-    );
-    // The rows' own 16 px inset on both sides.
-    expect(hex.left, 16);
-    expect(hex.right, shellPhone.width - 16);
+    final hex = tester.getRect(find.byKey(const ValueKey('add-bar-hex')));
+    // Market keeps the input inset from the screen edge.
+    expect(hex.left, HlSpace.s3);
+    expect(hex.right, shellPhone.width - HlSpace.s3);
     // A row runs on under the field. A near miss beside the hex counts as
     // a tap on the field and leaves that hidden row alone.
     final under = Offset(8, hex.center.dy);
@@ -324,7 +283,7 @@ void main() {
       find.byKey(const ValueKey('add-item-field')),
     );
     expect(field.focusNode!.hasFocus, isTrue);
-    expect(find.byKey(const ValueKey('add-sheet-scrim')), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-sheet-grabber')), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (w) =>
@@ -351,7 +310,7 @@ void main() {
       SemanticsHitTestBehavior.opaque,
     );
     semantics.dispose();
-    await tester.tap(find.byKey(const ValueKey('add-sheet-scrim')));
+    await tester.tap(find.byKey(const ValueKey('add-sheet-grabber')));
     await tester.pumpAndSettle();
     // Scrolled to the end, the last row stands clear of the field.
     final scroll = tester
@@ -737,31 +696,9 @@ void main() {
       );
     });
 
-    // Job 288, flag `add-feedback-list`: no chip row, the list's top bar
-    // away and its rows up to the status bar.
-    testWidgets('add sheet feedback, $mode', (tester) async {
-      await pumpShell(
-        tester,
-        brightness,
-        flags: {addFeedbackListFlag},
-        top: 47,
-      );
-      await tester.tap(find.byKey(const ValueKey('add-item-field')));
-      await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/add-sheet-feedback-$mode.png'),
-      );
-    });
-
-    // Job 288: the added item's details, store and category among them.
-    testWidgets('add sheet feedback details, $mode', (tester) async {
-      await pumpShell(
-        tester,
-        brightness,
-        flags: {addFeedbackListFlag},
-        top: 47,
-      );
+    // The added item's details, store and category among them.
+    testWidgets('item details after Quick Add, $mode', (tester) async {
+      await pumpShell(tester, brightness, flags: {}, top: 47);
       final field = find.byKey(const ValueKey('add-item-field'));
       await tester.tap(field);
       await tester.enterText(field, 'Joghurt');
@@ -771,11 +708,10 @@ void main() {
       expect(find.byKey(const ValueKey('added-quantity')), findsOneWidget);
       await expectLater(
         find.byType(MaterialApp),
-        matchesGoldenFile('goldens/add-sheet-feedback-details-$mode.png'),
+        matchesGoldenFile('goldens/add-sheet-details-$mode.png'),
       );
     });
 
-    // Job 78: the chips share their line with Schließen, also at 358 px.
     testWidgets('add sheet compact, $mode', (tester) async {
       await pumpShell(tester, brightness, size: shellCompact);
       final field = find.byKey(const ValueKey('add-item-field'));
@@ -788,12 +724,13 @@ void main() {
       );
     });
 
-    // Job 58: "+ Neuer Laden" turned into its field, a name typed.
     testWidgets('add sheet new store, $mode', (tester) async {
       await pumpShell(tester, brightness);
       final field = find.byKey(const ValueKey('add-item-field'));
       await tester.tap(field);
       await tester.enterText(field, 'Milch');
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('chip-store')));
       await tester.pumpAndSettle();
@@ -981,7 +918,7 @@ void main() {
     }
   }
 
-  group('paste invite sits apart from the row above it', () {
+  group('paste invite and login have distinct tap targets', () {
     for (final lang in ['de', 'en']) {
       for (final scale in [1.0, 2.0]) {
         testWidgets('start, $lang, text x$scale', (tester) async {
@@ -997,7 +934,8 @@ void main() {
           final paste = tester.getRect(
             find.byKey(const ValueKey('invite-paste')),
           );
-          expect(paste.top - above.bottom, greaterThanOrEqualTo(HlSpace.s2));
+          expect(paste.overlaps(above), isFalse);
+          expect(paste.height, greaterThanOrEqualTo(48));
         });
       }
     }

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
-import 'package:family_groceries/design/sticker.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/suggestion.dart';
@@ -11,7 +11,6 @@ import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_repository.dart';
 import 'package:family_groceries/list/list_screen.dart';
 import 'package:family_groceries/list/list_view/dividers.dart';
-import 'package:family_groceries/list/list_view/item_icon.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
 import 'package:family_groceries/list/list_view/shopping_list_view.dart';
 import 'package:family_groceries/list/model.dart';
@@ -42,7 +41,10 @@ void main() {
   /// The Erste Schritte card is taller than the gesture card was; tests of
   /// rows near the fold hide it first.
   Future<void> hideChecklist(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Erste Schritte ausblenden'));
+    final close = find.byTooltip('Erste Schritte ausblenden');
+    await Scrollable.ensureVisible(tester.element(close), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(close.hitTestable());
     await tester.pumpAndSettle();
   }
 
@@ -192,18 +194,9 @@ void main() {
     );
     expect(sheet(), findsNothing);
     expect(find.byType(ChoiceChip), findsNothing, reason: 'no store filter');
-    expect(
-      find.text('Die Liste ist leer. Tippe unten ein, was fehlt.'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('list-empty')), findsOneWidget);
     expect(find.text('🧺'), findsNothing, reason: 'no emoji as an icon');
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('list-empty-mark')),
-        matching: find.byIcon(Icons.shopping_cart_outlined),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('list-empty-mark')), findsOneWidget);
     expect(find.byType(StoreDivider), findsNothing);
 
     await tester.tap(addField());
@@ -219,7 +212,7 @@ void main() {
     await tester.enterText(addField(), 'Vollmilch');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('add-sheet-close')));
+    await tester.tap(find.byKey(const ValueKey('add-sheet-grabber')));
     await tester.pumpAndSettle();
     expect(categoryDivider('Kühlregal'), findsNothing);
     expect(
@@ -463,7 +456,7 @@ void main() {
   });
 
   testWidgets('"Zuletzt verwendet" shows the list\'s own row with its icon, '
-      'faded, most recent first', (tester) async {
+      'undo action and most recent first', (tester) async {
     await pumpList(
       tester,
       seed: (repo) => repo
@@ -471,7 +464,9 @@ void main() {
         ..remoteAdd('Brot', categoryId: 'bakery'),
     );
     final listed = tester.widget<ItemRow>(row('Bananen'));
-    final icon = ItemIcons.bundled.emojiFor(listed.item.name)!;
+    final icon = find.byWidgetPredicate(
+      (w) => w is MarketProduct && w.name == listed.item.name,
+    );
     for (final name in ['Bananen', 'Brot']) {
       await tester.tap(itemCheckbox(row(name)));
       await tester.pump(const Duration(milliseconds: 300));
@@ -484,13 +479,13 @@ void main() {
     expect(used.category?.id, 'produce');
     expect(used.fresh, isFalse);
     expect(
-      find.descendant(of: usedTile('Bananen'), matching: find.text(icon)),
+      find.descendant(of: usedTile('Bananen'), matching: icon),
       findsOneWidget,
     );
     expect(
       find.descendant(
         of: usedRow('Bananen'),
-        matching: find.byWidgetPredicate((w) => w is Opacity && w.opacity < 1),
+        matching: find.byIcon(Icons.undo_rounded),
       ),
       findsOneWidget,
     );
@@ -631,7 +626,7 @@ void main() {
         }
       },
     );
-    double top() => tester.getRect(row('Artikel 0')).top;
+    double top() => tester.getRect(row('Artikel 4')).top;
     final band = tester.getRect(
       find.ancestor(of: addField(), matching: find.byType(SafeArea)).first,
     );
@@ -664,7 +659,12 @@ void main() {
     await tester.sendEventToBinding(later.hover(tester.getCenter(addField())));
     await tester.sendEventToBinding(later.scroll(const Offset(0, 120)));
     await tester.pumpAndSettle();
-    expect(top(), open, reason: 'the open sheet covers the list');
+    expect(
+      top(),
+      moreOrLessEquals(open - 120),
+      reason: 'the list stays scrollable behind Quick Add',
+    );
+    expect(sheet(), findsOneWidget);
   });
 
   testWidgets('Abbrechen in the edit sheet writes nothing and shows '
@@ -696,7 +696,7 @@ void main() {
     await tester.enterText(addField(), 'Brot');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('add-sheet-close')));
+    await tester.tap(find.byKey(const ValueKey('add-sheet-grabber')));
     await tester.pumpAndSettle();
     expect(tester.widget<ItemRow>(row('Brot')).item.categoryId, isNull);
     await tester.tap(row('Brot'));
@@ -915,10 +915,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(find.byType(StoreDivider), findsNothing);
-    expect(
-      find.text('Die Liste ist leer. Tippe unten ein, was fehlt.'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('list-empty')), findsOneWidget);
   });
 
   testWidgets('a right click opens the edit sheet', (tester) async {
@@ -968,7 +965,12 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: row('Milch'), matching: find.text('🥛')),
+      find.descendant(
+        of: row('Milch'),
+        matching: find.byWidgetPredicate(
+          (w) => w is MarketProduct && w.name == 'Milch',
+        ),
+      ),
       findsOneWidget,
     );
     expect(
@@ -993,7 +995,10 @@ void main() {
       find.text('Kästchen zum Abhaken · Name zum Bearbeiten'),
       findsOneWidget,
     );
-    await tester.tap(find.byTooltip('Erste Schritte ausblenden'));
+    final close = find.byTooltip('Erste Schritte ausblenden');
+    await Scrollable.ensureVisible(tester.element(close), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(close.hitTestable());
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('list-hint')), findsNothing);
     expect(cache.prefs!.hintDismissed, isTrue);
@@ -1187,9 +1192,8 @@ void main() {
               find.descendant(of: row('Tee'), matching: find.byType(Material)),
             )
             .color,
-        SnacklistColors.of(Theme.of(tester.element(row('Tee'))).brightness)
-            .honeySoft,
-        reason: 'new is honey; mint is done',
+        marketColors(tester.element(row('Tee'))).highlight,
+        reason: 'a new row uses the current palette’s highlight',
       );
       handle.dispose();
       await tester.pump(const Duration(seconds: 4));
@@ -1325,6 +1329,8 @@ void main() {
       await tester.tap(addField());
       await tester.enterText(addField(), 'Gurken');
       await settleRows(tester);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pumpAndSettle();
       for (final (chip, option) in [
         ('chip-store', 'store-option-lidl'),
         ('chip-store', 'store-option-dm'),
@@ -1351,10 +1357,15 @@ void main() {
       await tester.tap(addField());
       await tester.enterText(addField(), 'Gurken');
       await settleRows(tester);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('chip-store')));
       await tester.pumpAndSettle();
       final newField = find.byKey(const ValueKey('store-new-field'));
-      await tester.tap(find.byKey(const ValueKey('store-option-new')));
+      final option = find.byKey(const ValueKey('store-option-new'));
+      await tester.ensureVisible(option);
+      await tester.pumpAndSettle();
+      await tester.tap(option.hitTestable());
       await tester.pumpAndSettle();
       expect(
         FocusManager.instance.primaryFocus,
@@ -1364,9 +1375,15 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(newField, findsNothing);
-      expect(sheetRow('Gurken, Wie getippt'), findsOneWidget, reason: 'open');
+      expect(sheet(), findsOneWidget, reason: 'open');
 
-      await tester.tap(find.byKey(const ValueKey('store-option-new')));
+      if (option.evaluate().isEmpty) {
+        await tester.tap(find.byKey(const ValueKey('chip-store')));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(option);
+      await tester.pumpAndSettle();
+      await tester.tap(option.hitTestable());
       await tester.pumpAndSettle();
       await tester.enterText(newField, 'Rewe');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -1380,13 +1397,12 @@ void main() {
         findsOneWidget,
       );
       expect(FocusManager.instance.primaryFocus, fieldFocus(tester));
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
       expect(itemNamed('Gurken').storeId, 'new-Rewe');
     });
 
-    testWidgets('a row goes once its item is on the list; the typed row '
-        'stays', (tester) async {
+    testWidgets('a remote add replaces a suggestion with an open match', (
+      tester,
+    ) async {
       phone(tester);
       await pumpList(
         tester,
@@ -1402,7 +1418,10 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(sheetRow('Gurkensalat, Schon mal gekauft'), findsNothing);
-      expect(sheetRow('Gurken, Wie getippt'), findsOneWidget);
+      expect(
+        find.descendant(of: sheet(), matching: find.text('Gurken')),
+        findsWidgets,
+      );
     });
   });
 
@@ -1463,14 +1482,24 @@ void main() {
       // go: alone in the household, Peter still has the invite open.
       final card = find.byKey(const ValueKey('list-hint-dismiss'));
       final rowTop = tester.getTopLeft(card).dy;
-      // The capsule, its gaps and the shadow below the notch (job 148).
-      expect(height, 47 + 68);
-      expect(rowTop, greaterThanOrEqualTo(height), reason: 'starts below it');
+      final frame = tester.getRect(header());
+      expect(frame.top, 47);
+      expect(height, 68);
+      expect(
+        rowTop,
+        greaterThanOrEqualTo(frame.bottom),
+        reason: 'starts below it',
+      );
 
       void same(String state) {
         expect(tester.getSize(header()).height, height, reason: state);
         expect(tester.getRect(edit), editRect, reason: state);
-        expect(tester.getTopLeft(card).dy, rowTop, reason: state);
+        expect(tester.getRect(header()), frame, reason: state);
+        expect(
+          tester.getTopLeft(card).dy,
+          greaterThanOrEqualTo(frame.bottom),
+          reason: state,
+        );
       }
 
       same('synced');
@@ -1521,8 +1550,9 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
-    testWidgets('in dark, the new-adds capsule has the one sticker edge: '
-        'hard, in the contour colour', (tester) async {
+    testWidgets('the new-items notice has no shadow in dark mode', (
+      tester,
+    ) async {
       phone(tester);
       await pumpList(
         tester,
@@ -1536,12 +1566,7 @@ void main() {
       final box = tester.widget<DecoratedBox>(
         find.descendant(of: status, matching: find.byType(DecoratedBox)).first,
       );
-      final shadows = (box.decoration as ShapeDecoration).shadows!;
-      expect(shadows, HlSticker.shadow(Brightness.dark, StickerDepth.s));
-      for (final s in shadows) {
-        expect(s.blurRadius, 0, reason: 'no glow: one hard 3D edge');
-        expect(s.color, SnacklistColors.dark.border);
-      }
+      expect((box.decoration as BoxDecoration).boxShadow, isNull);
     });
 
     testWidgets('Anpassen stands alone; new adds get their own capsule '

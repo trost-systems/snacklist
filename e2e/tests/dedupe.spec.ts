@@ -2,10 +2,10 @@
 // "Möhren steht schon auf der Liste" with Zusammenführen. Ignoring keeps two items; merging keeps
 // one with the summed quantity (server-side, one transaction), and Rückgängig brings both back
 // exactly, also for the partner who synced the merge.
-import { expect, test } from './fixtures';
+import { expect, test, type Page } from './fixtures';
 import {
   actionSnackBar, addItem, addSheet, apiAs, closeSheet, createInviteCode, enterItem, itemRow, joinWithCode, must, newEmail,
-  screenshot, signUp, signUpWithHousehold,
+  editField, openEdit, saveEdit, screenshot, signUp, signUpWithHousehold, supabaseUrl, typeInto,
 } from './helpers';
 
 const hint = (page: import('@playwright/test').Page) => actionSnackBar(page, 'Möhren steht schon auf der Liste');
@@ -18,11 +18,28 @@ async function openItems(email: string): Promise<[string, string | null][]> {
   return must(data, 'active items').map((r) => [r.name, r.quantity]);
 }
 
+// When the picker already knows about Möhren, Enter explicitly chooses a separate
+// item. Exercise the late hint by letting another phone add Möhren while the
+// Karotten write is in flight. Both writes and the realtime delivery are real.
+async function addWhileSaving(page: Page, email: string): Promise<void> {
+  const api = await apiAs(email);
+  const scope = await api.from('households').select('id').single();
+  if (scope.error) throw scope.error;
+  await page.route(supabaseUrl + '/rest/v1/rpc/put_item', async (route) => {
+    const { error } = await api.from('items').insert({
+      household_id: scope.data.id, name: 'Möhren', quantity: '500 g',
+    });
+    if (error) throw error;
+    await expect(itemRow(page, 'Möhren')).toBeVisible();
+    await route.continue();
+  }, { times: 1 });
+}
+
 test('DEDUPE HINT: Karotten with Möhren open is added; ignoring the hint keeps both', async ({ browser }) => {
   const email = newEmail('dedupe-ignore');
   const page = await (await browser.newContext()).newPage();
   await signUpWithHousehold(page, email);
-  await addItem(page, '500 g Möhren');
+  await addWhileSaving(page, email);
   await enterItem(page, '1 kg Karotten');
 
   // While the sheet is open the hint is in its note, under what was added.
@@ -59,8 +76,8 @@ test('DEDUPE HINT: Zusammenführen keeps one Möhren with 1,5 kg; Rückgängig b
     (await api.from('items').select('id, name, quantity, added_by, created_at, category_id, sort_key')
       .eq('name', 'Karotten').maybeSingle()).data;
   await addItem(lea, '1 Bund Petersilie');
-  await addItem(peter, '500 g Möhren');
-  await expect(itemRow(lea, 'Möhren')).toBeVisible();
+  await expect(itemRow(peter, 'Petersilie')).toBeVisible();
+  await addWhileSaving(peter, email);
   await addItem(peter, '1 kg Karotten');
   await expect(hint(peter)).toBeVisible();
   // One quick read while the hint shows (six seconds): Karotten as the server has it.
@@ -89,7 +106,10 @@ test('DEDUPE HINT: Zusammenführen keeps one Möhren with 1,5 kg; Rückgängig b
   await screenshot(peter, '32b-05-undo-two-items');
 
   // Units that do not convert: the open item keeps its text and notes the other quantity.
-  await addItem(lea, '1 Bund Mohrrüben');
+  await addItem(lea, '1 Bund Schnittlauch');
+  await openEdit(lea, 'Schnittlauch');
+  await typeInto(editField(lea, 'Bezeichnung'), 'Mohrrüben');
+  await saveEdit(lea);
   const leaHint = actionSnackBar(lea, 'Möhren steht schon auf der Liste');
   await leaHint.getByRole('button', { name: 'Zusammenführen' }).click();
   await expect(itemRow(lea, 'Mohrrüben')).toHaveCount(0);

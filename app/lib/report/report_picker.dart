@@ -1,14 +1,11 @@
 import 'package:family_groceries/design/field_border.dart';
-import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/motion.dart';
-import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_names.dart';
-import 'package:family_groceries/list/list_view/item_icon.dart';
 import 'package:family_groceries/report/report_repository.dart';
 import 'package:family_groceries/session/account_popup.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -104,10 +101,10 @@ class _PickerState() extends State<_Picker> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+
     final media = MediaQuery.of(context);
-    final c = activeMarketColors(context);
-    final ink = c?.detail ?? t.text;
+    final c = marketColors(context);
+    final ink = c.detail;
     final places = widget.places;
     final query = _search.text.trim().toLowerCase();
     bool hit(String name) =>
@@ -119,19 +116,13 @@ class _PickerState() extends State<_Picker> {
       _ => null,
     };
     void pick(ReportTarget target) => Navigator.of(context).pop(target);
-    const section = EdgeInsets.fromLTRB(20, 16, 16, 4);
-    Widget heading(String title) => c == null
-        ? HlSectionLabel(title, padding: section)
-        : MarketSectionTitle(title);
+
+    Widget heading(String title) => MarketSectionTitle(title);
     Widget close({bool cover = false, bool back = false}) => IconButton(
       key: const ValueKey('report-picker-close'),
-      style: c == null
-          ? null
-          : marketControl(c, title: true, onCover: cover).copyWith(
-              minimumSize: const WidgetStatePropertyAll(
-                Size.square(HlSize.target),
-              ),
-            ),
+      style: marketControl(c, title: true, onCover: cover).copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size.square(HlSize.target)),
+      ),
       tooltip: l10n.close,
       onPressed: () => Navigator.of(context).pop(),
       icon: Icon(back ? Icons.arrow_back : Icons.close),
@@ -146,58 +137,17 @@ class _PickerState() extends State<_Picker> {
         onTap: () => pick(const ElsewhereTarget()),
       ),
     );
-    final title = c == null
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: 16,
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: Container(
-                    margin: const EdgeInsets.only(top: 7),
-                    width: 32,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(HlRadius.full),
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          l10n.reportWhere,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                    close(),
-                  ],
-                ),
-              ),
-            ],
-          )
-        : MarketHeader(
-            palette: marketPalette(context),
-            title: l10n.reportWhere,
-            showCharacter: false,
-            leading: close(cover: true),
-            wrapTitle: true,
-          );
+    final title = MarketHeader(
+      palette: marketPalette(context),
+      title: l10n.reportWhere,
+      showCharacter: false,
+      leading: close(cover: true),
+      wrapTitle: true,
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
       child: SizedBox(
-        height: media.size.height * (c == null ? .9 : 1),
+        height: media.size.height * 1,
         child: Semantics(
           container: true,
           explicitChildNodes: true,
@@ -226,7 +176,7 @@ class _PickerState() extends State<_Picker> {
                 ),
                 child: Row(
                   children: [
-                    if (tight && c != null) close(back: true),
+                    if (tight) close(back: true),
                     Expanded(
                       child: HintNamed(
                         controller: _search,
@@ -240,10 +190,8 @@ class _PickerState() extends State<_Picker> {
                           decoration: InputDecoration(
                             hintText: l10n.reportPickerSearch,
                             hintMaxLines: tight ? 1 : 3,
-                            prefixIcon: tight && c != null
-                                ? null
-                                : const Icon(Icons.search),
-                            suffixIcon: c == null || _search.text.isEmpty
+                            prefixIcon: tight ? null : const Icon(Icons.search),
+                            suffixIcon: _search.text.isEmpty
                                 ? null
                                 : IconButton(
                                     key: const ValueKey('report-clear-search'),
@@ -256,7 +204,6 @@ class _PickerState() extends State<_Picker> {
                         ),
                       ),
                     ),
-                    if (tight && c == null) close(),
                   ],
                 ),
               );
@@ -282,9 +229,7 @@ class _PickerState() extends State<_Picker> {
                           for (final item in items)
                             _PickRow(
                               key: ValueKey('report-pick-item-${item.id}'),
-                              leading: c == null
-                                  ? ItemIcon(item.name, size: 22)
-                                  : MarketProduct(item.name),
+                              leading: MarketProduct(item.name),
                               label: item.name,
                               detail: inline ? l10n.reportKindItem : null,
                               onTap: () => pick(item),
@@ -335,43 +280,21 @@ class const _PickRow({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final beside = MediaQuery.sizeOf(context).width >= 480;
     final trailing = beside && detail != null
-        ? Text(
-            detail!,
-            style: c == null
-                ? Theme.of(context).textTheme.bodySmall
-                : MarketType.detail.copyWith(color: c.detail),
-          )
+        ? Text(detail!, style: MarketType.detail.copyWith(color: c.detail))
         : null;
-    return c != null
-        ? MarketMenuRow(
-            label: label,
-            detail: beside ? null : detail,
-            end: prompt && MarketSign.compact(context)
-                ? Icon(Icons.edit_outlined, color: c.detail)
-                : trailing,
-            illustration: ExcludeSemantics(
-              child: SizedBox(width: 32, child: Center(child: leading)),
-            ),
-            onTap: onTap,
-          )
-        : FocusRingTile(
-            child: ListTile(
-              minTileHeight: 52,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              // The glyph is decoration: the row is named by its label alone.
-              leading: MarketSign.compact(context)
-                  ? null
-                  : ExcludeSemantics(
-                      child: SizedBox(width: 28, child: Center(child: leading)),
-                    ),
-              title: Text(label),
-              subtitle: beside || detail == null ? null : Text(detail!),
-              trailing: trailing,
-              onTap: onTap,
-            ),
-          );
+    return MarketMenuRow(
+      label: label,
+      detail: beside ? null : detail,
+      end: prompt && MarketSign.compact(context)
+          ? Icon(Icons.edit_outlined, color: c.detail)
+          : trailing,
+      illustration: ExcludeSemantics(
+        child: SizedBox(width: 32, child: Center(child: leading)),
+      ),
+      onTap: onTap,
+    );
   }
 }

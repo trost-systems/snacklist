@@ -79,6 +79,8 @@ void main() {
 
     await tester.tap(key('chain-suggestion-rewe-DE'));
     await tester.pumpAndSettle();
+    await tester.tap(key('store-app-connect'));
+    await tester.pumpAndSettle();
     expect(linked, [('REWE', 'rewe')]);
     expect(
       find.descendant(of: key('chip-store'), matching: find.text('REWE')),

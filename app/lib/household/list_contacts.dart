@@ -1,12 +1,10 @@
 import 'dart:async';
 
 import 'package:family_groceries/core/pop_if_current.dart';
-import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_menu.dart';
-import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/household/member_tiles.dart';
@@ -73,9 +71,8 @@ class _ListOffersState() extends State<ListOffers> {
     return FutureBuilder(
       future: _offers,
       builder: (context, snapshot) {
-        final market = activeMarketColors(context);
-        if (market != null &&
-            snapshot.hasError &&
+        final market = marketColors(context);
+        if (snapshot.hasError &&
             snapshot.connectionState == ConnectionState.done) {
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
@@ -92,121 +89,70 @@ class _ListOffersState() extends State<ListOffers> {
         if (offers == null || offers.isEmpty) {
           return const SizedBox.shrink();
         }
-        if (market != null) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                MarketSectionTitle(l10n.flatOffers, inset: false),
-                for (final offer in offers)
-                  Container(
-                    key: ValueKey('list-offer-${offer.id}'),
-                    margin: const EdgeInsets.only(bottom: HlSpace.s3),
-                    padding: const EdgeInsets.all(HlSpace.s3),
-                    decoration: BoxDecoration(
-                      color: market.highlight,
-                      borderRadius: marketCorners(
-                        MarketTokens.round,
-                        MarketTokens.tight,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: HlSpace.s2,
-                      children: [
-                        HlWordWrapText(
-                          offer.name,
-                          style: MarketType.item.copyWith(color: market.text),
-                        ),
-                        if (offer.inviter case final name?)
-                          Text(
-                            l10n.flatFrom(name),
-                            style: MarketType.row.copyWith(color: market.text),
-                          ),
-                        Text(
-                          l10n.flatJoinHint,
-                          style: MarketType.detail.copyWith(color: market.text),
-                        ),
-                        Wrap(
-                          spacing: HlSpace.s2,
-                          runSpacing: HlSpace.s2,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            MarketButton(
-                              key: ValueKey('list-join-${offer.id}'),
-                              colors: market,
-                              label: l10n.flatJoin,
-                              // One raised action per page.
-                              role: offers.length == 1
-                                  ? MarketRole.primary
-                                  : MarketRole.secondary,
-                              onPressed: _busy
-                                  ? null
-                                  : () =>
-                                        unawaited(_answer(offer, accept: true)),
-                            ),
-                            MarketAction(
-                              key: ValueKey('list-decline-${offer.id}'),
-                              label: l10n.joinRequestDecline,
-                              onPressed: _busy
-                                  ? null
-                                  : () => unawaited(
-                                      _answer(offer, accept: false),
-                                    ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          );
-        }
+
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              HlSectionLabel(l10n.flatOffers),
+              MarketSectionTitle(l10n.flatOffers, inset: false),
               for (final offer in offers)
-                Card.outlined(
+                Container(
                   key: ValueKey('list-offer-${offer.id}'),
-                  child: Padding(
-                    padding: const EdgeInsets.all(HlSpace.s3),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          offer.name,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        if (offer.inviter case final name?)
-                          Text(l10n.flatFrom(name)),
-                        Text(l10n.flatJoinHint),
-                        Wrap(
-                          spacing: HlSpace.s2,
-                          children: [
-                            FilledButton(
-                              onPressed: _busy
-                                  ? null
-                                  : () =>
-                                        unawaited(_answer(offer, accept: true)),
-                              child: Text(l10n.flatJoin),
-                            ),
-                            TextButton(
-                              onPressed: _busy
-                                  ? null
-                                  : () => unawaited(
-                                      _answer(offer, accept: false),
-                                    ),
-                              child: Text(l10n.joinRequestDecline),
-                            ),
-                          ],
-                        ),
-                      ],
+                  margin: const EdgeInsets.only(bottom: HlSpace.s3),
+                  padding: const EdgeInsets.all(HlSpace.s3),
+                  decoration: BoxDecoration(
+                    color: market.highlight,
+                    borderRadius: marketCorners(
+                      MarketTokens.round,
+                      MarketTokens.tight,
                     ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: HlSpace.s2,
+                    children: [
+                      HlWordWrapText(
+                        offer.name,
+                        style: MarketType.item.copyWith(color: market.text),
+                      ),
+                      if (offer.inviter case final name?)
+                        Text(
+                          l10n.flatFrom(name),
+                          style: MarketType.row.copyWith(color: market.text),
+                        ),
+                      Text(
+                        l10n.flatJoinHint,
+                        style: MarketType.detail.copyWith(color: market.text),
+                      ),
+                      Wrap(
+                        spacing: HlSpace.s2,
+                        runSpacing: HlSpace.s2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          MarketButton(
+                            key: ValueKey('list-join-${offer.id}'),
+                            colors: market,
+                            label: l10n.flatJoin,
+                            // One raised action per page.
+                            role: offers.length == 1
+                                ? MarketRole.primary
+                                : MarketRole.secondary,
+                            onPressed: _busy
+                                ? null
+                                : () => unawaited(_answer(offer, accept: true)),
+                          ),
+                          MarketAction(
+                            key: ValueKey('list-decline-${offer.id}'),
+                            label: l10n.joinRequestDecline,
+                            onPressed: _busy
+                                ? null
+                                : () =>
+                                      unawaited(_answer(offer, accept: false)),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
             ],
@@ -261,46 +207,29 @@ class _ListContactsState() extends State<ListContacts> {
     final list = widget.list;
     final l10n = AppLocalizations.of(context);
     final offer = person.offer;
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     if (offer == null) {
       final yes = await showDialog<bool>(
         context: context,
-        builder: (dialog) => market != null
-            ? BlocListener<SessionCubit, Session>(
-                bloc: _session,
-                listener: (context, session) {
-                  if (!_canInvite(session, list)) {
-                    popIfCurrent<bool>(context, false);
-                  }
-                },
-                child: MarketConfirm(
-                  colors: market,
-                  question: l10n.flatConfirmInvite(name, list.label(l10n)),
-                  explanation: l10n.marketDirectInvite(name),
-                  confirm: l10n.switcherInvite,
-                  cancel: l10n.cancel,
-                ),
-              )
-            : AlertDialog(
-                title: Text(l10n.flatConfirmInvite(name, list.label(l10n))),
-                content: SingleChildScrollView(
-                  child: Text(l10n.flatWarning(list.label(l10n))),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(dialog).pop(false),
-                    child: Text(l10n.cancel),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.of(dialog).pop(true),
-                    child: Text(l10n.switcherInvite),
-                  ),
-                ],
-              ),
+        builder: (dialog) => BlocListener<SessionCubit, Session>(
+          bloc: _session,
+          listener: (context, session) {
+            if (!_canInvite(session, list)) {
+              popIfCurrent<bool>(context, false);
+            }
+          },
+          child: MarketConfirm(
+            colors: market,
+            question: l10n.flatConfirmInvite(name, list.label(l10n)),
+            explanation: l10n.marketDirectInvite(name),
+            confirm: l10n.switcherInvite,
+            cancel: l10n.cancel,
+          ),
+        ),
       );
       if (yes != true ||
           !mounted ||
-          (market != null && !_canInvite(_session.state, list)) ||
+          (!_canInvite(_session.state, list)) ||
           widget.list.listId != list.listId ||
           widget.list.name != list.name ||
           !widget.list.role.manages) {
@@ -343,140 +272,97 @@ class _ListContactsState() extends State<ListContacts> {
                 (p.name != null && names[p.name?.trim().toLowerCase()] == 1))
               p,
         ];
-        if (activeMarketColors(context) case final market?) {
-          final ready =
-              !_busy && snapshot.connectionState == ConnectionState.done;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (snapshot.hasError && ready)
-                MarketRetryLine(
-                  message: l10n.marketContactsUnavailable,
-                  retryKey: const ValueKey('list-contacts-retry'),
-                  retry: () => setState(() {
-                    _contacts = _load();
-                  }),
-                ),
-              if (choices.isNotEmpty)
-                MarketSectionTitle(l10n.marketShopTogether, inset: false),
-              for (final person in choices)
-                Padding(
-                  key: ValueKey('list-contact-${person.user}'),
-                  padding: const EdgeInsets.symmetric(vertical: HlSpace.s1),
-                  child: MarketActionLine(
-                    label: Row(
-                      spacing: HlSpace.s2,
-                      children: [
-                        if (!MarketSign.compact(context))
-                          Icon(
-                            person.offer == null
-                                ? Icons.person_outline
-                                : Icons.check_rounded,
-                            color: person.offer == null
-                                ? market.detail
-                                : market.success,
-                          ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              HlWordWrapText(
-                                person.name ?? l10n.householdMemberUnnamed,
-                                style: MarketType.row.copyWith(
-                                  color: market.text,
-                                ),
-                              ),
-                              if (person.offer != null)
-                                Semantics(
-                                  liveRegion: true,
-                                  child: Text(
-                                    l10n.marketInvitePending,
-                                    style: MarketType.detail.copyWith(
-                                      color: market.success,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    action: choices.length == 1 && person.offer == null
-                        ? MarketButton(
-                            key: ValueKey('list-contact-action-${person.user}'),
-                            colors: market,
-                            semanticsLabel: l10n.flatInvitePerson(person.name!),
-                            label: l10n.switcherInvite,
-                            onPressed: ready
-                                ? () => unawaited(_invite(person, person.name!))
-                                : null,
-                          )
-                        : MarketAction(
-                            key: ValueKey('list-contact-action-${person.user}'),
-                            semanticsLabel: person.offer == null
-                                ? l10n.flatInvitePerson(
-                                    person.name ?? l10n.householdMemberUnnamed,
-                                  )
-                                : l10n.flatCancelOffer(
-                                    person.name ?? l10n.householdMemberUnnamed,
-                                  ),
-                            label: person.offer == null
-                                ? l10n.switcherInvite
-                                : l10n.inviteRevoke,
-                            onPressed: ready
-                                ? () => unawaited(
-                                    _invite(person, person.name ?? ''),
-                                  )
-                                : null,
-                          ),
-                  ),
-                ),
-              if (choices.isNotEmpty) const Divider(height: HlSpace.s4),
-              ?widget.alternatives?.call(choices.isNotEmpty),
-            ],
-          );
-        }
-        if (choices.isEmpty) {
-          return const SizedBox.shrink();
-        }
+        final market = marketColors(context);
+
+        final ready =
+            !_busy && snapshot.connectionState == ConnectionState.done;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            HlSectionLabel(
-              l10n.flatPartners,
-              padding: const EdgeInsets.only(
-                top: HlSpace.s4,
-                bottom: HlSpace.s2,
+            if (snapshot.hasError && ready)
+              MarketRetryLine(
+                message: l10n.marketContactsUnavailable,
+                retryKey: const ValueKey('list-contacts-retry'),
+                retry: () => setState(() {
+                  _contacts = _load();
+                }),
               ),
-            ),
+            if (choices.isNotEmpty)
+              MarketSectionTitle(l10n.marketShopTogether, inset: false),
             for (final person in choices)
-              FocusRingTile(
+              Padding(
                 key: ValueKey('list-contact-${person.user}'),
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(person.name ?? l10n.flatOffers),
-                  trailing: OutlinedButton(
-                    onPressed: _busy
-                        ? null
-                        : () => unawaited(_invite(person, person.name ?? '')),
-                    child: Semantics(
-                      label: person.offer == null
-                          ? l10n.flatInvitePerson(
+                padding: const EdgeInsets.symmetric(vertical: HlSpace.s1),
+                child: MarketActionLine(
+                  label: Row(
+                    spacing: HlSpace.s2,
+                    children: [
+                      if (!MarketSign.compact(context))
+                        Icon(
+                          person.offer == null
+                              ? Icons.person_outline
+                              : Icons.check_rounded,
+                          color: person.offer == null
+                              ? market.detail
+                              : market.success,
+                        ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            HlWordWrapText(
                               person.name ?? l10n.householdMemberUnnamed,
-                            )
-                          : l10n.flatCancelOffer(
-                              person.name ?? l10n.householdMemberUnnamed,
+                              style: MarketType.row.copyWith(
+                                color: market.text,
+                              ),
                             ),
-                      excludeSemantics: true,
-                      child: Text(
-                        person.offer == null
-                            ? l10n.switcherInvite
-                            : l10n.inviteRevoke,
+                            if (person.offer != null)
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  l10n.marketInvitePending,
+                                  style: MarketType.detail.copyWith(
+                                    color: market.success,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
+                  action: choices.length == 1 && person.offer == null
+                      ? MarketButton(
+                          key: ValueKey('list-contact-action-${person.user}'),
+                          colors: market,
+                          semanticsLabel: l10n.flatInvitePerson(person.name!),
+                          label: l10n.switcherInvite,
+                          onPressed: ready
+                              ? () => unawaited(_invite(person, person.name!))
+                              : null,
+                        )
+                      : MarketAction(
+                          key: ValueKey('list-contact-action-${person.user}'),
+                          semanticsLabel: person.offer == null
+                              ? l10n.flatInvitePerson(
+                                  person.name ?? l10n.householdMemberUnnamed,
+                                )
+                              : l10n.flatCancelOffer(
+                                  person.name ?? l10n.householdMemberUnnamed,
+                                ),
+                          label: person.offer == null
+                              ? l10n.switcherInvite
+                              : l10n.inviteRevoke,
+                          onPressed: ready
+                              ? () => unawaited(
+                                  _invite(person, person.name ?? ''),
+                                )
+                              : null,
+                        ),
                 ),
               ),
+            if (choices.isNotEmpty) const Divider(height: HlSpace.s4),
+            ?widget.alternatives?.call(choices.isNotEmpty),
           ],
         );
       },

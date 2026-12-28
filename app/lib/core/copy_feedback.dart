@@ -42,12 +42,8 @@ Future<void> copyWithNotice(
   }
   final t = AppLocalizations.of(context);
   final label = copied ? success ?? t.copied : failure ?? t.copyFailed;
-  final c = activeMarketColors(context);
+  final c = marketColors(context);
   Notices.of(context).showSnackBar(
-    c == null
-        ? SnackBar(content: Text(label))
-        : copied
-        ? marketConfirmation(c, label)
-        : marketRejection(c, label),
+    copied ? marketConfirmation(c, label) : marketRejection(c, label),
   );
 }

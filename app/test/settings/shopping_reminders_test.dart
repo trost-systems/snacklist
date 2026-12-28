@@ -7,8 +7,8 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/theme.dart';
-import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/group_card.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/settings/shopping_reminders.dart';
@@ -471,7 +471,7 @@ void main() {
                     (w.key! as ValueKey<String>).value.startsWith(
                       'reminder-',
                     ) &&
-                    w is FocusRingTile,
+                    w is MarketMenuRow,
               )
               .evaluate())
         (element.widget.key! as ValueKey<String>).value,
@@ -482,8 +482,8 @@ void main() {
       final (server, push) = await pump(tester);
       expect(
         find.descendant(
-          of: find.byType(HlGroup),
-          matching: find.text('Einkaufserinnerungen'),
+          of: key('shopping-reminders'),
+          matching: key('reminders-title'),
         ),
         findsOneWidget,
         reason: 'job 500: the title sits in the card, no label above it',
@@ -515,12 +515,18 @@ void main() {
       expect(key('reminder-wheel'), findsNothing, reason: 'iOS only');
       for (var day = 1; day <= 7; day++) {
         expect(
-          tester.widget<ChoiceChip>(key('reminder-day-$day')).selected,
+          find
+              .descendant(
+                of: key('reminder-day-$day'),
+                matching: find.byIcon(Icons.check_rounded),
+              )
+              .evaluate()
+              .isNotEmpty,
           isFalse,
         );
       }
       expect(
-        tester.widget<FilledButton>(key('reminder-save')).onPressed,
+        tester.widget<MarketButton>(key('reminder-save')).onPressed,
         isNull,
         reason: 'no day picked yet',
       );
@@ -661,7 +667,7 @@ void main() {
       );
       expect(rowsShown(tester), hasLength(14));
       expect(
-        tester.widget<FilledButton>(key('reminder-add')).onPressed,
+        tester.widget<MarketButton>(key('reminder-add')).onPressed,
         isNull,
       );
       expect(
@@ -697,7 +703,16 @@ void main() {
       await tester.tap(row(slot(6, before, 19)));
       await tester.pumpAndSettle();
       expect(find.text('Erinnerung bearbeiten'), findsOneWidget);
-      expect(tester.widget<ChoiceChip>(key('reminder-day-6')).selected, isTrue);
+      expect(
+        find
+            .descendant(
+              of: key('reminder-day-6'),
+              matching: find.byIcon(Icons.check_rounded),
+            )
+            .evaluate()
+            .isNotEmpty,
+        isTrue,
+      );
       await setTime(tester, 18, 30);
       await tap(tester, 'reminder-save');
       expect(server.calls.last, 'update r0 6 dayBefore 1110 Europe/Berlin de');
@@ -1160,6 +1175,8 @@ void main() {
         );
         expect(drawn.height / hour.size.height, closeTo(1, 0.01));
         expect(drawn.height, lessThanOrEqualTo(80));
+        await tester.ensureVisible(key('reminder-save'));
+        await tester.pumpAndSettle();
         final save = tester.getRect(key('reminder-save'));
         expect(save.bottom, lessThanOrEqualTo(844));
         expect(save.top, greaterThanOrEqualTo(0));

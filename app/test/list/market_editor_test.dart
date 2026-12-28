@@ -84,7 +84,6 @@ void main() {
     await fixture.pumpList(
       tester,
       recordingProducts: const ['Cherrytomaten', 'Plantains'],
-      market: true,
       returning: true,
       previewFlags: flags,
       session: signedIn(),
@@ -171,7 +170,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(MarketFormSheet), findsOneWidget);
         expect(
-          activeMarketColors(tester.element(_key('edit-name'))),
+          marketColors(tester.element(_key('edit-name'))),
           same(palette.of(mode)),
         );
         expect(_value(tester, 'quantity'), '4');
@@ -405,33 +404,29 @@ void main() {
     expect(repo.claims[(item.id, 'lea')]?.quantity, '2');
   });
 
-  testWidgets(
-    'flag loss during editing keeps focus and only affects the next sheet',
-    (tester) async {
-      final flags = Flags()
-        ..replace({for (final flag in marketFlags) flag: true});
-      final item = await shop(tester, flags: flags);
-      await tester.tap(_row(item.name));
-      await tester.pumpAndSettle();
-      await tester.enterText(_key('edit-properties'), 'Ripe');
-      final focus = FocusManager.instance.primaryFocus;
-      flags.replace({
-        for (final flag in marketFlags) flag: flag != marketQuickAddFlag,
-      });
-      await tester.pumpAndSettle();
-      expect(find.byType(MarketFormSheet), findsOneWidget);
-      expect(FocusManager.instance.primaryFocus, same(focus));
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-      expect(tester.widget<ItemRow>(_row(item.name)).item.properties, 'Ripe');
-      await tester.tap(_row(item.name));
-      await tester.pumpAndSettle();
-      expect(find.byType(MarketFormSheet), findsNothing);
-      expect(_key('edit-done'), findsOneWidget);
-      expect(_value(tester, 'properties'), 'Ripe');
-      await _tap(tester, 'edit-cancel');
-    },
-  );
+  testWidgets('unrelated flag changes preserve the focused Market editor', (
+    tester,
+  ) async {
+    final flags = Flags();
+    final item = await shop(tester, flags: flags);
+    await tester.tap(_row(item.name));
+    await tester.pumpAndSettle();
+    await tester.enterText(_key('edit-properties'), 'Ripe');
+    final focus = FocusManager.instance.primaryFocus;
+    flags.replace({publicApiFlag: true});
+    await tester.pumpAndSettle();
+    expect(find.byType(MarketFormSheet), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus, same(focus));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ItemRow>(_row(item.name)).item.properties, 'Ripe');
+    await tester.tap(_row(item.name));
+    await tester.pumpAndSettle();
+    expect(find.byType(MarketFormSheet), findsOneWidget);
+    expect(_key('edit-done'), findsOneWidget);
+    expect(_value(tester, 'properties'), 'Ripe');
+    await _tap(tester, 'edit-cancel');
+  });
 
   for (final (width, height, scale, keyboard) in [
     (320.0, 568.0, 1.0, 250.0),
@@ -617,7 +612,7 @@ void main() {
   testWidgets('Store apps in the editor leave the item untouched until Done', (
     tester,
   ) async {
-    final flags = Flags(forced: {...marketFlags, openStoreAppFlag});
+    final flags = Flags(forced: {openStoreAppFlag});
     addTearDown(flags.close);
     final item = await shop(tester, flags: flags);
     seedRetailers(fixture.repo);
@@ -646,10 +641,7 @@ void main() {
   testWidgets(
     'learned order replaces category and moving stores clears the placement',
     (tester) async {
-      final item = await shop(
-        tester,
-        flags: Flags(forced: {...marketFlags, learnedOrderFlag}),
-      );
+      final item = await shop(tester, flags: Flags(forced: {learnedOrderFlag}));
       await tester.tap(_row(item.name));
       await tester.pumpAndSettle();
       expect(_key('chip-category'), findsNothing);

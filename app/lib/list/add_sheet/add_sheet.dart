@@ -1,16 +1,12 @@
 import 'dart:async';
-import 'dart:math' as math;
 
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/screen_reader.dart';
-import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_feedback.dart';
 import 'package:family_groceries/design/motion.dart';
-import 'package:family_groceries/design/tactile.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet_cubit.dart';
@@ -19,16 +15,11 @@ import 'package:family_groceries/list/add_sheet/market_picker.dart';
 import 'package:family_groceries/list/add_sheet/market_suggestion.dart';
 import 'package:family_groceries/list/add_sheet/match_rows.dart';
 import 'package:family_groceries/list/add_sheet/suggestion.dart';
-import 'package:family_groceries/list/chain_suggestions.dart';
-import 'package:family_groceries/list/edit_item_sheet.dart';
-import 'package:family_groceries/list/foldout_chips.dart';
 import 'package:family_groceries/list/list_cubit.dart';
-import 'package:family_groceries/list/list_view/item_icon.dart';
 import 'package:family_groceries/list/list_view/item_row.dart'
     show quantityLabel, tickedLabel;
 import 'package:family_groceries/list/list_view/shopping_list_view.dart';
 import 'package:family_groceries/list/model.dart';
-import 'package:family_groceries/list/store_badge.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,42 +29,12 @@ const addBarHeight = 72.0;
 
 const _sheetDuration = HlDuration.medium;
 
-/// Room between the open sheet's top and the screen's safe top.
-const _topGap = 28.0;
-
-/// Before anything is typed the sheet shows at most this many suggestion
-/// rows, whole; the others scroll. Wrapped chips on a narrow phone no
-/// longer leave room for a single row cut by the input.
-const _firstOpenRows = 3;
-
-/// AE-Q4 (flag `add-ae2-list-peeks`, job 490): two rows, typing or not, so
-/// the list above the sheet keeps its room.
-const _peekRows = 2;
-
 /// A suggestion row's height (its minimum; a larger text scale grows it).
 const _rowHeight = 60.0;
 
-const _nameSize = 18.0;
 const _nameLeading = 1.2;
 const _detailSize = 13.0;
 const _detailLeading = 1.3;
-
-/// The close button's and the Enter hex's size: a 44 px face on its edge,
-/// as big as it looks, wide enough that the icon sits between the tips.
-const _hexKey = Size(52, HlSize.target);
-
-/// A suggestion row's height at [scaler], its name and details one line
-/// each: 11 px padding, the 2 px gap and the border around the two lines.
-double _rowExtent(TextScaler scaler) => math.max(
-  _rowHeight,
-  14 +
-      scaler.scale(_nameSize) * _nameLeading +
-      scaler.scale(_detailSize) * _detailLeading,
-);
-
-/// Room for the header, the chips and a row at text scale 1; with less, all
-/// of it scrolls. The header and the chips grow with the text.
-const _roomy = 200.0;
 
 /// The rows the sheet shows: the suggestions for what is typed, or, before
 /// typing, the usuals that are due, then those used lately. Alternatives
@@ -112,23 +73,22 @@ List<Suggestion> sheetRows(AddSheetState sheet, ListCubit list) {
   ];
 }
 
-/// The add sheet above the add bar: a scrim over the list and a surface
-/// that grows upwards to the height of its content, up to the top of the
-/// screen, where its rows scroll. Laid over the whole list area.
+/// Suggestions fill the space above the input. After an add the sheet
+/// shrinks to the controls for the new item.
 class const AddSheet({
   required final ValueChanged<Suggestion> onTake,
 
-  /// A match row's tap (flag `add-match-rows`, job 324).
+  /// A match row's tap (job 324).
   required final ValueChanged<MatchRow> onMatch,
   required final VoidCallback onClose,
 
   /// Folds, picks and Undo inside the sheet hand focus back to the input.
   required final VoidCallback onPicked,
+  required final Widget Function(Item) savedRow,
 
   /// Takes the open sheet's height, the add bar not included: the list
-  /// behind it keeps its last rows above it (flag `add-feedback-list`).
+  /// behind it keeps its last rows above it.
   final ValueNotifier<double>? extent,
-  final Widget Function(Item)? savedRow,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -267,10 +227,7 @@ class _AddSheetState() extends State<AddSheet> {
           // the bottom padding; the sheet stands on it.
           final bar = media.padding.bottom;
           final cubit = context.read<AddSheetCubit>();
-          // Compact: the chips and an open picker may take the room up to
-          // the status bar at a large text size on a small phone.
-          final gap = cubit.compact ? 0 : _topGap;
-          final max = constraints.maxHeight - bar - media.padding.top - gap;
+          final max = constraints.maxHeight - bar - media.padding.top;
           final content = _shown || open
               ? _ReportHeight(
                   to: open && !cubit.fullHeight ? widget.extent : null,
@@ -286,48 +243,24 @@ class _AddSheetState() extends State<AddSheet> {
               : null;
           return Stack(
             children: [
-              if (open && cubit.compact)
+              if (open && Router.maybeOf(context) != null)
                 BackButtonListener(
                   onBackButtonPressed: _back,
                   child: const SizedBox.shrink(),
-                ),
-              // A tap target for the pointer only: Schließen and Escape
-              // close the sheet for everyone else. AE2's list behind the
-              // sheet takes that tap itself (job 490).
-              if ((open || _shown) && !cubit.listPeeks)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    ignoring: !open,
-                    child: ExcludeSemantics(
-                      child: GestureDetector(
-                        key: const ValueKey('add-sheet-scrim'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: widget.onClose,
-                        child: AnimatedOpacity(
-                          opacity: open ? 1 : 0,
-                          duration: hlMotion(context, _sheetDuration),
-                          curve: open ? HlEasing.standard : HlEasing.exit,
-                          child: const ColoredBox(color: sheetBarrier),
-                        ),
-                      ),
-                    ),
-                  ),
                 ),
               // Keep the Market surface's AnimatedSize when the back
               // listener and the positioned load line enter together.
               // Otherwise the new load line inherits the old surface slot.
               PositionedDirectional(
-                key: activeMarketColors(context) == null
-                    ? null
-                    : const ValueKey('market-sheet-position'),
+                key: const ValueKey('market-sheet-position'),
                 start: frame.side,
                 width: frame.columnWidth,
                 bottom: bar,
                 child: _Surface(open: open, still: still, child: content),
               ),
-              // RI2 (flag `add-feedback-list`): on the sheet's bottom edge,
+              // RI2: on the sheet's bottom edge,
               // right above the field the user types in.
-              if (open && cubit.addFeedback)
+              if (open)
                 PositionedDirectional(
                   start: frame.side,
                   width: frame.columnWidth,
@@ -352,41 +285,39 @@ class const _Surface({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final content = child;
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     // Market: grow and shrink from the field (bottomCenter). topCenter pins
     // the sheet to the top of the stack while AnimatedSize runs and shoves
     // the add bar out of the viewport on a full-height open.
-    final fromField = market != null
-        ? Alignment.bottomCenter
-        : Alignment.topCenter;
+    const fromField = Alignment.bottomCenter;
     final sized = switch (content) {
       null => const SizedBox(width: double.infinity),
       // Closing: no height of its own, so the surface shrinks while the
       // content keeps hanging from its top edge (or the field, on Market).
       // Keep that parent in the tree while Market is open too. Adding
       // Align only on close would rebuild the opacity at zero immediately.
-      _ when market != null || !open => Align(
+      _ => Align(
         alignment: fromField,
         heightFactor: open ? 1 : 0,
-        child: market == null
-            ? content
-            : IgnorePointer(
-                ignoring: !open,
-                child: ExcludeSemantics(excluding: !open, child: content),
-              ),
+        child: IgnorePointer(
+          ignoring: !open,
+          child: ExcludeSemantics(excluding: !open, child: content),
+        ),
       ),
-      _ => content,
     };
     return DecoratedBox(
       key: const ValueKey('add-sheet-surface'),
       decoration: BoxDecoration(
-        color: market?.paper ?? scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(sheetRadius)),
+        color: market.paper,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(sheetRadius),
+        ),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(sheetRadius)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(sheetRadius),
+        ),
         // Reduced motion: the surface takes its size at once.
         child: still
             ? sized
@@ -403,7 +334,7 @@ class const _Surface({
 }
 
 class const _Content({
-  required final Widget Function(Item)? savedRow,
+  required final Widget Function(Item) savedRow,
   required final double maxHeight,
   required final ValueChanged<Suggestion> onTake,
   required final ValueChanged<MatchRow> onMatch,
@@ -448,82 +379,8 @@ class _ContentState() extends State<_Content> {
     }
   }
 
-  /// The chips and rows of the last build, each with the values it was
-  /// made from. Typing rebuilt them all on every key; one made from the
-  /// same values is handed back as it is, and Flutter does not build an
-  /// identical widget again.
-  var _made = <Object, (Object, Widget)>{};
-  var _making = <Object, (Object, Widget)>{};
-
-  /// The widget made for [slot] from [from], [make]'s or the last build's.
-  Widget _reuse(Object slot, Object from, Widget Function() make) {
-    final made = switch (_made[slot]) {
-      (final last, final widget) when last == from => widget,
-      _ => make(),
-    };
-    _making[slot] = (from, made);
-    return made;
-  }
-
-  /// A [_SuggestionRow], the last build's when nothing it shows or adds
-  /// changed: its tap adds a row equal in every field.
-  Widget _row(
-    Key key,
-    Suggestion row, {
-    required bool stale,
-    required bool first,
-    required ParsedEntry? base,
-    required Catalog catalog,
-    required Store? ownStore,
-    required ValueChanged<Suggestion> onTake,
-    bool plus = false,
-    bool compact = false,
-    bool top = false,
-  }) {
-    final Suggestion(:source, :entry) = row;
-    return _reuse(
-      key,
-      (
-        source,
-        entry.name,
-        entry.brand,
-        entry.properties,
-        entry.quantity,
-        entry.storeId,
-        entry.categoryId,
-        entry.deviceParsed,
-        stale,
-        first,
-        plus,
-        compact,
-        top,
-        base?.brand,
-        base?.properties,
-        (catalog, ownStore, onTake),
-      ),
-      () => _SuggestionRow(
-        key: key,
-        suggestion: row,
-        stale: stale,
-        first: first,
-        plus: plus,
-        compact: compact,
-        top: top,
-        base: base,
-        catalog: catalog,
-        ownStore: ownStore,
-        onTap: () => onTake(row),
-        onPointerDown: _down,
-        onPointerUp: _up,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final last = _made..clear();
-    _made = _making;
-    _making = last;
     final _Content(:maxHeight, :onTake, :onMatch, :onClose, :onPicked) = widget;
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
@@ -531,113 +388,23 @@ class _ContentState() extends State<_Content> {
     final sheet = cubit.state;
     final list = context.watch<ListCubit>();
     final catalog = list.state.catalog;
-    final chains = context.select<Flags?, bool>(
-      (f) => f?.isOn(openStoreAppFlag) ?? false,
-    );
-    final categories = context.select<Flags?, bool>(
-      (f) => !(f?.isOn(hideCategoriesFlag) ?? false),
-    );
+
     final rows = _held ?? sheetRows(sheet, list);
     _built = rows;
     final rowKeys = _rowKeys(rows, byContent: cubit.stableRows);
-    final first = rows.firstOrNull?.entry;
-    final pickedStore = sheet.store;
-    // Flag `add-feedback-list`: right after an add the rows' room shows
+
+    // Right after an add the rows' room shows
     // that item's details, until the next letter.
     final details = cubit.detailsItem;
-    final storeId = pickedStore == null ? first?.storeId : pickedStore.value;
-    final categoryId = sheet.category ?? first?.categoryId;
-    final fixed = <Widget>[
-      FocusTraversalOrder(
-        order: const NumericFocusOrder(3),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
-          ),
-          child: Stack(
-            children: [
-              const _GrabHandle(),
-              // Flag `add-feedback-list`: the store and category are picked
-              // in the added item's details (job 288), so the header keeps
-              // one height in every state.
-              if (cubit.addFeedback)
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 4),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: _CloseButton(onClose: onClose),
-                  ),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 18, 4, 10),
-                  child: _reuse(
-                    #chips,
-                    (
-                      catalog,
-                      storeId,
-                      categoryId,
-                      pickedStore,
-                      sheet.category,
-                      first?.storeId,
-                      first?.categoryId,
-                      l10n,
-                      list,
-                      onPicked,
-                      onClose,
-                      chains,
-                      categories,
-                    ),
-                    () => FoldoutChips(
-                      catalog: catalog,
-                      storeId: storeId,
-                      categoryId: categoryId,
-                      storeLabel: l10n.noStore,
-                      storeAuto: pickedStore == null,
-                      categoryAuto: sheet.category == null,
-                      categoryLabel: l10n.categoryAuto,
-                      storeChanged:
-                          pickedStore != null &&
-                          pickedStore.value != first?.storeId,
-                      categoryChanged:
-                          sheet.category != null &&
-                          sheet.category != first?.categoryId,
-                      onCreateStore: list.addStore,
-                      chains: chains ? StoreChains.of(list) : null,
-                      onStore: (id) {
-                        context.read<AddSheetCubit>().pickStore(id);
-                        onPicked();
-                      },
-                      onCategory: categories
-                          ? (id) {
-                              context.read<AddSheetCubit>().pickCategory(id);
-                              onPicked();
-                            }
-                          : null,
-                      trailing: _CloseButton(onClose: onClose),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    ];
-    final compact = cubit.compact;
-    // Job 498 (flag `add-ae2-list-peeks`): an open item that is the same
-    // thing as what is typed is marked on the list behind, which says so
-    // on its row (job 501); the sheet offers no merge or tick of it, only
-    // the rows as usual.
+
+    // Open matches appear as live rows in the picker.
     _saved =
         _heldSaved ??
         [
-          if (cubit.market)
-            for (final match in sheet.matches)
-              if (match is TickRow) match.item,
+          for (final match in sheet.matches)
+            if (match is TickRow) match.item,
         ];
-    final matchTiles = cubit.listPeeks && sheet.onList != null
-        ? const <MatchRow>[]
-        : sheet.matches;
+    final matchTiles = sheet.matches.whereType<ReaddRow>();
     final notes = <Widget>[
       // A snackbar here would cover the suggestions above the input.
       if (sheet.taken case final TickRow tick)
@@ -649,7 +416,7 @@ class _ContentState() extends State<_Content> {
           action: l10n.undo,
           actionKey: const ValueKey('undo-match-tick'),
           // The departing list row already announced the check-off.
-          announce: !cubit.listPeeks,
+          announce: false,
           onFocusChange: (focused) => cubit.focusUndo(tick, focused: focused),
           onAction: () {
             if (cubit.undoTick(tick)) {
@@ -659,26 +426,23 @@ class _ContentState() extends State<_Content> {
             }
           },
         )
-      else if (sheet.taken case MergeRow(:final item, :final quantity))
-        _MatchNote(
-          Icons.call_merge,
-          l10n.dedupeMerged(_withQuantity(quantity, item.name)),
-        )
       else if (sheet.taken case ReaddRow(:final item))
         _MatchNote(
           Icons.replay,
           l10n.addMatchReadded(_withQuantity(item.quantity, item.name)),
         ),
-      // Compact: an add shows in the list behind the sheet and is undone
-      // there; only "already on the list" stays a note.
-      if (sheet.added case final added? when !compact || added is! Added)
-        _AddedNote(
-          added,
-          catalog: catalog,
-          onUndo: () {
-            context.read<AddSheetCubit>().undo();
-            onPicked();
-          },
+      if (sheet.added case AlreadyOnList(:final item))
+        Padding(
+          key: const ValueKey('added-note'),
+          padding: const EdgeInsets.fromLTRB(24, 6, 12, 6),
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              l10n.alreadyOnList(item.name),
+              style: MarketType.row.copyWith(color: marketColors(context).text),
+            ),
+          ),
         ),
       if (sheet.merge case final merge?)
         _ActionNote(
@@ -705,81 +469,49 @@ class _ContentState() extends State<_Content> {
           },
         ),
     ];
-    // RI1 (flag `add-feedback-list`): rows that answer an earlier text may
+    // RI1: rows that answer an earlier text may
     // still change until the server's answer for this one lands.
-    final stale = cubit.addFeedback && sheet.carried && sheet.loading;
+    final stale = sheet.carried && sheet.loading;
     // Job 340: under match rows the first suggestion is the + row.
-    final plusRow = compact && sheet.matches.isNotEmpty;
-    // Job 497: the compact sheet's first row sits right under its rounded
-    // top, unless a note does.
+    final plusRow = sheet.matches.isNotEmpty;
     final firstOpen = sheet.text.trim().isEmpty;
-    final topRow = compact && notes.isEmpty;
     final suggestions = <Widget>[
       for (final (i, row) in rows.indexed)
-        if (cubit.market)
-          Listener(
-            key: rowKeys[i],
-            onPointerDown: _down,
-            onPointerUp: _up,
-            onPointerCancel: _up,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: i == 0 && !firstOpen && _saved.isEmpty
-                    ? null
-                    : Border(
-                        bottom: BorderSide(
-                          color: marketColors(context).divider,
-                        ),
-                      ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 1),
-                child: MarketSuggestion(
-                  colors: marketColors(context),
-                  draft: row.source == SuggestionSource.typed,
-                  entry: row.entry,
-                  origin:
-                      _saved.isNotEmpty && row.source == SuggestionSource.typed
-                      ? l10n.suggestionsSeparate
-                      : sourceLabel(l10n, row.source),
-                  store: catalog.store(row.entry.storeId ?? '')?.name,
-                  separate:
-                      _saved.isNotEmpty && row.source == SuggestionSource.typed,
-                  variantFirst: true,
-                  selected: i == 0 && !firstOpen && cubit.enterMatch == null,
-                  navigated: false,
-                  hint: stale ? l10n.suggestionStale : null,
-                  onTap: () => onTake(row),
-                ),
+        Listener(
+          key: rowKeys[i],
+          onPointerDown: _down,
+          onPointerUp: _up,
+          onPointerCancel: _up,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: i == 0 && !firstOpen && _saved.isEmpty
+                  ? null
+                  : Border(
+                      bottom: BorderSide(color: marketColors(context).divider),
+                    ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 1),
+              child: MarketSuggestion(
+                colors: marketColors(context),
+                draft: row.source == SuggestionSource.typed,
+                entry: row.entry,
+                origin:
+                    _saved.isNotEmpty && row.source == SuggestionSource.typed
+                    ? l10n.suggestionsSeparate
+                    : sourceLabel(l10n, row.source),
+                store: catalog.store(row.entry.storeId ?? '')?.name,
+                separate:
+                    _saved.isNotEmpty && row.source == SuggestionSource.typed,
+                variantFirst: true,
+                selected: i == 0 && !firstOpen && cubit.enterMatch == null,
+                navigated: false,
+                hint: stale ? l10n.suggestionStale : null,
+                onTap: () => onTake(row),
               ),
             ),
-          )
-        else
-          _row(
-            rowKeys[i],
-            row,
-            stale: stale && !(plusRow && i == 0),
-            // Enter takes nothing before anything is typed, nor the first
-            // suggestion when it takes a match row.
-            first:
-                i == 0 &&
-                sheet.text.trim().isNotEmpty &&
-                !(plusRow && cubit.enterMatch != null),
-            plus: plusRow && i == 0,
-            base: plusRow && i == 0 ? row.entry : first,
-            catalog: catalog,
-            // A row tells its own store only while the
-            // chip doesn't decide it for every row.
-            ownStore:
-                !(plusRow && i == 0) &&
-                    pickedStore == null &&
-                    row.entry.storeId != storeId
-                ? catalog.store(row.entry.storeId ?? '')
-                : null,
-            onTake: onTake,
-            compact: compact,
-            top: topRow && matchTiles.isEmpty && i == 0,
           ),
+        ),
       if (rows.isEmpty && sheet.added == null && !plusRow)
         Padding(
           key: const ValueKey('add-sheet-empty'),
@@ -790,26 +522,8 @@ class _ContentState() extends State<_Content> {
           ),
         ),
     ];
-    final rowWidgets = [
-      ...notes,
-      if (details != null)
-        _AddedDetails(
-          key: ValueKey('added-details-${details.id}'),
-          item: details,
-          onDone: onPicked,
-        )
-      else
-        ...suggestions,
-    ];
-    // Flag `add-feedback-list`: the rows, the details or the notes always
-    // take the room of three rows, so the sheet doesn't jump when one gives
-    // way to the other, and the list behind it keeps a steady view.
-    final steady = cubit.addFeedback;
-    // Before typing, a note (the last add, a duplicate hint or merge) sits
-    // above the capped rows, so it never pushes them out of view.
-    final scaler = MediaQuery.textScalerOf(context);
     final Widget body;
-    if (cubit.fullHeight && widget.savedRow != null) {
+    if (details == null) {
       body = _CompactBody(
         onClose: onClose,
         heading: PickerHeading(onClose: onClose, added: null),
@@ -818,7 +532,7 @@ class _ContentState() extends State<_Content> {
             child: MarketPicker(
               query: sheet.text,
               saved: _saved,
-              savedRow: widget.savedRow!,
+              savedRow: widget.savedRow,
               notes: notes,
               options: [
                 for (final match in matchTiles)
@@ -836,10 +550,10 @@ class _ContentState() extends State<_Content> {
           ),
         ],
       );
-    } else if (compact) {
+    } else {
       body = _CompactBody(
         onClose: onClose,
-        heading: cubit.market && maxHeight >= 130
+        heading: maxHeight >= 130
             ? PickerHeading(onClose: onClose, added: details)
             : null,
         children: [
@@ -847,95 +561,18 @@ class _ContentState() extends State<_Content> {
           // After an add: its chips, as tall as they are. They fit above the
           // keyboard up to 310 % on a 390 px phone and 200 % on a 360 px
           // one; beyond that they scroll rather than overflow.
-          if (details case final item?)
-            Flexible(
-              child: SingleChildScrollView(
-                padding: cubit.market
-                    ? const EdgeInsets.only(bottom: HlSpace.s2)
-                    : null,
-                child: CompactDetails(
-                  key: ValueKey('added-details-${item.id}'),
-                  item: item,
-                  onDone: onPicked,
-                ),
-              ),
-            )
-          // Job 324: a match row just taken leaves only its note.
-          else if (sheet.taken != null && sheet.text.isEmpty)
-            const SizedBox.shrink()
-          // Typing, or opened: the rows, at most three, the others scroll.
-          // Job 340 (flag `add-match-rows`): the match rows lead the same
-          // list, then the + row and the other suggestions.
-          else
-            Flexible(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight:
-                      (cubit.listPeeks ? _peekRows : _firstOpenRows) *
-                      _rowExtent(scaler),
-                ),
-                child: ListView(
-                  key: const ValueKey('add-suggestions'),
-                  shrinkWrap: true,
-                  padding: EdgeInsets.zero,
-                  children: [
-                    for (final (i, match) in matchTiles.indexed)
-                      _MatchTile(
-                        key: ValueKey(
-                          'match-${match.runtimeType}-${match.item.id}',
-                        ),
-                        row: match,
-                        top: topRow && i == 0,
-                        catalog: catalog,
-                        onTap: () => onMatch(match),
-                      ),
-                    ...suggestions,
-                  ],
-                ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: HlSpace.s2),
+              child: CompactDetails(
+                key: ValueKey('added-details-${details.id}'),
+                item: details,
+                onDone: onPicked,
               ),
             ),
+          ),
         ],
       );
-    } else {
-      body = maxHeight < _roomy * scaler.scale(16) / 16
-          // Too little room to keep the chips put: everything scrolls.
-          ? ListView(
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              children: [...fixed, ...rowWidgets],
-            )
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ...fixed,
-                if (firstOpen && !steady) ...notes,
-                Flexible(
-                  child: FocusTraversalOrder(
-                    order: const NumericFocusOrder(2),
-                    child: ConstrainedBox(
-                      constraints: steady
-                          ? BoxConstraints.tightFor(
-                              height: _firstOpenRows * _rowExtent(scaler),
-                            )
-                          : BoxConstraints(
-                              maxHeight: firstOpen
-                                  ? _firstOpenRows * _rowExtent(scaler)
-                                  : double.infinity,
-                            ),
-                      child: ListView(
-                        key: const ValueKey('add-suggestions'),
-                        shrinkWrap: true,
-                        padding: EdgeInsets.zero,
-                        children: firstOpen && !steady
-                            ? suggestions
-                            : rowWidgets,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
     }
     return AnimatedOpacity(
       opacity: sheet.open ? 1 : 0,
@@ -973,7 +610,7 @@ List<Key> _rowKeys(List<Suggestion> rows, {required bool byContent}) {
   ];
 }
 
-/// The compact sheet (flag `add-sheet-compact`, job 322): the grab handle
+/// The compact sheet (job 322): the grab handle
 /// over [children], as tall as they are. A tap on the handle or a swipe
 /// down closes it; for a screen reader the handle is Schließen.
 class const _CompactBody({
@@ -1059,253 +696,6 @@ class const _GrabHandle({final double top = 7}) extends StatelessWidget {
   );
 }
 
-/// Schließen as an icon beside the chips. No title: adding happens on a
-/// row or with Enter, and Peter read "Hinzufügen" up here as a button
-/// (job 78).
-class const _CloseButton({required final VoidCallback onClose})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    return FocusTraversalOrder(
-      order: const NumericFocusOrder(4),
-      // A tap on a web semantics button node takes the add field's text
-      // input with it; this node only taps.
-      child: Semantics(
-        button: true,
-        label: l10n.close,
-        onTap: onClose,
-        excludeSemantics: true,
-        child: IconButton(
-          key: const ValueKey('add-sheet-close'),
-          tooltip: l10n.close,
-          onPressed: onClose,
-          // A tactile hex like the chips beside it (job 148).
-          style:
-              tactileButtonStyle(
-                colors: (_) => TactileColors(
-                  face: t.surfaceRaised,
-                  contour: t.border,
-                  edge: t.surfaceEdge,
-                  focus: t.accent,
-                ),
-                foreground: WidgetStatePropertyAll(t.text),
-                textStyle: const TextStyle(),
-              ).copyWith(
-                visualDensity: VisualDensity.standard,
-                minimumSize: const WidgetStatePropertyAll(_hexKey),
-                maximumSize: const WidgetStatePropertyAll(_hexKey),
-                padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-              ),
-          icon: const Icon(Icons.close, size: 22),
-        ),
-      ),
-    );
-  }
-}
-
-/// "Windeln · 6" over "Wie getippt · Pampers · Größe 3"; what differs from
-/// the first row is bold. The first row is what Enter takes.
-class const _SuggestionRow({
-  required final Suggestion suggestion,
-
-  /// Dimmed: it answers an earlier text and may still change (RI1).
-  required final bool stale,
-  required final bool first,
-
-  /// The add sheet's + row under match rows (job 324): a + for its icon.
-  required final bool plus,
-
-  /// The compact sheet has no return key: Enter's row is only tinted.
-  required final bool compact,
-
-  /// Right under the compact sheet's rounded top (job 497).
-  required final bool top,
-  required final ParsedEntry? base,
-  required final Catalog catalog,
-  required final Store? ownStore,
-  required final VoidCallback onTap,
-  required final PointerDownEventListener onPointerDown,
-  required final ValueChanged<PointerEvent> onPointerUp,
-  super.key,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final entry = suggestion.entry;
-    final category = catalog.categories
-        .where((c) => c.id == entry.categoryId)
-        .firstOrNull;
-    final source = sourceLabel(l10n, suggestion.source);
-    final baseParts = {
-      ?base?.brand?.toLowerCase(),
-      ...splitProperties(base?.properties).map((p) => p.toLowerCase()),
-    };
-    final parts = [?entry.brand, ...splitProperties(entry.properties)];
-    final store = entry.storeId == null ? null : catalog.store(entry.storeId!);
-    final quantity = entry.quantity;
-    final corners = _rowCorners(top: top);
-    final label = [
-      [?quantityLabel(quantity), entry.name].join(' '),
-      source,
-      ...parts,
-      ?store?.name,
-    ].join(', ');
-    return Semantics(
-      button: true,
-      label: label,
-      hint: stale ? l10n.suggestionStale : null,
-      excludeSemantics: true,
-      onTap: onTap,
-      // A Listener paints nothing and adds no semantics node.
-      child: Listener(
-        onPointerDown: onPointerDown,
-        onPointerUp: onPointerUp,
-        onPointerCancel: onPointerUp,
-        child: Material(
-          color: first ? scheme.secondaryContainer : Colors.transparent,
-          borderRadius: corners,
-          clipBehavior: corners == null ? Clip.none : Clip.antiAlias,
-          // Still takes a tap: what it shows is what it adds.
-          child: AnimatedOpacity(
-            key: const ValueKey('suggestion-stale'),
-            opacity: stale ? _staleOpacity : 1,
-            duration: hlMotion(context, HlDuration.short),
-            child: FocusRingInkWell(
-              outline: _rowOutline(corners),
-              onTap: onTap,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: _rowHeight),
-                // The 48 px Enter hex, this and the border make the 60 px row.
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 5),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: scheme.outlineVariant),
-                  ),
-                ),
-                child: Row(
-                  spacing: 12,
-                  children: [
-                    SizedBox(
-                      width: 24,
-                      child: plus
-                          ? Icon(Icons.add, size: 22, color: scheme.primary)
-                          : suggestion.source == SuggestionSource.due &&
-                                category == null
-                          ? const Text(
-                              '🔁',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontFamilyFallback: emojiFontFallback,
-                              ),
-                            )
-                          : ItemIcon(entry.name, size: 20),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 2,
-                        children: [
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(text: entry.name),
-                                // The Menge after the name, as typed at either
-                                // end: "Karotten · 2".
-                                if (quantityLabel(quantity) != null)
-                                  TextSpan(
-                                    text: ' · ${quantity!.trim()}',
-                                    style: TextStyle(
-                                      color: scheme.primary,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            style: TextStyle(
-                              fontSize: _nameSize,
-                              height: _nameLeading,
-                              fontWeight: FontWeight.w600,
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(text: source),
-                                for (final part in parts) ...[
-                                  const TextSpan(text: ' · '),
-                                  TextSpan(
-                                    text: part,
-                                    style:
-                                        !first &&
-                                            !baseParts.contains(
-                                              part.toLowerCase(),
-                                            )
-                                        ? TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            color: scheme.primary,
-                                          )
-                                        : null,
-                                  ),
-                                ],
-                              ],
-                            ),
-                            style: TextStyle(
-                              fontSize: _detailSize,
-                              height: _detailLeading,
-                              fontWeight: FontWeight.w500,
-                              color: t.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    ?(ownStore == null
-                        ? null
-                        : StoreBadge(ownStore!, height: 24, maxWidth: 120)),
-                    // The key Enter presses: a hex face on its edge, the size
-                    // of the close button.
-                    if (first && !compact)
-                      SizedBox.fromSize(
-                        size: _hexKey,
-                        child: TactileFace(
-                          states: const {},
-                          colors: TactileColors(
-                            face: t.surfaceRaised,
-                            contour: t.border,
-                            edge: t.surfaceEdge,
-                            focus: t.accent,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: raisedFaces ? HlDepth.edge : 0,
-                            ),
-                            child: Center(
-                              child: Icon(
-                                Icons.keyboard_return,
-                                size: 20,
-                                color: t.text,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// "10× Eier": a Menge and a name as the list writes them.
 String _withQuantity(String? quantity, String name) =>
     [?quantityLabel(quantity), name].join(' ');
@@ -1317,18 +707,16 @@ String _matchDetails(Item item, Catalog catalog) => [
   ...splitProperties(item.properties),
 ].join(' · ');
 
-/// Job 324 (AM2, flag `add-match-rows`): an item already on the list as
+/// Job 324 (AM2): an item already on the list as
 /// what a tap does with it. Merge in accent blue with the Menge it would
 /// have, tick off in mint with the name struck through, back on the list in
 /// grey with its own Menge; the store, brand and details below. Full width
-/// and square like a [_SuggestionRow] (job 340).
+/// and square (job 340).
 class const _MatchTile({
-  required final MatchRow row,
+  required final ReaddRow row,
   required final Catalog catalog,
   required final VoidCallback onTap,
 
-  /// Right under the compact sheet's rounded top (job 497).
-  final bool top = false,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -1337,31 +725,12 @@ class const _MatchTile({
     final scheme = Theme.of(context).colorScheme;
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final item = row.item;
-    final (action, icon, face, ink, text) = switch (row) {
-      MergeRow(:final quantity) => (
-        l10n.dedupeMerge,
-        Icons.call_merge,
-        scheme.primaryContainer,
-        scheme.onPrimaryContainer,
-        _withQuantity(quantity, item.name),
-      ),
-      TickRow() => (
-        l10n.addMatchTickOff,
-        Icons.check_circle_outline,
-        scheme.tertiaryContainer,
-        scheme.onTertiaryContainer,
-        item.name,
-      ),
-      ReaddRow() => (
-        l10n.readd,
-        Icons.replay,
-        scheme.surfaceContainerHighest,
-        scheme.onSurface,
-        _withQuantity(item.quantity, item.name),
-      ),
-    };
+    final action = l10n.readd;
+    const icon = Icons.replay;
+    final face = scheme.surfaceContainerHighest;
+    final ink = scheme.onSurface;
+    final text = _withQuantity(item.quantity, item.name);
     final details = _matchDetails(item, catalog);
-    final corners = _rowCorners(top: top);
     return Semantics(
       container: true,
       button: true,
@@ -1370,10 +739,8 @@ class const _MatchTile({
       onTap: onTap,
       child: Material(
         color: face,
-        borderRadius: corners,
-        clipBehavior: corners == null ? Clip.none : Clip.antiAlias,
         child: FocusRingInkWell(
-          outline: _rowOutline(corners),
+          outline: _squareOutline,
           onTap: onTap,
           child: Container(
             constraints: const BoxConstraints(minHeight: _rowHeight),
@@ -1397,9 +764,6 @@ class const _MatchTile({
                           height: _nameLeading,
                           fontWeight: FontWeight.w700,
                           color: ink,
-                          decoration: row is TickRow
-                              ? TextDecoration.lineThrough
-                              : null,
                         ),
                       ),
                       if (details.isNotEmpty)
@@ -1424,7 +788,7 @@ class const _MatchTile({
   }
 }
 
-/// A merge or a re-add, until the next letter (job 324).
+/// A re-added item, until the next letter.
 class const _MatchNote(final IconData icon, final String text)
     extends StatelessWidget {
   @override
@@ -1453,71 +817,6 @@ class const _MatchNote(final IconData icon, final String text)
   }
 }
 
-/// "✓ Hinzugefügt: Milch → Edeka" with Rückgängig, or that it is already
-/// on the list: where the eyes are, until the next keystroke.
-class const _AddedNote(
-  final AddResult result, {
-  required final Catalog catalog,
-  required final VoidCallback onUndo,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final (text, added) = switch (result) {
-      Added(:final item) => (
-        switch (item.storeId == null ? null : catalog.store(item.storeId!)) {
-          final store? => l10n.addedTo(item.name, store.name),
-          null => l10n.addedItem(item.name),
-        },
-        true,
-      ),
-      AlreadyOnList(:final item) => (l10n.alreadyOnList(item.name), false),
-      NothingToAdd() => ('', false),
-    };
-    return Padding(
-      key: const ValueKey('added-note'),
-      padding: const EdgeInsets.fromLTRB(24, 6, 12, 6),
-      child: _TextAndAction(
-        // An add is announced as it happens (AddSheet), not read twice.
-        text: Semantics(
-          container: true,
-          liveRegion: !added,
-          child: Text(
-            added ? '✓ $text' : text,
-            style: TextStyle(fontSize: 16, color: scheme.onSurface),
-          ),
-        ),
-        action: !added
-            ? null
-            :
-              // Exposed like the rows: a tap on a web semantics button node
-              // takes the text input's connection with it.
-              Semantics(
-                container: true,
-                button: true,
-                label: l10n.undo,
-                excludeSemantics: true,
-                onTap: onUndo,
-                child: TextButton(
-                  key: const ValueKey('added-undo'),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.standard,
-                    minimumSize: const Size(0, 44),
-                  ),
-                  onPressed: onUndo,
-                  child: Text(
-                    l10n.undo,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-      ),
-    );
-  }
-}
-
 /// An action above the entry field, for a duplicate or a recent tick.
 class const _ActionNote({
   required final String text,
@@ -1530,17 +829,11 @@ class const _ActionNote({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final message = Semantics(
       container: true,
       liveRegion: announce,
-      child: Text(
-        text,
-        style: c == null
-            ? TextStyle(fontSize: 15, color: scheme.onSurfaceVariant)
-            : null,
-      ),
+      child: Text(text),
     );
     // A web semantics button node takes the text input's connection.
     final button = Semantics(
@@ -1552,47 +845,14 @@ class const _ActionNote({
       child: TextButton(
         key: actionKey,
         onFocusChange: onFocusChange,
-        style: c == null
-            ? TextButton.styleFrom(
-                visualDensity: VisualDensity.standard,
-                minimumSize: const Size(HlSize.target, HlSize.target),
-              )
-            : marketControl(c, selected: true),
+        style: marketControl(c, selected: true),
         onPressed: onAction,
-        child: c == null
-            ? Text(action, maxLines: 1, overflow: TextOverflow.ellipsis)
-            : Text(action),
+        child: Text(action),
       ),
     );
-    if (c != null) {
-      return MarketActionNote(colors: c, message: message, action: button);
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 12, 6),
-      child: _TextAndAction(text: message, action: button),
-    );
-  }
-}
 
-/// A note beside its action, Rückgängig or Zusammenführen. The action takes
-/// at most half the width, so a large text scale doesn't squeeze the label
-/// to a letter per line beside it.
-class const _TextAndAction({required final Widget text, final Widget? action})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => Row(
-      children: [
-        Expanded(child: text),
-        ?(action == null
-            ? null
-            : ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
-                child: action,
-              )),
-      ],
-    ),
-  );
+    return MarketActionNote(colors: c, message: message, action: button);
+  }
 }
 
 String sourceLabel(AppLocalizations l10n, SuggestionSource source) =>
@@ -1614,9 +874,6 @@ List<String> splitProperties(String? properties) => [
   for (final part in (properties ?? '').split(RegExp(r',\s+|\s*[·;]\s*')))
     if (part.trim().isNotEmpty) part.trim(),
 ];
-
-/// A row that may still change shows at this strength (RI1).
-const _staleOpacity = 0.55;
 
 /// How long a request for rows may take before the load line shows: a
 /// quick answer never flashes it (RI2).
@@ -1729,128 +986,6 @@ class _RenderReportHeight(ValueNotifier<double>? to) extends RenderProxyBox {
       });
     }
   }
-}
-
-/// The details of the item just added in place of the rows (flag
-/// `add-feedback-list`): the edit sheet's fields under the name, which was
-/// just picked; its store and category are the foldout chips under them.
-/// A stepper saves at once, typing after a pause, the next letter in the
-/// input or the sheet's closing (AddSheetCubit.editDetails).
-class const _AddedDetails({
-  required final Item item,
-  required final VoidCallback onDone,
-  super.key,
-}) extends StatefulWidget {
-  @override
-  State<_AddedDetails> createState() => _AddedDetailsState();
-}
-
-class _AddedDetailsState() extends State<_AddedDetails> {
-  late final _brand = TextEditingController(text: widget.item.brand);
-  late final _quantity = TextEditingController(text: widget.item.quantity);
-  late final _properties = TextEditingController(text: widget.item.properties);
-
-  @override
-  void initState() {
-    super.initState();
-    _follow(_brand, (value) => ItemChanges(brand: SetTo(value)));
-    _follow(_quantity, (value) => ItemChanges(quantity: SetTo(value)));
-    _follow(_properties, (value) => ItemChanges(properties: SetTo(value)));
-  }
-
-  /// Hands [field]'s text to the sheet whenever it changes; a move of the
-  /// caret alone is no change.
-  void _follow(
-    TextEditingController field,
-    ItemChanges Function(String? value) change,
-  ) {
-    var text = field.text;
-    field.addListener(() {
-      if (field.text != text) {
-        text = field.text;
-        context.read<AddSheetCubit>().editDetails(
-          change(fieldValue(field.text)),
-        );
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _brand.dispose();
-    _quantity.dispose();
-    _properties.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final list = context.watch<ListCubit>();
-    final catalog = list.state.catalog;
-    final sheet = context.read<AddSheetCubit>();
-    final item = widget.item;
-    final chains = context.select<Flags?, bool>(
-      (f) => f?.isOn(openStoreAppFlag) ?? false,
-    );
-    final categories = context.select<Flags?, bool>(
-      (f) => !(f?.isOn(hideCategoriesFlag) ?? false),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 12),
-      child: ItemDetailFields(
-        keyPrefix: 'added',
-        brand: _brand,
-        quantity: _quantity,
-        properties: _properties,
-        onStep: sheet.saveDetails,
-        onSubmitted: () {
-          sheet.saveDetails();
-          widget.onDone();
-        },
-        inLine: (before, after) => FoldoutChips(
-          catalog: catalog,
-          storeId: catalog.store(item.storeId ?? '')?.id,
-          categoryId: item.categoryId,
-          storeLabel: l10n.noStore,
-          categoryLabel: l10n.categoryAuto,
-          onCreateStore: list.addStore,
-          chains: chains ? StoreChains.of(list) : null,
-          onStore: (id) {
-            sheet.editDetails(ItemChanges(storeId: SetTo(id)), now: true);
-            widget.onDone();
-          },
-          onCategory: categories
-              ? (id) {
-                  sheet.editDetails(ItemChanges(categoryId: id), now: true);
-                  widget.onDone();
-                }
-              : null,
-          // Narrower, so the category's chip peeks in on a phone and
-          // tells that the line scrolls.
-          chipIcons: false,
-          line: ChipLine(before: before, after: after, side: 16),
-        ),
-      ),
-    );
-  }
-}
-
-/// The top corners of the row right under the compact sheet's rounded [top]
-/// (job 497): the sheet's own radius, so the row's face, Enter outline and
-/// focus ring follow the sheet's curve and its clip cuts none of them.
-/// Null, square, for every other row.
-BorderRadius? _rowCorners({required bool top}) =>
-    top ? BorderRadius.vertical(top: Radius.circular(sheetRadius)) : null;
-
-/// A row's outline with its [corners]: its box, which the focus ring runs
-/// inside.
-Path Function(Rect rect, double outset) _rowOutline(BorderRadius? corners) {
-  if (corners == null) {
-    return _squareOutline;
-  }
-  return (rect, outset) =>
-      Path()..addRRect(corners.toRRect(rect).inflate(outset));
 }
 
 Path _squareOutline(Rect rect, double outset) =>

@@ -26,7 +26,7 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   await expect(page.getByRole('button', { name: /beitreten|Leute einladen/ }), 'sharing belongs to the list').toHaveCount(0);
   await page.getByRole('tab', { name: 'Liste' }).click();
   await openListSharing(page, 'Einkaufsliste');
-  await page.getByRole('button', { name: 'Neue Einladung' }).click();
+  await page.getByRole('button', { name: 'Link und Code erstellen' }).click();
   await expect(inviteCodeLabel(page).first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(addField(page)).toBeVisible();
@@ -51,7 +51,7 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   }
   await expect(storeRow(page, null)).toHaveCount(0);
   await storeRow(page, 'Supermarkt').click();
-  await expect(page.getByRole('heading', { name: 'Supermarkt', exact: true }), 'a store opens its details').toBeVisible();
+  await expect(page.getByRole('button', { name: 'Supermarkt Laden umbenennen', exact: true }), 'a store opens its details').toBeVisible();
   await page.getByRole('button', { name: 'Zurück' }).click();
   await page.getByRole('button', { name: 'Zurück' }).click();
   await expect(addField(page), 'back twice: the list').toBeVisible();
@@ -61,7 +61,7 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   await page.getByRole('button', { name: /^Integrationen & Zugänge/ }).click();
   await expect(page).toHaveURL(/\/more\/access$/);
   await expect(page.getByRole('heading', { name: 'Integrationen & Zugänge' })).toBeVisible();
-  await expect(page.getByText('MCP-Server', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Erweitert · Schlüssel und API/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Konto löschen', exact: true }), 'Konto is its own page').toHaveCount(0);
   await screenshot(page, 'more-04-access');
   await page.getByRole('button', { name: 'Zurück' }).click();
@@ -71,11 +71,11 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   await page.getByRole('button', { name: 'Konto', exact: true }).click();
   await expect(page).toHaveURL(/\/more\/account$/);
   await expect(page.getByRole('heading', { name: 'Konto' })).toBeVisible();
-  // Selectable text is a group named by its text on web, like the MCP URL.
-  await expect(page.getByRole('group', { name: email, exact: true }), 'who is signed in').toBeVisible();
+  // The account group reads the field label and the address together.
+  await expect(page.getByRole('group', { name: `E-Mail ${email}`, exact: true }), 'who is signed in').toBeVisible();
   await expect(page.getByRole('button', { name: /^Meine Daten exportieren/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Konto löschen', exact: true })).toBeVisible();
-  await expect(page.getByText('MCP-Server', { exact: true }), 'Zugänge is its own page').toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Erweitert · Schlüssel und API/ }), 'Zugänge is its own page').toHaveCount(0);
   await screenshot(page, 'more-05-account');
   await page.getByRole('button', { name: 'Zurück' }).click();
   await expect(page).toHaveURL(/\/more$/);
@@ -130,8 +130,11 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   await opensSitePage('Nutzungsbedingungen', 'https://snacklist.app/nutzungsbedingungen');
 
   await page.getByRole('button', { name: 'Lizenzen', exact: true }).click();
-  await expect.poll(() => page.locator('body').ariaSnapshot(), { message: 'the licenses page names the app and lists packages' })
-    .toMatch(/Snacklist[\s\S]*Flutter[\s\S]*bloc/);
+  await expect.poll(() => page.locator('body').ariaSnapshot()).toMatch(/Snacklist .*Powered by Flutter/);
+  // Package rows are built as they scroll into view.
+  const bloc = page.getByRole('button', { name: /^bloc \d+ Lizenz/ });
+  await wheelTo(page, bloc);
+  await expect(bloc).toBeVisible();
   await screenshot(page, 'more-02-licenses');
   await page.getByRole('button', { name: 'Zurück' }).click();
   await expect(page).toHaveURL(/\/more$/);
@@ -175,7 +178,7 @@ test('old /settings links open the right page; back from a deep link goes to Mor
 
   await page.goto('/settings');
   await expect(page).toHaveURL(/\/more\/access$/);
-  await expect(page.getByText('MCP-Server', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Erweitert · Schlüssel und API/ })).toBeVisible();
   await page.getByRole('button', { name: 'Zurück' }).click();
   await expect(page).toHaveURL(/\/more$/);
 });
@@ -286,7 +289,7 @@ test.describe('with an English browser', () => {
     await screenshot(page, 'en-01-add-sheet');
     await page.keyboard.press('Enter');
     // Escape cancels an Enter still waiting for the first suggestion.
-    await expect(addedNote(page, /^✓ Added: Milch\b/), 'English add confirmation').toBeVisible();
+    await expect(addedNote(page, /^Milch\b/), 'English add confirmation').toBeVisible();
     await expect(field).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(addSheet(page)).toHaveCount(0);
@@ -303,7 +306,8 @@ test.describe('with an English browser', () => {
     await expect(page.getByRole('heading', { name: 'More' })).toBeVisible();
     await expectNoGerman(page, 'More', german);
     await page.getByRole('button', { name: /^Integrations & Access/ }).click();
-    await expect(page.getByText('MCP server', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Advanced · Keys and API/ }).click();
+    await expect(page.getByRole('banner', { name: /MCP server/ })).toBeVisible();
     await expectNoGerman(page, 'access', german);
     await page.getByRole('button', { name: 'Back' }).click();
     await page.getByRole('button', { name: /^Account/ }).click();
@@ -353,14 +357,14 @@ test('wide screens: a rail, a sheet as wide as the list column, More in two pane
 
   await page.getByRole('tab', { name: 'Mehr', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Konto', exact: true }), 'the sections on the left').toBeVisible();
-  await expect(page.getByText('MCP-Server', { exact: true }), 'and a page beside them').toBeVisible();
+  await expect(page.getByRole('button', { name: /^Erweitert · Schlüssel und API/ }), 'and a page beside them').toBeVisible();
   const list = await boxOf(page.getByRole('button', { name: 'Konto', exact: true }));
-  const detail = await boxOf(page.getByText('MCP-Server', { exact: true }));
+  const detail = await boxOf(page.getByRole('button', { name: /^Erweitert · Schlüssel und API/ }));
   expect(detail.x, 'two panes side by side').toBeGreaterThan(list.x + list.width - 1);
   await page.getByRole('button', { name: 'Konto', exact: true }).click();
   await expect(page).toHaveURL(/\/more\/account$/);
   await expect(page.getByRole('button', { name: 'Konto löschen', exact: true })).toBeInViewport();
-  await expect(page.getByText('MCP-Server', { exact: true }), 'the pane shows Konto alone').toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Erweitert · Schlüssel und API/ }), 'the pane shows Konto alone').toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Zurück' }), 'beside the list there is nothing to go back to').toHaveCount(0);
   await screenshot(page, 'wide-02-more-1366');
   // Job 85: the legal rows stay in the left pane, the Impressum one tap away.
@@ -369,7 +373,7 @@ test('wide screens: a rail, a sheet as wide as the list column, More in two pane
   await wheelTo(page, page.getByRole('button', { name: /^Integrationen & Zugänge/ }));
   await page.getByRole('button', { name: /^Integrationen & Zugänge/ }).click();
   await expect(page).toHaveURL(/\/more\/access$/);
-  await expect(page.getByText('MCP-Server', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Erweitert · Schlüssel und API/ })).toBeVisible();
 
   // Job 29e: Einstellungen beside the list, its language list too, with a way back to it.
   await page.getByRole('button', { name: /^Einstellungen/ }).click();

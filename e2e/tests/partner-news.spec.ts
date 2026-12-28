@@ -53,10 +53,9 @@ test('items the partner added carry no initial but are new until seen', async ({
   await expect(itemRow(peter, 'Kaffee'), 'cleared for good').toHaveAccessibleName(plain('Kaffee'));
 });
 
-// Job 173: on a phone the bar has no room for the line beside the household chip (since the chip came,
-// #327), so it shows right below the chip, readable by screen readers, covering neither. On the web the
-// text is found even where it is painted cut off: whether it shows whole is switcher_test.dart's job.
-test('on a phone the partner\'s new adds show whole below the household chip', async ({ browser }) => {
+// Market puts a short note in the header and moves it below when it
+// needs more room. Both placements must leave the two controls clear.
+test('on a phone the partner news fits clear of the list and store controls', async ({ browser }) => {
   const peter = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   const lea = await (await browser.newContext()).newPage();
   const leaEmail = newEmail('lea');
@@ -71,7 +70,7 @@ test('on a phone the partner\'s new adds show whole below the household chip', a
 
   const news = peter.getByText(`1 neu von ${leaName}`, { exact: true });
   const chip = householdChip(peter, 'Einkaufsliste');
-  const anpassen = peter.getByRole('button', { name: 'Anpassen', exact: true });
+  const stores = peter.getByRole('button', { name: 'Läden', exact: true });
   const box = async (locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> => {
     const b = await locator.boundingBox();
     expect(b, 'laid out').not.toBeNull();
@@ -86,10 +85,13 @@ test('on a phone the partner\'s new adds show whole below the household chip', a
       await screenshot(peter, '10-partner-new-phone');
     }
     await expect(news).toBeInViewport({ ratio: 0.99 });
-    await expect(chip, 'beside the household chip').toBeVisible();
-    const [n, c, a] = [await box(news), await box(chip), await box(anpassen)];
-    expect(n.y, 'below the chip').toBeGreaterThanOrEqual(c.y + c.height - 1);
-    expect(n.y + n.height <= a.y || n.x >= a.x + a.width || n.x + n.width <= a.x, 'clear of Anpassen').toBe(true);
+    await expect(chip).toBeVisible();
+    const n = await box(news);
+    for (const control of [chip, stores]) {
+      const c = await box(control);
+      const beside = n.x + n.width <= c.x + 1 || n.x >= c.x + c.width - 1;
+      expect(beside || n.y >= c.y + c.height - 1, `clear of ${control} at ${width} px`).toBe(true);
+    }
     expect(n.x + n.width, 'inside the screen').toBeLessThanOrEqual(width);
     await expect(news, 'and clears once seen').toHaveCount(0);
   }

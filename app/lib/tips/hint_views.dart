@@ -7,8 +7,6 @@ import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/motion.dart';
-import 'package:family_groceries/design/pointy_hex.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/household/switcher_sheet.dart';
@@ -269,10 +267,8 @@ class const HintCard({
 }
 
 Widget _hintFrame(BuildContext context, Widget content, {bool inline = true}) {
-  final c = activeMarketColors(context);
-  if (c == null) {
-    return HlSticker(depth: StickerDepth.flat, child: content);
-  }
+  final c = marketColors(context);
+
   if (!inline) {
     // More presents a reading list. Only actual buttons have a frame.
     return Center(
@@ -310,24 +306,18 @@ class const HintCallout({
 
   @override
   Widget build(BuildContext context) {
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     return Semantics(
       container: true,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 340),
         child: DecoratedBox(
           decoration: ShapeDecoration(
-            color: market?.field ?? t.surfaceRaised,
+            color: market.field,
             shape: CalloutBorder(
-              side: BorderSide(
-                color: market?.boundary ?? t.border,
-                width: market == null ? HlBorder.width : 1,
-              ),
+              side: BorderSide(color: market.boundary, width: 1),
               // Keep the tip on the straight edge, clear of the corner.
-              tipFromEnd: market == null
-                  ? tipFromEnd
-                  : HlSize.target / 2 + HlSpace.s2,
+              tipFromEnd: HlSize.target / 2 + HlSpace.s2,
             ),
           ),
           child: Padding(
@@ -369,7 +359,9 @@ class const CalloutBorder({
         ? rect.left + tipFromEnd
         : rect.right - tipFromEnd;
     return Path()
-      ..addRRect(RRect.fromRectAndRadius(box, Radius.circular(cardRadius)))
+      ..addRRect(
+        RRect.fromRectAndRadius(box, const Radius.circular(cardRadius)),
+      )
       ..moveTo(x - _tipHalfWidth, box.top)
       ..lineTo(x, rect.top)
       ..lineTo(x + _tipHalfWidth, box.top)
@@ -388,7 +380,7 @@ class const CalloutBorder({
             rect.right,
             rect.bottom,
           ),
-          Radius.circular(cardRadius),
+          const Radius.circular(cardRadius),
         ),
       ),
       getOuterPath(rect, textDirection: textDirection),
@@ -412,16 +404,16 @@ Widget _hintHeading(
   required VoidCallback? onDismiss,
   String? progress,
 }) {
-  final c = activeMarketColors(context);
-  final t = SnacklistColors.of(Theme.of(context).brightness);
-  final compact = c != null && MarketSign.compact(context);
+  final c = marketColors(context);
+
+  final compact = MarketSign.compact(context);
   return Row(
-    spacing: c == null ? HlSpace.s3 : HlSpace.s2,
+    spacing: HlSpace.s2,
     crossAxisAlignment: compact
         ? CrossAxisAlignment.start
         : CrossAxisAlignment.center,
     children: [
-      if (!compact) Icon(icon, size: 22, color: c?.detail ?? t.brand),
+      if (!compact) Icon(icon, size: 22, color: c.detail),
       Expanded(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -434,32 +426,16 @@ Widget _hintHeading(
               children: [
                 Semantics(
                   header: true,
-                  child: c == null
-                      ? Text(
-                          title,
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.3,
-                            fontWeight: FontWeight.w700,
-                            color: t.text,
-                          ),
-                        )
-                      : HlWordWrapText(
-                          title,
-                          style: (compact ? MarketType.row : MarketType.section)
-                              .copyWith(color: c.text),
-                        ),
+                  child: HlWordWrapText(
+                    title,
+                    style: (compact ? MarketType.row : MarketType.section)
+                        .copyWith(color: c.text),
+                  ),
                 ),
                 if (progress != null)
                   Text(
                     progress,
-                    style: c == null
-                        ? TextStyle(
-                            fontSize: 12,
-                            height: 1.3,
-                            color: t.textMuted,
-                          )
-                        : MarketType.detail.copyWith(color: c.detail),
+                    style: MarketType.detail.copyWith(color: c.detail),
                   ),
               ],
             ),
@@ -471,13 +447,8 @@ Widget _hintHeading(
           key: dismissKey,
           onPressed: onDismiss,
           tooltip: dismissLabel,
-          constraints: c == null
-              ? const BoxConstraints.tightFor(width: 48, height: 48)
-              : null,
-          style: c == null ? null : marketMenuIcon(c, quiet: true),
-          icon: c == null
-              ? Icon(Icons.close, size: 20, color: t.textMuted)
-              : const Icon(Icons.close),
+          style: marketMenuIcon(c, quiet: true),
+          icon: const Icon(Icons.close),
         ),
     ],
   );
@@ -491,121 +462,49 @@ class const _HintContent({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    if (activeMarketColors(context) case final c?) {
-      final inline = onDismiss != null;
-      return Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          inline ? HlSpace.s3 : 0,
-          inline ? HlSpace.s2 : 0,
-          0,
-          HlSpace.s3,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _hintHeading(
-              context,
-              icon: hint.icon,
-              title: hint.title(l10n),
-              onDismiss: onDismiss,
-              dismissKey: const ValueKey('tip-dismiss'),
-              dismissLabel: l10n.tipDismiss,
-            ),
-            Padding(
-              padding: EdgeInsetsDirectional.only(
-                top: HlSpace.s1,
-                end: inline ? HlSpace.s3 : 0,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: HlSpace.s2,
-                children: [
-                  HlWordWrapText(
-                    hint.body(l10n),
-                    style: MarketType.body.copyWith(color: c.detail),
-                  ),
-                  if (hint.action case final action?)
-                    MarketAction(
-                      key: ValueKey('tip-action-${hint.id.wire}'),
-                      label: action.label(l10n),
-                      onPressed: onAct,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = marketColors(context);
+
+    final inline = onDismiss != null;
     return Padding(
-      padding: EdgeInsetsDirectional.only(
-        start: HlSpace.s3,
-        end: onDismiss == null ? HlSpace.s3 : 0,
-        top: HlSpace.s1,
-        bottom: HlSpace.s1,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        inline ? HlSpace.s3 : 0,
+        inline ? HlSpace.s2 : 0,
+        0,
+        HlSpace.s3,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: HlSpace.s3,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _hintHeading(
+            context,
+            icon: hint.icon,
+            title: hint.title(l10n),
+            onDismiss: onDismiss,
+            dismissKey: const ValueKey('tip-dismiss'),
+            dismissLabel: l10n.tipDismiss,
+          ),
           Padding(
-            padding: const EdgeInsets.only(top: HlSpace.s3),
-            child: Icon(hint.icon, size: 22, color: t.brand),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: HlSpace.s3),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: HlSpace.s1,
-                children: [
-                  MergeSemantics(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: HlSpace.s1,
-                      children: [
-                        Text(
-                          hint.title(l10n),
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.3,
-                            fontWeight: FontWeight.w700,
-                            color: t.text,
-                          ),
-                        ),
-                        Text(
-                          hint.body(l10n),
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.35,
-                            color: t.text,
-                          ),
-                        ),
-                      ],
-                    ),
+            padding: EdgeInsetsDirectional.only(
+              top: HlSpace.s1,
+              end: inline ? HlSpace.s3 : 0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: HlSpace.s2,
+              children: [
+                HlWordWrapText(
+                  hint.body(l10n),
+                  style: MarketType.body.copyWith(color: c.detail),
+                ),
+                if (hint.action case final action?)
+                  MarketAction(
+                    key: ValueKey('tip-action-${hint.id.wire}'),
+                    label: action.label(l10n),
+                    onPressed: onAct,
                   ),
-                  if (hint.action case final action?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: HlSpace.s2),
-                      child: OutlinedButton(
-                        key: ValueKey('tip-action-${hint.id.wire}'),
-                        onPressed: onAct,
-                        child: Text(action.label(l10n)),
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
           ),
-          if (onDismiss case final dismiss?)
-            IconButton(
-              key: const ValueKey('tip-dismiss'),
-              onPressed: dismiss,
-              tooltip: l10n.tipDismiss,
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-              icon: Icon(Icons.close, size: 20, color: t.textMuted),
-            ),
         ],
       ),
     );
@@ -681,8 +580,7 @@ class const _ChecklistRow({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     final pending = done ? null : action;
     final titleLabel = done
         ? AppLocalizations.of(context).checklistDone(title)
@@ -694,43 +592,22 @@ class const _ChecklistRow({
       children: [
         Semantics(
           container: true,
-          child: market == null
-              ? Text(
-                  title,
-                  semanticsLabel: titleLabel,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.3,
-                    fontWeight: done ? FontWeight.w400 : FontWeight.w600,
-                    color: done ? t.textMuted : t.text,
-                    decoration: done ? TextDecoration.lineThrough : null,
-                  ),
-                )
-              : HlWordWrapText(
-                  title,
-                  semanticsLabel: titleLabel,
-                  style: MarketType.row.copyWith(
-                    color: done ? market.detail : market.text,
-                    decoration: done ? TextDecoration.lineThrough : null,
-                  ),
-                ),
+          child: HlWordWrapText(
+            title,
+            semanticsLabel: titleLabel,
+            style: MarketType.row.copyWith(
+              color: done ? market.detail : market.text,
+              decoration: done ? TextDecoration.lineThrough : null,
+            ),
+          ),
         ),
         if (line case final line? when !done)
           Semantics(
             container: true,
-            child: market == null
-                ? Text(
-                    line,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.35,
-                      color: t.textMuted,
-                    ),
-                  )
-                : HlWordWrapText(
-                    line,
-                    style: MarketType.detail.copyWith(color: market.detail),
-                  ),
+            child: HlWordWrapText(
+              line,
+              style: MarketType.detail.copyWith(color: market.detail),
+            ),
           ),
       ],
     );
@@ -745,39 +622,28 @@ class const _ChecklistRow({
         children: [
           Padding(
             padding: const EdgeInsetsDirectional.only(start: HlSpace.s1),
-            child: market != null
-                ? Container(
-                    height: 22,
-                    width: 22,
-                    decoration: BoxDecoration(
-                      color: done ? market.selection : market.paper,
-                      borderRadius: marketCorners(
-                        MarketTokens.checkRound,
-                        MarketTokens.checkTight,
-                      ),
-                      border: Border.all(
-                        color: market.text,
-                        width: HlBorder.width,
-                      ),
-                    ),
-                    child: done
-                        ? Icon(
-                            Icons.check_rounded,
-                            size: 18,
-                            color: market.onSelection,
-                          )
-                        : null,
-                  )
-                : PointyHex(
-                    face: done ? t.mintSoft : t.surfaceSunken,
-                    size: 22,
-                    child: done
-                        ? Icon(Icons.check, size: 14, color: t.text)
-                        : null,
-                  ),
+            child: Container(
+              height: 22,
+              width: 22,
+              decoration: BoxDecoration(
+                color: done ? market.selection : market.paper,
+                borderRadius: marketCorners(
+                  MarketTokens.checkRound,
+                  MarketTokens.checkTight,
+                ),
+                border: Border.all(color: market.text, width: HlBorder.width),
+              ),
+              child: done
+                  ? Icon(
+                      Icons.check_rounded,
+                      size: 18,
+                      color: market.onSelection,
+                    )
+                  : null,
+            ),
           ),
           Expanded(
-            child: market != null && pending != null
+            child: pending != null
                 ? MarketActionLine(
                     label: labels,
                     action: MarketAction(
@@ -787,8 +653,6 @@ class const _ChecklistRow({
                   )
                 : labels,
           ),
-          if (market == null && pending != null)
-            OutlinedButton(onPressed: pending.$2, child: Text(pending.$1)),
         ],
       ),
     );

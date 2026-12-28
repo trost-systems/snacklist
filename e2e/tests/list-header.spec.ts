@@ -5,7 +5,7 @@ import { addItem, apiAs, boxOf, cutOff, failingIndicator, householdChip, itemRow
 const offline = offlineIndicator;
 const failing = failingIndicator;
 const retrying = (page: Page) => page.getByRole('button', { name: 'Wird erneut versucht', exact: true });
-const edit = (page: Page) => page.getByRole('button', { name: 'Anpassen', exact: true });
+const edit = (page: Page) => page.getByRole('button', { name: 'Läden', exact: true });
 
 test('the bar above the list keeps its height in every sync state and names the household only in its chip, no count', async ({ page }) => {
   await signUpWithHousehold(page, newEmail('topbar'));
@@ -19,9 +19,9 @@ test('the bar above the list keeps its height in every sync state and names the 
   await expect(householdChip(page, 'Einkaufsliste'), 'as the chip').toBeVisible();
   await expect(page.getByText(/^\d+ Artikel$/), 'no item count').toHaveCount(0);
 
-  // The Erste Schritte card is the list's first entry, right under the bar, and stays while items are ticked
-  // (a store divider would move when its last item goes). It must not move while the indicator comes and goes.
-  const card = page.getByRole('button', { name: 'Erste Schritte ausblenden', exact: true });
+  // The store header stays as its count changes. The expanded sync card
+  // reserves space above it until the card folds into the header.
+  const card = page.getByRole('button', { name: /^Ohne Laden, / });
   const top = async () => (await boxOf(card)).y;
   const synced = await top();
   const anpassen = await boxOf(edit(page));
@@ -48,7 +48,7 @@ test('the bar above the list keeps its height in every sync state and names the 
   const network = await cutOff(page);
   await tick(page, 'Seife');
   await expect(offline(page), 'offline opens the card').toHaveCount(1, { timeout: 10_000 });
-  expect(await top(), 'offline: the list did not move').toBe(synced);
+  await expect.poll(top, { message: 'the open card leaves the first item visible' }).toBeGreaterThan(synced);
   expect(await boxOf(edit(page)), 'offline: Anpassen did not move').toEqual(anpassen);
   await screenshot(page, 'topbar-02-offline-open');
 
@@ -69,7 +69,7 @@ test('the bar above the list keeps its height in every sync state and names the 
   await network.restore();
   await expect(offline(page), 'back online: gone, no confirmation').toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByText(/Synchronisiert/), 'no confirmation snackbar').toHaveCount(0);
-  expect(await top(), 'back online: the list did not move').toBe(synced);
+  await expect.poll(top, { message: 'back online at the same position' }).toBe(synced);
   expect(await boxOf(edit(page)), 'back online: Anpassen did not move').toEqual(anpassen);
 });
 

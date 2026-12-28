@@ -22,7 +22,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/screen_reader_harness.dart';
 import '../design/fonts.dart';
-import '../design/market_fixture.dart';
+
 import 'fake_repository.dart';
 import 'memory_cache.dart';
 
@@ -41,8 +41,6 @@ void main() {
 
   Future<void> pumpList(
     WidgetTester tester, {
-    bool compact = true,
-    bool market = false,
     Size size = phone,
     double textScale = 1,
     double keyboard = 0,
@@ -68,14 +66,7 @@ void main() {
       ..remoteAdd('Seife', storeId: 'dm', categoryId: 'other');
     seed?.call(repo);
     final list = ListCubit(repo, MemoryListCache(), userId: 'peter')..start();
-    final flags = Flags(
-      forced: {
-        addFeedbackListFlag,
-        inputStableRowsFlag,
-        if (compact) addSheetCompactFlag,
-        if (market) ...marketFlags,
-      },
-    );
+    final flags = Flags(forced: {inputStableRowsFlag});
     addTearDown(list.close);
     addTearDown(flags.close);
     await tester.pumpWidget(
@@ -116,7 +107,6 @@ void main() {
   testWidgets('Market merge bars use the list palette', (tester) async {
     await pumpList(
       tester,
-      market: true,
       seed: (repo) => repo.remoteAdd('Möhren', quantity: '500 g'),
     );
     tester
@@ -236,9 +226,10 @@ void main() {
       stops.add(row);
     }
     expect(FocusManager.instance.primaryFocus, input, reason: 'back at it');
-    // The clear key, every row, then the field: nothing in between.
+    // The clear and close keys, every row, then the field: nothing in between.
     expect(stops, [
       for (var round = 0; round < 2; round++) ...[
+        false,
         false,
         for (final _ in names) true,
       ],
@@ -419,67 +410,24 @@ void main() {
     });
   });
 
-  group('duplicates, as without the flag', () {
-    testWidgets('an item already on the list says so, without Rückgängig', (
-      tester,
-    ) async {
-      await pumpList(tester);
-      await open(tester);
-      await add(tester, 'Äpfel');
-      expect(
-        inSheet(find.text('Äpfel steht schon auf der Liste')),
-        findsOneWidget,
-      );
-      expect(key('added-undo'), findsNothing);
-    });
-
-    testWidgets('the merge hint with Zusammenführen, and the merge with '
-        'its Rückgängig', (tester) async {
-      await pumpList(
-        tester,
-        seed: (repo) =>
-            repo.remoteAdd('Möhren', categoryId: 'produce', quantity: '500 g'),
-      );
-      await open(tester);
-      repo.parsed['1 kg Karotten'] = const ParsedEntry(
-        name: 'Karotten',
-        quantity: '1 kg',
-        categoryId: 'produce',
-      );
-      await tester.enterText(field(), '1 kg Karotten');
-      await tester.testTextInput.receiveAction(TextInputAction.send);
-      await tester.pumpAndSettle();
-      expect(key('dedupe-hint'), findsOneWidget);
-      expect(
-        inSheet(find.text('Möhren steht schon auf der Liste')),
-        findsOneWidget,
-      );
-      expect(
-        tester.getRect(key('dedupe-hint')).bottom,
-        lessThanOrEqualTo(tester.getRect(key('chip-store')).top),
-        reason: 'above the chips',
-      );
-      await tester.tap(key('dedupe-merge'));
-      await tester.pumpAndSettle();
-      expect(
-        inSheet(find.text('Zusammengeführt: 1,5 kg Möhren')),
-        findsOneWidget,
-      );
-      await tester.tap(key('dedupe-undo'));
-      await tester.pumpAndSettle();
-      expect(
-        repo.rows.values
-            .where((i) => i.status == ItemStatus.active)
-            .map((i) => i.name),
-        containsAll(['Möhren', 'Karotten']),
-      );
-    });
+  testWidgets('choosing a matching suggestion adds a separate item', (
+    tester,
+  ) async {
+    await pumpList(tester);
+    await open(tester);
+    await add(tester, 'Äpfel');
+    expect(
+      repo.rows.values.where((item) => item.name == 'Äpfel'),
+      hasLength(2),
+    );
+    expect(key('added-undo'), findsNothing);
   });
 
   group('closing', () {
     testWidgets('a tap beside the sheet', (tester) async {
       await pumpList(tester);
       await open(tester);
+      await add(tester, 'Milch');
       await tester.tapAt(const Offset(200, 150));
       await expectClosed(tester);
     });
@@ -504,15 +452,12 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpList(tester);
       await open(tester);
+      expect(find.byTooltip('Vorschläge schließen'), findsOneWidget);
       expect(
         tester.getSemantics(key('add-sheet-grabber')),
-        matchesSemantics(
-          label: 'Schließen',
-          isButton: true,
-          hasTapAction: true,
-        ),
+        isSemantics(isButton: true, hasTapAction: true),
       );
-      tester.semantics.tap(find.semantics.byLabel('Schließen'));
+      await tester.tap(key('add-sheet-grabber'));
       await expectClosed(tester);
       semantics.dispose();
     });
@@ -575,34 +520,21 @@ void main() {
   });
 
   group('the list behind the sheet', () {
-    testWidgets('is empty before the first add, then shows only the last '
-        'two adds right above the sheet, without a heading', (tester) async {
+    testWidgets('keeps the existing list and shows all newly added rows', (
+      tester,
+    ) async {
       await pumpList(tester);
-      expect(rowOf('Äpfel'), findsOneWidget);
       await open(tester);
-      for (final name in ['Äpfel', 'Joghurt', 'Seife']) {
-        expect(rowOf(name), findsNothing, reason: name);
+      for (final name in ['Milch', 'Brot', 'Eier']) {
+        await add(tester, name);
       }
-      await add(tester, 'Milch');
-      expect(rowOf('Milch'), findsOneWidget);
-      expect(rowOf('Äpfel'), findsNothing);
+      for (final name in ['Äpfel', 'Milch', 'Brot', 'Eier']) {
+        expect(rowOf(name), findsOneWidget, reason: name);
+      }
       expect(key('just-added'), findsNothing);
-      await add(tester, 'Brot');
-      await add(tester, 'Eier');
-      expect(rowOf('Milch'), findsNothing);
-      expect(rowOf('Brot'), findsOneWidget);
-      expect(rowOf('Eier'), findsOneWidget);
-      expect(key('just-added'), findsNothing);
-      final top = tester.getRect(key('add-sheet-surface')).top;
-      expect(
-        tester.getRect(rowOf('Brot')).bottom,
-        lessThanOrEqualTo(tester.getRect(rowOf('Eier')).top),
-        reason: 'the newest lowest',
-      );
-      expect(tester.getRect(rowOf('Eier')).bottom, closeTo(top - 4, 2));
     });
 
-    testWidgets('starts empty again when the sheet opens again', (
+    testWidgets('keeps the added item when the sheet opens again', (
       tester,
     ) async {
       await pumpList(tester);
@@ -612,11 +544,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(rowOf('Äpfel'), findsOneWidget);
       await open(tester);
-      expect(rowOf('Milch'), findsNothing);
+      expect(rowOf('Milch'), findsOneWidget);
     });
   });
 
-  testWidgets('typing shows at most three rows, then the chips come back', (
+  testWidgets('typing opens the full picker, then the chips come back', (
     tester,
   ) async {
     await pumpList(tester);
@@ -627,11 +559,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(key('chip-store'), findsNothing);
     final rows = tester.getRect(key('add-suggestions'));
-    expect(rows.height, lessThanOrEqualTo(3 * 60 + 0.5));
+    expect(rows.height, greaterThan(afterAdd.height));
+    expect(rows.bottom, lessThanOrEqualTo(tester.getRect(field()).top));
     expect(
       tester.getRect(key('add-sheet-surface')).top,
-      closeTo(rows.top - 12, 0.5),
-      reason: 'as tall as the handle and the rows',
+      lessThan(afterAdd.top),
     );
     await tester.tap(suggestionFor('B'));
     await tester.pumpAndSettle();
@@ -782,24 +714,6 @@ void main() {
       });
     }
   }
-
-  group('flag off', () {
-    testWidgets('the close key, the added note with Rückgängig and „Gerade '
-        'hinzugefügt“ stay', (tester) async {
-      await pumpList(tester, compact: false);
-      await open(tester);
-      expect(key('add-sheet-close'), findsOneWidget);
-      expect(key('add-sheet-grabber'), findsNothing);
-      await add(tester, 'Milch');
-      expect(key('added-note'), findsOneWidget);
-      expect(key('added-undo'), findsOneWidget);
-      expect(key('just-added'), findsOneWidget);
-      expect(rowOf('Äpfel'), findsOneWidget);
-      await tester.testTextInput.receiveAction(TextInputAction.send);
-      await tester.pumpAndSettle();
-      expect(sheetCubit(tester).state.open, isTrue, reason: 'Enter keeps it');
-    });
-  });
 
   group('screen readers (job 474)', () {
     for (final (locale, said) in [

@@ -18,7 +18,7 @@ test('on open the add field is focused and the list is visible above it', async 
 
   await page.keyboard.type('Milch');
   await page.keyboard.press('Enter');
-  await expect(addedNote(page, /^✓ Hinzugefügt: Milch\b/), 'Enter adds what was typed').toBeVisible();
+  await expect(addedNote(page, /^Milch\b/), 'Enter adds what was typed').toBeVisible();
   await expect(addField(page), 'Enter keeps focus for the next item').toBeFocused();
   await expect(addField(page)).toHaveValue('');
   await screenshot(page, '01-autofocus');

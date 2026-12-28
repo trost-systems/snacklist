@@ -66,8 +66,10 @@ const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** A member's row on the household page: the name, then the role label if any („Hauptadmin“, „Admin“). */
 const memberRow = (page: Page, name: string, role?: string): Locator => {
-  const label = new RegExp(`^${escape(name)}${role === undefined ? '' : `\\s+${role}`}$`);
-  return page.getByText(label).or(page.getByRole('group', { name: label }));
+  const label = new RegExp(`(?:^|\\s)${escape(name)}${role === undefined ? '' : `\\s+${role}`}(?:\\s|$)`);
+  // Admins have a labelled group with menu buttons. Members see plain text.
+  const text = page.getByText(label).filter({ hasNotText: /^Optionen für / });
+  return text.or(page.getByRole('group', { name: label }));
 };
 const memberMenu = (page: Page, name?: string): Locator =>
   page.getByRole('button', { name: name === undefined ? /^Optionen für / : `Optionen für ${name}` });

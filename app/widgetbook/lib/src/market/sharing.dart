@@ -81,6 +81,7 @@ class _MarketSharingStudyState() extends State<MarketSharingStudy> {
                 householdTile(
                   context,
                   household: list,
+                  moveActions: const {},
                   shown: _selected == list.id,
                   onTap: () => setState(() => _selected = list.id),
                   trailing: IconButton(

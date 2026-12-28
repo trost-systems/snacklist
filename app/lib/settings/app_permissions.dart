@@ -2,7 +2,6 @@ import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_menu.dart';
-import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -22,18 +21,9 @@ class const AppPermissions({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final c = activeMarketColors(context);
-    final muted = c == null
-        ? theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          )
-        : MarketType.detail.copyWith(color: c.detail);
-    Widget heading(String text) => c == null
-        ? HlSectionLabel(
-            text,
-            padding: const EdgeInsets.only(top: 24, bottom: 8),
-          )
-        : MarketSectionTitle(text, inset: false);
+    final c = marketColors(context);
+    final muted = MarketType.detail.copyWith(color: c.detail);
+    Widget heading(String text) => MarketSectionTitle(text, inset: false);
     Future<void> disconnect() async {
       if (await onDisconnect(context, app) && context.mounted) {
         popIfCurrent(context);
@@ -82,22 +72,19 @@ class const AppPermissions({
     return SafeArea(
       child: SingleChildScrollView(
         key: const ValueKey('app-details'),
-        padding: EdgeInsets.fromLTRB(24, c == null ? 0 : HlSpace.s4, 24, 16),
+        padding: const EdgeInsets.fromLTRB(24, HlSpace.s4, 24, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (c == null)
-              Text(app.name, style: theme.textTheme.titleLarge)
-            else
-              Semantics(
-                header: true,
-                child: HlWordWrapText(
-                  app.name,
-                  style: MarketType.sheet.copyWith(color: c.text),
-                ),
+            Semantics(
+              header: true,
+              child: HlWordWrapText(
+                app.name,
+                style: MarketType.sheet.copyWith(color: c.text),
               ),
+            ),
             const SizedBox(height: 4),
-            if (c == null) ...metadata,
+
             if (paused)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -133,29 +120,22 @@ class const AppPermissions({
                 if (lists.isNotEmpty) const SizedBox(height: HlSpace.s3),
               ],
               for (final name in lists)
-                if (c == null)
-                  Text(name)
-                else
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: HlSpace.s2),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: HlSpace.s2,
-                      children: [
-                        Icon(
-                          Icons.checklist_rounded,
-                          color: c.detail,
-                          size: 20,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: HlSpace.s2),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: HlSpace.s2,
+                    children: [
+                      Icon(Icons.checklist_rounded, color: c.detail, size: 20),
+                      Expanded(
+                        child: HlWordWrapText(
+                          name,
+                          style: MarketType.row.copyWith(color: c.text),
                         ),
-                        Expanded(
-                          child: HlWordWrapText(
-                            name,
-                            style: MarketType.row.copyWith(color: c.text),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
+                ),
             ],
             heading(l10n.appCanTitle(app.name)),
             for (final sentence in can)
@@ -164,26 +144,18 @@ class const AppPermissions({
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.check,
-                      size: 20,
-                      color:
-                          c?.success ??
-                          SnacklistColors.of(theme.brightness).brand,
-                    ),
+                    Icon(Icons.check, size: 20, color: c.success),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         sentence,
-                        style: c == null
-                            ? null
-                            : MarketType.body.copyWith(color: c.text),
+                        style: MarketType.body.copyWith(color: c.text),
                       ),
                     ),
                   ],
                 ),
               ),
-            if (c != null) ...[heading(l10n.agentWhenConnected), ...metadata],
+            ...[heading(l10n.agentWhenConnected), ...metadata],
             const SizedBox(height: 24),
             if (app.grantedLists != null &&
                 (unknown ||
@@ -192,24 +164,13 @@ class const AppPermissions({
               Text(l10n.agentReconnect, style: muted),
               const SizedBox(height: HlSpace.s3),
             ],
-            if (c != null)
-              MarketButton(
-                key: const ValueKey('app-details-disconnect'),
-                colors: c,
-                role: MarketRole.destructive,
-                label: l10n.disconnectApp(app.name),
-                onPressed: disconnect,
-              )
-            else
-              OutlinedButton.icon(
-                key: const ValueKey('app-details-disconnect'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: theme.colorScheme.error,
-                ),
-                icon: const Icon(Icons.link_off),
-                label: Text(l10n.disconnectApp(app.name)),
-                onPressed: disconnect,
-              ),
+            MarketButton(
+              key: const ValueKey('app-details-disconnect'),
+              colors: c,
+              role: MarketRole.destructive,
+              label: l10n.disconnectApp(app.name),
+              onPressed: disconnect,
+            ),
           ],
         ),
       ),

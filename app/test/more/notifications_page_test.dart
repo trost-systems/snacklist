@@ -1,6 +1,7 @@
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/design/hex_switch.dart';
-import 'package:family_groceries/design/sticker.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/market_selection.dart';
+import 'package:family_groceries/design/preferences.dart';
 import 'package:family_groceries/push/household_add_alert.dart';
 import 'package:family_groceries/push/push_registration.dart';
 import 'package:family_groceries/shell/router.dart';
@@ -74,7 +75,7 @@ void main() {
       findsOneWidget,
     );
     Element group(String row) => tester.element(
-      find.ancestor(of: key(row), matching: find.byType(HlSticker)),
+      find.ancestor(of: key(row), matching: find.byType(PreferenceGroup)),
     );
     expect(group('more-notifications'), group('more-settings'));
     expect(
@@ -96,7 +97,7 @@ void main() {
       reason: 'the title',
     );
     expect(key('settings-push-name-hidden'), findsOneWidget);
-    expect(find.text('EINKAUFSTAG-ERINNERUNG'), findsOneWidget);
+    expect(findLabel('Einkaufstag-Erinnerung'), findsOneWidget);
     expect(key('shopping-day-1'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
@@ -108,7 +109,7 @@ void main() {
     expect(key('settings-screen'), findsOneWidget);
     expect(key('settings-push-name-hidden'), findsNothing);
     expect(key('settings-push-household-add'), findsNothing);
-    expect(find.text('EINKAUFSTAG-ERINNERUNG'), findsNothing);
+    expect(findLabel('Einkaufstag-Erinnerung'), findsNothing);
     expect(key('shopping-day-1'), findsNothing);
   });
 
@@ -185,10 +186,10 @@ void main() {
     expect(key('notifications-page'), findsOneWidget);
     expect(
       tester
-          .widget<ListTile>(
+          .widget<MarketMenuRow>(
             find.descendant(
               of: key('more-notifications'),
-              matching: find.byType(ListTile),
+              matching: find.byType(MarketMenuRow),
               matchRoot: true,
             ),
           )
@@ -213,12 +214,12 @@ void main() {
       expect(
         find.descendant(
           of: key('more-notifications'),
-          matching: find.text('Notifications & Reminders'),
+          matching: findLabel('Notifications & Reminders'),
         ),
         findsOneWidget,
       );
       await tapKey(tester, 'more-notifications');
-      expect(find.text('Notifications & Reminders'), findsOneWidget);
+      expect(findLabel('Notifications & Reminders'), findsOneWidget);
     });
 
     testWidgets('with its flag, SR1 replaces the weekday chips, below the '
@@ -235,7 +236,7 @@ void main() {
       );
       expect(key('shopping-reminders'), findsOneWidget);
       expect(key('shopping-day-1'), findsNothing);
-      expect(find.text('EINKAUFSTAG-ERINNERUNG'), findsNothing);
+      expect(findLabel('Einkaufstag-Erinnerung'), findsNothing);
       expect(
         find.textContaining('Am Abend davor um 19 Uhr'),
         findsNothing,
@@ -305,7 +306,9 @@ void main() {
       );
       await tapKey(tester, 'settings-push-household-add');
       expect(
-        tester.widget<HexSwitchTile>(key('settings-push-household-add')).value,
+        tester
+            .widget<MarketToggleRow>(key('settings-push-household-add'))
+            .value,
         isTrue,
       );
       expect(server.calls, ['read'], reason: 'no reminder row');

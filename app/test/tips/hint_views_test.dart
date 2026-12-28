@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:family_groceries/core/localizations.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cache.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -36,19 +35,17 @@ void main() {
     await tester.pumpWidget(
       app(HintCard(hint: editHint, onAct: () {}, onDismiss: () {})),
     );
-    final sticker = tester.widget<HlSticker>(find.byType(HlSticker));
-    expect(sticker.depth, StickerDepth.flat);
     final box = tester.widget<DecoratedBox>(
       find
           .descendant(
-            of: find.byType(HlSticker),
+            of: find.byType(HintCard),
             matching: find.byType(DecoratedBox),
           )
           .first,
     );
     final decoration = box.decoration as BoxDecoration;
-    expect(decoration.boxShadow, isEmpty);
-    expect((decoration.border! as Border).top.width, 2);
+    expect(decoration.boxShadow, isNull);
+    expect((decoration.border! as Border).top.width, 1);
     expect(find.text('Artikel bearbeiten'), findsOneWidget);
     expect(
       find.text(
@@ -66,7 +63,7 @@ void main() {
       app(HintCard(hint: invite, onAct: () => acted++, onDismiss: () {})),
     );
     expect(find.text('Gemeinsam einkaufen'), findsOneWidget);
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Einladen'));
+    await tester.tap(find.text('Einladen'));
     expect(acted, 1);
   });
 

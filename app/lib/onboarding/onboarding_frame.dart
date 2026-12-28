@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:family_groceries/core/market_preference.dart';
-import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_setup.dart';
@@ -169,11 +168,10 @@ class _OnboardingStepsState()
 
   @override
   Widget build(BuildContext context) {
-    final palette = MarketPreference.previewOf(context);
-    final personal = palette != null;
+    final palette = MarketPreference.of(context);
     final chrome = _chrome(widget.step);
     final exit = chrome.exit;
-    final back = personal && widget.step == OnboardingStep.account
+    final back = widget.step == OnboardingStep.account
         ? OnboardingStep.who
         : chrome.back;
     void goBack() {
@@ -197,7 +195,7 @@ class _OnboardingStepsState()
     final t = AppLocalizations.of(context);
     final title = switch (widget.step) {
       OnboardingStep.usage => t.analyticsSection,
-      OnboardingStep.who when personal => t.flatFirst,
+      OnboardingStep.who => t.flatFirst,
       OnboardingStep.account => t.account,
       OnboardingStep.need => t.listMain,
       _ => onboardingProgressText(context, widget.step),
@@ -213,33 +211,14 @@ class _OnboardingStepsState()
           goBack();
         }
       },
-      child: palette != null
-          ? MarketSetupPage(
-              palette: palette,
-              title: title,
-              onBack: back == null ? null : goBack,
-              leading: exit ? const OnboardingExitButton() : null,
-              actions: [if (back != null && exit) const OnboardingExitButton()],
-              body: layers,
-            )
-          : Scaffold(
-              appBar: AppBar(
-                title: Text(onboardingProgressText(context, widget.step)),
-                automaticallyImplyLeading: false,
-                // The slot stays when there is no back, so the title does not
-                // move between steps.
-                leading: back == null
-                    ? const SizedBox.shrink()
-                    : BackButton(onPressed: goBack),
-                actions: [if (exit) const OnboardingExitButton()],
-              ),
-              body: Column(
-                children: [
-                  _PinnedHeader(OnboardingProgress(step: widget.step)),
-                  Expanded(child: layers),
-                ],
-              ),
-            ),
+      child: MarketSetupPage(
+        palette: palette,
+        title: title,
+        onBack: back == null ? null : goBack,
+        leading: exit ? const OnboardingExitButton() : null,
+        actions: [if (back != null && exit) const OnboardingExitButton()],
+        body: layers,
+      ),
     );
   }
 }
@@ -251,21 +230,6 @@ class const _BodyOffset({
 }) extends InheritedWidget {
   @override
   bool updateShouldNotify(_BodyOffset old) => old.x != x;
-}
-
-/// [child] under the app bar, in the steps' 420-wide column and side
-/// padding: the same place on every step, whatever the body's height.
-class const _PinnedHeader(final Widget child) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-        child: child,
-      ),
-    ),
-  );
 }
 
 /// A counted step's screen: its [body], which slides between steps, and
@@ -331,18 +295,14 @@ class const OnboardingStepPage({
           key: ValueKey('onboarding-${step.name}'),
           // Clear of the home indicator when no footer is.
           padding:
-              EdgeInsets.all(
-                step == OnboardingStep.usage &&
-                        activeMarketColors(context) != null
-                    ? HlSpace.s4
-                    : 24,
-              ).add(
-                EdgeInsets.only(
-                  bottom: footer == null
-                      ? MediaQuery.paddingOf(context).bottom
-                      : 0,
-                ),
-              ),
+              EdgeInsets.all(step == OnboardingStep.usage ? HlSpace.s4 : 24)
+                  .add(
+                    EdgeInsets.only(
+                      bottom: footer == null
+                          ? MediaQuery.paddingOf(context).bottom
+                          : 0,
+                    ),
+                  ),
           shrinkWrap: true,
           children: [
             if (title case final title?) ...[
@@ -363,32 +323,6 @@ String onboardingProgressText(BuildContext context, OnboardingStep step) =>
       context,
     ).onboardingProgress(countedSteps.indexOf(step) + 1, countedSteps.length);
 
-/// The bar under „Schritt 3 von 7“ (the app bar's title, which screen
-/// readers read). It moves to a new step's value without overshoot.
-class const OnboardingProgress({required final OnboardingStep step, super.key})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final value = (countedSteps.indexOf(step) + 1) / countedSteps.length;
-    return ExcludeSemantics(
-      child: hlReduceMotion(context)
-          ? LinearProgressIndicator(
-              value: value,
-              borderRadius: BorderRadius.circular(HlRadius.s),
-            )
-          : TweenAnimationBuilder<double>(
-              tween: Tween(end: value),
-              duration: const Duration(milliseconds: 300),
-              curve: HlEasing.standard,
-              builder: (_, value, _) => LinearProgressIndicator(
-                value: value,
-                borderRadius: BorderRadius.circular(HlRadius.s),
-              ),
-            ),
-    );
-  }
-}
-
 /// A step's question, the page's heading.
 class const OnboardingHeading(final String text, {super.key})
     extends StatelessWidget {
@@ -397,12 +331,9 @@ class const OnboardingHeading(final String text, {super.key})
     header: true,
     child: Text(
       text,
-      style: switch (activeMarketColors(context)) {
-        final c? =>
+      style:
           (MarketSign.compact(context) ? MarketType.section : MarketType.sheet)
-              .copyWith(color: c.text),
-        null => Theme.of(context).textTheme.headlineSmall,
-      },
+              .copyWith(color: marketColors(context).text),
     ),
   );
 }
@@ -421,12 +352,10 @@ class const OnboardingExitButton({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     key: const ValueKey('onboarding-exit'),
-    style: switch (activeMarketColors(context)) {
-      final c? => marketControl(c, onCover: true, title: true).copyWith(
-        minimumSize: const WidgetStatePropertyAll(Size.square(HlSize.target)),
-      ),
-      null => null,
-    },
+    style: marketControl(marketColors(context), onCover: true, title: true)
+        .copyWith(
+          minimumSize: const WidgetStatePropertyAll(Size.square(HlSize.target)),
+        ),
     tooltip: AppLocalizations.of(context).onboardingExit,
     icon: const Icon(Icons.close),
     onPressed: () => unawaited(_leave(context)),
@@ -440,65 +369,26 @@ class const OnboardingExitButton({super.key}) extends StatelessWidget {
     final choice = await showDialog<_Leave>(
       context: context,
       builder: (dialog) {
-        if (activeMarketColors(dialog) case final c?) {
-          return MarketDecision(
-            key: const ValueKey('onboarding-exit-dialog'),
-            colors: c,
-            question: l10n.onboardingExitTitle,
-            confirm: l10n.onboardingExitStay,
-            cancel: l10n.onboardingExitDiscard,
-            extra: signedIn ? l10n.signOut : l10n.onboardingExitLogIn,
-            confirmKey: const ValueKey('onboarding-exit-stay'),
-            cancelKey: const ValueKey('onboarding-exit-discard'),
-            extraKey: ValueKey(
-              signedIn ? 'onboarding-exit-sign-out' : 'onboarding-exit-sign-in',
-            ),
-            cancelDestructive: true,
-            onConfirm: () => Navigator.pop(dialog),
-            onCancel: () => Navigator.pop(dialog, _Leave.discard),
-            onExtra: () => Navigator.pop(
-              dialog,
-              signedIn ? _Leave.signOut : _Leave.signIn,
-            ),
-            child: Text(l10n.onboardingExitBody),
-          );
-        }
-        return AlertDialog(
+        final c = marketColors(dialog);
+
+        return MarketDecision(
           key: const ValueKey('onboarding-exit-dialog'),
-          title: Text(l10n.onboardingExitTitle),
-          content: Text(l10n.onboardingExitBody),
-          actionsOverflowDirection: VerticalDirection.up,
-          actionsOverflowButtonSpacing: HlSpace.s2,
-          actions: [
-            TextButton(
-              key: const ValueKey('onboarding-exit-discard'),
-              style: withFocusRing(
-                TextButton.styleFrom(
-                  foregroundColor: Theme.of(dialog).colorScheme.error,
-                ),
-                focusRingColor(SnacklistColors.of(Theme.of(dialog).brightness)),
-              ),
-              onPressed: () => Navigator.pop(dialog, _Leave.discard),
-              child: Text(l10n.onboardingExitDiscard),
-            ),
-            if (signedIn)
-              TextButton(
-                key: const ValueKey('onboarding-exit-sign-out'),
-                onPressed: () => Navigator.pop(dialog, _Leave.signOut),
-                child: Text(l10n.signOut),
-              )
-            else
-              TextButton(
-                key: const ValueKey('onboarding-exit-sign-in'),
-                onPressed: () => Navigator.pop(dialog, _Leave.signIn),
-                child: Text(l10n.onboardingExitLogIn),
-              ),
-            FilledButton.tonal(
-              key: const ValueKey('onboarding-exit-stay'),
-              onPressed: () => Navigator.pop(dialog),
-              child: Text(l10n.onboardingExitStay),
-            ),
-          ],
+          colors: c,
+          question: l10n.onboardingExitTitle,
+          confirm: l10n.onboardingExitStay,
+          cancel: l10n.onboardingExitDiscard,
+          extra: signedIn ? l10n.signOut : l10n.onboardingExitLogIn,
+          confirmKey: const ValueKey('onboarding-exit-stay'),
+          cancelKey: const ValueKey('onboarding-exit-discard'),
+          extraKey: ValueKey(
+            signedIn ? 'onboarding-exit-sign-out' : 'onboarding-exit-sign-in',
+          ),
+          cancelDestructive: true,
+          onConfirm: () => Navigator.pop(dialog),
+          onCancel: () => Navigator.pop(dialog, _Leave.discard),
+          onExtra: () =>
+              Navigator.pop(dialog, signedIn ? _Leave.signOut : _Leave.signIn),
+          child: Text(l10n.onboardingExitBody),
         );
       },
     );

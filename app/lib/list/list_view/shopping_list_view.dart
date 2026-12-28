@@ -10,7 +10,6 @@ import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_feedback.dart';
 import 'package:family_groceries/design/motion.dart';
-import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/chain_suggestions.dart';
@@ -23,7 +22,6 @@ import 'package:family_groceries/list/list_parts.dart';
 import 'package:family_groceries/list/list_view/chain_card.dart';
 import 'package:family_groceries/list/list_view/dividers.dart';
 import 'package:family_groceries/list/list_view/explainer.dart';
-import 'package:family_groceries/list/list_view/glide.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
 import 'package:family_groceries/list/list_view/leaving_rows.dart';
 import 'package:family_groceries/list/list_view/sections.dart';
@@ -31,8 +29,7 @@ import 'package:family_groceries/list/list_view/sheet_peek.dart';
 import 'package:family_groceries/list/list_view/store_done_card.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/tips/hint_views.dart';
-import 'package:flutter/foundation.dart'
-    show ValueListenable, immutable, kIsWeb, listEquals;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -46,23 +43,6 @@ import 'package:material_ui/material_ui.dart';
 /// Where the list's columns sit: `side` from either edge, each
 /// `columnWidth` wide.
 typedef ListFrame = ({int columns, double side, double columnWidth});
-
-/// The list behind the open add sheet (flag `add-feedback-list`, job 276):
-/// its items in walk order without store or category headings, then the
-/// [added] ones under „Gerade hinzugefügt“, the last of them just above the
-/// sheet, [sheetExtent] tall. With [lastTwo] (flag `add-sheet-compact`,
-/// job 322) only the last two of [added] still on the list show, without
-/// the heading, right above the sheet.
-@immutable
-class const BehindSheet({
-  required final List<String> added,
-  required final ValueListenable<double> sheetExtent,
-  final bool lastTwo = false,
-});
-
-/// How long the list takes between its stores and categories and the flat
-/// list behind the add sheet.
-const glideDuration = Duration(milliseconds: 300);
 
 class const ShoppingListView({
   final bool declutter = false,
@@ -81,12 +61,7 @@ class const ShoppingListView({
   /// it: the viewport counts a pinned sliver as covering the rows.
   final PreferredSizeWidget? header,
 
-  /// Set while the add sheet is open over the list, with the flag
-  /// `add-feedback-list`; the list glides into and out of it.
-  final BehindSheet? behindSheet,
-
-  /// Set instead of [behindSheet] while the add sheet is open with the flag
-  /// `add-ae2-list-peeks` (job 490): the list stays as it is, its rows
+  /// With the picker open the list stays in place, its rows
   /// marked, its target row kept between the top bar and the sheet; a tap
   /// on it closes the sheet, a drag scrolls it. The match of what is typed
   /// alone takes its own taps and holds (job 498).
@@ -141,29 +116,9 @@ class const ShoppingListView({
   State<ShoppingListView> createState() => ShoppingListViewState();
 }
 
-class ShoppingListViewState()
-    extends State<ShoppingListView>
-    with SingleTickerProviderStateMixin {
+class ShoppingListViewState() extends State<ShoppingListView> {
   final _leaving = LeavingRows();
   String? _returning;
-  late final _glide = AnimationController(
-    vsync: this,
-    duration: glideDuration,
-    value: 1,
-  );
-  late final _glideCurve = CurvedAnimation(
-    parent: _glide,
-    curve: HlEasing.standard,
-  );
-  late final _glides = Glides()..progress = _glideCurve;
-
-  /// The top bar's opacity while the sheet is open: it fades out as the
-  /// list glides behind the sheet, and in by [_glideCurve] as it glides
-  /// back.
-  late final _barAway = ReverseAnimation(_glideCurve);
-
-  /// Where the list was scrolled when the sheet opened: it goes back there.
-  var _restOffset = 0.0;
   final _scroll = ScrollController();
   final _viewport = GlobalKey();
   late final AppLifecycleListener _lifecycle;
@@ -203,19 +158,12 @@ class ShoppingListViewState()
     _links = context.read<ListLinks?>()?..changes.addListener(_linked);
     // A cold start's link came before this list was built.
     _linked();
-    widget.behindSheet?.sheetExtent.addListener(_toEnd);
     widget.peek?.sheetExtent.addListener(_followSheet);
   }
 
   @override
   void didUpdateWidget(ShoppingListView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final before = oldWidget.behindSheet;
-    final behind = widget.behindSheet;
-    if (before?.sheetExtent != behind?.sheetExtent) {
-      before?.sheetExtent.removeListener(_toEnd);
-      behind?.sheetExtent.addListener(_toEnd);
-    }
     final peekBefore = oldWidget.peek;
     final peek = widget.peek;
     if (peekBefore?.sheetExtent != peek?.sheetExtent) {
@@ -235,49 +183,6 @@ class ShoppingListViewState()
         );
       }
     }
-    if ((before == null) != (behind == null)) {
-      _glides.snapshot();
-      if (hlReduceMotion(context)) {
-        _glide.value = 1;
-      } else {
-        _glide.forward(from: 0);
-      }
-      if (behind != null) {
-        _restOffset = _scroll.hasClients ? _scroll.offset : 0;
-        _toEnd();
-      } else {
-        _toRest();
-      }
-    } else if (before != null &&
-        behind != null &&
-        !listEquals(before.added, behind.added)) {
-      _toEnd();
-    }
-  }
-
-  /// Behind the sheet: the list's end, the last add, just above it. The
-  /// rows glide meanwhile, so a jump doesn't show; after an add it scrolls.
-  /// The end of a lazily built list is an estimate until its last rows are
-  /// laid out, so it looks again after each move, a few frames at most.
-  void _toEnd([int tries = 3]) {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || widget.behindSheet == null || !_scroll.hasClients) {
-        return;
-      }
-      final position = _scroll.position;
-      final end = position.maxScrollExtent;
-      if ((end - position.pixels).abs() < 1) {
-        return;
-      }
-      if (_glide.isAnimating) {
-        position.jumpTo(end);
-      } else {
-        await hlScrollTo(context, position, end);
-      }
-      if (tries > 1) {
-        _toEnd(tries - 1);
-      }
-    });
   }
 
   /// AE2 (job 490): the peek's target row scrolled just far enough to sit
@@ -332,7 +237,7 @@ class ShoppingListViewState()
       final position = _scroll.position;
       final target = position.pixels + by;
       final to =
-          (by > 0 && !match && MarketScope.maybeOf(context) != null
+          (by > 0 && !match
                   ? _alignSection(
                       id,
                       viewport,
@@ -402,30 +307,10 @@ class ShoppingListViewState()
         .firstOrNull;
   }
 
-  /// The items the list behind the sheet was last kept at its end for: a
-  /// partner's add or tick there moves the end, which follows.
-  Map<String, Item>? _pinnedTo;
-
-  /// The sheet closed: back where the list was when it opened.
-  void _toRest() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || widget.behindSheet != null || !_scroll.hasClients) {
-        return;
-      }
-      final position = _scroll.position;
-      position.jumpTo(
-        _restOffset.clamp(position.minScrollExtent, position.maxScrollExtent),
-      );
-    });
-  }
-
   @override
   void dispose() {
     _links?.changes.removeListener(_linked);
-    widget.behindSheet?.sheetExtent.removeListener(_toEnd);
     widget.peek?.sheetExtent.removeListener(_followSheet);
-    _glideCurve.dispose();
-    _glide.dispose();
     _cancelSeenTimers();
     _lifecycle.dispose();
     _scroll.dispose();
@@ -580,20 +465,9 @@ class ShoppingListViewState()
     final message = said && !kIsWeb
         ? Semantics(container: true, child: Text(text))
         : Text(text);
-    final colors = activeMarketColors(context);
+    final colors = marketColors(context);
     return (Notices.of(context)..hideCurrentSnackBar()).showSnackBar(
-      colors != null
-          ? marketUndoBar(
-              colors,
-              message: message,
-              label: l10n.undo,
-              onUndo: undo,
-            )
-          : SnackBar(
-              content: message,
-              persist: false,
-              action: SnackBarAction(label: l10n.undo, onPressed: undo),
-            ),
+      marketUndoBar(colors, message: message, label: l10n.undo, onUndo: undo),
     );
   }
 
@@ -679,7 +553,7 @@ class ShoppingListViewState()
   /// Only the row returned by Undo or Recently used gets an entrance.
   /// An unrelated list rebuild or later scroll must not replay it.
   void _returnRow(String id) {
-    if (mounted && MarketScope.maybeOf(context) != null) {
+    if (mounted) {
       _returning = id;
       WidgetsBinding.instance.addPostFrameCallback((_) => _returning = null);
     }
@@ -767,9 +641,6 @@ class ShoppingListViewState()
       context,
       item: item,
       // AddSheetCubit.compact's rule: the add sheet's quantity control.
-      hexQuantity:
-          (flags?.isOn(addFeedbackListFlag) ?? false) &&
-          (flags?.isOn(addSheetCompactFlag) ?? false),
       categories: false,
       placeRun: placeRun,
       catalog: state.catalog,
@@ -848,10 +719,8 @@ class ShoppingListViewState()
   }
 
   Widget _scrollView(BuildContext context, ListState state, double width) {
-    final market = activeMarketColors(context);
-    final usedBorder = market == null
-        ? null
-        : Border(top: BorderSide(color: market.divider));
+    final market = marketColors(context);
+    final usedBorder = Border(top: BorderSide(color: market.divider));
     final used = recentlyUsed(state.items.values);
     final openByDefault = context.select<Flags?, bool>(
       (flags) => flags?.isOn(recentlyUsedOpenFlag) ?? false,
@@ -869,31 +738,18 @@ class ShoppingListViewState()
     final columns = columnsOf(shown, columnCount, _weightIn(state));
     final cubit = context.read<ListCubit>();
     // Partners: SeenMark fresh. Voice / own MCP: Market spotlight.
-    final fresh = {...cubit.fresh, if (market != null) ...cubit.spotlight};
+    final fresh = {...cubit.fresh, ...cubit.spotlight};
     final claims = state.claims;
     final l10n = AppLocalizations.of(context);
     final userId = cubit.userId;
     String? claimsOf(Item item) =>
         claimLine(l10n, claims[item.id] ?? const [], state.catalog, userId);
-    final declutter = widget.declutter;
     final storeApps = context.select<Flags?, bool>(
       (flags) => flags?.isOn(openStoreAppFlag) ?? false,
     );
     final tipUnder = storeApps && !state.prefs.storeAppTipClosed
         ? shown.where((s) => s.store?.app != null).firstOrNull?.key
         : null;
-    final behind = widget.behindSheet;
-    if (behind == null) {
-      _pinnedTo = null;
-    } else if (!identical(_pinnedTo, state.items)) {
-      if (_pinnedTo != null) {
-        _toEnd();
-      }
-      _pinnedTo = state.items;
-    }
-    final glide = context.select<Flags?, bool>(
-      (flags) => flags?.isOn(addFeedbackListFlag) ?? false,
-    );
     final hideCategories = context.select<Flags?, bool>(
       (flags) => flags?.isOn(hideCategoriesFlag) ?? false,
     );
@@ -908,27 +764,16 @@ class ShoppingListViewState()
     bool stillRow(Widget entry) =>
         peek != null && (match == null || entry.key != ValueKey(match));
     SliverList column(List<StoreSection> run) {
-      final entries = behind != null
-          ? _flatEntries(
-              run,
-              state,
-              folded,
-              fresh,
-              claimsOf,
-              categories: false,
-              added: behind.added,
-              lastTwo: behind.lastTwo,
-            )
-          : _entries(
-              run,
-              state,
-              folded,
-              fresh,
-              claimsOf,
-              categories: false,
-              storeApps: storeApps,
-              tipUnder: tipUnder,
-            );
+      final entries = _entries(
+        run,
+        state,
+        folded,
+        fresh,
+        claimsOf,
+        categories: false,
+        storeApps: storeApps,
+        tipUnder: tipUnder,
+      );
       // Each entry in a wrapper, keyed by the entry's key under its own, so a
       // finder by the entry's key still finds one widget.
       final index = {
@@ -951,53 +796,7 @@ class ShoppingListViewState()
     // Every store empty: no section shows, the empty list says so. Alone,
     // it is centred in the room above the add field; with recently used
     // items it stays on top, so their tile shows below it.
-    final body = behind != null && behind.lastTwo
-        // Down on the sheet's top edge, also when they are all there is.
-        ? ValueListenableBuilder(
-            valueListenable: behind.sheetExtent,
-            builder: (context, extent, _) => SliverLayoutBuilder(
-              builder: (context, constraints) => SliverToBoxAdapter(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: math.max(
-                      0,
-                      constraints.viewportMainAxisExtent -
-                          constraints.precedingScrollExtent -
-                          _sheetRoom(extent),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.only(
-                      end: math.max(0, width - 2 * side - frame.columnWidth),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _flatEntries(
-                        shown,
-                        state,
-                        folded,
-                        fresh,
-                        claimsOf,
-                        categories: false,
-                        added: behind.added,
-                        lastTwo: true,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          )
-        : behind != null
-        // One column over the sheet's, which stands in the first one.
-        ? SliverPadding(
-            padding: EdgeInsetsDirectional.only(
-              end: math.max(0, width - 2 * side - frame.columnWidth),
-            ),
-            sliver: column(shown),
-          )
-        : shown.isEmpty && used.isNotEmpty
+    final body = shown.isEmpty && used.isNotEmpty
         ? const SliverToBoxAdapter(child: EmptyList(completed: true))
         : shown.isEmpty
         ? SliverLayoutBuilder(
@@ -1045,10 +844,7 @@ class ShoppingListViewState()
               ],
             ],
           );
-    final spare =
-        peek?.marks.target != null && MarketScope.maybeOf(context) != null
-        ? HlSize.target
-        : 0.0;
+    final spare = peek?.marks.target != null ? HlSize.target : 0.0;
     final recent = used.isEmpty
         ? const SizedBox.shrink()
         : Padding(
@@ -1068,15 +864,13 @@ class ShoppingListViewState()
                           folded: !expanded,
                         )
                       : null,
-                  iconColor: market?.detail,
-                  collapsedIconColor: market?.detail,
+                  iconColor: market.detail,
+                  collapsedIconColor: market.detail,
                   shape: usedBorder,
                   collapsedShape: usedBorder,
                   title: Text(
                     l10n.recentlyUsed,
-                    style: market == null
-                        ? null
-                        : MarketType.section.copyWith(color: market.detail),
+                    style: MarketType.section.copyWith(color: market.detail),
                   ),
                   children: [
                     for (final (i, item) in used.indexed)
@@ -1086,10 +880,8 @@ class ShoppingListViewState()
               ),
             ),
           );
-    final firstTrip = market == null
-        ? null
-        : listParts(context).firstTrip(context);
-    final learnBelow = market != null && ListHints.hasChecklist(context);
+    final firstTrip = listParts(context).firstTrip(context);
+    final learnBelow = ListHints.hasChecklist(context);
     final scrollView = CustomScrollView(
       key: _viewport,
       controller: _scroll,
@@ -1098,47 +890,32 @@ class ShoppingListViewState()
           still(
             // The Market sign is opaque. Its status control measures
             // itself, including translated lines at large text sizes.
-            market != null && behind == null
-                ? PinnedHeaderSliver(
-                    child: Semantics(
-                      container: true,
-                      hitTestBehavior: SemanticsHitTestBehavior.opaque,
-                      child: Listener(
-                        behavior: HitTestBehavior.opaque,
-                        child: header,
-                      ),
-                    ),
-                  )
-                : SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _PinnedHeader(
-                      header,
-                      MediaQuery.paddingOf(context).top,
-                      header.preferredSize.height,
-                      clear: declutter,
-                      // Behind the sheet its room goes to the list, up to the
-                      // status bar (job 288).
-                      away: behind != null,
-                      shown: behind != null ? _barAway : _glideCurve,
-                    ),
-                  ),
+            PinnedHeaderSliver(
+              child: Semantics(
+                container: true,
+                hitTestBehavior: SemanticsHitTestBehavior.opaque,
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  child: header,
+                ),
+              ),
+            ),
           ),
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: side),
           sliver: SliverMainAxisGroup(
             slivers: [
-              if (!(behind?.lastTwo ?? false))
-                for (final card in [
-                  const SliverToBoxAdapter(child: OpenAppSlot()),
-                  const SliverToBoxAdapter(child: StoreDoneCard()),
-                  if (!learnBelow) const SliverToBoxAdapter(child: ListHints()),
-                  // Optional store setup belongs beside store management.
-                  // A delayed match must never push a grocery under a tap.
-                  if (market == null || !hideCategories)
-                    const SliverToBoxAdapter(child: ChainCard()),
-                  const SliverToBoxAdapter(child: SizedBox(height: 4)),
-                ])
-                  still(card),
+              for (final card in [
+                const SliverToBoxAdapter(child: OpenAppSlot()),
+                const SliverToBoxAdapter(child: StoreDoneCard()),
+                if (!learnBelow) const SliverToBoxAdapter(child: ListHints()),
+                // Optional store setup belongs beside store management.
+                // A delayed match must never push a grocery under a tap.
+                if (!hideCategories)
+                  const SliverToBoxAdapter(child: ChainCard()),
+                const SliverToBoxAdapter(child: SizedBox(height: 4)),
+              ])
+                still(card),
               // The rows say for themselves (column); an empty list's
               // words and buttons are still.
               if (shown.isEmpty) still(body) else body,
@@ -1149,9 +926,7 @@ class ShoppingListViewState()
               // a tall card up the screen as its own height collapses.
               if (firstTrip != null)
                 still(
-                  SliverToBoxAdapter(
-                    child: peek == null && behind == null ? firstTrip : null,
-                  ),
+                  SliverToBoxAdapter(child: peek == null ? firstTrip : null),
                 )
               else if (learnBelow)
                 still(
@@ -1159,20 +934,13 @@ class ShoppingListViewState()
                     child: ValueListenableBuilder(
                       valueListenable: _leaving.ids,
                       builder: (_, leaving, _) => ListHints(
-                        hideChecklist: peek != null || behind != null,
+                        hideChecklist: peek != null,
                         leaving: leaving,
                       ),
                     ),
                   ),
                 ),
-              if (behind == null && (market != null || used.isNotEmpty))
-                still(
-                  SliverToBoxAdapter(
-                    child: market == null
-                        ? recent
-                        : HlFadeSwitch(child: recent),
-                  ),
-                ),
+              still(SliverToBoxAdapter(child: HlFadeSwitch(child: recent))),
             ],
           ),
         ),
@@ -1180,7 +948,7 @@ class ShoppingListViewState()
         // comes in as the bottom padding: the last row scrolls clear of it.
         // Behind the sheet, the last add stops just above the sheet.
         SliverToBoxAdapter(
-          child: switch (behind?.sheetExtent ?? peek?.sheetExtent) {
+          child: switch (peek?.sheetExtent) {
             null => SizedBox(height: bottom),
             final sheetExtent => ValueListenableBuilder(
               valueListenable: sheetExtent,
@@ -1197,7 +965,7 @@ class ShoppingListViewState()
       excludeFromSemantics: true,
       child: scrollView,
     );
-    return glide ? GlideScope(glides: _glides, child: tappable) : tappable;
+    return tappable;
   }
 
   /// The room the open sheet, [extent] tall, and the add bar under it take
@@ -1230,7 +998,7 @@ class ShoppingListViewState()
       excludeSemantics: true,
       child: Opacity(
         // The themed row uses the secondary ink at full contrast.
-        opacity: MarketScope.maybeOf(context) == null ? .55 : 1,
+        opacity: 1,
         child: ItemRow(
           item: item,
           category: category,
@@ -1245,62 +1013,6 @@ class ShoppingListViewState()
         ),
       ),
     );
-  }
-
-  /// The list behind the add sheet: [run]'s rows of unfolded sections in
-  /// walk order without headings, then those [added] since it opened, in
-  /// order, under „Gerade hinzugefügt“; one in a folded section too. The
-  /// rows are [_entries]' own, so they glide to their places and back.
-  List<Widget> _flatEntries(
-    List<StoreSection> run,
-    ListState state,
-    bool Function(StoreSection) folded,
-    Set<String> fresh,
-    String? Function(Item item) claimsOf, {
-    required bool categories,
-    required List<String> added,
-    bool lastTwo = false,
-  }) {
-    final hidden = {
-      for (final section in run)
-        if (folded(section))
-          for (final block in section.blocks)
-            for (final item in block.items) item.id,
-    };
-    final adds = <String, Widget>{};
-    final rest = <Widget>[];
-    for (final entry in _entries(
-      run,
-      state,
-      (_) => false,
-      fresh,
-      claimsOf,
-      categories: categories,
-    )) {
-      if (entry.key case ValueKey<String>(:final value)
-          when state.items.containsKey(value)) {
-        if (added.contains(value)) {
-          adds[value] = entry;
-        } else if (!hidden.contains(value)) {
-          rest.add(entry);
-        }
-      }
-    }
-    if (lastTwo) {
-      final shown = [for (final id in added) ?adds[id]];
-      return shown.sublist(math.max(0, shown.length - 2));
-    }
-    const heading = ValueKey('just-added');
-    return [
-      ...rest,
-      if (adds.isNotEmpty)
-        Glide(
-          key: heading,
-          id: heading,
-          child: HlSectionLabel(AppLocalizations.of(context).justAdded),
-        ),
-      for (final id in added) ?adds[id],
-    ];
   }
 
   /// The dividers and rows of [run], top to bottom.
@@ -1321,8 +1033,6 @@ class ShoppingListViewState()
     /// The section whose header the store app tip goes under.
     String? tipUnder,
   }) {
-    Widget glided(Key key, Widget child) =>
-        Glide(key: key, id: key, child: child);
     final cubit = context.read<ListCubit>();
     final entries = <Widget>[];
     for (final (i, section) in run.indexed) {
@@ -1331,9 +1041,9 @@ class ShoppingListViewState()
       final store = section.store;
       final app = storeApps ? store?.app : null;
       entries.add(
-        glided(
-          storeKey,
-          Padding(
+        KeyedSubtree(
+          key: storeKey,
+          child: Padding(
             padding: EdgeInsets.only(
               top: i == 0
                   ? 0
@@ -1377,9 +1087,9 @@ class ShoppingListViewState()
             'category-${section.key}-${category?.id}',
           );
           entries.add(
-            glided(
-              categoryKey,
-              CategoryDivider(block: block, leaving: _leaving),
+            KeyedSubtree(
+              key: categoryKey,
+              child: CategoryDivider(block: block, leaving: _leaving),
             ),
           );
         }
@@ -1389,9 +1099,9 @@ class ShoppingListViewState()
           // the typed text goes with the tick. Its name opens the editor.
           final matched = mark == PeekMark.match ? widget.peek : null;
           entries.add(
-            glided(
-              ValueKey(item.id),
-              ItemRow(
+            KeyedSubtree(
+              key: ValueKey(item.id),
+              child: ItemRow(
                 item: item,
                 returning: _returning == item.id,
                 category: category,
@@ -1424,167 +1134,6 @@ class ShoppingListViewState()
     }
     return entries;
   }
-}
-
-class _PinnedHeader(
-  final Widget child,
-
-  /// The status bar's height.
-  final double top,
-
-  /// The bar's height below it.
-  final double height, {
-
-  /// The see-through header of jobs 229 and 242 instead of the fade.
-  required final bool clear,
-
-  /// The bar's opacity: it fades with the glide into and out of the list
-  /// behind the add sheet (flag `add-feedback-list`), 1 otherwise.
-  required final Animation<double> shown,
-
-  /// Behind the add sheet: only the status bar keeps its room, the bar
-  /// fades out over the rows, takes no taps and is out of the semantics
-  /// tree; still the same element, so it keeps its state.
-  final bool away = false,
-}) extends SliverPersistentHeaderDelegate {
-  /// How far the list scrolls before the status bar gets its scrim.
-  static const _lifted = 4.0;
-
-  double get extent => top + height;
-
-  @override
-  double get minExtent => maxExtent;
-
-  // Never 0, also without a status bar (the web): a sliver with no room is
-  // not painted, the bar fading out over the rows included.
-  @override
-  double get maxExtent => away ? math.max(top, 1) : extent;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
-    final surface = Theme.of(context).scaffoldBackgroundColor;
-    return Stack(
-      fit: StackFit.expand,
-      clipBehavior: Clip.none,
-      children: [
-        // The bar's own status bar fades with it: the rows never pass
-        // under the clock.
-        ColoredBox(color: away ? surface : Colors.transparent),
-        OverflowBox(
-          alignment: Alignment.topCenter,
-          minHeight: extent,
-          maxHeight: extent,
-          child: IgnorePointer(
-            ignoring: away,
-            child: ExcludeSemantics(
-              excluding: away,
-              child: FadeTransition(
-                opacity: shown,
-                child: _bar(context, shrinkOffset),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Rows scrolled up under the bar fade out over its whole height, the
-  /// status bar included, behind the bar's buttons. It grows in as they
-  /// scroll in, so an unscrolled list shows the bar alone. The fade takes
-  /// no taps: they reach the bar or the rows as before.
-  Widget _bar(BuildContext context, double shrinkOffset) {
-    if (clear) {
-      return _clear(context, lifted: shrinkOffset > _lifted);
-    }
-    final strength = shrinkOffset / extent;
-    final surface = Theme.of(context).scaffoldBackgroundColor;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        IgnorePointer(
-          child: strength == 0
-              ? const SizedBox.shrink()
-              : DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        for (final alpha in const [1.0, 1.0, 0.9, 0.0])
-                          surface.withValues(alpha: alpha * strength),
-                      ],
-                      stops: [
-                        0,
-                        top / extent,
-                        (top + (extent - top) / 2) / extent,
-                        1,
-                      ],
-                    ),
-                  ),
-                ),
-        ),
-        child,
-      ],
-    );
-  }
-
-  /// One clear layer from the screen's top edge to the bar's end, the
-  /// status bar included: the rows scroll on under it in full, and the
-  /// bar's buttons carry their own faces (Peter, job 242). Only the status
-  /// bar gets a scrim once rows pass under it ([lifted]), so the clock
-  /// stays readable. The whole layer takes taps, so a near miss beside a
-  /// button never acts on a row under it.
-  Widget _clear(BuildContext context, {required bool lifted}) {
-    final surface = Theme.of(context).scaffoldBackgroundColor;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Align(
-          key: const ValueKey('list-header-layer'),
-          alignment: Alignment.topCenter,
-          child: SizedBox(
-            height: top,
-            width: double.infinity,
-            child: lifted
-                ? DecoratedBox(
-                    key: const ValueKey('list-status-bar-scrim'),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          for (final alpha in const [0.92, 0.8, 0.0])
-                            surface.withValues(alpha: alpha),
-                        ],
-                        stops: const [0, 0.6, 1],
-                      ),
-                    ),
-                  )
-                : null,
-          ),
-        ),
-        // On the web the rows under the layer keep their tappable semantics
-        // elements, which take a browser click before the framework sees
-        // it; the opaque node blocks them, the bar's buttons still get
-        // theirs.
-        Semantics(
-          container: true,
-          hitTestBehavior: SemanticsHitTestBehavior.opaque,
-          child: Listener(behavior: HitTestBehavior.opaque, child: child),
-        ),
-      ],
-    );
-  }
-
-  @override
-  bool shouldRebuild(_PinnedHeader oldDelegate) =>
-      oldDelegate.child != child ||
-      oldDelegate.top != top ||
-      oldDelegate.height != height ||
-      oldDelegate.clear != clear ||
-      oldDelegate.shown != shown ||
-      oldDelegate.away != away;
 }
 
 /// A „Zuletzt verwendet“ row's `Semantics.identifier`.

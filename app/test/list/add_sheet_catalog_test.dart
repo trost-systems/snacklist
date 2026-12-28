@@ -189,7 +189,7 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
     expect(shown(tester), [for (final row in device) row.key]);
-    expect(label(tester, history), '$before, Lidl');
+    expect(label(tester, history), '$before · Lidl');
   });
 
   testWidgets('a row under a finger stays until the finger lifts', (
@@ -226,7 +226,7 @@ void main() {
     expect(label(tester, history), before);
     await gesture.cancel();
     await tester.pump();
-    expect(label(tester, history), '$before, Lidl');
+    expect(label(tester, history), '$before · Lidl');
   });
 
   testWidgets('offline, the device rows stay', (tester) async {
@@ -267,7 +267,7 @@ void main() {
       await tester.pump();
       final row = quarkballs(tester);
       expect(row.entry.name, 'Quarkbällchen');
-      expect(label(tester, row), endsWith(', Bäckerei Krume'));
+      expect(label(tester, row), endsWith(' · Bäckerei Krume'));
       final before = label(tester, row);
       repo.suggestions['Quarkbä'] = [
         for (final r in ranked(tester, 'Quarkbä'))
@@ -289,7 +289,7 @@ void main() {
       await tester.enterText(field(), 'Quarkbä');
       await tester.pump();
       final row = quarkballs(tester);
-      expect(label(tester, row), endsWith(', Bäckerei Krume'));
+      expect(label(tester, row), endsWith(' · Bäckerei Krume'));
       repo.suggestions['Quarkbä'] = [
         for (final r in ranked(tester, 'Quarkbä'))
           Suggestion(
@@ -320,7 +320,7 @@ void main() {
       await open(tester);
       await typeAndPause(tester, 'Quarkbä');
       await tester.pump(const Duration(seconds: 1));
-      expect(label(tester, quarkballs(tester)), endsWith(', Bäckerei Krume'));
+      expect(label(tester, quarkballs(tester)), endsWith(' · Bäckerei Krume'));
     });
   });
 
@@ -340,7 +340,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  group('a line naming an open item says it is on the list', () {
+  group('typing a brand distinguishes exact and unsplit matches', () {
     void openItem(FakeRepository r, String name, String brand) {
       final now = DateTime.utc(2026, 11, 16);
       r.rows['m1'] = Item(
@@ -370,8 +370,13 @@ void main() {
         );
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pump();
-        expect(find.text('$name steht schon auf der Liste'), findsOneWidget);
-        expect(items(tester), hasLength(1));
+        if (how == 'split') {
+          expect(items(tester), hasLength(2));
+          expect(items(tester).every((item) => item.name == name), isTrue);
+        } else {
+          expect(find.text('$name steht schon auf der Liste'), findsOneWidget);
+          expect(items(tester), hasLength(1));
+        }
         repo.suggestGate!.complete();
         await tester.pumpAndSettle();
       });

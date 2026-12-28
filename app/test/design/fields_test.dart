@@ -33,7 +33,7 @@ void main() {
   // whose left side slants in towards the top.
   const corner = Offset(5, 5);
 
-  testWidgets('a single-line field is a hex with the 2 px contour', (
+  testWidgets('a single-line field is rounded with the 2 px contour', (
     tester,
   ) async {
     await pumpField(
@@ -49,8 +49,7 @@ void main() {
           style: PaintingStyle.stroke,
           strokeWidth: HlBorder.width,
           color: t.border,
-          includes: [const Offset(120, 28)],
-          excludes: [corner],
+          includes: [const Offset(120, 28), corner],
         ),
     );
   });

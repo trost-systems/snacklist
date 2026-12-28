@@ -11,7 +11,6 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../design/market_fixture.dart';
 import '../design/recording_art.dart';
 import '../list/list_preview.dart';
 import '../more/more_harness.dart';
@@ -126,7 +125,7 @@ void main() {
 
   test('the complete preview and independent lists are required', () async {
     expect(firstTripEnabled(null), isFalse);
-    for (final off in {...marketFlags, marketFirstTripFlag}) {
+    for (final off in {marketFirstTripFlag}) {
       final flags = Flags(forced: {...tripFlags}..remove(off));
       expect(firstTripEnabled(flags), isFalse, reason: off);
       await flags.close();

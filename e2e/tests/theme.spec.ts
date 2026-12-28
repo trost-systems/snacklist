@@ -99,7 +99,8 @@ async function tour(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await expect(editSheet(page)).toHaveCount(0);
 
   await openListSharing(page, 'Einkaufsliste');
-  await page.getByRole('button', { name: 'Neue Einladung' }).click();
+  // The second tour sees the existing invitation in the new theme.
+  if (theme === 'light') await page.getByRole('button', { name: 'Link und Code erstellen' }).click();
   await expect(inviteCodeLabel(page).first()).toBeVisible();
   await shot('04', 'invites');
   await page.keyboard.press('Escape');
@@ -119,14 +120,18 @@ async function tour(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await openStores(page);
   await shot('08', 'stores');
   await storeRow(page, 'Supermarkt').click();
-  await expect(page.getByRole('heading', { name: 'Supermarkt', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Supermarkt Laden umbenennen', exact: true })).toBeVisible();
   await shot('09', 'store-details');
   await openTab(page, 'Liste');
   await openTab(page, 'Mehr');
   await expect(page).toHaveURL(/\/more$/);
 
   await openMore(page, 'Integrationen & Zugänge');
-  await expect(page.getByText('MCP-Server', { exact: true })).toBeVisible();
+  const advanced = page.getByRole('button', { name: /^Erweitert · Schlüssel und API/ });
+  const server = page.getByRole('banner', { name: /MCP-Server/ });
+  await expect(advanced.or(server)).toBeVisible();
+  if (await advanced.isVisible()) await advanced.click();
+  await expect(server).toBeVisible();
   await page.getByRole('button', { name: 'Kopieren' }).first().click();
   // The snackbar's text, not the screen-reader announcement of it.
   const copied = page.locator('span').filter({ hasText: /^Kopiert$/ });

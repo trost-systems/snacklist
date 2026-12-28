@@ -6,12 +6,9 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/screen_reader.dart';
 import 'package:family_groceries/core/scroll_through.dart';
-import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/hex_border.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_navigation.dart';
 import 'package:family_groceries/design/motion.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/feedback/feedback_inbox.dart';
 import 'package:family_groceries/feedback/screen_capture.dart';
@@ -102,12 +99,6 @@ enum _Band() {
   hint,
 }
 
-/// The original hex pill's height, the add field's.
-const _pillHeight = 52.0;
-
-/// The pill's narrowest width; it grows with large text.
-const _pillMinWidth = 236.0;
-
 /// The band's height: the pill and the gap below it, which keeps the pill
 /// clear of the home indicator or gesture bar without the whole safe area
 /// (iPhone 34 -> 26, Android 24 -> 16, none -> 12). The view padding stays
@@ -173,7 +164,7 @@ class _AppShellState() extends State<AppShell> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final branch = widget.shell.currentIndex;
-    final palette = MarketPreference.previewOf(context);
+    final palette = MarketPreference.of(context);
     const shown = ShellTab.values;
     final shake =
         context.select<Flags?, bool>(
@@ -195,7 +186,7 @@ class _AppShellState() extends State<AppShell> {
               builder: (context, constraints) {
                 if (constraints.maxWidth >= wideLayout) {
                   final theme = Theme.of(context);
-                  final c = palette?.of(theme.brightness);
+                  final c = palette.of(theme.brightness);
                   return Scaffold(
                     body: Row(
                       children: [
@@ -209,36 +200,26 @@ class _AppShellState() extends State<AppShell> {
                           onDestinationSelected: (i) =>
                               unawaited(_select(shown[i])),
                           labelType: NavigationRailLabelType.all,
-                          backgroundColor:
-                              c?.field ?? theme.colorScheme.surfaceContainerLow,
-                          indicatorColor: c?.selection,
-                          indicatorShape: c == null
-                              ? null
-                              : RoundedRectangleBorder(
-                                  borderRadius: marketCorners(
-                                    MarketTokens.smallRound,
-                                    MarketTokens.smallTight,
-                                  ),
-                                  side: BorderSide(
-                                    color: c.onSelection,
-                                    width: 1.5,
-                                  ),
-                                ),
-                          selectedIconTheme: c == null
-                              ? null
-                              : IconThemeData(color: c.onSelection),
-                          unselectedIconTheme: c == null
-                              ? null
-                              : IconThemeData(color: c.detail),
-                          selectedLabelTextStyle: c == null
-                              ? null
-                              : MarketType.detail.copyWith(
-                                  color: c.text,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          unselectedLabelTextStyle: c == null
-                              ? null
-                              : MarketType.detail.copyWith(color: c.detail),
+                          backgroundColor: c.field,
+                          indicatorColor: c.selection,
+                          indicatorShape: RoundedRectangleBorder(
+                            borderRadius: marketCorners(
+                              MarketTokens.smallRound,
+                              MarketTokens.smallTight,
+                            ),
+                            side: BorderSide(color: c.onSelection, width: 1.5),
+                          ),
+                          selectedIconTheme: IconThemeData(
+                            color: c.onSelection,
+                          ),
+                          unselectedIconTheme: IconThemeData(color: c.detail),
+                          selectedLabelTextStyle: MarketType.detail.copyWith(
+                            color: c.text,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          unselectedLabelTextStyle: MarketType.detail.copyWith(
+                            color: c.detail,
+                          ),
                           destinations: [
                             for (final destination in shown)
                               NavigationRailDestination(
@@ -251,7 +232,7 @@ class _AppShellState() extends State<AppShell> {
                               ),
                           ],
                         ),
-                        VerticalDivider(width: 1, color: c?.divider),
+                        VerticalDivider(width: 1, color: c.divider),
                         Expanded(child: widget.shell),
                       ],
                     ),
@@ -260,9 +241,7 @@ class _AppShellState() extends State<AppShell> {
                 // Once the keyboard rises past the band, the band goes: no page
                 // gets an inset for a band under the keyboard. Below that the
                 // band stays, hidden, so the field above it never jumps.
-                final pillHeight = palette == null
-                    ? _pillHeight
-                    : MarketGlide.height;
+                const pillHeight = MarketGlide.height;
                 final keyboard =
                     MediaQuery.viewInsetsOf(context).bottom >
                     _bandHeight(context, pillHeight);
@@ -372,18 +351,14 @@ class const _TabBand({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+
     final open = band == _Band.hint;
-    final market = activeMarketColors(context);
-    final surface = market?.paper ?? t.surfaceRaised;
+    final market = marketColors(context);
+    final surface = market.paper;
     final short = hlMotion(context, HlDuration.short);
-    final hint = DefaultTextStyle.of(context).style.merge(
-      market == null
-          ? TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)
-          : MarketType.hint.copyWith(color: market.detail),
-    );
-    final pillHeight = market == null ? _pillHeight : MarketGlide.height;
+    final hint = DefaultTextStyle.of(context).style
+        .merge(MarketType.hint.copyWith(color: market.detail));
+    const pillHeight = MarketGlide.height;
     final height = _bandHeight(context, pillHeight);
     // On the web the rows under the band keep their tappable semantics
     // elements, which take a browser click before the framework sees it;
@@ -498,130 +473,17 @@ class const PhoneTabs({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    if (activeMarketColors(context) case final colors?) {
-      final l10n = AppLocalizations.of(context);
-      final current = shown.indexWhere((d) => d.branch == branch);
-      return MarketGlide(
-        colors: colors,
-        labels: [for (final d in shown) d.label(l10n)],
-        selected: math.max(0, current),
-        tab: (i, offset, label) =>
-            _tab(shown[i], i, label: label, glideOffset: offset),
-      );
-    }
-    final brightness = Theme.of(context).brightness;
-    final t = SnacklistColors.of(brightness);
-    final declutter = context.select<Flags?, bool>(
-      (flags) => flags?.isOn(listDeclutterFlag) ?? false,
-    );
-    return MediaQuery.withClampedTextScaling(
-      // Large text still fits the 44 high indicator.
-      maxScaleFactor: 1.5,
-      child: LayoutBuilder(
-        builder: (context, constraints) => _face(
-          context,
-          t,
-          brightness,
-          constraints.maxWidth,
-          declutter: declutter,
-        ),
-      ),
-    );
-  }
+    final colors = marketColors(context);
 
-  /// Each shown tab's width with its label, with [chrome] beside it.
-  List<double> _labelled(BuildContext context, double chrome) {
     final l10n = AppLocalizations.of(context);
-    // As the pill's Material sets it for the tabs.
-    final style = Theme.of(context).textTheme.bodyMedium!
-        .merge(_Tab.labelStyle);
-    double widthOf(String label) {
-      final painter = TextPainter(
-        text: TextSpan(text: label, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: 1,
-      )..layout();
-      final width = painter.width;
-      painter.dispose();
-      return width + chrome;
-    }
-
-    return [for (final d in shown) widthOf(d.label(l10n))];
-  }
-
-  Widget _face(
-    BuildContext context,
-    SnacklistColors t,
-    Brightness brightness,
-    double maxWidth, {
-    required bool declutter,
-  }) {
-    // Equal shares while the widest label fits each; then shares as wide
-    // as each label (three tabs on a small phone); and when not even that
-    // fits (large text), the other tabs keep their icon only and their name
-    // for screen readers, the selected one the room for its label.
-    const inset = _pillInset;
-    final room = maxWidth - 2 * inset;
-    bool fits(List<double> widths) => widths.reduce((a, b) => a + b) <= room;
-    var widths = _labelled(context, _Tab.chrome);
-    // Decluttered (job 229), a pill about to drop labels first narrows its
-    // tabs' hexes: three labels stay at 130 % text on a 358 px phone.
-    final tight =
-        !fits(widths) &&
-        declutter &&
-        fits(_labelled(context, _Tab.tightChrome));
-    if (tight) {
-      widths = _labelled(context, _Tab.tightChrome);
-    }
-    final equal = widths.length * widths.reduce(math.max) <= room;
-    final crowded = !fits(widths);
-    final row = SizedBox(
-      height: _pillHeight,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (i, destination) in shown.indexed)
-            if (crowded && destination.branch != branch)
-              SizedBox(
-                width: _Tab.iconOnlyWidth,
-                child: _tab(destination, i, label: false),
-              )
-            else
-              Expanded(
-                flex: equal || crowded ? 1 : widths[i].ceil(),
-                child: _tab(destination, i, label: true, tight: tight),
-              ),
-        ],
-      ),
-    );
-    final tabs = Semantics(
-      role: SemanticsRole.tabBar,
-      explicitChildNodes: true,
-      container: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: _pillMinWidth),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: inset),
-          child: equal
-              ? IntrinsicWidth(child: row)
-              : SizedBox(width: room, child: row),
-        ),
-      ),
-    );
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: const HexBorder(),
-        shadows: HlSticker.shadow(brightness, StickerDepth.s),
-      ),
-      child: Material(
-        color: t.surfaceRaised,
-        shape: HexBorder(
-          side: BorderSide(color: t.border, width: HlBorder.width),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: tabs,
-      ),
+    // The History flag may turn off one frame before the shell redirects.
+    final current = shown.indexWhere((d) => d.branch == branch);
+    return MarketGlide(
+      colors: colors,
+      labels: [for (final d in shown) d.label(l10n)],
+      selected: math.max(0, current),
+      tab: (i, offset, label) =>
+          _tab(shown[i], i, label: label, glideOffset: offset),
     );
   }
 
@@ -629,8 +491,7 @@ class const PhoneTabs({
     ShellTab destination,
     int position, {
     required bool label,
-    bool tight = false,
-    double? glideOffset,
+    required double glideOffset,
   }) => _Tab(
     glideOffset: glideOffset,
     destination: destination,
@@ -638,15 +499,11 @@ class const PhoneTabs({
     count: shown.length,
     selected: destination.branch == branch,
     label: label,
-    tight: tight,
     onTap: () => onSelect(destination),
   );
 }
 
-/// The face's inset inside the pill's contour.
-const _pillInset = HlSpace.s3 + HlBorder.width;
-
-/// One stationary target, with the same semantics in both looks.
+/// A stationary target for the tab.
 class const _Tab({
   required final ShellTab destination,
 
@@ -657,34 +514,11 @@ class const _Tab({
   required final VoidCallback onTap,
 
   /// False in a crowded pill: the icon alone, the name for screen readers.
-  final bool label = true,
-
-  /// The indicator's narrower insets ([tightChrome]).
-  final bool tight = false,
+  required final bool label,
 
   /// Signed distance from the sliding Market selection, in tab widths.
-  final double? glideOffset,
+  required final double glideOffset,
 }) extends StatefulWidget {
-  static const _indicatorHeight = 44.0;
-
-  /// The selected hex's contour.
-  static const _contour = 1.5;
-
-  static const labelStyle = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w700,
-  );
-
-  /// A labelled tab's width beside its label: the indicator's insets, the
-  /// selected hex's contour, the icon and the gap.
-  static const chrome = 11.0 + 14 + 2 * _contour + 20 + 6;
-
-  /// [chrome] with the indicator's insets of a [tight] tab.
-  static const tightChrome = 8.0 + 10 + 2 * _contour + 20 + 6;
-
-  /// An unlabelled tab's share of a crowded pill.
-  static const iconOnlyWidth = 56.0;
-
   @override
   State<_Tab> createState() => _TabState();
 }
@@ -699,65 +533,17 @@ class _TabState() extends State<_Tab> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final _Tab(
-      :destination,
-      :position,
-      :count,
-      :selected,
-      :onTap,
-      :label,
-      :tight,
-    ) = widget;
-    final color = selected ? t.onHoney : t.text;
-    final side = selected
-        ? BorderSide(color: t.border, width: _Tab._contour)
-        : BorderSide.none;
-    final glideOffset = widget.glideOffset;
-    final indicator = glideOffset != null
-        ? MarketGlideLabel(
-            colors: marketColors(context),
-            offset: glideOffset,
-            label: label ? destination.label(l10n) : null,
-            icon: destination.icon,
-            selectedIcon: destination.selectedIcon,
-            focused: _focused,
-            highlighted: _hovered || _pressed,
-          )
-        : Container(
-            height: _Tab._indicatorHeight,
-            padding: tight
-                ? const EdgeInsetsDirectional.only(start: 8, end: 10)
-                : const EdgeInsetsDirectional.only(start: 11, end: 14),
-            decoration: ShapeDecoration(
-              color: selected
-                  ? t.honey
-                  : _hovered || _pressed
-                  ? t.surfaceSunken
-                  : null,
-              shape: HexBorder(side: side),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                Icon(
-                  selected ? destination.selectedIcon : destination.icon,
-                  size: 20,
-                  color: color,
-                ),
-                if (label)
-                  Flexible(
-                    child: Text(
-                      destination.label(l10n),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _Tab.labelStyle.copyWith(color: color),
-                    ),
-                  ),
-              ],
-            ),
-          );
+    final _Tab(:destination, :position, :count, :selected, :onTap, :label) =
+        widget;
+    final indicator = MarketGlideLabel(
+      colors: marketColors(context),
+      offset: widget.glideOffset,
+      label: label ? destination.label(l10n) : null,
+      icon: destination.icon,
+      selectedIcon: destination.selectedIcon,
+      focused: _focused,
+      highlighted: _hovered || _pressed,
+    );
     return MergeSemantics(
       child: Semantics(
         role: SemanticsRole.tab,
@@ -776,17 +562,7 @@ class _TabState() extends State<_Tab> {
               onHighlightChanged: (pressed) =>
                   setState(() => _pressed = pressed),
               onFocusChange: (focused) => setState(() => _focused = focused),
-              child: Center(
-                child: CustomPaint(
-                  foregroundPainter: _focused && glideOffset == null
-                      ? HexFocusRingPainter(
-                          focusRingColor(t, honey: selected ? 1 : 0),
-                          contour: selected ? _Tab._contour : 0,
-                        )
-                      : null,
-                  child: indicator,
-                ),
-              ),
+              child: Center(child: indicator),
             ),
             // As NavigationBar: "Tab 1 von 2" after the label, except on
             // the web, where the tab role says it.

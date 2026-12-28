@@ -4,9 +4,7 @@
 //                                 radius, depth, shape (hex and soft), focus and motion constants
 //   site/public/tokens.css        the same as --hl-* custom properties, dark under
 //                                 prefers-color-scheme
-//   app/web/join/tokens.css       the same file for the web app's join page (job 169b)
-//   app/ios/HomeWidget/SnacklistColors.swift, app/android/.../values{,-night}/snacklist_tokens.xml
-//                                 the colours for the Home Screen widgets (job 63)
+//   app/web/join/tokens.css       shared type and layout for the app's invitation page
 // Node only, no packages and no network. `--check` writes nothing and fails when an output
 // differs from what the source makes.
 import process from 'node:process';
@@ -217,46 +215,22 @@ ${dartCurves}
 `;
 
 
-// ---- Home Screen widgets (job 63): the colours only, light and dark ----
-const generated = 'Generated from design/tokens/snacklist.tokens.json by design/tokens/build.mjs. Do not edit.';
-const rgb = (mode, k) => `0x${colorHex(value(tokens.color[mode][k])).slice(1)}`;
-const swift = `// ${generated}
-import SwiftUI
-import UIKit
+// The app invitation page uses Market colours and shapes.
+const joinCss = `/* Generated from design/tokens/snacklist.tokens.json by design/tokens/build.mjs. Do not edit. */
 
-/// Every colour token, switching with the widget's light or dark appearance.
-enum SnacklistColors {
-${colorNames.map((k) => `  static let ${camel(k)} = dynamic(light: ${rgb('light', k)}, dark: ${rgb('dark', k)})`).join('\n')}
-
-  private static func dynamic(light: UInt32, dark: UInt32) -> Color {
-    Color(UIColor { $0.userInterfaceStyle == .dark ? rgb(dark) : rgb(light) })
-  }
-
-  private static func rgb(_ value: UInt32) -> UIColor {
-    UIColor(
-      red: CGFloat((value >> 16) & 0xff) / 255,
-      green: CGFloat((value >> 8) & 0xff) / 255,
-      blue: CGFloat(value & 0xff) / 255,
-      alpha: 1)
-  }
+:root {
+  color-scheme: light dark;
+${cssLines()
+    .filter(([key]) => /^(font-|type-|space-|radius-|border-|size-)/.test(key))
+    .map(([key, value]) => `  --hl-${key}: ${value};`).join('\n')}
 }
 `;
-const androidColors = (mode) => `<?xml version="1.0" encoding="utf-8"?>
-<!-- ${generated} -->
-<resources>
-${colorNames.map((k) => `    <color name="hl_${k.replace(/-/g, '_')}">${colorHex(value(tokens.color[mode][k]))}</color>`).join('\n')}
-</resources>
-`;
-const androidRes = 'app/android/app/src/main/res';
 
 const outputs = [
   // dart format puts a blank line before a doc comment that follows a member, not after a brace.
   ['app/lib/design/tokens.g.dart', dart.replace(/\{\n\n/g, '{\n').replace(/\n\n\n/g, '\n\n')],
   ['site/public/tokens.css', css],
-  ['app/web/join/tokens.css', css],
-  ['app/ios/HomeWidget/SnacklistColors.swift', swift],
-  [`${androidRes}/values/snacklist_tokens.xml`, androidColors('light')],
-  [`${androidRes}/values-night/snacklist_tokens.xml`, androidColors('dark')],
+  ['app/web/join/tokens.css', joinCss],
 ];
 
 const check = process.argv.includes('--check');

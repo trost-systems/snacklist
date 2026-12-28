@@ -54,12 +54,10 @@ void main() {
           size: const Size(360, 780),
           statusBar: 0,
           locale: Locale(language),
-          market: true,
           preference: choice,
           session: signedIn(membership: InHousehold('peter', home, [home])),
           previewFlags: Flags(
             forced: const {
-              ...marketFlags,
               listDeclutterFlag,
               inputStableRowsFlag,
               hideCategoriesFlag,

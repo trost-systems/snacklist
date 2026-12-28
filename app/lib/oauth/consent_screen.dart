@@ -304,15 +304,13 @@ class const ConsentScreen({
     if (session is! InHousehold) {
       const loading = Center(child: CircularProgressIndicator());
       final palette =
-          MarketScope.maybeOf(context) ?? MarketPreference.previewOf(context);
-      if (palette != null) {
-        return MarketSetupPage(
-          palette: palette,
-          title: AppLocalizations.of(context).consentTitle,
-          body: loading,
-        );
-      }
-      return const Scaffold(body: loading);
+          MarketScope.maybeOf(context) ?? MarketPreference.of(context);
+
+      return MarketSetupPage(
+        palette: palette,
+        title: AppLocalizations.of(context).consentTitle,
+        body: loading,
+      );
     }
     final client = Supabase.instance.client;
     return ConsentView(
@@ -641,14 +639,9 @@ class _ConsentViewState() extends State<ConsentView> {
       ),
     );
     final palette =
-        MarketScope.maybeOf(context) ?? MarketPreference.previewOf(context);
-    if (palette != null) {
-      return MarketSetupPage(palette: palette, title: title, body: content);
-    }
-    return Scaffold(
-      appBar: AppBar(title: Text(title), automaticallyImplyLeading: false),
-      body: content,
-    );
+        MarketScope.maybeOf(context) ?? MarketPreference.of(context);
+
+    return MarketSetupPage(palette: palette, title: title, body: content);
   }
 
   List<Widget> _details(
@@ -670,16 +663,14 @@ class _ConsentViewState() extends State<ConsentView> {
       ...[
         Builder(
           builder: (context) {
-            final colors = activeMarketColors(context);
+            final colors = marketColors(context);
             final picker = DropdownButton<String>(
               key: const ValueKey('agent-list'),
               isExpanded: true,
               elevation: 0,
-              itemHeight: colors == null ? kMinInteractiveDimension : null,
-              dropdownColor: colors?.field,
-              style: colors == null
-                  ? null
-                  : MarketType.body.copyWith(color: colors.text),
+              itemHeight: null,
+              dropdownColor: colors.field,
+              style: MarketType.body.copyWith(color: colors.text),
               hint: Text(l10n.flatChooseList),
               value: selected?.listId,
               onChanged: deciding ? null : (id) => setState(() => _chosen = id),
@@ -687,16 +678,11 @@ class _ConsentViewState() extends State<ConsentView> {
                 for (final list in lists)
                   DropdownMenuItem(
                     value: list.listId,
-                    child: Text(
-                      list.pickerLabel(l10n, lists),
-                      overflow: colors == null ? TextOverflow.ellipsis : null,
-                    ),
+                    child: Text(list.pickerLabel(l10n, lists)),
                   ),
               ],
             );
-            if (colors == null) {
-              return picker;
-            }
+
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
               decoration: BoxDecoration(

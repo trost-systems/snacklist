@@ -1,15 +1,12 @@
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
-import 'package:family_groceries/design/look.dart';
-import 'package:family_groceries/design/sticker.dart';
-import 'package:family_groceries/design/tactile.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A settings row as the site's stores scene draws it: a horizontal hex with
 /// the 2 px contour on a raised face, resting on its [HlDepth.edge] edge. The
 /// row being dragged is lifted instead: no edge, the sticker-l shadow
-/// ([HexPill.lift] wraps a reorderable list's proxy). Under [Look.soft] a
+/// ([HexPill.lift] wraps a reorderable list's proxy). Under the rounded shape a
 /// row is a tile, not a button: no edge, the same room below it (job 368).
 /// Keyboard focus turns the contour cobalt with the ring inside it.
 class const HexPill({
@@ -86,31 +83,8 @@ class _HexPillState() extends State<HexPill> {
     return Padding(
       padding: HexPill.margin,
       child: switch (lifted) {
-        true => DecoratedBox(
-          decoration: ShapeDecoration(
-            shape: const HexBorder(),
-            shadows: HlSticker.shadow(brightness, StickerDepth.l),
-          ),
-          child: face,
-        ),
-        false when raisedFaces && !softLook => Stack(
-          children: [
-            Positioned.fill(
-              top: HlDepth.edge,
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: t.edge,
-                  shape: const HexBorder(),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: HlDepth.edge),
-              child: face,
-            ),
-          ],
-        ),
-        _ => Padding(
+        true => face,
+        false => Padding(
           padding: const EdgeInsets.only(bottom: HlDepth.edge),
           child: face,
         ),

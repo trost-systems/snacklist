@@ -1,4 +1,5 @@
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/foldout_chips.dart';
 import 'package:family_groceries/list/model.dart';
@@ -108,13 +109,13 @@ void main() {
     await pump(tester);
     await openField(tester);
     expect(
-      tester.widget<IconButton>(key('store-new-confirm')).onPressed,
+      tester.widget<MarketButton>(key('store-new-confirm')).onPressed,
       isNull,
     );
     await tester.enterText(key('store-new-field'), '   ');
     await tester.pump();
     expect(
-      tester.widget<IconButton>(key('store-new-confirm')).onPressed,
+      tester.widget<MarketButton>(key('store-new-confirm')).onPressed,
       isNull,
     );
     await tester.enterText(key('store-new-field'), 'Aldi Süd');
@@ -243,7 +244,7 @@ void main() {
     expect(find.bySemanticsLabel('Add a new store'), findsOneWidget);
     await openField(tester);
     expect(find.text('Store name'), findsOneWidget);
-    expect(find.byTooltip('Add store'), findsOneWidget);
+    expect(find.bySemanticsLabel('Add store'), findsOneWidget);
     await tester.enterText(key('store-new-field'), 'Rewe');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();

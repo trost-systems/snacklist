@@ -6,7 +6,6 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_menu.dart';
@@ -24,7 +23,6 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 import '../core/fake_launcher.dart';
 import '../design/fonts.dart';
-import '../design/market_fixture.dart';
 
 void main() {
   String fixture(String name) =>
@@ -201,7 +199,7 @@ void main() {
     await tester.tap(find.text('Alle Anleitungen'));
     await tester.pumpAndSettle();
     expect(location(), '/de/anleitungen');
-    expect(find.text('Anleitungen'), findsOne);
+    expect(find.byType(MarketHeader), findsOne);
     expect(find.text('Snacklist per Siri: Kurzbefehl einrichten'), findsOne);
   });
 
@@ -335,28 +333,19 @@ void main() {
 
   group('Market guides', () {
     setUpAll(loadAppFonts);
-    setUp(() {
-      appLook = Look.soft;
-      addTearDown(() => appLook = Look.hex);
-    });
 
     void largeText(WidgetTester tester) {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     }
 
-    testWidgets('a partial preview keeps the original directory', (
+    testWidgets('the directory uses Market without design flags', (
       tester,
     ) async {
-      await pump(
-        tester,
-        at: '/de/anleitungen',
-        answer: site,
-        flags: {...marketFlags}..remove(addMatchRowsFlag),
-      );
+      await pump(tester, at: '/de/anleitungen', answer: site, flags: {});
       await tester.pumpAndSettle();
-      expect(find.byType(MarketHeader), findsNothing);
-      expect(find.byType(ListTile), findsWidgets);
+      expect(find.byType(MarketHeader), findsOneWidget);
+      expect(find.byKey(const ValueKey('guide-entry-alexa')), findsOneWidget);
     });
 
     testWidgets(
@@ -367,7 +356,7 @@ void main() {
           tester,
           at: '/de/anleitungen',
           answer: site,
-          flags: marketFlags,
+          flags: <String>{},
           width: 320,
           height: 568,
         );
@@ -399,7 +388,7 @@ void main() {
         answer: site,
         width: 320,
         height: 568,
-        flags: marketFlags,
+        flags: <String>{},
         mode: Brightness.dark,
       );
       await tester.pumpAndSettle();
@@ -460,7 +449,7 @@ void main() {
         tester,
         at: '/en/guides/widget',
         locale: const Locale('en'),
-        flags: marketFlags,
+        flags: <String>{},
         width: 320,
         height: 568,
         answer: (request) =>

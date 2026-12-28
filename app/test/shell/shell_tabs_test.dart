@@ -10,7 +10,6 @@ import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/theme.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -171,26 +170,11 @@ void main() {
   final field = find.byKey(const ValueKey('add-item-field'));
   final hint = find.byKey(const ValueKey('add-sheet-hint'));
 
-  /// The pill: both tabs and its inset inside the contour.
-  Rect pill(WidgetTester tester) {
-    final (list, right) = (tester.getRect(tabs), tester.getRect(more));
-    return Rect.fromLTRB(
-      list.left - 14,
-      list.top,
-      right.right + 14,
-      list.bottom,
-    );
-  }
+  Rect pill(WidgetTester tester) =>
+      tester.getRect(find.byKey(const ValueKey('tab-pill')));
 
-  /// The add field's hex.
-  Rect hex(WidgetTester tester) => tester.getRect(
-    find.ancestor(
-      of: field,
-      matching: find.byWidgetPredicate(
-        (w) => w is Container && w.decoration is ShapeDecoration,
-      ),
-    ),
-  );
+  Rect addBar(WidgetTester tester) =>
+      tester.getRect(find.byKey(const ValueKey('add-bar-hex')));
 
   bool tabsReachable(WidgetTester tester) => tester
       .widgetList<IgnorePointer>(
@@ -212,7 +196,7 @@ void main() {
     expect(find.semantics.byLabel(RegExp(r'^Liste\nTab')), findsOne);
     expect(opacity(tester, hint), 0);
     final tabsTop = tester.getTopLeft(tabs).dy;
-    final fieldAt = hex(tester);
+    final fieldAt = addBar(tester);
 
     await tester.tap(field);
     await tester.enterText(field, 'Milch');
@@ -230,13 +214,13 @@ void main() {
       reason: 'out of semantics',
     );
     expect(opacity(tester, hint), 1, reason: 'the hint in their place');
-    expect(hex(tester), fieldAt, reason: 'the field did not move');
+    expect(addBar(tester), fieldAt, reason: 'the field did not move');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(tabsReachable(tester), isTrue);
     expect(tester.getTopLeft(tabs).dy, tabsTop);
-    expect(hex(tester), fieldAt);
+    expect(addBar(tester), fieldAt);
     semantics.dispose();
   });
 
@@ -249,13 +233,13 @@ void main() {
         'bottom edge', (tester) async {
       await pumpShell(tester, inset: inset);
       final rect = pill(tester);
-      expect(rect.height, 52);
+      expect(rect.height, 56);
       expect(rect.bottom, 844 - gap);
-      expect(rect.width, greaterThanOrEqualTo(236));
+      expect(rect.width, greaterThanOrEqualTo(278));
       expect(rect.left, greaterThan(HlSpace.s4));
       expect(rect.left, 390 - rect.right, reason: 'centred');
       // The add field sits right above it, clear of it.
-      final above = hex(tester);
+      final above = addBar(tester);
       expect(above.bottom, lessThanOrEqualTo(rect.top));
       expect(rect.top - above.bottom, lessThan(HlSpace.s4));
     });
@@ -314,7 +298,7 @@ void main() {
         .evaluate()
         .map((e) => tester.getRect(find.byWidget(e.widget)).bottom)
         .reduce((a, b) => a > b ? a : b);
-    expect(lastRow, lessThan(hex(tester).top));
+    expect(lastRow, lessThan(addBar(tester).top));
   });
 
   testWidgets('with the keyboard up there is no band: the field sits on the '
@@ -328,7 +312,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tabs, findsNothing);
     expect(hint, findsNothing);
-    final above = hex(tester);
+    final above = addBar(tester);
     expect(above.bottom, lessThanOrEqualTo(844 - 300));
     expect(above.bottom, greaterThan(844 - 300 - HlSpace.s4));
 
@@ -359,14 +343,7 @@ void main() {
         );
         final band = tester.getRect(tabs);
         MarketPalette? selection() => MarketScope.maybeOf(tester.element(tabs));
-        expect(selection(), isNull);
-        flags.replace({
-          for (final key in marketFlags) key: key != addMatchRowsFlag,
-        });
-        await tester.pumpAndSettle();
-        expect(selection(), isNull);
-        flags.replace({for (final key in marketFlags) key: true});
-        await tester.pumpAndSettle();
+        expect(selection(), MarketPalette.pickle);
         final input = tester.getRect(field);
         expect(input.bottom, lessThanOrEqualTo(band.top));
         for (final palette in MarketPalette.values) {
@@ -422,17 +399,17 @@ void main() {
               .isSelected,
           Tristate.isTrue,
         );
-        MarketColors? menuColors() => activeMarketColors(
+        MarketColors? menuColors() => marketColors(
           tester.element(find.byKey(const ValueKey('more-screen'))),
         );
         expect(menuColors(), preference.state.of(mode));
         flags.replace({});
         await tester.pumpAndSettle();
-        expect(menuColors(), isNull);
+        expect(menuColors(), preference.state.of(mode));
         await tester.tap(tabs);
         await tester.pumpAndSettle();
         expect(field, findsOneWidget);
-        expect(selection(), isNull);
+        expect(selection(), preference.state);
         expect(tester.getRect(tabs), band);
       },
     );
@@ -441,7 +418,7 @@ void main() {
   testWidgets('Glide keeps equal targets and both labels still in flight', (
     tester,
   ) async {
-    final flags = Flags(forced: marketFlags);
+    final flags = Flags(forced: <String>{});
     addTearDown(flags.close);
     await pumpShell(
       tester,
@@ -504,7 +481,7 @@ void main() {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    final flags = Flags(forced: marketFlags);
+    final flags = Flags(forced: <String>{});
     addTearDown(flags.close);
     await pumpShell(tester, flags: flags);
     for (final tab in [more, tabs]) {
@@ -518,7 +495,7 @@ void main() {
   testWidgets('Market keeps navigation on the rail on wide screens', (
     tester,
   ) async {
-    final flags = Flags(forced: marketFlags);
+    final flags = Flags(forced: <String>{});
     addTearDown(flags.close);
     await pumpShell(tester, flags: flags, size: const Size(1024, 780), rows: 3);
     final rail = find.byType(NavigationRail);
@@ -613,7 +590,7 @@ void main() {
     Finder ring(Finder tab) => find.descendant(
       of: tab,
       matching: find.byWidgetPredicate(
-        (w) => w is CustomPaint && w.foregroundPainter != null,
+        (w) => w is Container && w.foregroundDecoration is BoxDecoration,
       ),
     );
     FocusNode node(Finder tab) => Focus.of(
@@ -636,35 +613,29 @@ void main() {
     expect(field, findsOneWidget);
   });
 
-  for (final look in Look.values) {
-    for (final brightness in Brightness.values) {
-      final variant = '${look.name}, ${brightness.name}';
-      testWidgets('a focused tab draws the ring inside its hex, cobalt '
-          '($variant)', (tester) async {
-        appLook = look;
-        addTearDown(() => appLook = Look.hex);
-        await pumpShell(tester, brightness: brightness);
-        await expectTabFocusRing(
-          tester,
-          more,
-          color: SnacklistColors.of(brightness).accent,
-          contour: 0,
-        );
-      });
+  for (final brightness in Brightness.values) {
+    final variant = 'market, ${brightness.name}';
+    testWidgets('a focused tab uses the palette focus ring '
+        '($variant)', (tester) async {
+      await pumpShell(tester, brightness: brightness);
+      await expectTabFocusRing(
+        tester,
+        more,
+        color: MarketPalette.pickle.of(brightness).focus,
+        contour: 0,
+      );
+    });
 
-      testWidgets('the shown tab focused: its contour and the ring inside, '
-          'navy on its honey ($variant)', (tester) async {
-        appLook = look;
-        addTearDown(() => appLook = Look.hex);
-        await pumpShell(tester, brightness: brightness);
-        await expectTabFocusRing(
-          tester,
-          tabs,
-          color: SnacklistColors.of(brightness).onHoney,
-          contour: 1.5,
-        );
-      });
-    }
+    testWidgets('the shown tab focused: its contour and the ring inside, '
+        'on the selection ($variant)', (tester) async {
+      await pumpShell(tester, brightness: brightness);
+      await expectTabFocusRing(
+        tester,
+        tabs,
+        color: MarketPalette.pickle.of(brightness).focusOnCover,
+        contour: 1.5,
+      );
+    });
   }
 
   for (final locale in const [Locale('de'), Locale('en')]) {
@@ -689,7 +660,7 @@ void main() {
         );
       }
       final rect = pill(tester);
-      expect(rect.height, 52);
+      expect(rect.height, 56);
       expect(rect.left, greaterThanOrEqualTo(HlSpace.s4));
       expect(rect.right, lessThanOrEqualTo(320 - HlSpace.s4));
     });

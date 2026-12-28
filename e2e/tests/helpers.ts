@@ -71,7 +71,7 @@ export async function apiAs(email: string): Promise<SupabaseClient> {
 }
 
 export const addField = (page: Page): Locator => page.getByRole('textbox', { name: 'Was brauchst du?' });
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * The checkbox is checked as the row leaves. Its name starts with the item, followed
@@ -757,22 +757,15 @@ export async function createShoppingList(
   for (const item of items) await addItem(page, item);
 }
 
-/** On „Was fehlt gerade?“: types [text] into „Noch etwas?“ and adds it. */
+// The first list opens a separate picker for each typed entry.
 export async function addNeed(page: Page, text: string, lang: 'de' | 'en' = 'de'): Promise<void> {
-  const t = guidedStartWords[lang];
-  const field = page.getByRole('textbox', { name: t.need });
-  // The added item's own X: a staple chip of the same name does not count.
-  const added = page.getByRole('button', { name: t.remove(text), exact: true });
-  // A click right after typing can beat the web engine's report of the text to the app: then nothing
-  // is added and the field empties all the same. Type again until the item shows on the step.
-  await expect(async () => {
-    if ((await added.count()) === 0) {
-      await typeInto(field, text);
-      await page.getByRole('button', { name: t.add, exact: true }).click();
-    }
-    await expect(added.first()).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
-  await expect(field).toHaveValue('');
+  const hint = lang === 'de' ? 'Was brauchst du?' : 'What do you need?';
+  await page.getByRole('button', { name: hint, exact: true }).click();
+  const field = page.getByRole('textbox', { name: hint });
+  await typeInto(field, text);
+  await expect(page.getByRole('button', { name: /[,·] (Wie getippt|As typed)( ·|$)/ })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: guidedStartWords[lang].remove(text), exact: true })).toBeVisible();
 }
 
 /** A valid code discloses exactly the list being shared. */
@@ -835,12 +828,12 @@ export const bySemanticsId = (page: Page, identifier: string): Locator =>
  */
 export const addSheet = (page: Page): Locator => bySemanticsId(page, 'add-sheet');
 
-/**
- * The sheet's line about the last add, as shown: "✓ Hinzugefügt: Milch → Lidl" (with Rückgängig)
- * or "Butter steht schon auf der Liste". Any such line by default.
- */
-export const addedNote = (page: Page, line: string | RegExp = /^✓ Hinzugefügt: | steht schon auf der Liste$/): Locator =>
-  addSheet(page).getByText(line, { exact: true });
+// A saved item opens its details. A refused duplicate gets a line in the picker.
+export function addedNote(page: Page, name?: RegExp): Locator {
+  const details = addSheet(page).getByRole('button', { name: /^(Eigenschaften|Details)(,|$)/ });
+  if (name === undefined) return details.or(addSheet(page).getByText(/ steht schon auf der Liste$|^Wieder auf der Liste: /));
+  return page.getByRole('group', { name }).filter({ has: page.getByRole('button', { name: /^(Eigenschaften|Details)(,|$)/ }) });
+}
 
 /**
  * Types [text] and presses Enter, which takes the sheet's first suggestion (the server's reading
@@ -854,7 +847,7 @@ export async function enterItem(page: Page, text: string): Promise<void> {
   await expect(addSheet(page)).toBeVisible();
   await typeInto(addField(page), text);
   // The row for what was typed shows once the app has the text.
-  await expect(addSheet(page).getByRole('button', { name: /, Wie getippt(,|$)/ })).toBeVisible();
+  await expect(addSheet(page).getByRole('button', { name: /[,·] (Wie getippt|Separat hinzufügen)( ·|,|$)/ })).toBeVisible();
   await page.keyboard.press('Enter');
   // First: a duplicate hint (job 32b, "Möhren steht schon auf der Liste") may follow the line.
   await expect(addedNote(page).first()).toBeVisible();
@@ -952,19 +945,20 @@ export async function openListSharing(page: Page, name: string, lang: 'de' | 'en
   await householdChip(page, name).click();
   await expect(page.getByText(lang === 'de' ? 'Listen' : 'Lists', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: lang === 'de' ? name + ' verwalten' : 'Manage ' + name }).click();
-  await page.getByRole('button', { name: lang === 'de' ? 'Liste teilen' : 'Share list' }).click();
+  await page.getByRole('button', { name: lang === 'de' ? 'Einladen' : 'Invite', exact: true }).click();
 }
 
 /** Make a single-use invitation and return to the list. */
 export async function createInviteCode(page: Page, name = 'Einkaufsliste'): Promise<string> {
   await openListSharing(page, name);
-  await expect(page.getByRole('button', { name: 'Neue Einladung' })).toBeEnabled();
+  const create = page.getByRole('button', { name: /^(Link und Code erstellen|Neue Einladung)$/ });
+  await expect(create).toBeEnabled();
   // The button can render a frame before the existing cards. Bind the assertion to this
   // request so a previously issued invite cannot pass as the new one during that frame.
   const [created] = await Promise.all([
     page.waitForResponse((response) =>
       response.request().method() === 'POST' && response.url() === `${supabaseUrl}/rest/v1/rpc/create_invite`),
-    page.getByRole('button', { name: 'Neue Einladung' }).click(),
+    create.click(),
   ]);
   expect(created.ok()).toBe(true);
   const { code }: { code: string } = await created.json();

@@ -1,6 +1,9 @@
 import { expect, test } from './fixtures';
 import { deleteItem, expectGroup, setCategory } from './catalog';
-import { addItem, apiAs, itemRow, must, newEmail, reveal, screenshot, signUpWithHousehold, tick } from './helpers';
+import {
+  addedNote, addField, addItem, addSheet, apiAs, closeSheet, itemRow, must, newEmail, reveal, screenshot,
+  signUpWithHousehold, tick, typeInto,
+} from './helpers';
 
 test('CLASSIFIER-LEARNING: add -> X, move -> Y, re-add -> Y, in this household only', async ({ browser }) => {
   const peterEmail = newEmail('learn');
@@ -24,7 +27,14 @@ test('CLASSIFIER-LEARNING: add -> X, move -> Y, re-add -> Y, in this household o
   await setCategory(api, 'Zahnbürste', 'Haushalt');
   await expectGroup(api, 'Zahnbürste', 'Haushalt');
   await tick(peter, 'Zahnbürste');
-  await addItem(peter, 'Zahnbürsten');
+  // Enter would put the ticked singular back. Pick the typed plural so the
+  // server has to classify a new row using the household's correction.
+  await addField(peter).click();
+  await expect(addSheet(peter)).toBeVisible();
+  await typeInto(addField(peter), 'Zahnbürsten');
+  await addSheet(peter).getByRole('button', { name: /^Zahnbürsten, Wie getippt/ }).click();
+  await expect(addedNote(peter, /^Zahnbürsten$/)).toBeVisible();
+  await closeSheet(peter);
   await expectGroup(api, 'Zahnbürsten', 'Haushalt');
   await screenshot(peter, '02-relearned-after-readd');
 

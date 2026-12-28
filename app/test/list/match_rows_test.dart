@@ -126,54 +126,27 @@ void main() {
     });
   });
 
-  group('matchRowsFor', () {
-    test('the first open item merges and ticks off, then each further one '
-        'merges, then the ticked ones; three at most', () {
-      final a = item('Milch', quantity: '1');
-      final b = item('Milch', brand: 'Weihenstephan');
-      final c = item('Milch', status: ItemStatus.bought);
-      expect(
-        [
-          for (final row in matchRowsFor([a, b], [c], null))
-            (row.runtimeType, row.item),
-        ],
-        [(MergeRow, a), (TickRow, a), (MergeRow, b)],
-      );
-      expect(
-        [
-          for (final row in matchRowsFor([a], [c], null))
-            (row.runtimeType, row.item),
-        ],
-        [(MergeRow, a), (TickRow, a), (ReaddRow, c)],
-      );
-    });
+  test(
+    'every open variant stays available and takes priority over history',
+    () {
+      final variants = [
+        for (var i = 1; i <= 4; i++) item('Milch', quantity: '$i'),
+      ];
+      final past = item('Milch', status: ItemStatus.bought);
+      final rows = matchRowsFor(variants, [past]);
+      expect(rows, everyElement(isA<TickRow>()));
+      expect(rows.map((row) => row.item), variants);
+    },
+  );
 
-    test('a merge shows the merged Menge', () {
-      final rows = matchRowsFor([item('Nudeln')], const [], null);
-      expect((rows.first as MergeRow).quantity, '2');
-      final kg = matchRowsFor(
-        [item('Äpfel', quantity: '1 kg')],
-        const [],
-        null,
-      );
-      expect((kg.first as MergeRow).quantity, '1 kg');
-      final sum = matchRowsFor(
-        [item('Mehl', quantity: '500 g')],
-        const [],
-        '1 kg',
-      );
-      expect((sum.first as MergeRow).quantity, '1,5 kg');
-    });
-
-    test('no merge when the merged Menge would not fit; the tick stays', () {
-      final long = item('Nudeln', quantity: '1 Packung + 2 Tüten + 3 Beutel');
-      final rows = matchRowsFor([long], const [], '4 Schachteln groß');
-      expect(rows.map((r) => r.runtimeType), [TickRow]);
-    });
-
-    test('only ticked ones: one row each', () {
-      final c = item('Eier', status: ItemStatus.bought);
-      expect(matchRowsFor(const [], [c], '6').single, isA<ReaddRow>());
-    });
+  test('with no open match, offer the first three history rows', () {
+    final past = [
+      for (var i = 1; i <= 4; i++)
+        item('Milch', quantity: '$i', status: ItemStatus.bought),
+    ];
+    final rows = matchRowsFor([], past);
+    expect(rows, everyElement(isA<ReaddRow>()));
+    expect(rows.map((row) => row.item), past.take(3));
+    expect(matchRowsFor([], []), isEmpty);
   });
 }

@@ -37,13 +37,8 @@ void main() {
         home: MultiBlocProvider(
           providers: [
             BlocProvider(
-              create: (_) => Flags(
-                forced: {
-                  openStoreAppFlag,
-                  addFeedbackListFlag,
-                  inputStableRowsFlag,
-                },
-              ),
+              create: (_) =>
+                  Flags(forced: {openStoreAppFlag, inputStableRowsFlag}),
             ),
             BlocProvider(
               create: (_) => ListCubit(
@@ -87,8 +82,12 @@ void main() {
     expect(target.hitTestable(), findsOneWidget);
     expect(
       tester.getRect(target).bottom,
-      lessThanOrEqualTo(tester.getRect(key('add-item-field')).top),
-      reason: 'not under the add field',
+      lessThanOrEqualTo(
+        find.byType(BottomSheet).evaluate().isEmpty
+            ? tester.getRect(key('add-item-field')).top
+            : 844 - 34,
+      ),
+      reason: 'inside the active surface, clear of the home indicator',
     );
   }
 
@@ -100,6 +99,8 @@ void main() {
     reachable(tester, rewe);
 
     await tester.tap(rewe);
+    await tester.pumpAndSettle();
+    await tester.tap(key('store-app-connect'));
     await tester.pumpAndSettle();
     expect(
       repo.stores.where((s) => s.name == 'REWE').single.retailer?.chain,
@@ -113,10 +114,10 @@ void main() {
     await name(tester, 'Lidl am Markt');
     await tester.tap(key('store-new-confirm'));
     await tester.pumpAndSettle();
-    reachable(tester, key('chain-question-yes'));
-    reachable(tester, key('chain-question-no'));
+    reachable(tester, key('store-app-connect'));
+    reachable(tester, key('store-app-skip'));
 
-    await tester.tap(key('chain-question-yes'));
+    await tester.tap(key('store-app-connect'));
     await tester.pumpAndSettle();
     expect(
       repo.stores

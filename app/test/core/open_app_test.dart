@@ -93,7 +93,7 @@ Future<void> _pump(
         ),
         home: Scaffold(
           body: MarketScope(
-            palette: palette,
+            palette: palette ?? MarketPalette.pickle,
             child: ListView(
               children: [OpenAppSlot(opener: opener, closed: shut)],
             ),
@@ -265,11 +265,7 @@ void main() {
     testWidgets('shows in a phone browser with JH2', (tester) async {
       await _pump(tester, opener: _FakeOpener(PhoneOs.ios));
       expect(_card, findsOneWidget);
-      expect(
-        find.text('Snacklist funktioniert in der App besser.'),
-        findsOneWidget,
-      );
-      expect(find.text('Öffnen'), findsOneWidget);
+      expect(find.semantics.byLabel('In App öffnen'), findsOneWidget);
     });
 
     testWidgets('hides without JH2', (tester) async {

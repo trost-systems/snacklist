@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -9,8 +8,6 @@ import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/field_border.dart';
-import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/hex_checkbox.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_attachment.dart';
 import 'package:family_groceries/design/market_button.dart';
@@ -55,7 +52,7 @@ Future<bool> showFeedbackSheet(
     return false;
   }
   final palette =
-      MarketScope.maybeOf(context) ?? MarketPreference.readPreview(context);
+      MarketScope.maybeOf(context) ?? MarketPreference.read(context);
   final messenger = Notices.of(context);
   final l10n = AppLocalizations.of(context);
   // A dismissed submission can still be in flight. Opening another editor
@@ -77,8 +74,8 @@ Future<bool> showFeedbackSheet(
     isScrollControlled: true,
     useSafeArea: true,
     constraints: const BoxConstraints(maxWidth: 640),
-    backgroundColor: palette?.of(Theme.of(context).brightness).paper,
-    showDragHandle: palette == null ? null : false,
+    backgroundColor: palette.of(Theme.of(context).brightness).paper,
+    showDragHandle: false,
     sheetAnimationStyle: AnimationStyle(
       curve: HlEasing.standard,
       reverseCurve: HlEasing.exit,
@@ -97,9 +94,7 @@ Future<bool> showFeedbackSheet(
       );
       return BlocProvider.value(
         value: cubit,
-        child: palette == null
-            ? form
-            : MarketSurface(palette: palette, child: form),
+        child: MarketSurface(palette: palette, child: form),
       );
     }, onDeparture: cubit.accountChanged),
   );
@@ -230,15 +225,13 @@ class _FeedbackFormState() extends State<FeedbackForm> {
     final tooLong = state.tooLong
         ? l10n.feedbackTooLong(maxFeedbackLength)
         : null;
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final submit = state.canSend ? () => unawaited(_send()) : null;
     final sendKey = ValueKey(failed ? 'feedback-retry' : 'feedback-send');
     final sendLabel = failed ? l10n.feedbackRetry : l10n.feedbackSend;
     final cubit = context.read<FeedbackCubit>();
     void changeContact(bool on) => cubit.setContact(ok: on);
-    final details = c == null
-        ? TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)
-        : MarketType.detail.copyWith(color: c.detail);
+    final details = MarketType.detail.copyWith(color: c.detail);
     final compact = MarketSign.compact(context);
     final error = tooLong == null ? null : FieldError(tooLong);
     Widget message(InputDecoration decoration) => Semantics(
@@ -255,53 +248,11 @@ class _FeedbackFormState() extends State<FeedbackForm> {
         keyboardType: TextInputType.multiline,
         textCapitalization: TextCapitalization.sentences,
         onChanged: cubit.edit,
-        style: c == null ? null : MarketType.body.copyWith(color: c.text),
+        style: MarketType.body.copyWith(color: c.text),
         decoration: decoration,
       ),
     );
     final fields = <Widget>[
-      if (c == null) ...[
-        SizedBox(
-          height: 16,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Container(
-              margin: const EdgeInsets.only(top: 7),
-              width: 32,
-              height: 4,
-              decoration: BoxDecoration(
-                color: scheme.outlineVariant,
-                borderRadius: BorderRadius.circular(HlRadius.full),
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    l10n.feedbackRow,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-              IconButton(
-                key: const ValueKey('feedback-close'),
-                tooltip: l10n.feedbackClose,
-                onPressed: () => Navigator.of(context).pop(false),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-        ),
-      ],
       if (widget.onReport case final onReport?)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
@@ -309,28 +260,16 @@ class _FeedbackFormState() extends State<FeedbackForm> {
         ),
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-        child: c == null
-            ? RoundedFields(
-                child: message(
-                  InputDecoration(
-                    labelText: l10n.feedbackMessage,
-                    hintText: l10n.feedbackMessageHint,
-                    hintMaxLines: compact ? 2 : null,
-                    alignLabelWithHint: true,
-                    error: error,
-                  ),
-                ),
-              )
-            : MarketLabel(
-                label: l10n.feedbackMessage,
-                child: message(
-                  InputDecoration(
-                    hintText: l10n.feedbackMessageHint,
-                    hintMaxLines: 2,
-                    error: error,
-                  ),
-                ),
-              ),
+        child: MarketLabel(
+          label: l10n.feedbackMessage,
+          child: message(
+            InputDecoration(
+              hintText: l10n.feedbackMessageHint,
+              hintMaxLines: 2,
+              error: error,
+            ),
+          ),
+        ),
       ),
       if (state.length >= _counterFrom)
         Padding(
@@ -370,21 +309,13 @@ class _FeedbackFormState() extends State<FeedbackForm> {
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(8, 8, 12, 0),
-        child: c == null
-            ? HexCheckboxListTile(
-                key: const ValueKey('feedback-contact'),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                title: Text(l10n.feedbackContact),
-                value: state.contactOk,
-                onChanged: sending ? null : changeContact,
-              )
-            : MarketToggleRow(
-                key: const ValueKey('feedback-contact'),
-                colors: c,
-                label: l10n.feedbackContact,
-                value: state.contactOk,
-                onChanged: sending ? null : changeContact,
-              ),
+        child: MarketToggleRow(
+          key: const ValueKey('feedback-contact'),
+          colors: c,
+          label: l10n.feedbackContact,
+          value: state.contactOk,
+          onChanged: sending ? null : changeContact,
+        ),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
@@ -401,7 +332,7 @@ class _FeedbackFormState() extends State<FeedbackForm> {
           child: preferenceSwitch(
             context,
             key: const ValueKey('feedback-send-screen'),
-            title: c == null ? l10n.feedbackScreenName : l10n.marketScreenName,
+            title: l10n.marketScreenName,
             hint: screen,
             value: state.sendScreen,
             onChanged: sending ? null : (on) => cubit.setSendScreen(on: on),
@@ -414,7 +345,6 @@ class _FeedbackFormState() extends State<FeedbackForm> {
             context,
             key: const ValueKey('feedback-send-screenshot'),
             title: l10n.feedbackScreenshot,
-            hint: c == null ? (l10n.feedbackScreenshotNoteList) : null,
             isThreeLine: true,
             value: state.sendScreenshot,
             onChanged: sending ? null : (on) => cubit.setSendScreenshot(on: on),
@@ -422,7 +352,7 @@ class _FeedbackFormState() extends State<FeedbackForm> {
         ),
         // The disclosure is readable at full width and is never part of
         // the switch's hit target. Reading it must not opt anyone back in.
-        if (c != null) ...[
+        ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text(l10n.feedbackScreenshotNoteList, style: details),
@@ -439,20 +369,17 @@ class _FeedbackFormState() extends State<FeedbackForm> {
               ),
             ),
         ],
-        if (c == null)
-          _Preview(png: png, sent: state.sendScreenshot)
-        else
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-            child: MarketAttachment(
-              key: const ValueKey('feedback-screenshot-review'),
-              previewKey: const ValueKey('feedback-screenshot-preview'),
-              label: l10n.feedbackReviewScreenshot,
-              png: png,
-              included: state.sendScreenshot,
-              onReview: sending ? null : () => unawaited(_review(png)),
-            ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          child: MarketAttachment(
+            key: const ValueKey('feedback-screenshot-review'),
+            previewKey: const ValueKey('feedback-screenshot-preview'),
+            label: l10n.feedbackReviewScreenshot,
+            png: png,
+            included: state.sendScreenshot,
+            onReview: sending ? null : () => unawaited(_review(png)),
           ),
+        ),
       ] else if (fb2 &&
           widget.entryPoint == FeedbackEntryPoint.settings &&
           context.read<ScreenCapture?>()?.beforeMore != null)
@@ -462,9 +389,7 @@ class _FeedbackFormState() extends State<FeedbackForm> {
             alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton.icon(
               key: const ValueKey('feedback-add-screenshot'),
-              style: c == null
-                  ? OutlinedButton.styleFrom(minimumSize: const Size(48, 48))
-                  : marketControl(c),
+              style: marketControl(c),
               onPressed: sending
                   ? null
                   : () {
@@ -488,44 +413,7 @@ class _FeedbackFormState() extends State<FeedbackForm> {
             child: Text(
               refused ? l10n.feedbackScreenshotRefused : l10n.feedbackFailed,
               key: const ValueKey('feedback-error'),
-              style: c == null
-                  ? TextStyle(color: scheme.error)
-                  : MarketType.body.copyWith(color: c.error),
-            ),
-          ),
-        ),
-      if (c == null)
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            14,
-            20,
-            16 + math.max(0, media.padding.bottom - keyboard),
-          ),
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton(
-              key: sendKey,
-              style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.standard,
-                minimumSize: const Size(132, 52),
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-                textStyle: const TextStyle(
-                  fontFamily: HlFont.sans,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              onPressed: submit,
-              child: sending
-                  ? Semantics(
-                      label: l10n.feedbackSending,
-                      child: const SizedBox.square(
-                        dimension: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      ),
-                    )
-                  : Text(sendLabel),
+              style: MarketType.body.copyWith(color: c.error),
             ),
           ),
         ),
@@ -540,37 +428,30 @@ class _FeedbackFormState() extends State<FeedbackForm> {
       child: Semantics(
         container: true,
         explicitChildNodes: true,
-        label: c == null ? l10n.feedbackRow : l10n.marketSupportTeam,
-        child: c == null
-            ? SingleChildScrollView(
-                child: KeyedSubtree(
-                  key: const ValueKey('feedback-sheet'),
-                  child: form,
-                ),
-              )
-            : MarketFormSheet(
-                key: const ValueKey('feedback-sheet'),
-                header: MarketFormTitle(l10n.marketSupportTeam),
-                actionsAfterForm: true,
-                form: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: HlSpace.s3),
-                  child: form,
-                ),
-                cancel: MarketButton(
-                  key: const ValueKey('feedback-close'),
-                  colors: c,
-                  label: l10n.feedbackClose,
-                  role: MarketRole.secondary,
-                  onPressed: () => popIfCurrent(context, false),
-                ),
-                done: MarketButton(
-                  key: sendKey,
-                  colors: c,
-                  label: sendLabel,
-                  busyLabel: sending ? l10n.feedbackSending : null,
-                  onPressed: submit,
-                ),
-              ),
+        label: l10n.marketSupportTeam,
+        child: MarketFormSheet(
+          key: const ValueKey('feedback-sheet'),
+          header: MarketFormTitle(l10n.marketSupportTeam),
+          actionsAfterForm: true,
+          form: Padding(
+            padding: const EdgeInsets.symmetric(vertical: HlSpace.s3),
+            child: form,
+          ),
+          cancel: MarketButton(
+            key: const ValueKey('feedback-close'),
+            colors: c,
+            label: l10n.feedbackClose,
+            role: MarketRole.secondary,
+            onPressed: () => popIfCurrent(context, false),
+          ),
+          done: MarketButton(
+            key: sendKey,
+            colors: c,
+            label: sendLabel,
+            busyLabel: sending ? l10n.feedbackSending : null,
+            onPressed: submit,
+          ),
+        ),
       ),
     );
   }
@@ -585,67 +466,19 @@ class const _Category({
   @override
   Widget build(BuildContext context) {
     final key = ValueKey('feedback-category-${category.name}');
-    if (activeMarketColors(context) case final c?) {
-      return Semantics(
-        selected: selected,
-        child: TextButton.icon(
-          key: key,
-          style: marketControl(c, selected: selected),
-          onPressed: onPressed,
-          icon: Icon(
-            selected ? Icons.check_circle : Icons.circle_outlined,
-            size: 18,
-          ),
-          label: Text(label),
-        ),
-      );
-    }
-    return FocusRingChip(
-      chip: ChoiceChip(
-        key: key,
-        label: Text(label),
-        selected: selected,
-        onSelected: onPressed == null ? null : (_) => onPressed?.call(),
-      ),
-    );
-  }
-}
+    final c = marketColors(context);
 
-/// The screenshot exactly as it would be stored; faded while switched off.
-class const _Preview({required final Uint8List png, required final bool sent})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: AnimatedOpacity(
-          opacity: sent ? 1 : 0.35,
-          duration: hlMotion(context, HlDuration.short),
-          child: Semantics(
-            image: true,
-            label: l10n.feedbackScreenshotPreview,
-            child: Container(
-              key: const ValueKey('feedback-screenshot-preview'),
-              constraints: const BoxConstraints(maxHeight: 200, maxWidth: 200),
-              decoration: BoxDecoration(
-                border: Border.all(color: t.border),
-                borderRadius: BorderRadius.circular(HlRadius.s),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Image.memory(
-                png,
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
-                // Named once, by the Semantics around it.
-                excludeFromSemantics: true,
-              ),
-            ),
-          ),
+    return Semantics(
+      selected: selected,
+      child: TextButton.icon(
+        key: key,
+        style: marketControl(c, selected: selected),
+        onPressed: onPressed,
+        icon: Icon(
+          selected ? Icons.check_circle : Icons.circle_outlined,
+          size: 18,
         ),
+        label: Text(label),
       ),
     );
   }

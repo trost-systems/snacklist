@@ -24,7 +24,7 @@ void main() {
     testWidgets('hint cards, ${brightness.name}', (tester) async {
       tester.view
         ..devicePixelRatio = 1
-        ..physicalSize = const Size(358, 640);
+        ..physicalSize = const Size(358, 760);
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(

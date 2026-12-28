@@ -1,6 +1,9 @@
 import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/design/inline_link.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/onboarding_paywall.dart';
 import 'package:family_groceries/purchases/premium_page_cubit.dart';
@@ -52,8 +55,15 @@ void main() {
     }
   }
 
-  bool enabled(WidgetTester tester, String k) =>
-      tester.widget<ButtonStyleButton>(key(k)).onPressed != null;
+  bool enabled(WidgetTester tester, String k) => tester
+      .widget<TextButton>(
+        find.descendant(
+          of: key(k),
+          matching: find.byType(TextButton),
+          matchRoot: true,
+        ),
+      )
+      .enabled;
 
   /// Picks the Lifetime tile; Buy then buys Lifetime.
   Future<void> pickLifetime(WidgetTester tester) async {
@@ -81,6 +91,19 @@ void main() {
     language: language,
     flags: flags,
   );
+
+  // The keyboard-focusable inline link is a WidgetSpan. Read its label
+  // in place of the object replacement character in the rendered sentence.
+  String warningText(WidgetTester tester) {
+    final warning = key('premium-lifetime-warning-manage');
+    final body = tester.widget<Text>(
+      find.descendant(of: warning, matching: find.byType(Text)).first,
+    );
+    final link = tester.widget<InlineLink>(
+      find.descendant(of: warning, matching: find.byType(InlineLink)),
+    );
+    return body.textSpan!.toPlainText().replaceFirst('\uFFFC', link.text);
+  }
 
   testWidgets('offers both plans with the store prices, asking RevenueCat '
       'nothing (H-67)', (tester) async {
@@ -143,7 +166,7 @@ void main() {
     await pickLifetime(tester);
     expect(key('premium-buy-yearly'), findsNothing);
     expect(enabled(tester, 'premium-buy-lifetime'), isTrue);
-    expect(find.text('Lifetime kaufen · 149,99 €'), findsOneWidget);
+    expect(find.bySemanticsLabel('Lifetime kaufen · 149,99 €'), findsOneWidget);
     expect(find.text('Einmal zahlen, kein Abo.'), findsOneWidget);
     expect(key('premium-terms-yearly'), findsNothing);
     expect(
@@ -545,7 +568,12 @@ void main() {
     await tester.tap(key('lifetime-refund-help'));
     await tester.pumpAndSettle();
     expect(key('refund-help'), findsOneWidget);
-    expect(find.text('Kauf zurückfordern'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is MarketMenuSheet && w.title == 'Kauf zurückfordern',
+      ),
+      findsOneWidget,
+    );
     expect(
       find.text(
         'Snacklist Premium gehört zu deinem Konto. Käufe im App Store '
@@ -720,11 +748,11 @@ void main() {
   testWidgets('English', (tester) async {
     final store = FakePurchaseRepository()..hold = true;
     await openLifetime(tester, language: AppLanguage.en, store: store);
-    expect(find.text('Subscribe yearly · 24,99 €'), findsOneWidget);
-    expect(find.text('Buy Lifetime · 149,99 €'), findsNothing);
+    expect(find.bySemanticsLabel('Subscribe yearly · 24,99 €'), findsOneWidget);
+    expect(find.bySemanticsLabel('Buy Lifetime · 149,99 €'), findsNothing);
     expect(find.text('Restore'), findsOneWidget);
     await pickLifetime(tester);
-    expect(find.text('Buy Lifetime · 149,99 €'), findsOneWidget);
+    expect(find.bySemanticsLabel('Buy Lifetime · 149,99 €'), findsOneWidget);
     await tester.tap(key('premium-buy-lifetime'));
     store.held.single.complete(const Bought());
     await tester.pump();
@@ -732,7 +760,7 @@ void main() {
     await tester.pump(unlockWait);
     expect(find.textContaining('takes longer than usual'), findsOneWidget);
     expect(
-      tester.widget<ButtonStyleButton>(key('premium-buy-lifetime')).onPressed,
+      tester.widget<MarketButton>(key('premium-buy-lifetime')).onPressed,
       isNull,
       reason: 'a late unlock never invites a second purchase',
     );
@@ -868,10 +896,10 @@ void main() {
       expect(key('lifetime-screen'), findsOneWidget);
       expect(
         tester
-            .widget<ListTile>(
+            .widget<MarketMenuRow>(
               find.descendant(
                 of: key('more-lifetime'),
-                matching: find.byType(ListTile),
+                matching: find.byType(MarketMenuRow),
                 matchRoot: true,
               ),
             )
@@ -1121,15 +1149,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(key('premium-lifetime-warning'), findsOneWidget);
       expect(
-        find.text(
-          'Es läuft schon ein Jahresabo. Es läuft nach dem '
-          'Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt '
-          'wird; das restliche Abojahr wird nicht automatisch erstattet. '
-          'Kündigen kann nur, wer das Abo abgeschlossen hat, unter Abos '
-          'verwalten. Snacklist kann das Abo nicht kündigen.',
-          findRichText: true,
-        ),
-        findsOneWidget,
+        warningText(tester),
+        'Es läuft schon ein Jahresabo. Es läuft nach dem '
+        'Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt '
+        'wird; das restliche Abojahr wird nicht automatisch erstattet. '
+        'Kündigen kann nur, wer das Abo abgeschlossen hat, unter Abos '
+        'verwalten. Snacklist kann das Abo nicht kündigen.',
         reason: 'word for word, the link without its brackets',
       );
       expect(
@@ -1160,11 +1185,8 @@ void main() {
       await tester.tap(key('premium-buy-lifetime'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining(
-          'You can cancel it in Manage subscription. Snacklist',
-          findRichText: true,
-        ),
-        findsOneWidget,
+        warningText(tester),
+        contains('You can cancel it in Manage subscription. Snacklist'),
       );
       expect(find.text('Buy anyway'), findsOneWidget);
     });

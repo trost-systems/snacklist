@@ -1,6 +1,3 @@
-/* The join page (job 169b). Colours, type, space and motion come from tokens.css (generated from
-   design/tokens); the hex controls are the site's (site/public/styles.css), with masks in hex/. */
-
 @font-face {
   font-family: "Bricolage Grotesque";
   src: url("/join/fonts/bricolage-grotesque-latin-standard-normal.woff2") format("woff2");
@@ -15,24 +12,34 @@
   font-display: swap;
 }
 
-@property --y {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
-
 :root {
   --gutter: var(--hl-space-4);
-  --sticker: var(--hl-shadow-sticker-l);
-  --hex-img: url("/join/hex/hex-cap-l.svg"), url("/join/hex/hex-cap-r.svg"), linear-gradient(#000 0 0);
-  --sweep-img: url("/join/hex/hex-cap-l.svg"), url("/join/hex/hex-cap-r.svg"), url("/join/hex/hex-cap-l.svg"), url("/join/hex/hex-cap-r.svg"), linear-gradient(#000 0 0), linear-gradient(#000 0 0);
-  --ring: var(--hl-color-accent);
-  --ring-gap: var(--hl-color-surface);
+  --market-cover: #b3e976;
+  --market-on-cover: #29151c;
+  --market-paper: #f8fbe9;
+  --market-text: #182e25;
+  --market-detail: #465e52;
+  --market-divider: #d3e2be;
+  --market-field: #f1f5e3;
+  --market-boundary: #465e52;
+  --market-action: #a4f3d9;
+  --market-on-action: #29151c;
+  --market-focus: #243cd0;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --sticker: var(--hl-shadow-night-l);
+    --market-cover: #b3e976;
+    --market-on-cover: #29151c;
+    --market-paper: #112922;
+    --market-text: #f1fbdd;
+    --market-detail: #bad9c6;
+    --market-divider: #385948;
+    --market-field: #182f28;
+    --market-boundary: #bad9c6;
+    --market-action: #a4f3d9;
+    --market-on-action: #29151c;
+    --market-focus: #a7cfff;
   }
 }
 
@@ -43,8 +50,8 @@
 }
 
 html {
-  background: var(--hl-color-surface);
-  color: var(--hl-color-text);
+  background: var(--market-paper);
+  color: var(--market-text);
   font-family: var(--hl-type-body-family);
   font-size: 100%;
   -webkit-text-size-adjust: 100%;
@@ -72,7 +79,7 @@ body {
   display: inline-flex;
   align-items: center;
   min-height: var(--hl-size-target);
-  color: var(--hl-color-text);
+  color: var(--market-text);
   text-decoration: none;
   font-family: var(--hl-type-headline-family);
   font-size: 1.5rem;
@@ -81,39 +88,18 @@ body {
   line-height: 1;
 }
 
-.legacy-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--hl-space-2);
-}
-
-.market-brand {
-  display: none;
-}
-
-.mark {
-  width: 40px;
-  height: 40px;
-  border-radius: 9px;
-  background: url("/favicon.svg") center / contain no-repeat;
-}
-
 .brand:focus-visible,
 .code__value:focus-visible {
-  outline: var(--hl-focus-ring-width) solid var(--ring);
-  outline-offset: var(--hl-focus-ring-gap);
   border-radius: var(--hl-radius-s);
 }
 
-/* The invite: one raised sheet with the navy contour and the sticker edge. */
 .sheet {
   display: flex;
   flex-direction: column;
-  padding: var(--hl-space-5) var(--hl-space-5) var(--hl-space-5);
-  border: var(--hl-border-width) solid var(--hl-color-border);
-  border-radius: var(--hl-radius-l);
-  background: var(--hl-color-surface-raised);
-  box-shadow: var(--sticker);
+  padding: var(--hl-space-5);
+  border: 2px solid var(--market-boundary);
+  border-radius: 17px 6px;
+  background: var(--market-field);
 }
 
 h1 {
@@ -129,13 +115,13 @@ h1 {
 }
 
 .sheet[data-state="loading"] h1 {
-  color: var(--hl-color-text-muted);
+  color: var(--market-detail);
 }
 
 .facts,
 .body {
   margin: var(--hl-space-3) 0 0;
-  color: var(--hl-color-text-muted);
+  color: var(--market-detail);
   font-size: var(--hl-type-body-size);
   overflow-wrap: anywhere;
   hyphens: auto;
@@ -154,8 +140,7 @@ h1 {
   font-weight: var(--hl-font-weight-medium);
 }
 
-/* A honey pointy-top hexagon with the navy contour marks the Premium line. */
-.hxp {
+.premium-mark {
   --s: 22px;
   --b: var(--hl-border-width);
   position: relative;
@@ -164,16 +149,14 @@ h1 {
   width: calc(var(--s) * 0.866);
   height: var(--s);
   margin-top: calc((1lh - var(--s)) / 2);
-  background: var(--hl-color-ink);
-  mask: url("/join/hex/hex-pointy.svg") center / 100% 100% no-repeat;
+  background: var(--market-on-action);
 }
 
-.hxp::before {
+.premium-mark::before {
   content: "";
   position: absolute;
   inset: calc(var(--b) * 1.1547) var(--b);
-  background: var(--hl-color-honey);
-  mask: url("/join/hex/hex-pointy.svg") center / 100% 100% no-repeat;
+  background: var(--market-cover);
 }
 
 /* The hand-off to the installed app, on phones only (job 462): quiet, under the title. */
@@ -184,8 +167,9 @@ h1 {
 .open-app a {
   display: inline-block;
   min-height: var(--hl-size-target);
-  line-height: var(--hl-size-target);
-  color: var(--hl-color-accent);
+  color: var(--market-text);
+  line-height: 1.4;
+  padding-block: 12px;
   font-weight: var(--hl-font-weight-bold);
   text-decoration-thickness: var(--hl-border-width);
   text-underline-offset: 0.18em;
@@ -199,12 +183,12 @@ h1 {
 .code {
   margin-top: var(--hl-space-5);
   padding-top: var(--hl-space-5);
-  border-top: var(--hl-border-width-thin) solid var(--hl-color-divider);
+  border-top: var(--hl-border-width-thin) solid var(--market-divider);
 }
 
 .code__label {
   margin: 0;
-  color: var(--hl-color-text-muted);
+  color: var(--market-detail);
   font-family: var(--hl-type-caption-family);
   font-size: var(--hl-type-caption-size);
   font-weight: var(--hl-type-caption-weight);
@@ -227,7 +211,7 @@ h1 {
 
 .code__hint {
   margin: var(--hl-space-2) 0 var(--hl-space-4);
-  color: var(--hl-color-text-muted);
+  color: var(--market-detail);
   font-size: 0.9375rem;
   line-height: 1.45;
 }
@@ -257,223 +241,51 @@ h1 {
   display: none !important;
 }
 
-/* Tactile hex control (site/public/styles.css): a horizontal hexagon is two caps half its height
-   wide and a rectangle between, an outline a second, inset hexagon on top. The face sits on a side wall that ends in a solid edge; hover lifts the
-   face, press sinks it. Lemon face with the navy contour, as the contrast rules require. */
-.hex {
-  --h: 52px;
-  --d: var(--hl-depth-edge);
-  --b: var(--hl-border-width);
-  --face: var(--hl-color-honey);
-  --on-face: var(--hl-color-on-honey);
-  --line: var(--hl-color-ink);
-  --wall: var(--hl-color-honey-edge);
-  --edge: var(--hl-color-edge);
-  position: relative;
-  isolation: isolate;
+.action {
   display: inline-flex;
   flex-direction: column;
   min-width: var(--hl-size-target);
   margin: 0;
-  padding: 0 0 var(--d);
   border: 0;
   background: none;
-  color: var(--on-face);
   font: inherit;
   text-decoration: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: --y var(--hl-motion-duration-release) var(--hl-motion-easing-press);
 }
 
-.hex--wide {
+.action--wide {
   align-self: stretch;
 }
 
-.hex--quiet {
-  --face: var(--hl-color-surface-raised);
-  --on-face: var(--hl-color-text);
-  --wall: var(--hl-color-surface-edge);
-}
-
-@media (prefers-color-scheme: dark) {
-  .hex--quiet {
-    --line: var(--hl-color-border);
-  }
-}
-
-.hex::before,
-.hex::after,
-.hex .face::before,
-.hex .face::after {
-  --cw: calc(var(--mh) / 2);
-  content: "";
-  position: absolute;
-  z-index: -1;
-}
-
-.hex::before,
-.hex::after {
-  --e: calc(var(--hl-shape-hex-corner-radius) * 0.1547);
-  mask-image: var(--sweep-img);
-  mask-size:
-    var(--cw) var(--mh), var(--cw) var(--mh), var(--cw) var(--mh), var(--cw) var(--mh),
-    calc(100% - 2 * var(--cw) + 2px) 100%,
-    calc(100% - 2 * var(--e)) calc(100% - var(--mh));
-  mask-position: left top, right top, left bottom, right bottom, center, center;
-  mask-repeat: no-repeat;
-}
-
-.hex::before {
-  --mh: var(--h);
-  inset: var(--y) 0 0;
-  background: var(--edge);
-}
-
-.hex::after {
-  --mh: calc(var(--h) - 2 * var(--b));
-  inset: calc(var(--y) + var(--b)) calc(var(--b) * 1.1547) var(--b);
-  background: var(--wall);
-}
-
-.hex .face::before,
-.hex .face::after {
-  mask-image: var(--hex-img);
-  mask-size: var(--cw) 100%, var(--cw) 100%, calc(100% - 2 * var(--cw) + 2px) 100%;
-  mask-position: left center, right center, center;
-  mask-repeat: no-repeat;
-}
-
-.hex .face::before {
-  --mh: var(--h);
-  inset: 0;
-  background: var(--line);
-}
-
-.hex .face::after {
-  --mh: calc(var(--h) - 2 * var(--b));
-  inset: var(--b) calc(var(--b) * 1.1547);
-  background: var(--face);
-}
-
-.hex .face {
-  position: relative;
-  isolation: isolate;
+.action .face {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: var(--h);
-  padding-inline: calc(var(--h) * var(--hl-shape-hex-tip) + var(--hl-space-3));
-  transform: translateY(var(--y));
-  font-family: var(--hl-type-label-family);
   font-size: 1.0625rem;
-  font-weight: var(--hl-font-weight-heavy);
   line-height: var(--hl-type-label-line);
-  white-space: nowrap;
 }
 
-.hex--small {
-  --h: 44px;
-}
-
-.hex--small .face {
-  padding-inline: calc(var(--h) * var(--hl-shape-hex-tip) + var(--hl-space-2));
-  font-size: var(--hl-type-label-size);
-}
-
-@media (hover: hover) {
-  .hex:hover {
-    --y: calc(-1 * var(--hl-depth-lift));
-  }
-}
-
-.hex:active {
-  --y: var(--d);
-  transition-duration: var(--hl-motion-duration-press);
-}
-
-.hex:focus-visible {
-  --g: var(--hl-focus-ring-gap);
-  --w: var(--hl-focus-ring-width);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  filter:
-    drop-shadow(var(--g) 0 0 var(--ring-gap)) drop-shadow(calc(-1 * var(--g)) 0 0 var(--ring-gap))
-    drop-shadow(0 var(--g) 0 var(--ring-gap)) drop-shadow(0 calc(-1 * var(--g)) 0 var(--ring-gap))
-    drop-shadow(var(--w) 0 0 var(--ring)) drop-shadow(calc(-1 * var(--w)) 0 0 var(--ring))
-    drop-shadow(0 var(--w) 0 var(--ring)) drop-shadow(0 calc(-1 * var(--w)) 0 var(--ring));
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hex {
-    transition: none;
-  }
-}
-
-/* Market preview: rounded controls, Pickle paper, no hex caps or sticker edge.
-   Soft stays the default; join.js sets data-market only when config.marketPreview is true. */
-html[data-market="whole"][data-theme="pickle"][data-mode="light"] {
-  --market-cover: #b3e976;
-  --market-on-cover: #29151c;
-  --market-paper: #f8fbe9;
-  --market-text: #182e25;
-  --market-detail: #465e52;
-  --market-divider: #d3e2be;
-  --market-field: #f1f5e3;
-  --market-boundary: #465e52;
-  --market-action: #a4f3d9;
-  --market-on-action: #29151c;
-  --market-focus: #243cd0;
-}
-
-html[data-market="whole"][data-theme="pickle"][data-mode="dark"] {
-  --market-cover: #b3e976;
-  --market-on-cover: #29151c;
-  --market-paper: #112922;
-  --market-text: #f1fbdd;
-  --market-detail: #bad9c6;
-  --market-divider: #385948;
-  --market-field: #182f28;
-  --market-boundary: #bad9c6;
-  --market-action: #a4f3d9;
-  --market-on-action: #29151c;
-  --market-focus: #a7cfff;
-}
-
-html[data-market="whole"] {
-  background: var(--market-paper);
-  color: var(--market-text);
-}
-
-html[data-market="whole"] body {
-  background: var(--market-paper);
-  color: var(--market-text);
-}
-
-html[data-market="whole"] h1,
-html[data-market="whole"] .code__value {
+h1,
+.code__value {
   color: var(--market-text);
   font-family: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
 }
 
-html[data-market="whole"] .legacy-brand {
-  display: none;
-}
-
-html[data-market="whole"] .market-brand {
+.market-brand {
   display: block;
   position: relative;
   width: min(200px, 100%);
   line-height: 0;
 }
 
-html[data-market="whole"] .market-lockup {
+.market-lockup {
   display: block;
   width: 100%;
 }
 
 /* Preserve the full-colour apple over the approved reversed wordmark. */
-html[data-market="whole"] .market-apple {
+.market-apple {
   display: none;
   position: absolute;
   left: 1.25%;
@@ -482,61 +294,27 @@ html[data-market="whole"] .market-apple {
   height: 88.8889%;
 }
 
-html[data-market="whole"][data-mode="dark"] .market-apple {
-  display: block;
+@media (prefers-color-scheme: dark) {
+  .market-apple {
+    display: block;
+  }
 }
 
-html[data-market="whole"] .facts,
-html[data-market="whole"] .body,
-html[data-market="whole"] .code__label,
-html[data-market="whole"] .code__hint {
-  color: var(--market-detail);
-}
-
-html[data-market="whole"] .sheet {
-  border: 2px solid var(--market-boundary);
-  border-radius: 17px 6px;
-  background: var(--market-field);
-  box-shadow: none;
-}
-
-html[data-market="whole"] .sheet[data-state="loading"] h1 {
-  color: var(--market-detail);
-}
-
-html[data-market="whole"] .open-app a {
-  color: var(--market-text);
-  line-height: 1.4;
-  padding-block: 12px;
-}
-
-html[data-market="whole"] .code {
-  border-top-color: var(--market-divider);
-}
-
-html[data-market="whole"] .brand:focus-visible,
-html[data-market="whole"] .code__value:focus-visible,
-html[data-market="whole"] .open-app a:focus-visible {
+.brand:focus-visible,
+.code__value:focus-visible,
+.open-app a:focus-visible {
   outline: 3px solid var(--market-focus);
   outline-offset: 2px;
 }
 
-html[data-market="whole"] .hex {
+.action {
   padding: 0 0 4px;
   max-width: 100%;
   color: var(--market-on-action);
   transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-html[data-market="whole"] .hex::before,
-html[data-market="whole"] .hex::after,
-html[data-market="whole"] .hex .face::before,
-html[data-market="whole"] .hex .face::after {
-  content: none;
-  mask-image: none;
-}
-
-html[data-market="whole"] .hex .face {
+.action .face {
   min-height: 52px;
   height: auto;
   padding: 10px 16px;
@@ -544,7 +322,6 @@ html[data-market="whole"] .hex .face {
   border-radius: 17px 6px;
   background: var(--market-action);
   box-shadow: 0 4px var(--market-on-action);
-  transform: none;
   font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-weight: 700;
   color: var(--market-on-action);
@@ -553,109 +330,73 @@ html[data-market="whole"] .hex .face {
   overflow-wrap: anywhere;
 }
 
-html[data-market="whole"] .hex--quiet .face {
+.action--quiet .face {
   border-color: var(--market-boundary);
   background: var(--market-field);
   box-shadow: none;
   color: var(--market-text);
 }
 
-html[data-market="whole"] .hex--small .face {
+.action--small .face {
   min-height: 48px;
   font-size: 1rem;
 }
 
-html[data-market="whole"] .code__value {
+.code__value {
   overflow-wrap: anywhere;
 }
 
 @media (hover: hover) {
-  html[data-market="whole"] .hex:hover {
-    --y: 0px;
-  }
-
-  html[data-market="whole"] .hex:hover .face {
+  .action:hover .face {
     background: color-mix(in srgb, var(--market-action) 90%, white);
   }
 
-  html[data-market="whole"] .hex--quiet:hover .face {
+  .action--quiet:hover .face {
     background: color-mix(in srgb, var(--market-text) 7%, var(--market-field));
   }
 }
 
-html[data-market="whole"] .hex:active .face {
+.action:active .face {
   transform: translateY(3px);
   box-shadow: 0 1px var(--market-on-action);
 }
 
-html[data-market="whole"] .hex--quiet:active .face {
+.action--quiet:active .face {
   box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-market="whole"] .hex {
+  .action {
     transition: none;
   }
 
-  html[data-market="whole"] .hex:active .face {
+  .action:active .face {
     transform: none;
   }
 }
 
-html[data-market="whole"] .hex:focus-visible {
-  filter: none;
+.action:focus-visible {
   outline: 3px solid var(--market-focus);
   outline-offset: 2px;
 }
 
-html[data-market="whole"] .hxp,
-html[data-market="whole"] .hxp::before {
-  mask: none;
+.premium-mark,
+.premium-mark::before {
   border-radius: 8px 3px;
 }
 
-html[data-market="whole"] .hxp {
-  background: var(--market-on-action);
-}
-
-html[data-market="whole"] .hxp::before {
-  background: var(--market-cover);
-}
-
 @media (forced-colors: active) {
-  .hex::before,
-  .hex::after,
-  .hex .face::before,
-  .hex .face::after,
-  .hxp,
-  .hxp::before {
+  .premium-mark,
+  .premium-mark::before {
     forced-color-adjust: none;
   }
 
-  .hex::before,
-  .hex .face::before,
-  .hxp {
-    background: CanvasText;
-  }
+  .premium-mark { background: CanvasText; }
+  .premium-mark::before { background: Canvas; }
 
-  .hex::after,
-  .hex .face::after,
-  .hxp::before {
-    background: Canvas;
-  }
-
-  .hex {
-    color: CanvasText;
-  }
-
-  .hex:focus-visible {
-    filter: none;
-    outline: 3px solid Highlight;
-  }
-
-  html[data-market="whole"] .brand:focus-visible,
-  html[data-market="whole"] .open-app a:focus-visible,
-  html[data-market="whole"] .hex:focus-visible {
+  .brand:focus-visible,
+  .open-app a:focus-visible,
+  .action:focus-visible {
     outline-color: Highlight;
   }
 }

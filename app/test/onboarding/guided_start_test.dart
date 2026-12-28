@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/new_stores_picker.dart';
@@ -54,7 +56,7 @@ List<String> storeNames(Onboarding o) => [
 ];
 
 bool chipSelected(WidgetTester tester, String k) =>
-    tester.widget<FilterChip>(key(k)).selected;
+    tester.widget<MarketSetupChoice>(key(k)).selected;
 
 void main() {
   group('independent lists', () {
@@ -72,14 +74,14 @@ void main() {
         await tapKey(tester, 'start-go');
         expect(find.text('Deine erste Liste'), findsOneWidget);
         expect(key('onboarding-join-existing'), findsOneWidget);
-        await tapKey(tester, 'onboarding-private-list');
-        final title = tester.widget<TextField>(key('household-name'));
+        await tapKey(tester, 'first-options');
+        final title = tester.widget<TextField>(key('onboarding-name-field'));
         expect(title.controller?.text, 'Einkaufsliste');
         expect(title.maxLength, 60);
-        await typeAndSubmit(tester, 'household-name', 'Geschenke');
+        await typeAndSubmit(tester, 'onboarding-name-field', 'Geschenke');
         expect(o.onboarding.state?.name, 'Geschenke');
         expect(o.onboarding.state?.privateList, isTrue);
-        expect(location(o), '/start/stores');
+        expect(location(o), '/start/who');
       },
     );
 
@@ -157,7 +159,7 @@ void main() {
       );
       await tapKey(tester, 'start-go');
       expect(location(o), '/start/usage');
-      expect(find.text('Schritt 1 von 6'), findsOneWidget);
+      expect(find.bySemanticsLabel('Nutzungsdaten'), findsOneWidget);
       await tapKey(tester, 'analytics-consent-decline');
       expect(location(o), '/start/who');
       expect(o.analytics.state.consent, isFalse);
@@ -183,20 +185,18 @@ void main() {
         session: const SignedOut(),
       );
       await tapKey(tester, 'start-go');
-      await tapKey(tester, 'onboarding-private-list');
-      expect(location(o), '/start/name');
+      await tapKey(tester, 'first-options');
       expect(find.widgetWithText(TextField, 'Einkaufsliste'), findsOneWidget);
-      await tapKey(tester, 'onboarding-next');
-      expect(location(o), '/start/stores');
       await tapKey(tester, 'onboarding-store-Lidl');
-      await tapKey(tester, 'onboarding-next');
-      expect(location(o), '/start/need');
-      await tapKey(tester, 'onboarding-staple-Milch');
+      await tapKey(tester, 'first-options-done');
+      expect(storeNames(o), ['Lidl']);
+      await tapKey(tester, 'first-add-Milch');
+      await tapKey(tester, 'first-field');
       await typeAndSubmit(tester, 'onboarding-need-field', '2 Gurken');
-      await tapKey(tester, 'onboarding-next');
+      await tapKey(tester, 'onboarding-private-list');
       expect(location(o), '/start/account');
       expect(find.text('Konto erstellen'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Registrieren'), findsOneWidget);
+      expect(find.widgetWithText(MarketButton, 'Registrieren'), findsOneWidget);
       expect(find.text('Anmelden'), findsNothing);
       expect(o.session.creates, isEmpty);
       expect(o.backend.items, isEmpty);
@@ -222,7 +222,7 @@ void main() {
       expect(find.bySemanticsLabel('Mit Google anmelden'), findsOneWidget);
       expect(find.bySemanticsLabel('Mit Apple anmelden'), findsOneWidget);
       expect(find.text('Anmeldelink per E-Mail senden'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Registrieren'), findsOneWidget);
+      expect(find.widgetWithText(MarketButton, 'Registrieren'), findsOneWidget);
       expect(find.text('Anmelden'), findsNothing);
       await tester.enterText(
         find.byKey(const ValueKey('login-email')),
@@ -232,7 +232,7 @@ void main() {
         find.byKey(const ValueKey('login-password')),
         'secret-123',
       );
-      final signUp = find.widgetWithText(FilledButton, 'Registrieren');
+      final signUp = find.widgetWithText(MarketButton, 'Registrieren');
       await tester.ensureVisible(signUp);
       await tester.tap(signUp);
       await tester.pump();
@@ -391,35 +391,36 @@ void main() {
   });
 
   group('„Was fehlt gerade?“', () {
-    testWidgets('chips and typed items, once each; a chip or X removes', (
-      tester,
-    ) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: '/start/need',
-        draft: const OnboardingDraft(step: OnboardingStep.need),
-      );
-      expect(find.text('Weiter'), findsOneWidget);
-      await tapKey(tester, 'onboarding-staple-Brot');
-      await tapKey(tester, 'onboarding-staple-Eier');
-      await typeAndSubmit(tester, 'onboarding-need-field', '2 Gurken');
-      await typeAndSubmit(tester, 'onboarding-need-field', '  2  gurken ');
-      await typeAndSubmit(tester, 'onboarding-need-field', 'brot');
-      expect(o.onboarding.state?.items.map((i) => i.text), [
-        'Brot',
-        'Eier',
-        '2 Gurken',
-      ]);
-      expect(find.text('Weiter mit 3 Artikeln'), findsOneWidget);
-      await tapKey(tester, 'onboarding-staple-Eier');
-      expect(chipSelected(tester, 'onboarding-staple-Eier'), isFalse);
-      final remove = find.byTooltip('2 Gurken entfernen');
-      await scrollTo(tester, remove);
-      await tester.tap(remove);
-      await tester.pumpAndSettle();
-      expect(o.onboarding.state?.items.map((i) => i.text), ['Brot']);
-      expect(find.text('Weiter mit 1 Artikel'), findsOneWidget);
-    });
+    testWidgets(
+      'suggestions and typed items appear once each and can be removed',
+      (tester) async {
+        final o = await pumpOnboarding(
+          tester,
+          location: '/start/need',
+          draft: const OnboardingDraft(step: OnboardingStep.need),
+        );
+        expect(find.text('Mit leerer Liste starten'), findsOneWidget);
+        await tapKey(tester, 'first-add-Milch');
+        for (final item in ['Eier', '2 Gurken', '  2  gurken ', 'milch']) {
+          await tapKey(tester, 'first-field');
+          await typeAndSubmit(tester, 'onboarding-need-field', item);
+        }
+        expect(o.onboarding.state?.items.map((i) => i.text), [
+          'Milch',
+          'Eier',
+          '2 Gurken',
+        ]);
+        expect(find.text('Weiter mit 3 Artikeln'), findsOneWidget);
+        await tester.tap(find.byTooltip('Eier entfernen'));
+        await tester.pumpAndSettle();
+        final remove = find.byTooltip('2 Gurken entfernen');
+        await scrollTo(tester, remove);
+        await tester.tap(remove);
+        await tester.pumpAndSettle();
+        expect(o.onboarding.state?.items.map((i) => i.text), ['Milch']);
+        expect(find.text('Weiter mit 1 Artikel'), findsOneWidget);
+      },
+    );
 
     testWidgets('signed in already, Weiter skips the account step', (
       tester,
@@ -434,7 +435,9 @@ void main() {
       expect(location(o), '/onboarding/premium');
     });
 
-    testWidgets('Weiter keeps what is typed but not added yet', (tester) async {
+    testWidgets('the picker keeps a typed item when continuing', (
+      tester,
+    ) async {
       final o = await pumpOnboarding(
         tester,
         location: '/start/need',
@@ -444,8 +447,8 @@ void main() {
           items: [DraftItem(id: 'i1', text: 'Milch')],
         ),
       );
-      await scrollTo(tester, key('onboarding-need-field'));
-      await tester.enterText(key('onboarding-need-field'), ' Hafermilch ');
+      await tapKey(tester, 'first-field');
+      await typeAndSubmit(tester, 'onboarding-need-field', ' Hafermilch ');
       await tapKey(tester, 'onboarding-next');
       expect(location(o), '/start/account');
       expect(o.onboarding.state?.items.map((i) => i.text), [
@@ -503,8 +506,9 @@ void main() {
       expect(location(o), '/start/account');
       expect(await tester.binding.handlePopRoute(), isTrue);
       await tester.pumpAndSettle();
-      expect(location(o), '/start/need');
-      expect(o.onboarding.state?.step, OnboardingStep.need);
+      expect(location(o), '/start/who');
+      expect(o.onboarding.state?.step, OnboardingStep.who);
+      expect(key('first-field'), findsOneWidget);
     });
 
     testWidgets('offline at the setup: the problem and a retry, which '
@@ -584,8 +588,9 @@ void main() {
       expect(o.session.creates, [('Einkaufsliste', '')]);
       expect(o.onboarding.state, isNull);
       expect(location(o), onboardingPaywallPath);
-      expect(key('onboarding-paywall-not-now').hitTestable(), findsOneWidget);
-      await tapKey(tester, 'onboarding-paywall-not-now');
+      expect(find.byType(BackButton).hitTestable(), findsOneWidget);
+      await tester.tap(find.byType(BackButton).hitTestable());
+      await tester.pumpAndSettle();
       expect(location(o), '/');
     });
   });
@@ -602,13 +607,13 @@ void main() {
         onboardingStore: store,
       );
       await tapKey(tester, 'start-go');
-      await tapKey(tester, 'onboarding-private-list');
-      await tester.enterText(key('household-name'), 'WG Sonnenallee');
-      await tapKey(tester, 'onboarding-next');
+      await tapKey(tester, 'first-options');
+      await tester.enterText(key('onboarding-name-field'), 'WG Sonnenallee');
       await tapKey(tester, 'onboarding-store-Penny');
+      await tapKey(tester, 'first-options-done');
       await tester.runAsync(() => o.onboarding.saved);
       final saved = jsonDecode(store.json!) as Map<String, Object?>;
-      expect(saved['step'], 'stores');
+      expect(saved['step'], 'who');
       expect(saved['name'], 'WG Sonnenallee');
       expect(saved['stores'], [
         {'name': 'Penny', 'chain': null, 'country': null},
@@ -622,10 +627,9 @@ void main() {
         session: const SignedOut(),
         onboardingStore: MemoryOnboardingStore(json: store.json),
       );
-      expect(location(again), '/start/stores');
+      expect(location(again), '/start/who');
+      await tapKey(tester, 'first-options');
       expect(chipSelected(tester, 'onboarding-store-Penny'), isTrue);
-      await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
       expect(find.widgetWithText(TextField, 'WG Sonnenallee'), findsOneWidget);
     });
 
@@ -762,9 +766,9 @@ void main() {
       expect(find.text('I already have an account'), findsOneWidget);
       await tapKey(tester, 'start-go');
       expect(find.text('Your first list'), findsOneWidget);
-      await tapKey(tester, 'onboarding-private-list');
+      await tapKey(tester, 'first-options');
       expect(find.widgetWithText(TextField, 'Shopping list'), findsOneWidget);
-      expect(location(o), '/start/name');
+      expect(location(o), '/start/who');
     });
 
     testWidgets('the hardware store chip is in English and picks that name', (
@@ -813,12 +817,12 @@ void main() {
       return o;
     }
 
-    testWidgets('„Kostenlos weiter“ is visible and the list keeps its items', (
+    testWidgets('Back leaves the offer and the list keeps its items', (
       tester,
     ) async {
       final o = await finishSolo(tester, userMetadata: {});
       expect(location(o), onboardingPaywallPath);
-      expect(find.text('Kostenlos weiter').hitTestable(), findsOneWidget);
+      expect(find.text('Kostenlos weiter'), findsNothing);
       expect(find.text('Snacklist Premium'), findsOneWidget);
       expect(
         find.bySemanticsLabel('Vom KI-Chat bis zum Einkaufswagen'),
@@ -832,7 +836,7 @@ void main() {
         find.textContaining(RegExp('ChatGPT|Claude|Gemini|Copilot|Siri|Alexa')),
         findsNothing,
       );
-      expect(key('onboarding-paywall-not-now').hitTestable(), findsOneWidget);
+      expect(find.byType(BackButton).hitTestable(), findsOneWidget);
       final events = await sentEvents(tester, o);
       final viewed = events.where((e) => e['event'] == 'paywall_viewed');
       expect(viewed, hasLength(1));
@@ -841,7 +845,8 @@ void main() {
         'onboarding',
       );
       expect((viewed.single['properties']! as Map)['source'], 'onboarding');
-      await tapKey(tester, 'onboarding-paywall-not-now');
+      await tester.tap(find.byType(BackButton).hitTestable());
+      await tester.pumpAndSettle();
       expect(location(o), '/');
       expect(o.session.creates, isNotEmpty);
       final after = await sentEvents(tester, o);
@@ -872,7 +877,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       tester.view.physicalSize = const Size(320, 568);
       await tester.pumpAndSettle();
-      final exit = key('onboarding-paywall-not-now');
+      final exit = find.byType(BackButton).hitTestable();
       expect(exit.hitTestable(), findsOneWidget);
       final start = tester.getRect(exit);
       await tester.drag(key('lifetime-screen'), const Offset(0, -240));
@@ -918,7 +923,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(location(o), onboardingPaywallPath);
       expect(await sentEvents(tester, o), isEmpty);
-      await tapKey(tester, 'onboarding-paywall-not-now');
+      await tester.tap(find.byType(BackButton).hitTestable());
+      await tester.pumpAndSettle();
       expect(await sentEvents(tester, o), isEmpty);
     });
 
@@ -1025,7 +1031,7 @@ void main() {
         paywallSeen: seen,
       );
       expect(location(o), onboardingPaywallPath);
-      expect(key('onboarding-paywall-not-now').hitTestable(), findsOneWidget);
+      expect(find.byType(BackButton).hitTestable(), findsOneWidget);
       expect(
         find.bySemanticsLabel('Vom KI-Chat bis zum Einkaufswagen'),
         findsNothing,

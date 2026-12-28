@@ -1,4 +1,5 @@
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/chain_suggestions.dart';
 import 'package:family_groceries/onboarding/draft.dart';
@@ -8,7 +9,6 @@ import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../design/market_fixture.dart';
 import '../household/harness.dart';
 
 Finder key(String k) => find.byKey(ValueKey(k));
@@ -35,22 +35,23 @@ Future<Onboarding> pumpStores(
 
 /// The chips' names, in the order shown.
 List<String> chips(WidgetTester tester) => [
-  for (final chip in tester.widgetList<FilterChip>(
+  for (final chip in tester.widgetList<MarketSetupChoice>(
     find.descendant(
       of: key('onboarding-stores'),
-      matching: find.byType(FilterChip),
+      matching: find.byType(MarketSetupChoice),
     ),
   ))
-    (chip.label as Text).data!,
+    chip.label,
 ];
 
 bool picked(WidgetTester tester, String name) =>
-    tester.widget<FilterChip>(key('onboarding-store-$name')).selected;
+    tester.widget<MarketSetupChoice>(key('onboarding-store-$name')).selected;
 
 /// Opens the own store's field and types [text], waiting for the chains.
 Future<void> type(WidgetTester tester, String text) async {
   await tapKey(tester, 'onboarding-store-own');
   await tester.enterText(key('store-new-field'), text);
+  await tester.pump();
   await tester.pump(chainSuggestionDelay);
   await tester.pumpAndSettle();
 }
@@ -86,33 +87,12 @@ const germany = [
 ];
 
 void main() {
-  for (final (label, switches, preview) in [
-    ('classic with hidden categories', {hideCategoriesFlag}, false),
-    ('Market defaults', marketFlags, true),
-    ('Market with stores only', {...marketFlags, hideCategoriesFlag}, true),
-  ]) {
-    testWidgets('the skip hint names the destination in $label', (
-      tester,
-    ) async {
-      final flags = Flags(forced: switches);
-      addTearDown(flags.close);
-      await pumpOnboarding(
-        tester,
-        location: '/start/stores',
-        draft: const OnboardingDraft(step: OnboardingStep.stores),
-        flags: flags,
-      );
-      final hint = find.text(
-        preview ? de.marketSkipStoresHint : de.skipStoresHint,
-      );
-      await scrollTo(tester, hint);
-      expect(hint, findsOneWidget);
-      expect(
-        find.text(preview ? de.skipStoresHint : de.marketSkipStoresHint),
-        findsNothing,
-      );
-    });
-  }
+  testWidgets('the skip hint names the store settings', (tester) async {
+    await pumpStores(tester, linked: false);
+    await scrollTo(tester, find.text(de.marketSkipStoresHint));
+    expect(find.text(de.marketSkipStoresHint), findsOneWidget);
+    expect(find.text(de.skipStoresHint), findsNothing);
+  });
 
   testWidgets('flag off: the fixed chips and both hints; picks are plain', (
     tester,
@@ -133,8 +113,8 @@ void main() {
       'Baumarkt',
     ], reason: 'the same on every phone');
     expect(find.text(de.onboardingStoresHint), findsOneWidget);
-    await scrollTo(tester, find.text(de.skipStoresHint));
-    expect(find.text(de.skipStoresHint), findsOneWidget);
+    await scrollTo(tester, find.text(de.marketSkipStoresHint));
+    expect(find.text(de.marketSkipStoresHint), findsOneWidget);
     await tapKey(tester, 'onboarding-store-Lidl');
     await type(tester, 'Hofer');
     expect(suggestions('aldi-sued-'), findsNothing);
@@ -260,7 +240,7 @@ void main() {
         tester,
         location: '/start/stores',
         draft: const OnboardingDraft(step: OnboardingStep.stores),
-        flags: Flags(forced: {...marketFlags, openStoreAppFlag}),
+        flags: Flags(forced: {openStoreAppFlag}),
       );
       await tapKey(tester, 'onboarding-store-Lidl');
       await tapKey(tester, 'onboarding-next');
@@ -280,7 +260,7 @@ void main() {
         tester,
         location: newHouseholdPath,
         session: const InHousehold('peter', home, [home]),
-        flags: Flags(forced: {...marketFlags, openStoreAppFlag}),
+        flags: Flags(forced: {openStoreAppFlag}),
       );
       await tester.enterText(key('household-name'), 'Ferienhaus');
       await tapKey(tester, 'onboarding-store-Kaufland');
@@ -308,6 +288,7 @@ void main() {
       await tester.enterText(key('household-name'), 'Ferienhaus');
       await tapKey(tester, 'onboarding-store-Kaufland');
       await tapKey(tester, 'create-household');
+      await tapKey(tester, 'store-app-connect');
       expect(o.session.createStores, [
         const [NewStore('Kaufland', chain: (chain: 'kaufland', country: 'DE'))],
       ]);

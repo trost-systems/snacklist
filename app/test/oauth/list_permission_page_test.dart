@@ -4,7 +4,6 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/theme.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/oauth/list_permission_page.dart';
@@ -52,9 +51,7 @@ Future<List<ListGrant>> _page(
   bool reduceMotion = false,
   bool classic = false,
 }) async {
-  appLook = Look.soft;
-  addTearDown(() => appLook = Look.hex);
-  final flags = Flags(forced: classic ? {} : marketFlags);
+  final flags = Flags(forced: classic ? {} : <String>{});
   final preference = MarketPreference(PaletteCache(name: palette.name));
   addTearDown(flags.close);
   addTearDown(preference.close);

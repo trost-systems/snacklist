@@ -5,7 +5,6 @@ import 'dart:ui' show Tristate;
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/market_preference.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_selection.dart';
@@ -16,7 +15,6 @@ import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../design/market_fixture.dart';
@@ -67,7 +65,7 @@ class const _Case(
 
   void themed(WidgetTester tester, String name) {
     expect(
-      activeMarketColors(tester.element(key(name))),
+      marketColors(tester.element(key(name))),
       palette.of(mode),
       reason: name,
     );
@@ -81,8 +79,6 @@ class const _Case(
     bool hub = true,
     bool report = true,
   }) async {
-    appLook = Look.soft;
-    addTearDown(() => appLook = Look.hex);
     final preference = MarketPreference(PaletteCache(name: palette.name));
     addTearDown(preference.close);
     tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -109,7 +105,6 @@ class const _Case(
       preference: preference,
       feedback: server ?? fb4Server(english: !german),
       flags: {
-        ...marketFlags,
         if (hub) ...fb4,
         feedbackFb2Flag,
         if (report) reportContentEntryFlag,

@@ -27,19 +27,13 @@ async function listOf(household: string) {
   return data as { name: string; quantity: string | null; category_id: string | null }[];
 }
 
-/** „Schritt N von 6“: one labelled node on the web. */
-const progress = (page: Page, step: number): Locator => {
-  const label = `Schritt ${step} von 6`;
-  return page.getByLabel(label, { exact: true }).or(page.getByText(label, { exact: true })).first();
-};
-
 /** The first screen's „Los geht's“, then the usage question declined (a fresh browser has not answered). */
 async function letsGo(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page).toHaveURL(/\/start$/);
   await page.getByRole('button', { name: "Los geht's", exact: true }).click();
   await expect(page).toHaveURL(/\/start\/usage$/);
-  await expect(progress(page, 1)).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Nutzungsdaten', exact: true })).toBeVisible();
   const decline = page.getByRole('button', { name: 'Nicht erlauben', exact: true });
   const size = must(page.viewportSize(), 'viewport');
   await page.mouse.move(size.width / 2, size.height / 2);
@@ -51,8 +45,8 @@ async function letsGo(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/start\/who$/);
 }
 
-const next = (page: Page): Locator => page.getByRole('button', { name: 'Weiter', exact: true });
-const skip = (page: Page): Locator => page.getByRole('button', { name: 'Überspringen', exact: true });
+const settings = (page: Page): Locator => page.getByRole('button', { name: /^Einkaufsliste / });
+const done = (page: Page): Locator => page.getByRole('button', { name: 'Fertig', exact: true });
 
 /** The X on a step, then one of its dialog's answers. */
 async function leave(page: Page, choice: 'Stattdessen anmelden' | 'Fortschritt verwerfen'): Promise<void> {
@@ -69,38 +63,34 @@ test('signed out: the questions first, kept across a reload, then the account; a
   await screenshot(page, '168b-01-start');
 
   await letsGo(page);
-  await expect(progress(page, 2)).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Deine erste Liste' })).toBeVisible();
   await screenshot(page, '168b-02-choice');
-  await page.getByRole('button', { name: 'Neue Liste', exact: true }).click();
-
-  await expect(page).toHaveURL(/\/start\/name$/);
+  await settings(page).click();
   await expect(page.getByRole('textbox', { name: 'Name der Liste' })).toBeVisible();
-  await next(page).click();
-
-  await expect(page).toHaveURL(/\/start\/stores$/);
   await onboardingChip(page, 'Lidl').click();
   await page.getByRole('button', { name: 'Eigenen Laden hinzufügen' }).click();
   await typeInto(page.getByRole('textbox', { name: 'Name des Ladens' }), 'Wochenmarkt');
   await page.keyboard.press('Enter');
-  await expect(onboardingChip(page, 'Wochenmarkt')).toBeChecked();
-  await expect(onboardingChip(page, 'Lidl')).toBeChecked();
+  await expect(onboardingChip(page, 'Wochenmarkt')).toHaveAttribute('aria-current', 'true');
+  await expect(onboardingChip(page, 'Lidl')).toHaveAttribute('aria-current', 'true');
 
-  // The draft is on the device: a reload resumes here with the picks.
+  await done(page).click();
+  await expect(settings(page)).toHaveAccessibleName(/Lidl · Wochenmarkt/);
+  // Reopen the saved options after a reload.
   await page.reload();
-  await expect(page).toHaveURL(/\/start\/stores$/);
-  await expect(onboardingChip(page, 'Lidl')).toBeChecked();
-  await expect(onboardingChip(page, 'Wochenmarkt')).toBeChecked();
-  await expect(onboardingChip(page, 'EDEKA')).not.toBeChecked();
-  await next(page).click();
-
-  await expect(page).toHaveURL(/\/start\/need$/);
-  await onboardingChip(page, 'Milch').click();
+  await expect(page).toHaveURL(/\/start\/who$/);
+  await settings(page).click();
+  await expect(onboardingChip(page, 'Lidl')).toHaveAttribute('aria-current', 'true');
+  await expect(onboardingChip(page, 'Wochenmarkt')).toHaveAttribute('aria-current', 'true');
+  await expect(onboardingChip(page, 'EDEKA')).not.toHaveAttribute('aria-current', 'true');
+  await done(page).click();
+  await page.getByRole('button', { name: 'Milch hinzufügen' }).click();
   await addNeed(page, '2 Gurken');
   await screenshot(page, '168b-03-need');
   await page.getByRole('button', { name: 'Weiter mit 2 Artikeln', exact: true }).click();
 
   await expect(page).toHaveURL(/\/start\/account$/);
-  await expect(progress(page, 6)).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Konto', exact: true })).toBeVisible();
   expect(await userIdOf(email), 'no account, so no list, before the sign-up').toBeUndefined();
   await openEmailSignIn(page);
   await screenshot(page, '168b-04-account');
@@ -127,15 +117,13 @@ test('signed out: the questions first, kept across a reload, then the account; a
 test('the X: sign in instead keeps the draft for later; discard starts over with nothing kept', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: phone })).newPage();
   await letsGo(page);
-  await page.getByRole('button', { name: 'Neue Liste', exact: true }).click();
-  await expect(page).toHaveURL(/\/start\/name$/);
-  await next(page).click();
-  await expect(page).toHaveURL(/\/start\/stores$/);
-
+  await page.getByRole('button', { name: 'Salz hinzufügen' }).click();
+  await expect(page.getByRole('button', { name: 'Salz entfernen' })).toBeVisible();
   await leave(page, 'Stattdessen anmelden');
   await expect(page).toHaveURL(/\/login$/);
   await page.getByRole('button', { name: "Neu bei Snacklist? Los geht's", exact: true }).click();
-  await expect(page, 'the draft resumes').toHaveURL(/\/start\/stores$/);
+  await expect(page, 'the draft resumes').toHaveURL(/\/start\/who$/);
+  await expect(page.getByRole('button', { name: 'Salz entfernen' })).toBeVisible();
 
   await leave(page, 'Fortschritt verwerfen');
   await expect(page).toHaveURL(/\/start$/);
@@ -144,7 +132,7 @@ test('the X: sign in instead keeps the draft for later; discard starts over with
   await page.getByRole('button', { name: "Los geht's", exact: true }).click();
   // Usage stays answered (that is the install's choice, not the draft's).
   await expect(page).toHaveURL(/\/start\/who$/);
-  await expect(page.getByRole('button', { name: 'Neue Liste', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mit leerer Liste starten', exact: true })).toBeVisible();
 });
 
 test('a private draft stays separate from an existing list after sign in', async ({ browser }) => {
@@ -157,11 +145,7 @@ test('a private draft stays separate from an existing list after sign in', async
 
   const page = await (await browser.newContext({ viewport: phone })).newPage();
   await letsGo(page);
-  await page.getByRole('button', { name: 'Neue Liste', exact: true }).click();
-  await next(page).click();
-  await skip(page).click();
-  await expect(page).toHaveURL(/\/start\/need$/);
-  await onboardingChip(page, 'Brot').click();
+  await addNeed(page, 'Brot');
   await addNeed(page, 'Kaffee');
   await page.getByRole('button', { name: 'Weiter mit 2 Artikeln', exact: true }).click();
   await expect(page).toHaveURL(/\/start\/account$/);

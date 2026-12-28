@@ -92,11 +92,8 @@ void main() {
       o.session.emit(const InHousehold('peter', _verein, [_verein]));
       await tester.pumpAndSettle();
       expect(_location(o), '/start/who', reason: 'the questions go on');
+      await tapKey(tester, 'first-add-Milch');
       await tapKey(tester, 'onboarding-private-list');
-      await tapKey(tester, 'onboarding-next');
-      await tapKey(tester, 'onboarding-skip');
-      await tapKey(tester, 'onboarding-staple-Milch');
-      await tapKey(tester, 'onboarding-next');
       expect(o.session.creates, [('Einkaufsliste', '')]);
       final own = (o.session.state as InHousehold).household.id;
       expect(own, isNot('verein'));
@@ -313,7 +310,9 @@ void main() {
         await scrollTo(tester, _key('join-requests-count'));
         expect(find.text('Beitritte bestätigen'), findsOneWidget);
         expect(
-          find.text('Neue Leute warten, bis ein Admin sie aufnimmt.'),
+          find.textContaining(
+            'Bei Links, Codes und QR-Codes entscheiden Admins.',
+          ),
           findsOneWidget,
         );
         final semantics = tester.ensureSemantics();

@@ -35,9 +35,11 @@ const ends = (page: Page) => page.getByText(/^Snacklist Premium aktiv \(jährlic
 /** The web's manage note: a group named by its text, with the two store links in it. */
 const manageOnWeb = (page: Page) =>
   page.getByRole('group', { name: 'Dein Jahresabo verwaltest du im App Store oder bei Google Play.' });
-/** The note after Lifetime: its sentence as text, the store page as a link of its own. */
-const lifetimeWhileYearly = (page: Page, rest: RegExp) =>
-  page.getByText(new RegExp(`^(Es läuft schon|Du hast schon) ein Jahresabo\\..*${rest.source}`));
+// The linked words can be separate text nodes. Check the sentence as
+// the browser reads it, including who is allowed to cancel.
+async function expectLifetimeWhileYearly(page: Page, note: RegExp): Promise<void> {
+  await expect.poll(async () => (await page.locator('body').ariaSnapshot()).replace(/\s+/g, ' ')).toMatch(note);
+}
 const billingContinues = (page: Page) =>
   page.getByText(/^Dein Jahresabo für Snacklist Premium läuft weiter und wird über dein Apple- bzw\. Google-Konto/);
 const billingOther = (page: Page) =>
@@ -126,13 +128,11 @@ test('Lifetime while a yearly plan runs: Lifetime wins, the plan keeps billing a
   await expect(renews(lea)).toBeVisible({ timeout: 10_000 });
   expect(await buy(leaEmail, `4902${Date.now()}`)).toBe('granted');
   await expect(lea.getByText(/^Snacklist Premium Lifetime/)).toBeVisible({ timeout: 10_000 });
-  await expect(lifetimeWhileYearly(lea, /Kündigen kann nur, wer das Abo abgeschlossen hat, unter Abos verwalten/))
-    .toBeVisible();
+  await expectLifetimeWhileYearly(lea, /Es läuft schon ein Jahresabo\..*Kündigen kann nur, wer das Abo abgeschlossen hat, unter Abos verwalten/);
   // The note itself is text, not one big link (the inline link is a tap on the span; widget tests tap it).
-  await expect(lea.getByRole('link', { name: /^(Es läuft schon|Du hast schon) ein Jahresabo/ })).toHaveCount(0);
+  await expect(lea.getByRole('link', { name: /(Es läuft schon|Du hast schon) ein Jahresabo/ })).toHaveCount(0);
   // Peter took the plan out: his variant.
-  await expect(lifetimeWhileYearly(peter, /Du kannst es unter Abo verwalten kündigen/))
-    .toBeVisible({ timeout: 10_000 });
+  await expectLifetimeWhileYearly(peter, /Du hast schon ein Jahresabo\..*Du kannst es unter Abo verwalten kündigen/);
   await screenshot(lea, 'job49-web-lifetime-while-yearly-de-390');
 
   // RevenueCat transfers Peter's plan to Max's household: nothing moves.
@@ -197,7 +197,7 @@ test('leaving a household with a yearly plan: the subscriber hears it first, the
   await openHouseholds(peter, 'Einkaufsliste');
   await peter.getByRole('button', { name: 'Einkaufsliste verwalten' }).click();
   await peter.getByRole('button', { name: 'Liste verlassen', exact: true }).click();
-  await expect(peter.getByRole('alertdialog')).toBeVisible();
+  await expect(peter.getByRole('dialog')).toBeVisible();
   await peter.getByRole('button', { name: 'Liste verlassen', exact: true }).last().click();
   await expect(billingContinues(peter)).toBeVisible();
   await peter.getByRole('button', { name: 'Trotzdem fortfahren' }).click();

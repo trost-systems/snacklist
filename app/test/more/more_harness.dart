@@ -418,7 +418,10 @@ Future<More> pumpMore(
           BlocProvider<SessionCubit>.value(value: session),
           BlocProvider.value(value: languageCubit),
           BlocProvider.value(value: themeCubit),
-          if (preference != null) BlocProvider.value(value: preference),
+          if (preference != null)
+            BlocProvider.value(value: preference)
+          else
+            BlocProvider(create: (_) => MarketPreference(cache)),
           if (names != null) BlocProvider.value(value: names),
           BlocProvider.value(value: shownAnalytics),
           BlocProvider.value(value: feedbackCubit),

@@ -96,21 +96,20 @@ class _CodeFieldState() extends State<CodeField> {
   }
 
   Widget _boxes(String code, ThemeData theme, SnacklistColors t) {
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final length = widget.length;
     final caret = _focus.hasFocus ? code.length.clamp(0, length - 1) : null;
     Widget box(int i) => Expanded(
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: c?.field ?? t.surfaceRaised,
-          borderRadius: c == null
-              ? BorderRadius.circular(HlRadius.s - 2)
-              : marketCorners(MarketTokens.smallRound, MarketTokens.smallTight),
+          color: c.field,
+          borderRadius: marketCorners(
+            MarketTokens.smallRound,
+            MarketTokens.smallTight,
+          ),
           border: Border.all(
-            color: i == caret
-                ? c?.focus ?? theme.colorScheme.primary
-                : c?.boundary ?? t.border,
-            width: c != null && i == caret ? HlFocus.ringWidth : HlBorder.width,
+            color: i == caret ? c.focus : c.boundary,
+            width: i == caret ? HlFocus.ringWidth : HlBorder.width,
           ),
         ),
         child: Center(
@@ -121,7 +120,7 @@ class _CodeFieldState() extends State<CodeField> {
               child: Text(
                 i < code.length ? code[i] : '',
                 style: theme.textTheme.titleLarge?.copyWith(
-                  color: c?.text ?? t.text,
+                  color: c.text,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -137,11 +136,7 @@ class _CodeFieldState() extends State<CodeField> {
             SizedBox(
               width: _dash,
               child: Center(
-                child: Container(
-                  width: 8,
-                  height: 2,
-                  color: c?.detail ?? t.textMuted,
-                ),
+                child: Container(width: 8, height: 2, color: c.detail),
               ),
             )
           else if (i > 0)

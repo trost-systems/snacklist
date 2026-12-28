@@ -6,7 +6,6 @@ import 'dart:io';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/language.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -106,9 +105,7 @@ void main() {
   setUpAll(fakeSupabase);
   setUp(() {
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
-    appLook = users.contains(redesignRd1Flag) ? Look.soft : Look.hex;
   });
-  tearDown(() => appLook = Look.hex);
 
   test("users' builds leave grocery-log, prices, trip mode and TE1 off", () {
     expect(users.intersection(_offForUsers), isEmpty);

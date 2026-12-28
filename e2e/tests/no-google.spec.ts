@@ -67,7 +67,7 @@ test('no request leaves for Google: login, sign-in, a list in many scripts, the 
   await addField(page).click();
   await expect(addSheet(page)).toBeVisible();
   await typeInto(addField(page), '🍐 Birne 梨');
-  await expect(addSheet(page).getByRole('button', { name: /, Wie getippt(,|$)/ })).toBeVisible();
+  await expect(addSheet(page).getByRole('button', { name: /[,·] (Wie getippt|Separat hinzufügen)( ·|,|$)/ })).toBeVisible();
   await screenshot(page, `33c-${browserName}-add-sheet`);
 
   const own = new URL(must(baseURL, 'baseURL')).host;

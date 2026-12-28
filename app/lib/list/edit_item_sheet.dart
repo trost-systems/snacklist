@@ -1,7 +1,3 @@
-import 'dart:math' as math;
-
-import 'package:family_groceries/design/field_border.dart';
-import 'package:family_groceries/design/hex_checkbox.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_form.dart';
@@ -10,13 +6,11 @@ import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/compact_details.dart'
-    show QuantityGroup, QuantitySemantics;
+    show QuantityGroup;
 import 'package:family_groceries/list/chain_suggestions.dart';
-import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/foldout_chips.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/place_options.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -140,9 +134,6 @@ Future<ItemEdit?> showEditItemSheet(
   /// flag open-store-app); null without the flag.
   StoreChains? chains,
 
-  /// The add sheet's − Menge + in one hex (job 340, flag add-sheet-compact).
-  bool hexQuantity = false,
-
   /// The category chip; off with flag `hide-categories`.
   bool categories = true,
 
@@ -153,7 +144,7 @@ Future<ItemEdit?> showEditItemSheet(
 }) {
   // The root navigator is outside the list. Carry its current preview
   // palette across once, so a flag refresh cannot reset an open draft.
-  final palette = MarketScope.maybeOf(context);
+  final palette = marketPalette(context);
   final sheet = EditItemSheet(
     onClose: Navigator.of(context, rootNavigator: true).pop,
     item: item,
@@ -162,7 +153,6 @@ Future<ItemEdit?> showEditItemSheet(
     myClaim: myClaim,
     othersBring: othersBring,
     chains: chains,
-    hexQuantity: hexQuantity,
     categories: categories,
     placeRun: placeRun,
   );
@@ -180,11 +170,10 @@ Future<ItemEdit?> showEditItemSheet(
             duration: HlDuration.medium,
             reverseDuration: HlDuration.short,
           ),
-    backgroundColor: activeMarketColors(context)?.paper,
+    backgroundColor: marketColors(context).paper,
     // Clip the coloured sign to the same corners as the add sheet.
-    clipBehavior: palette == null ? null : Clip.antiAlias,
-    builder: (_) =>
-        palette == null ? sheet : MarketSurface(palette: palette, child: sheet),
+    clipBehavior: Clip.antiAlias,
+    builder: (_) => MarketSurface(palette: palette, child: sheet),
   );
 }
 
@@ -198,7 +187,6 @@ class const EditItemSheet({
   required final Claim? myClaim,
   required final String? othersBring,
   required final StoreChains? chains,
-  required final bool hexQuantity,
   required final bool categories,
   required final List<Item>? placeRun,
   super.key,
@@ -345,11 +333,10 @@ class _EditItemSheetState() extends State<EditItemSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom;
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     final gap = keyboard > 0 ? HlSpace.s2 : HlSpace.s3;
     final name = _Field(
       fieldKey: 'edit-name',
@@ -359,13 +346,12 @@ class _EditItemSheetState() extends State<EditItemSheet> {
       bold: true,
       onSubmitted: _save,
     );
-    final details = ItemDetailFields(
+    final details = _ItemDetailFields(
       brand: _brand,
       quantity: _quantity,
       properties: _properties,
       onSubmitted: _save,
-      hexQuantity: widget.hexQuantity,
-      spacing: market == null ? 10 : gap,
+      spacing: gap,
     );
     final pickers = FoldoutChips(
       catalog: _catalog,
@@ -373,7 +359,6 @@ class _EditItemSheetState() extends State<EditItemSheet> {
       categoryId: _categoryId,
       storeLabel: l10n.noStore,
       categoryLabel: l10n.categoryAuto,
-      chipIcons: market != null,
       storeChanged: _storeId != _originalStore,
       categoryChanged: _categoryId != widget.item.categoryId,
       onCreateStore: _createStore,
@@ -392,7 +377,7 @@ class _EditItemSheetState() extends State<EditItemSheet> {
             othersBring: widget.othersBring,
             onClaiming: (on) {
               setState(() => _claiming = on);
-              if (on && market != null) {
+              if (on) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (_claimRow.currentContext case final row?) {
                     revealMarketChoice(row);
@@ -404,160 +389,58 @@ class _EditItemSheetState() extends State<EditItemSheet> {
           )
         : null;
     final Widget body;
-    if (market == null) {
-      body = SingleChildScrollView(
+
+    body = ValueListenableBuilder(
+      valueListenable: _name,
+      builder: (context, value, form) => MarketFormSheet(
+        key: const ValueKey('edit-sheet'),
+        header: name,
+        form: form!,
+        cancel: MarketButton(
+          key: const ValueKey('edit-cancel'),
+          label: l10n.cancel,
+          colors: market,
+          role: MarketRole.secondary,
+          onPressed: () => widget.onClose(null),
+        ),
+        done: MarketButton(
+          key: const ValueKey('edit-done'),
+          label: l10n.done,
+          colors: market,
+          onPressed: value.text.trim().isEmpty ? null : _save,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          HlSpace.s1,
+          HlSpace.s2,
+          HlSpace.s1,
+          HlSpace.s3,
+        ),
         child: Column(
-          key: const ValueKey('edit-sheet'),
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: gap,
           children: [
-            SizedBox(
-              height: 16,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Container(
-                  margin: const EdgeInsets.only(top: 7),
-                  width: 32,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: scheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(HlRadius.full),
-                  ),
-                ),
-              ),
-            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              padding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 10,
-                children: [name, details],
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: scheme.outlineVariant),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  HlSpace.s4,
-                  HlSpace.s2,
-                  HlSpace.s4,
-                  10,
-                ),
-                child: pickers,
-              ),
-            ),
-            ?claim,
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                HlSpace.s4,
-                10,
-                HlSpace.s4,
-                HlSpace.s4 + math.max(0, media.padding.bottom - keyboard),
-              ),
-              // Large text stacks Fertig over Abbrechen.
-              child: OverflowBar(
-                alignment: MainAxisAlignment.spaceBetween,
-                overflowAlignment: OverflowBarAlignment.end,
-                overflowDirection: VerticalDirection.up,
+                spacing: gap,
                 children: [
-                  TextButton(
-                    key: const ValueKey('edit-cancel'),
-                    style: TextButton.styleFrom(
-                      // Desktop defaults to compact density, which
-                      // shrinks targets under 44 px.
-                      visualDensity: VisualDensity.standard,
-                      minimumSize: const Size(0, 52),
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      textStyle: const TextStyle(
-                        fontFamily: HlFont.sans,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    onPressed: () => widget.onClose(null),
-                    child: Text(l10n.cancel),
-                  ),
-                  ValueListenableBuilder(
-                    valueListenable: _name,
-                    builder: (context, value, _) => FilledButton(
-                      key: const ValueKey('edit-done'),
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.standard,
-                        minimumSize: const Size(132, 52),
-                        padding: const EdgeInsets.symmetric(horizontal: 28),
-                        textStyle: const TextStyle(
-                          fontFamily: HlFont.sans,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      onPressed: value.text.trim().isEmpty ? null : _save,
-                      child: Text(l10n.done),
-                    ),
-                  ),
+                  details,
+                  pickers,
+                  if (claim != null) Divider(height: 1, color: market.divider),
                 ],
               ),
             ),
+            ?claim,
           ],
         ),
-      );
-    } else {
-      body = ValueListenableBuilder(
-        valueListenable: _name,
-        builder: (context, value, form) => MarketFormSheet(
-          key: const ValueKey('edit-sheet'),
-          header: name,
-          form: form!,
-          cancel: MarketButton(
-            key: const ValueKey('edit-cancel'),
-            label: l10n.cancel,
-            colors: market,
-            role: MarketRole.secondary,
-            onPressed: () => widget.onClose(null),
-          ),
-          done: MarketButton(
-            key: const ValueKey('edit-done'),
-            label: l10n.done,
-            colors: market,
-            onPressed: value.text.trim().isEmpty ? null : _save,
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            HlSpace.s1,
-            HlSpace.s2,
-            HlSpace.s1,
-            HlSpace.s3,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: gap,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: gap,
-                  children: [
-                    details,
-                    pickers,
-                    if (claim != null)
-                      Divider(height: 1, color: market.divider),
-                  ],
-                ),
-              ),
-              ?claim,
-            ],
-          ),
-        ),
-      );
-    }
+      ),
+    );
+
     return Padding(
       padding: EdgeInsets.only(bottom: keyboard),
       child: Semantics(
@@ -574,70 +457,19 @@ class _EditItemSheetState() extends State<EditItemSheet> {
 /// none. The edit sheet and the add sheet's details read their fields so.
 String? fieldValue(String text) => text.trim().isEmpty ? null : text.trim();
 
-/// Marke, Menge with its steppers, and Eigenschaften: the edit sheet's
-/// fields under the name, also the add sheet's details of the item just
-/// added (job 276). [onStep] follows a stepper's change of [quantity].
-class const ItemDetailFields({
+class const _ItemDetailFields({
   required final TextEditingController brand,
   required final TextEditingController quantity,
   required final TextEditingController properties,
   required final VoidCallback onSubmitted,
-  final VoidCallback? onStep,
   final double spacing = 10,
-
-  /// Menge as the compact add sheet's hex group instead of the field with
-  /// side steppers (job 340).
-  final bool hexQuantity = false,
-
-  /// Starts the fields' keys: `edit-brand`, `edit-quantity`, ….
-  final String keyPrefix = 'edit',
-
-  /// Lays the fields out in one line instead (the add sheet's details, job
-  /// 288): Menge and its steppers, what [inLine] puts between them and the
-  /// rest (the store and category chips), then Marke and Eigenschaften. It
-  /// gets the controls before and after and returns the line.
-  final Widget Function(List<Widget> before, List<Widget> after)? inLine,
-  super.key,
-}) extends StatefulWidget {
-  @override
-  State<ItemDetailFields> createState() => _ItemDetailFieldsState();
-}
-
-class _ItemDetailFieldsState() extends State<ItemDetailFields> {
-  // The fields move between one row and two as the width changes (turning
-  // the phone); global keys carry their focus across.
-  final _brandField = GlobalKey();
-  final _quantityField = GlobalKey();
-
-  void _step({required bool up}) {
-    if (stepQuantity(widget.quantity.text, up: up) case final next?) {
-      widget.quantity.text = next;
-      widget.onStep?.call();
-    }
-  }
-
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final ItemDetailFields(
-      :brand,
-      :quantity,
-      :properties,
-      :onSubmitted,
-      :keyPrefix,
-      :inLine,
-      :hexQuantity,
-    ) = widget;
-    if (inLine != null) {
-      return _line(context, l10n, inLine);
-    }
-    Widget adjustable(Widget child) => QuantitySemantics(
-      controller: quantity,
-      onStep: _step,
-      identifier: '$keyPrefix-quantity-stepper',
-      child: child,
-    );
-    final market = activeMarketColors(context);
+    const keyPrefix = 'edit';
+    final market = marketColors(context);
+
     final brandInput = _Field(
       fieldKey: '$keyPrefix-brand',
       label: l10n.fieldBrand,
@@ -649,122 +481,28 @@ class _ItemDetailFieldsState() extends State<ItemDetailFields> {
     final group = QuantityGroup(
       keyPrefix: keyPrefix,
       controller: quantity,
-      onStep: widget.onStep ?? () {},
+      onStep: () {},
       onSubmitted: onSubmitted,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: widget.spacing,
+      spacing: spacing,
       children: [
-        if (market != null)
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: HlSpace.s2,
-            runSpacing: HlSpace.s1,
-            children: [
-              ExcludeSemantics(
-                child: Text(
-                  l10n.itemQuantity,
-                  style: MarketType.row.copyWith(color: market.text),
-                ),
-              ),
-              group,
-            ],
-          )
-        else if (hexQuantity) ...[
-          brandInput,
-          Align(alignment: AlignmentDirectional.centerStart, child: group),
-        ] else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final brandField = KeyedSubtree(
-                key: _brandField,
-                child: brandInput,
-              );
-              final quantityField = KeyedSubtree(
-                key: _quantityField,
-                child: _Field(
-                  fieldKey: '$keyPrefix-quantity',
-                  label: l10n.itemQuantity,
-                  controller: quantity,
-                  maxLength: 40,
-                  narrow: true,
-                  onSubmitted: onSubmitted,
-                ),
-              );
-              final steppers = ValueListenableBuilder(
-                valueListenable: quantity,
-                builder: (context, value, _) {
-                  final text = value.text;
-                  if (stepQuantity(text, up: true) == null) {
-                    return const SizedBox.shrink();
-                  }
-                  final canLower = stepQuantity(text, up: false) != null;
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: _stepperGap,
-                    children: [
-                      _Stepper(
-                        key: ValueKey('$keyPrefix-quantity-minus'),
-                        icon: Icons.remove,
-                        label: l10n.quantityMinus,
-                        onPressed: canLower ? () => _step(up: false) : null,
-                      ),
-                      _Stepper(
-                        key: ValueKey('$keyPrefix-quantity-plus'),
-                        icon: Icons.add,
-                        label: l10n.quantityPlus,
-                        onPressed: () => _step(up: true),
-                      ),
-                    ],
-                  );
-                },
-              );
-              if (_fitsOneRow(
-                context,
-                constraints.maxWidth,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: HlSpace.s2,
+          runSpacing: HlSpace.s1,
+          children: [
+            ExcludeSemantics(
+              child: Text(
                 l10n.itemQuantity,
-              )) {
-                final menge = SizedBox(
-                  width: _quantityWidth,
-                  child: quantityField,
-                );
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  spacing: _rowGap,
-                  children: [
-                    Expanded(child: brandField),
-                    adjustable(
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        spacing: _rowGap,
-                        children: [menge, steppers],
-                      ),
-                    ),
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: _rowGap,
-                children: [
-                  brandField,
-                  adjustable(
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      spacing: _rowGap,
-                      children: [
-                        Expanded(child: quantityField),
-                        steppers,
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
+                style: MarketType.row.copyWith(color: market.text),
+              ),
+            ),
+            group,
+          ],
+        ),
         _Field(
           fieldKey: '$keyPrefix-properties',
           label: l10n.fieldProperties,
@@ -773,97 +511,7 @@ class _ItemDetailFieldsState() extends State<ItemDetailFields> {
           maxLength: 120,
           onSubmitted: onSubmitted,
         ),
-        if (market != null) brandInput,
-      ],
-    );
-  }
-
-  Widget _line(
-    BuildContext context,
-    AppLocalizations l10n,
-    Widget Function(List<Widget> before, List<Widget> after) inLine,
-  ) {
-    final ItemDetailFields(
-      :brand,
-      :quantity,
-      :properties,
-      :onSubmitted,
-      :keyPrefix,
-    ) = widget;
-    final ems = MediaQuery.textScalerOf(context).scale(18);
-    final menge = SizedBox(
-      width: _quantityWidth,
-      child: _Field(
-        fieldKey: '$keyPrefix-quantity',
-        label: l10n.itemQuantity,
-        controller: quantity,
-        maxLength: 40,
-        narrow: true,
-        onSubmitted: onSubmitted,
-      ),
-    );
-    return inLine(
-      [
-        // One control with its steppers, so none leaves a gap while they
-        // are away.
-        QuantitySemantics(
-          controller: quantity,
-          onStep: _step,
-          identifier: '$keyPrefix-quantity-stepper',
-          child: ValueListenableBuilder(
-            valueListenable: quantity,
-            builder: (context, value, menge) => Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                menge!,
-                if (stepQuantity(value.text, up: true) != null) ...[
-                  const SizedBox(width: _rowGap),
-                  _Stepper(
-                    key: ValueKey('$keyPrefix-quantity-minus'),
-                    icon: Icons.remove,
-                    label: l10n.quantityMinus,
-                    onPressed: stepQuantity(value.text, up: false) != null
-                        ? () => _step(up: false)
-                        : null,
-                  ),
-                  const SizedBox(width: _stepperGap),
-                  _Stepper(
-                    key: ValueKey('$keyPrefix-quantity-plus'),
-                    icon: Icons.add,
-                    label: l10n.quantityPlus,
-                    onPressed: () => _step(up: true),
-                  ),
-                ],
-              ],
-            ),
-            child: menge,
-          ),
-        ),
-      ],
-      [
-        SizedBox(
-          width: 2 * hexFieldInset + ems * _lineBrandEms,
-          child: _Field(
-            fieldKey: '$keyPrefix-brand',
-            label: l10n.fieldBrand,
-            hint: l10n.brandNone,
-            controller: brand,
-            maxLength: 60,
-            onSubmitted: onSubmitted,
-          ),
-        ),
-        SizedBox(
-          width: 2 * hexFieldInset + ems * _linePropertiesEms,
-          child: _Field(
-            fieldKey: '$keyPrefix-properties',
-            label: l10n.fieldProperties,
-            hint: l10n.propertiesExample,
-            controller: properties,
-            maxLength: 120,
-            onSubmitted: onSubmitted,
-          ),
-        ),
+        brandInput,
       ],
     );
   }
@@ -882,7 +530,7 @@ class const _ClaimArea({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     final others = switch (othersBring) {
       final text? => Text(text, key: const ValueKey('edit-claim-others')),
       null => null,
@@ -893,100 +541,30 @@ class const _ClaimArea({
       hint: l10n.claimAmountHint,
       controller: amount,
       maxLength: 40,
-      narrow: true,
       onSubmitted: onSubmitted,
     );
-    if (market != null) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: HlSpace.s2,
-        children: [
-          MarketToggleRow(
-            key: const ValueKey('edit-claim'),
-            colors: market,
-            value: claiming,
-            label: l10n.claimMine,
-            subtitle: others,
-            onChanged: onClaiming,
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HlSpace.s2,
+      children: [
+        MarketToggleRow(
+          key: const ValueKey('edit-claim'),
+          colors: market,
+          value: claiming,
+          label: l10n.claimMine,
+          subtitle: others,
+          onChanged: onClaiming,
+        ),
+        if (claiming)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
+            child: field,
           ),
-          if (claiming)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
-              child: field,
-            ),
-        ],
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 4, 16, 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: HexCheckboxListTile(
-              key: const ValueKey('edit-claim'),
-              contentPadding: const EdgeInsetsDirectional.only(
-                start: 4,
-                end: 8,
-              ),
-              value: claiming,
-              onChanged: onClaiming,
-              title: Text(l10n.claimMine),
-              subtitle: others,
-            ),
-          ),
-          if (claiming)
-            SizedBox(
-              width: 112,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: field,
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
-}
-
-const _rowGap = 10.0;
-const _quantityWidth = 72.0;
-const _stepperWidth = 56.0;
-const _stepperGap = 4.0;
-
-/// Room a brand needs, in ems of its scaled 18 px text: Weihenstephan
-/// takes 7.8 in Inter, caret included.
-const _brandEms = 8;
-
-/// Marke's and Eigenschaften's widths in the add sheet's line, in ems of
-/// their scaled 18 px text: Bärenmarke, and "e.g. organic, 1 l". Longer
-/// text scrolls in its field.
-const _lineBrandEms = 6;
-const _linePropertiesEms = 9;
-
-/// Whether Marke, Menge and its steppers fit one row of [width] at the
-/// user's text size: Menge's label within its 72 px, and a brand like
-/// Weihenstephan unclipped. Otherwise Marke goes above Menge. The steppers
-/// count even while hidden, so typing never moves the fields.
-bool _fitsOneRow(BuildContext context, double width, String quantityLabel) {
-  final scaler = MediaQuery.textScalerOf(context);
-  final label = TextPainter(
-    text: TextSpan(
-      text: quantityLabel,
-      style: DefaultTextStyle.of(context).style.merge(LabeledField.labelStyle),
-    ),
-    textDirection: Directionality.of(context),
-    textScaler: scaler,
-    maxLines: 1,
-  )..layout();
-  final labelFits = label.width <= _quantityWidth - hexFieldInset;
-  label.dispose();
-  final brandWidth =
-      width - _quantityWidth - 2 * _stepperWidth - _stepperGap - 2 * _rowGap;
-  final brandFits =
-      brandWidth - 2 * hexFieldInset >= scaler.scale(18) * _brandEms;
-  return labelFits && brandFits;
 }
 
 /// A 48 px field with its label above it.
@@ -998,15 +576,10 @@ class const _Field({
   required final VoidCallback onSubmitted,
   final String? hint,
   final bool bold = false,
-
-  /// Menge, 72 px wide: its text starts nearer the tip, which the slant
-  /// beside a line of text still clears.
-  final bool narrow = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     final field = TextField(
       autofillHints: null,
       key: ValueKey(fieldKey),
@@ -1014,53 +587,29 @@ class const _Field({
       textInputAction: TextInputAction.done,
       textCapitalization: TextCapitalization.sentences,
       inputFormatters: [LengthLimitingTextInputFormatter(maxLength)],
-      style: market != null
-          ? (bold ? MarketType.section : MarketType.row).copyWith(
-              color: market.text,
-            )
-          : TextStyle(
-              fontSize: 18,
-              fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-              color: scheme.onSurface,
-            ),
-      decoration: market != null
-          ? InputDecoration(
-              hintText: hint,
-              prefixIcon:
-                  bold &&
-                      MediaQuery.textScalerOf(context)
-                              .scale(MarketTokens.body) <=
-                          24
-                  ? ValueListenableBuilder(
-                      valueListenable: controller,
-                      builder: (_, value, _) => Padding(
-                        padding: const EdgeInsets.all(HlSpace.s2),
-                        child: MarketProduct(
-                          value.text,
-                          draft: value.text.trim().isEmpty,
-                        ),
-                      ),
-                    )
-                  : null,
-            )
-          : InputDecoration(
-              hintText: hint,
-              hintStyle: TextStyle(
-                color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
-              ),
-              constraints: const BoxConstraints.tightFor(height: HlSize.target),
-              contentPadding: narrow
-                  ? const EdgeInsets.symmetric(
-                      horizontal: HlSpace.s3,
-                      vertical: HlSpace.s2,
-                    )
-                  : null,
-            ),
+      style: (bold ? MarketType.section : MarketType.row).copyWith(
+        color: market.text,
+      ),
+      decoration: InputDecoration(
+        hintText: hint,
+        prefixIcon:
+            bold &&
+                MediaQuery.textScalerOf(context).scale(MarketTokens.body) <= 24
+            ? ValueListenableBuilder(
+                valueListenable: controller,
+                builder: (_, value, _) => Padding(
+                  padding: const EdgeInsets.all(HlSpace.s2),
+                  child: MarketProduct(
+                    value.text,
+                    draft: value.text.trim().isEmpty,
+                  ),
+                ),
+              )
+            : null,
+      ),
       onSubmitted: (_) => onSubmitted(),
     );
-    if (market == null) {
-      return LabeledField(label: label, field: field);
-    }
+
     if (!bold) {
       return MarketLabel(label: label, child: field);
     }
@@ -1077,34 +626,4 @@ class const _Field({
       child: field,
     );
   }
-}
-
-/// − or + beside Menge, stepped by screen readers through
-/// [QuantitySemantics] instead; on the web a button named [label].
-class const _Stepper({
-  required final IconData icon,
-  required final String label,
-  required final VoidCallback? onPressed,
-  super.key,
-}) extends StatelessWidget {
-  /// The theme's outlined button: a raised hex with the contour on its
-  /// edge, sinking when pressed. No [Tooltip]: while one shows, its overlay
-  /// joins the semantics tree, and on the web that moves the sheet's DOM, so
-  /// a click into Menge right after hovering a stepper lost its focus
-  /// (job 122).
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    excluding: !kIsWeb,
-    child: OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        visualDensity: VisualDensity.standard,
-        fixedSize: const Size(_stepperWidth, HlSize.target),
-        minimumSize: const Size(_stepperWidth, HlSize.target),
-        padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      child: Icon(icon, size: 22, semanticLabel: label),
-    ),
-  );
 }

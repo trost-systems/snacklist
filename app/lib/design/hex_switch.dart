@@ -186,13 +186,10 @@ class _HexSwitchPainter({
       );
     }
 
-    // A thumb whose ends sit this far in from the track's has its sides
-    // [_gap] from the track's (see [HexBorder.alongFor]).
-    final along = HexBorder.alongFor(_gap);
     final height = track.height - 2 * _gap;
     final width = height * (2 * HlHex.tip + 0.5) + _stretch * press.value;
-    final left = track.left + along;
-    final right = track.right - along - width;
+    final left = track.left + _gap;
+    final right = track.right - _gap - width;
     final thumb = Rect.fromLTWH(
       left + (right - left) * p,
       track.top + _gap,

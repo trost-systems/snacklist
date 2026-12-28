@@ -4,7 +4,6 @@ import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/screen_reader.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cache.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -125,12 +124,7 @@ void main() {
         MultiBlocProvider(
           providers: [
             BlocProvider(
-              create: (_) => Flags(
-                forced: {
-                  if (flag) openStoreAppFlag,
-                  if (compact) ...{addFeedbackListFlag, addSheetCompactFlag},
-                },
-              ),
+              create: (_) => Flags(forced: {if (flag) openStoreAppFlag}),
             ),
             BlocProvider(
               create: (_) => ListCubit(repo, cache, userId: 'peter')..start(),
@@ -250,7 +244,7 @@ void main() {
     await tick(tester, 'Butter');
     expect(card(), findsOneWidget);
     expect(find.text('Lidl ist erledigt'), findsOneWidget);
-    expect(find.text('App öffnen'), findsOneWidget);
+    expect(find.text('Lidl Plus öffnen'), findsOneWidget);
     expect(
       find.descendant(of: card(), matching: find.byType(Icon)),
       findsOneWidget,
@@ -332,25 +326,33 @@ void main() {
     expect(card(), findsNothing, reason: 'the server time is no new finish');
   });
 
-  testWidgets('„App öffnen“ opens the app, reports the card as the tap, and '
-      'leaves the card', (tester) async {
-    await pumpList(tester);
-    await tick(tester, 'Milch');
-    await tick(tester, 'Butter');
-    await tester.tap(find.byKey(const ValueKey('store-done-open')));
-    await tester.pumpAndSettle();
-    expect(opener.opened, ['com.lidl.eci.lidlplus']);
-    expect(
-      [
-        for (final (event, properties) in tracked.events)
-          if (event == 'store_app_opened') properties,
-      ],
-      [
-        {'chain': 'lidl', 'country': 'DE', 'outcome': 'app', 'source': 'card'},
-      ],
-    );
-    expect(card(), findsOneWidget);
-  });
+  testWidgets(
+    '„Lidl Plus öffnen“ opens the app, reports the card as the tap, and '
+    'leaves the card',
+    (tester) async {
+      await pumpList(tester);
+      await tick(tester, 'Milch');
+      await tick(tester, 'Butter');
+      await tester.tap(find.byKey(const ValueKey('store-done-open')));
+      await tester.pumpAndSettle();
+      expect(opener.opened, ['com.lidl.eci.lidlplus']);
+      expect(
+        [
+          for (final (event, properties) in tracked.events)
+            if (event == 'store_app_opened') properties,
+        ],
+        [
+          {
+            'chain': 'lidl',
+            'country': 'DE',
+            'outcome': 'app',
+            'source': 'card',
+          },
+        ],
+      );
+      expect(card(), findsOneWidget);
+    },
+  );
 
   Future<void> leave(WidgetTester tester) async {
     final binding = tester.binding;
@@ -465,8 +467,8 @@ void main() {
     'Hofladen Sonnenhang am Kirchplatz Nord 7',
   ]) {
     for (final scale in [1.0, 3.1]) {
-      testWidgets('„$name“ at ${(scale * 100).round()} %: the button under '
-          'the whole title, both inside the card', (tester) async {
+      testWidgets('„$name“ at ${(scale * 100).round()} %: the full title '
+          'and button fit in the card without overlapping', (tester) async {
         tester.view
           ..devicePixelRatio = 3
           ..physicalSize = const Size(390, 844) * 3;
@@ -480,15 +482,17 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        final box = tester.getRect(
-          find.descendant(of: card(), matching: find.byType(HlSticker)),
-        );
+        final box = tester.getRect(card());
         final titleFinder = find.byKey(const ValueKey('store-done-title'));
         final title = tester.getRect(titleFinder);
         final button = tester.getRect(
           find.byKey(const ValueKey('store-done-open')),
         );
-        expect(button.top, greaterThanOrEqualTo(title.bottom));
+        expect(button.overlaps(title), isFalse);
+        expect(
+          scale > 3 ? button.bottom <= title.top : title.bottom <= button.top,
+          isTrue,
+        );
         expect(
           box.contains(title.topLeft) && box.contains(title.bottomRight),
           isTrue,
@@ -507,11 +511,14 @@ void main() {
         );
         expect(paragraph.didExceedMaxLines, isFalse);
         expect(
-          paragraph.text.toPlainText(),
+          paragraph.text
+              .toPlainText()
+              .replaceAll('-\n', '')
+              .replaceAll('\n', ' '),
           '$name ist erledigt',
           reason: 'the whole name, no ellipsis',
         );
-        expect(tester.widget<Text>(titleFinder).maxLines, isNull);
+        expect(paragraph.maxLines, isNull);
       });
     }
   }

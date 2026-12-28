@@ -66,7 +66,6 @@ report/report_page.dart -> feedback/annotator.dart
 report/report_page.dart -> feedback/screen_capture.dart
 report/report_picker.dart -> list/list_cubit.dart
 report/report_picker.dart -> list/list_names.dart
-report/report_picker.dart -> list/list_view/item_icon.dart
 review/review_prompt_trigger.dart -> list/list_cubit.dart
 session/login_screen.dart -> household/paste_invite.dart
 session/login_screen.dart -> shell/router.dart

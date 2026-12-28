@@ -8,7 +8,6 @@ import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/product_photo.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/list/list_view/item_icon.dart';
 import 'package:family_groceries/list/list_view/leaving_rows.dart';
 import 'package:family_groceries/list/list_view/sheet_peek.dart';
 import 'package:family_groceries/list/model.dart';
@@ -291,12 +290,8 @@ final _draw = Interval(0, _struck, curve: HlEasing.standard);
 final rowLeaveFade = Interval(_struck, 1, curve: HlEasing.exit);
 final rowLeaveClose = Interval(_struck, 1, curve: HlEasing.standard);
 
-// The site's `.item`: Bricolage 17/1.25 names, a 28 px emoji column, a
-// 10 px gap, 13 px details in medium.
-const _nameSize = 17.0;
 const _nameLine = 21.25;
-const _iconSize = 18.0;
-const _iconColumn = 28.0;
+
 const _iconGap = 10.0;
 const _detailSize = 13.0;
 const _rowPadding = 6.0;
@@ -341,25 +336,19 @@ class const _Tile({
     final item = row.item;
     final quantity = quantityLabel(item.quantity);
     final details = [?item.brand, ?item.properties].join(' · ');
-    final hl = SnacklistColors.of(theme.brightness);
+
     final drawn = _draw.transform(t);
     final inline = row.mark == PeekMark.inSheet;
     final colors = marketColors(context);
-    final market = inline || MarketScope.maybeOf(context) != null;
-    final muted = market ? colors.detail : hl.textMuted;
+
+    final muted = colors.detail;
     final used = checkbox == null;
-    final iconWidth = market ? 32.0 : _iconColumn;
-    final base = inline
+    const iconWidth = 32.0;
+    final base = inline || row.fresh || row.mark == PeekMark.added
         ? colors.highlight
-        : row.fresh || row.mark == PeekMark.added
-        ? (market ? colors.highlight : hl.honeySoft)
         : scheme.surface;
     // A ticked name turns muted as its line draws, like the site's done row.
-    final ink = Color.lerp(
-      market ? (used ? muted : colors.text) : scheme.onSurface,
-      muted,
-      drawn,
-    )!;
+    final ink = Color.lerp((used ? muted : colors.text), muted, drawn)!;
     final name = TextSpan(
       children: [
         if (quantity != null)
@@ -367,32 +356,18 @@ class const _Tile({
             text: '$quantity ',
             style: TextStyle(
               fontWeight: FontWeight.w800,
-              color: Color.lerp(
-                market ? colors.text : scheme.primary,
-                muted,
-                drawn,
-              ),
+              color: Color.lerp(colors.text, muted, drawn),
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         TextSpan(text: item.name),
       ],
-      style: DefaultTextStyle.of(context).style.merge(
-        market
-            ? MarketType.row.copyWith(color: ink)
-            : TextStyle(
-                fontFamily: HlFont.display,
-                fontSize: _nameSize,
-                height: _nameLine / _nameSize,
-                fontWeight: FontWeight.w700,
-                color: ink,
-              ),
-      ),
+      style: DefaultTextStyle.of(context).style
+          .merge(MarketType.row.copyWith(color: ink)),
     );
     final scaler = MediaQuery.textScalerOf(context);
-    final photo = market && !used ? ItemPhotos.forItem(context, item.id) : null;
-    final hideArt =
-        photo != null || market && scaler.scale(MarketTokens.body) > 22;
+    final photo = !used ? ItemPhotos.forItem(context, item.id) : null;
+    final hideArt = photo != null || scaler.scale(MarketTokens.body) > 22;
     final start = used
         ? 0.0
         : HlSize.target + (photo == null ? 0 : HlSize.target);
@@ -418,28 +393,15 @@ class const _Tile({
         _rowPadding + (row.last ? 0 : _hairline),
       ),
       child: Row(
-        crossAxisAlignment: market
-            ? CrossAxisAlignment.center
-            : CrossAxisAlignment.start,
         spacing: _iconGap,
         children: [
           if (used)
             SizedBox(
               width: HlSize.target - _iconGap,
               height: _nameLine,
-              child: Icon(
-                Icons.undo_rounded,
-                size: market ? 24 : 20,
-                color: market ? colors.text : null,
-              ),
+              child: Icon(Icons.undo_rounded, size: 24, color: colors.text),
             ),
-          if (!hideArt && market)
-            MarketProduct(item.name)
-          else if (!hideArt)
-            SizedBox(
-              width: iconWidth,
-              child: ItemIcon(item.name, size: _iconSize, height: _nameLine),
-            ),
+          if (!hideArt) MarketProduct(item.name),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -464,18 +426,7 @@ class const _Tile({
                     !(hideArt && row.mark == PeekMark.added))
                   Text(
                     details,
-                    style: market
-                        ? MarketType.hint.copyWith(color: colors.detail)
-                        : TextStyle(
-                            fontSize: _detailSize,
-                            height: 1.3,
-                            fontWeight: FontWeight.w500,
-                            color: Color.lerp(
-                              scheme.onSurfaceVariant,
-                              hl.textMuted,
-                              drawn,
-                            ),
-                          ),
+                    style: MarketType.hint.copyWith(color: colors.detail),
                   ),
                 if (row.claims case final claims?)
                   Text(
@@ -539,13 +490,13 @@ class const _Tile({
       ),
     );
     final body = FocusRingInkWell(
-      color: market ? colors.focus : null,
+      color: colors.focus,
       outline: _rowOutline,
       onTap: activate,
       onSecondaryTap: used ? null : activate,
       excludeFromSemantics: true,
       splashFactory: NoSplash.splashFactory,
-      highlightColor: market ? colors.field : scheme.surfaceContainer,
+      highlightColor: colors.field,
       child: content,
     );
     final editable = used
@@ -596,7 +547,7 @@ class const _Tile({
       ),
     ];
     return Material(
-      color: Color.lerp(base, market ? colors.highlight : hl.mintSoft, drawn),
+      color: Color.lerp(base, colors.highlight, drawn),
       borderRadius: inline
           ? marketCorners(MarketTokens.smallRound, MarketTokens.smallTight)
           : null,
@@ -648,14 +599,13 @@ class const _Tile({
 class const _NewTag({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final hl = SnacklistColors.of(Theme.of(context).brightness);
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: ExcludeSemantics(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: market?.selection ?? hl.honey,
+            color: market.selection,
             borderRadius: BorderRadius.circular(HlSoft.sm),
           ),
           child: Padding(
@@ -666,7 +616,7 @@ class const _NewTag({super.key}) extends StatelessWidget {
                 fontSize: 12,
                 height: 1.3,
                 fontWeight: FontWeight.w700,
-                color: market?.onSelection ?? hl.onHoney,
+                color: market.onSelection,
               ),
             ),
           ),

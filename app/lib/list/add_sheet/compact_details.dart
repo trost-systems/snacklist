@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/hex_border.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -19,7 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The item just added in the compact sheet (flag `add-sheet-compact`, job
+/// The item just added in the compact sheet (job
 /// 322, AS1): one row of chips that wraps, never scrolls: Menge between its
 /// steppers, the store, the category and the details, whose options or
 /// field fold out below it, one at a time. The brand is not edited here
@@ -136,8 +135,7 @@ class _CompactDetailsState() extends State<CompactDetails> {
               // Flutter still thinks the add field has focus. On iOS the
               // next name then reaches only the DOM. Reconnect as after a
               // store pick, keeping keyboard traversal on its own control.
-              if (sheet.market &&
-                  kIsWeb &&
+              if (kIsWeb &&
                   FocusManager.instance.highlightMode ==
                       FocusHighlightMode.touch) {
                 submitted();
@@ -151,7 +149,7 @@ class _CompactDetailsState() extends State<CompactDetails> {
         after: const [],
         side: 12,
         wrap: true,
-        runSpacing: sheet.market ? HlSpace.s2 : 3,
+        runSpacing: HlSpace.s2,
       ),
     );
   }
@@ -174,40 +172,29 @@ class const QuantityGroup({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+
     final scaler = MediaQuery.textScalerOf(context);
-    final market = activeMarketColors(context);
-    final target = market == null ? _stepperWidth : HlSize.target;
+    final market = marketColors(context);
+    const target = HlSize.target;
     final corners = marketCorners(
       MarketTokens.smallRound,
       MarketTokens.smallTight,
     );
     const size = 16.0;
     final height = math.max(HlSize.target, scaler.scale(size) * 1.2 + 8);
-    final style = market != null
-        ? MarketType.row.copyWith(color: market.text)
-        : TextStyle(
-            fontSize: size,
-            fontWeight: FontWeight.w600,
-            color: scheme.onSurface,
-          );
+    final style = MarketType.row.copyWith(color: market.text);
     // Measure the Market input with its Material 3 letter spacing. Count
     // the focus outline inside the minimum width so single digits stay compact.
     final textTheme = Theme.of(context).textTheme;
-    final base = market == null ? textTheme.titleMedium : textTheme.bodyLarge;
+    final base = textTheme.bodyLarge;
     final measurement = base?.merge(style) ?? style;
-    final focusBorder = market == null
-        ? null
-        : OutlineInputBorder(
-            borderSide: BorderSide(
-              color: market.focus,
-              width: HlFocus.ringWidth,
-            ),
-            borderRadius: marketCorners(
-              MarketTokens.checkRound,
-              MarketTokens.checkTight,
-            ),
-          );
+    final focusBorder = OutlineInputBorder(
+      borderSide: BorderSide(color: market.focus, width: HlFocus.ringWidth),
+      borderRadius: marketCorners(
+        MarketTokens.checkRound,
+        MarketTokens.checkTight,
+      ),
+    );
 
     void step({required bool up}) {
       if (stepQuantity(controller.text, up: up) case final next?) {
@@ -231,9 +218,7 @@ class const QuantityGroup({
           child: IconButton(
             key: key,
             onPressed: tap,
-            style: market == null
-                ? styleStep
-                : withFocusRing(styleStep, market.focus),
+            style: withFocusRing(styleStep, market.focus),
             // No tooltip: its overlay moves the web semantics tree (job 122).
             icon: Icon(icon, size: 20, semanticLabel: label),
           ),
@@ -247,20 +232,11 @@ class const QuantityGroup({
         height: height,
         padding: const EdgeInsets.symmetric(horizontal: HlSpace.s1),
         // Paint the edge over the stepper so its full 48 dp remain tappable.
-        foregroundDecoration: market == null
-            ? null
-            : BoxDecoration(
-                borderRadius: corners,
-                border: Border.all(color: market.boundary, width: 1.5),
-              ),
-        decoration: market != null
-            ? BoxDecoration(color: market.field, borderRadius: corners)
-            : ShapeDecoration(
-                color: t.surfaceRaised,
-                shape: HexBorder(
-                  side: BorderSide(color: t.border, width: HlBorder.width),
-                ),
-              ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: corners,
+          border: Border.all(color: market.boundary, width: 1.5),
+        ),
+        decoration: BoxDecoration(color: market.field, borderRadius: corners),
         child: ValueListenableBuilder(
           valueListenable: controller,
           builder: (context, value, field) => Row(
@@ -274,28 +250,22 @@ class const QuantityGroup({
                     ? null
                     : () => step(up: false),
               ),
-              if (focusBorder == null)
-                SizedBox(
-                  width: _fieldWidth(context, value.text, measurement),
-                  child: field,
-                )
-              else
-                // Long units scroll inside the field so both 48 dp targets
-                // stay intact at the edges of a narrow Market sheet.
-                Flexible(
-                  child: SizedBox(
-                    width: math.max(
-                      HlSize.target,
-                      _fieldWidth(
-                        context,
-                        value.text,
-                        measurement,
-                        gapPadding: focusBorder.gapPadding,
-                      ),
+              // Long units scroll inside the field so both 48 dp targets
+              // stay intact at the edges of a narrow Market sheet.
+              Flexible(
+                child: SizedBox(
+                  width: math.max(
+                    HlSize.target,
+                    _fieldWidth(
+                      context,
+                      value.text,
+                      measurement,
+                      gapPadding: focusBorder.gapPadding,
                     ),
-                    child: field,
                   ),
+                  child: field,
                 ),
+              ),
               stepper(
                 ValueKey('$keyPrefix-quantity-plus'),
                 Icons.add,
@@ -421,10 +391,6 @@ double _fieldWidth(
   final em = scaler.scale(style.fontSize ?? 16);
   return (width + 2 * gapPadding).clamp(1.7 * em, 5 * em) + 4;
 }
-
-/// A stepper's width: narrower than a target, so Menge, the store, the
-/// category and the details fit one line on a phone; still 44 px high.
-const _stepperWidth = 34.0;
 
 /// The details chip's field, below the chips: the details only, focused as
 /// it opens.

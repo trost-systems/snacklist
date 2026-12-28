@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/market_preference.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/list/chain_suggestions.dart';
@@ -126,15 +125,12 @@ Future<FakeRepository> _shop(
   Brightness mode = Brightness.light,
   bool de = false,
   bool chains = false,
-  bool preview = true,
   bool categories = false,
   double scale = 1,
   Size size = const Size(358, 780),
   StoreAppOpener? apps,
   void Function(FakeRepository repo)? seed,
 }) async {
-  appLook = Look.soft;
-  addTearDown(() => appLook = Look.hex);
   final prefs = MarketPreference(PaletteCache(name: color.name));
   addTearDown(prefs.close);
   tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -158,7 +154,6 @@ Future<FakeRepository> _shop(
         : EdgeInsets.zero,
     initial: InHousehold('peter', home, [home]),
     flags: {
-      if (preview) ...marketFlags,
       // Editable categories belong to the legacy household route.
       listDeclutterFlag,
       inputStableRowsFlag,
@@ -1335,30 +1330,16 @@ void main() {
     },
   );
 
-  for (final preview in [true, false]) {
-    testWidgets('Stores never shows the old category controls: $preview', (
+  for (final categories in [true, false]) {
+    testWidgets('Stores always uses learned order: $categories', (
       tester,
     ) async {
-      await _shop(
-        tester,
-        location: listPath,
-        preview: preview,
-        categories: preview,
-      );
-      expect(find.text(preview ? 'Stores' : 'Edit'), findsOneWidget);
+      await _shop(tester, location: listPath, categories: categories);
+      expect(find.text('Stores'), findsOneWidget);
       await _press(tester, _key('list-edit'));
       expect(_key('store-row-none'), findsNothing);
-      if (preview) {
-        expect(find.byType(MarketStoreList), findsOneWidget);
-        expect(_key('store-row-corner'), findsOneWidget);
-        return;
-      }
-      expect(find.byType(MarketStoreList), findsNothing);
-      await _press(tester, _key('store-row-corner'));
-      expect(_key('store-delete-corner'), findsNothing);
-      await _press(tester, _key('store-rename'));
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.byType(MarketButton), findsNothing);
+      expect(find.byType(MarketStoreList), findsOneWidget);
+      expect(_key('store-row-corner'), findsOneWidget);
     });
   }
   for (final (id, size, scale, keyboard) in [

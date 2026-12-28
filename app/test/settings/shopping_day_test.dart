@@ -437,14 +437,19 @@ void main() {
       return (server, push);
     }
 
-    bool picked(WidgetTester tester, int weekday) =>
-        tester.widget<FilterChip>(chip(weekday)).selected;
+    bool picked(WidgetTester tester, int weekday) => find
+        .descendant(
+          of: chip(weekday),
+          matching: find.byIcon(Icons.check_rounded),
+        )
+        .evaluate()
+        .isNotEmpty;
 
     testWidgets('is off by default: no day picked, nothing saved', (
       tester,
     ) async {
       final (server, _) = await pump(tester);
-      expect(find.text('EINKAUFSTAG-ERINNERUNG'), findsOneWidget);
+      expect(find.text('Einkaufstag-Erinnerung'), findsOneWidget);
       for (var weekday = 1; weekday <= 7; weekday++) {
         expect(picked(tester, weekday), isFalse);
       }
@@ -509,7 +514,7 @@ void main() {
 
     testWidgets('English devices save the language en', (tester) async {
       final (server, _) = await pump(tester, locale: const Locale('en'));
-      expect(find.text('SHOPPING-DAY REMINDER'), findsOneWidget);
+      expect(find.text('Shopping-day reminder'), findsOneWidget);
       await tester.tap(chip(2));
       await tester.pumpAndSettle();
       expect(server.calls, ['2 Europe/Berlin en']);
@@ -595,7 +600,7 @@ void main() {
       final handle = tester.ensureSemantics();
       final (server, _) = await pump(tester, days: {1});
       final monday = tester.getSemantics(chip(1));
-      expect(monday.label, contains('Montag'));
+      expect(find.semantics.byLabel('Montag'), findsOne);
       expect(
         monday,
         isSemantics(
@@ -624,9 +629,9 @@ void main() {
       'without the flag or without push in the build, nothing shows',
       (tester) async {
         await pump(tester, flag: false);
-        expect(find.text('EINKAUFSTAG-ERINNERUNG'), findsNothing);
+        expect(find.text('Einkaufstag-Erinnerung'), findsNothing);
         await pump(tester, withPush: false);
-        expect(find.text('EINKAUFSTAG-ERINNERUNG'), findsNothing);
+        expect(find.text('Einkaufstag-Erinnerung'), findsNothing);
       },
     );
   });

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/theme.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/onboarding/draft.dart';
@@ -31,7 +30,6 @@ MarketPreference _preference(MarketPalette palette) {
 Future<Onboarding> pumpFirstStart(
   WidgetTester tester, {
   bool independent = true,
-  bool market = true,
   bool consent = true,
   bool storeApps = false,
   bool providers = false,
@@ -45,14 +43,8 @@ Future<Onboarding> pumpFirstStart(
   double top = 47,
   double bottom = 34,
 }) async {
-  appLook = Look.soft;
-  addTearDown(() => appLook = Look.hex);
   final flags = Flags(
-    forced: {
-      if (market) ...marketFlags,
-      if (storeApps) openStoreAppFlag,
-      joinHouseholdJh2Flag,
-    },
+    forced: {if (storeApps) openStoreAppFlag, joinHouseholdJh2Flag},
   );
   addTearDown(flags.close);
   final o = await pumpOnboarding(
@@ -139,7 +131,6 @@ Future<void> pumpFirstList(
   addTearDown(session.close);
   await app.pumpList(
     tester,
-    market: true,
     session: session,
     preference: _preference(palette),
     locale: locale,

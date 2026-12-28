@@ -103,7 +103,10 @@ void main() {
     final more = await pumpList(tester);
     more.repo.reject = true;
     await tick(tester, 'Bohnen');
-    expect(find.text('Änderung abgelehnt: Bohnen'), findsOneWidget);
+    expect(
+      find.text('Änderung an „Bohnen“ nicht gespeichert.'),
+      findsOneWidget,
+    );
     expect(find.text('Abgehakt: Bohnen'), findsNothing);
     expect(undo(), findsNothing);
     expect(rowOrder(tester), ['Erbsen', 'Bohnen', 'Linsen']);
@@ -129,7 +132,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(row('Bohnen'), findsNothing);
     expect(status(more, 'Bohnen'), ItemStatus.bought);
-    expect(find.text('Änderung abgelehnt: Bohnen'), findsOneWidget);
+    expect(
+      find.text('Änderung an „Bohnen“ nicht gespeichert.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('with VoiceOver a tick is said once: the snackbar stays '

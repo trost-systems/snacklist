@@ -181,7 +181,7 @@ for (const spec of config.clients) {
 
 const byLabel = (/** @type {string} */ l) => clients.find((c) => c.label === l);
 const addField = (/** @type {any} */ page) => page.getByRole('textbox', { name: 'Was brauchst du?' });
-/** The add sheet (design H): it opens on typing and covers the list until it is closed. */
+/** The add sheet covers the list until it is closed. */
 const addSheet = (/** @type {any} */ page) => page.locator('[flt-semantics-identifier="add-sheet"]');
 /**
  * Design H has no store views: shopping at a store folds every other store section and unfolds
@@ -283,16 +283,21 @@ async function act(/** @type {any} */ c, /** @type {any} */ s) {
   const page = c.page;
   switch (s.action) {
     case 'add': {
+      // As in enterItem in tests/helpers.ts, wait for the sheet before typing
+      // and for Flutter to show the suggestion before submitting the input.
+      const sheet = addSheet(page);
+      await addField(page).click();
+      await sheet.waitFor({ timeout: 10_000 });
       await typeInto(addField(page), s.text);
+      await sheet.getByRole('button', { name: /[,·] (Wie getippt|Separat hinzufügen)( ·|,|$)/ }).waitFor({ timeout: 10_000 });
       const at = await issue(() => page.keyboard.press('Enter'));
-      // Enter keeps the sheet open for the next item; close it once it confirms ("✓ Hinzugefügt: …",
-      // a group with Rückgängig, or "✓ … steht schon auf der Liste", plain text), so this client's
-      // list is on screen (and in the observer's snapshots) again. Escape, as e2e/tests/helpers.ts
-      // closeSheet does.
-      const note = addSheet(page).getByRole('group', { name: /^✓ / }).or(addSheet(page).getByText(/^✓ /));
-      await note.waitFor({ timeout: 10_000 });
+      // Market shows a details button for a saved item or a message for
+      // duplicates and restores. Close the sheet so the observer sees the list.
+      const details = sheet.getByRole('button', { name: /^(Eigenschaften|Details)(,|$)/ });
+      const note = sheet.getByText(/ steht schon auf der Liste$|^Wieder auf der Liste: /);
+      await details.or(note).first().waitFor({ timeout: 10_000 });
       await page.keyboard.press('Escape');
-      await addSheet(page).waitFor({ state: 'hidden', timeout: 10_000 });
+      await sheet.waitFor({ state: 'hidden', timeout: 10_000 });
       return at;
     }
     case 'tick':

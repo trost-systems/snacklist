@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/events.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -222,7 +224,7 @@ void main() {
       expect(find.textContaining('verlässt'), findsNothing);
       expect(find.textContaining('gelöscht'), findsNothing);
       expect(
-        find.widgetWithText(FilledButton, 'Liste beitreten'),
+        find.widgetWithText(MarketButton, 'Liste beitreten'),
         findsOneWidget,
       );
       await tapKey(tester, 'join-confirm');
@@ -330,7 +332,12 @@ void main() {
       expect(key('join-target-unlocked'), findsOneWidget);
       await tapKey(tester, 'join-refund-help');
       expect(key('refund-help'), findsOneWidget);
-      expect(find.text('Kauf zurückfordern'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is MarketMenuSheet && w.title == 'Kauf zurückfordern',
+        ),
+        findsOneWidget,
+      );
       // Closing the help (back, or a drag on its handle) keeps the join where
       // it was.
       Navigator.of(tester.element(key('refund-help'))).pop();

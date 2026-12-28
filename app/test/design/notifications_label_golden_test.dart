@@ -6,8 +6,9 @@
 // holds for every More row. Then SR1 itself.
 //   flutter test --update-goldens test/design/notifications_label_golden_test.dart
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/design/hex_radio.dart';
 import 'package:family_groceries/design/hyphenate.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/push/household_add_alert.dart';
 import 'package:family_groceries/settings/shopping_reminders.dart';
 import 'package:family_groceries/shell/router.dart';
@@ -145,16 +146,16 @@ void main() {
           );
           await tester.tap(row);
           await tester.pumpAndSettle();
-          expectWordBreaks(tester, find.byType(AppBar));
+          expectWordBreaks(tester, find.byType(MarketHeader));
           final title = tester.getRect(
             find
                 .descendant(
-                  of: find.byType(AppBar),
+                  of: find.byType(MarketHeader),
                   matching: find.byType(RichText),
                 )
                 .last,
           );
-          final bar = tester.getRect(find.byType(AppBar));
+          final bar = tester.getRect(find.byType(MarketHeader));
           expect(bar.contains(title.topLeft), isTrue);
           expect(title.bottom, lessThanOrEqualTo(bar.bottom));
           expect(title.right, lessThanOrEqualTo(bar.right));
@@ -210,16 +211,16 @@ void main() {
             );
             await tester.tap(row);
             await tester.pumpAndSettle();
-            expectWordBreaks(tester, find.byType(AppBar));
+            expectWordBreaks(tester, find.byType(MarketHeader));
             final title = tester.getRect(
               find
                   .descendant(
-                    of: find.byType(AppBar),
+                    of: find.byType(MarketHeader),
                     matching: find.byType(RichText),
                   )
                   .last,
             );
-            final bar = tester.getRect(find.byType(AppBar));
+            final bar = tester.getRect(find.byType(MarketHeader));
             expect(bar.contains(title.topLeft), isTrue);
             expect(title.bottom, lessThanOrEqualTo(bar.bottom));
             expect(title.right, lessThanOrEqualTo(bar.right));
@@ -241,7 +242,7 @@ void main() {
       final screen = find.byKey(const ValueKey('settings-screen'));
       expectWordBreaks(tester, screen);
       expectFullScale(tester, screen, 2);
-      expect(find.byType(HexRadioTile<ThemeMode>), findsNWidgets(3));
+      expect(find.byType(MarketRadioRow<ThemeMode>), findsNWidgets(3));
     });
   }
 
@@ -293,17 +294,12 @@ void main() {
       final sheet = find.byKey(const ValueKey('reminder-sheet'));
       expectWordBreaks(tester, sheet);
       expectFullScale(tester, sheet, scale);
-      // „Am Tag davor“ / „Am Einkaufstag“: one track at 100 %, stacked
-      // rows at 200 % (at 140 % they no longer fit one track either).
+      // Both choices are radio rows at every text scale.
       final stacked = find.descendant(
         of: find.byKey(const ValueKey('reminder-offset')),
-        matching: find.byType(HexRadioTile<ReminderOffset>),
+        matching: find.byType(MarketRadioRow<ReminderOffset>),
       );
-      if (scale == 1) {
-        expect(stacked, findsNothing);
-      } else if (scale == 2) {
-        expect(stacked, findsNWidgets(2));
-      }
+      expect(stacked, findsNWidgets(2));
       ReminderOffset picked() => tester
           .widget<RadioGroup<ReminderOffset>>(
             find.byType(RadioGroup<ReminderOffset>),

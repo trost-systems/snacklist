@@ -5,9 +5,6 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoPicker, CupertinoPickerDefaultSelectionOverlay;
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
-import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/group_card.dart';
-import 'package:family_groceries/design/hex_segmented.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_form.dart';
@@ -490,16 +487,7 @@ class _ShoppingRemindersSettingsState()
       ),
       now: service.now(),
     );
-    final choice = activeMarketColors(context) != null
-        ? await showMarketForm<_SheetChoice>(context, form)
-        : await showModalBottomSheet<_SheetChoice>(
-            context: context,
-            isScrollControlled: true,
-            useSafeArea: true,
-            useRootNavigator: true,
-            showDragHandle: true,
-            builder: (_) => form,
-          );
+    final choice = await showMarketForm<_SheetChoice>(context, form);
     if (!mounted || choice == null) {
       return;
     }
@@ -610,7 +598,7 @@ class _ShoppingRemindersSettingsState()
     }
     final shown = _shown;
     if (shown == null) {
-      if (_loadFailed && activeMarketColors(context) != null) {
+      if (_loadFailed) {
         return PreferenceGroup(
           children: [
             MarketRetryLine(
@@ -623,10 +611,10 @@ class _ShoppingRemindersSettingsState()
       }
       return const SizedBox.shrink();
     }
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+
     final format = _Formats.of(context);
     final now = service.now();
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final full = shown.length >= reminderLimit;
     final add = full ? null : () => unawaited(_open(service));
     final rows = [...shown]
@@ -637,33 +625,17 @@ class _ShoppingRemindersSettingsState()
       children: [
         PreferenceGroup(
           children: [
-            if (c != null)
-              MarketSectionTitle(
-                l10n.remindersTitle,
-                key: const ValueKey('reminders-title'),
-              )
-            else
-              Semantics(
-                header: true,
-                child: Padding(
-                  key: const ValueKey('reminders-title'),
-                  padding: const EdgeInsets.all(HlSpace.s3),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: HlWordWrapText(
-                      l10n.remindersTitle,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                ),
-              ),
+            MarketSectionTitle(
+              l10n.remindersTitle,
+              key: const ValueKey('reminders-title'),
+            ),
             if (rows.isEmpty)
               Padding(
                 key: const ValueKey('reminders-empty'),
                 padding: const EdgeInsets.all(HlSpace.s3),
                 child: HlWordWrapText(
                   l10n.remindersEmpty,
-                  style: TextStyle(color: c?.detail ?? t.textMuted),
+                  style: TextStyle(color: c.detail),
                 ),
               ),
             for (final row in rows)
@@ -681,22 +653,14 @@ class _ShoppingRemindersSettingsState()
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: HlSpace.s2,
                 children: [
-                  if (c != null)
-                    LayoutBuilder(
-                      builder: (context, room) => MarketButton(
-                        key: const ValueKey('reminder-add'),
-                        colors: c,
-                        label: l10n.reminderAdd,
-                        onPressed: add,
-                      ).fitWidth(context, room.maxWidth),
-                    )
-                  else
-                    FilledButton.icon(
+                  LayoutBuilder(
+                    builder: (context, room) => MarketButton(
                       key: const ValueKey('reminder-add'),
+                      colors: c,
+                      label: l10n.reminderAdd,
                       onPressed: add,
-                      icon: const Icon(Icons.add),
-                      label: Text(l10n.reminderAdd),
-                    ),
+                    ).fitWidth(context, room.maxWidth),
+                  ),
                   if (full)
                     Text(
                       l10n.reminderLimit(reminderLimit),
@@ -778,7 +742,7 @@ class const _ReminderRow(
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+
     final slot = reminder.slot;
     final time = format.time(slot.minute);
     final detail = switch (slot.offset) {
@@ -789,39 +753,21 @@ class const _ReminderRow(
       format.when(slot.nextFire(now, sentOn: reminder.sentOn)),
     );
     final key = ValueKey('reminder-$slot');
-    if (activeMarketColors(context) case final c?) {
-      return MarketMenuRow(
-        key: key,
-        label: format.weekday(slot.weekday),
-        detail: detail,
-        extra: HlWordWrapText(
-          next,
-          style: MarketType.detail.copyWith(color: c.detail),
-        ),
-        icon: slot.offset == ReminderOffset.dayBefore
-            ? Icons.bedtime_outlined
-            : Icons.today_outlined,
-        chevron: true,
-        onTap: onTap,
-      );
-    }
-    return FocusRingTile(
+    final c = marketColors(context);
+
+    return MarketMenuRow(
       key: key,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
-        leading: HlRowHex(switch (slot.offset) {
-          ReminderOffset.dayBefore => Icons.bedtime_outlined,
-          ReminderOffset.onTheDay => Icons.today_outlined,
-        }, face: t.mintSoft),
-        title: HlWordWrapText(format.weekday(slot.weekday)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [HlWordWrapText(detail), HlWordWrapText(next)],
-        ),
-        isThreeLine: true,
-        trailing: const Icon(Icons.chevron_right),
-        onTap: onTap,
+      label: format.weekday(slot.weekday),
+      detail: detail,
+      extra: HlWordWrapText(
+        next,
+        style: MarketType.detail.copyWith(color: c.detail),
       ),
+      icon: slot.offset == ReminderOffset.dayBefore
+          ? Icons.bedtime_outlined
+          : Icons.today_outlined,
+      chevron: true,
+      onTap: onTap,
     );
   }
 }
@@ -874,48 +820,46 @@ class _ReminderSheetState() extends State<_ReminderSheet> {
   /// Typed entry (WCAG 2.5.7): the keyboard at once beside the wheel, the
   /// dial with its keyboard toggle where there is no wheel.
   Future<void> _type({required bool wheel}) async {
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final picked = await showTimePicker(
       context: context,
-      builder: c == null
-          ? null
-          : (context, child) {
-              final theme = Theme.of(context);
-              // The Material dial and typed fields use container colours that
-              // aren't part of the surrounding form's theme.
-              return Theme(
-                data: theme.copyWith(
-                  colorScheme: theme.colorScheme.copyWith(
-                    primaryContainer: c.selection,
-                    onPrimaryContainer: c.onSelection,
-                    tertiaryContainer: c.selection,
-                    onTertiaryContainer: c.onSelection,
-                    surfaceContainerHighest: c.field,
-                  ),
-                  timePickerTheme: TimePickerThemeData(
-                    backgroundColor: c.paper,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: marketCorners(
-                        MarketTokens.round,
-                        MarketTokens.tight,
-                      ),
-                      side: BorderSide(color: c.boundary),
-                    ),
-                    hourMinuteShape: RoundedRectangleBorder(
-                      borderRadius: marketCorners(
-                        MarketTokens.smallRound,
-                        MarketTokens.smallTight,
-                      ),
-                    ),
-                    dialBackgroundColor: c.highlight,
-                    cancelButtonStyle: marketControl(c, borderless: true),
-                    confirmButtonStyle: marketControl(c, selected: true),
-                  ),
+      builder: (context, child) {
+        final theme = Theme.of(context);
+        // The Material dial and typed fields use container colours that
+        // aren't part of the surrounding form's theme.
+        return Theme(
+          data: theme.copyWith(
+            colorScheme: theme.colorScheme.copyWith(
+              primaryContainer: c.selection,
+              onPrimaryContainer: c.onSelection,
+              tertiaryContainer: c.selection,
+              onTertiaryContainer: c.onSelection,
+              surfaceContainerHighest: c.field,
+            ),
+            timePickerTheme: TimePickerThemeData(
+              backgroundColor: c.paper,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: marketCorners(
+                  MarketTokens.round,
+                  MarketTokens.tight,
                 ),
-                child: child!,
-              );
-            },
+                side: BorderSide(color: c.boundary),
+              ),
+              hourMinuteShape: RoundedRectangleBorder(
+                borderRadius: marketCorners(
+                  MarketTokens.smallRound,
+                  MarketTokens.smallTight,
+                ),
+              ),
+              dialBackgroundColor: c.highlight,
+              cancelButtonStyle: marketControl(c, borderless: true),
+              confirmButtonStyle: marketControl(c, selected: true),
+            ),
+          ),
+          child: child!,
+        );
+      },
       initialTime: TimeOfDay(hour: _minute ~/ 60, minute: _minute % 60),
       initialEntryMode: wheel
           ? TimePickerEntryMode.inputOnly
@@ -930,7 +874,7 @@ class _ReminderSheetState() extends State<_ReminderSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
+
     final format = _Formats.of(context);
     final slot = _slot;
     final time = format.time(_minute);
@@ -938,14 +882,12 @@ class _ReminderSheetState() extends State<_ReminderSheet> {
       TargetPlatform.iOS || TargetPlatform.macOS => true,
       _ => false,
     };
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     Widget label(String text) => Padding(
       padding: const EdgeInsets.only(top: HlSpace.s4, bottom: HlSpace.s2),
       child: HlWordWrapText(
         text,
-        style: c == null
-            ? theme.textTheme.titleSmall
-            : MarketType.row.copyWith(color: c.text),
+        style: MarketType.row.copyWith(color: c.text),
       ),
     );
     final title = widget.editing == null ? l10n.reminderNew : l10n.reminderEdit;
@@ -968,66 +910,40 @@ class _ReminderSheetState() extends State<_ReminderSheet> {
         choose: (weekday) => _set(() => _weekday = weekday),
       ),
       label(l10n.reminderWhen),
-      if (c != null)
-        RadioGroup<ReminderOffset>(
-          key: const ValueKey('reminder-offset'),
-          groupValue: _offset,
-          onChanged: (offset) {
-            if (offset != null) {
-              _set(() => _offset = offset);
-            }
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: HlSpace.s1,
-            children: [
-              MarketRadioRow(
-                colors: c,
-                value: ReminderOffset.dayBefore,
-                label: l10n.reminderDayBefore,
-                key: const ValueKey('reminder-day-before'),
-              ),
-              MarketRadioRow(
-                colors: c,
-                value: ReminderOffset.onTheDay,
-                label: l10n.reminderOnTheDay,
-                key: const ValueKey('reminder-on-the-day'),
-              ),
-            ],
-          ),
-        )
-      else
-        HexSegmented<ReminderOffset>(
-          key: const ValueKey('reminder-offset'),
-          label: l10n.reminderWhen,
-          stackWhenTight: true,
-          value: _offset,
-          onChanged: (offset) => _set(() => _offset = offset),
-          segments: [
-            HexSegment(
+      RadioGroup<ReminderOffset>(
+        key: const ValueKey('reminder-offset'),
+        groupValue: _offset,
+        onChanged: (offset) {
+          if (offset != null) {
+            _set(() => _offset = offset);
+          }
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: HlSpace.s1,
+          children: [
+            MarketRadioRow(
+              colors: c,
               value: ReminderOffset.dayBefore,
               label: l10n.reminderDayBefore,
               key: const ValueKey('reminder-day-before'),
             ),
-            HexSegment(
+            MarketRadioRow(
+              colors: c,
               value: ReminderOffset.onTheDay,
               label: l10n.reminderOnTheDay,
               key: const ValueKey('reminder-on-the-day'),
             ),
           ],
         ),
+      ),
       label(l10n.reminderTime),
       Align(
         alignment: AlignmentDirectional.centerStart,
         child: TextButton(
           key: const ValueKey('reminder-time-button'),
           onPressed: () => unawaited(_type(wheel: wheel)),
-          style: c != null
-              ? marketControl(c)
-              : TextButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: HlSpace.s2),
-                ),
+          style: marketControl(c),
           child: Semantics(
             label: l10n.reminderTime,
             value: time,
@@ -1043,13 +959,13 @@ class _ReminderSheetState() extends State<_ReminderSheet> {
                       time,
                       key: const ValueKey('reminder-time'),
                       maxLines: 1,
-                      style: c == null || !MarketSign.compact(context)
+                      style: !MarketSign.compact(context)
                           ? theme.textTheme.headlineSmall
                           : MarketType.row.copyWith(color: c.text),
                     ),
                   ),
                 ),
-                if (c == null || !MarketSign.compact(context))
+                if (!MarketSign.compact(context))
                   Icon(
                     wheel ? Icons.keyboard_outlined : Icons.schedule,
                     // Beside the time at the reader's text size.
@@ -1079,7 +995,7 @@ class _ReminderSheetState() extends State<_ReminderSheet> {
             ),
           ),
           key: const ValueKey('reminder-sheet-next'),
-          style: TextStyle(color: c?.detail ?? t.textMuted),
+          style: TextStyle(color: c.detail),
         ),
       ],
       if (_refused) ...[
@@ -1087,147 +1003,45 @@ class _ReminderSheetState() extends State<_ReminderSheet> {
         Text(
           l10n.reminderDuplicate,
           key: const ValueKey('reminder-sheet-duplicate'),
-          style: TextStyle(color: c?.error ?? t.error),
+          style: TextStyle(color: c.error),
         ),
       ],
     ];
-    if (c != null) {
-      final editing = widget.editing != null;
-      return MarketFormSheet(
-        key: const ValueKey('reminder-sheet'),
-        keepSummary: true,
-        header: MarketFormTitle(title),
-        form: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: HlSpace.s4,
-            vertical: HlSpace.s3,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: fields,
-          ),
-        ),
-        cancel: MarketButton(
-          key: editing
-              ? const ValueKey('reminder-delete')
-              : const ValueKey('reminder-cancel'),
-          colors: c,
-          role: editing ? MarketRole.destructive : MarketRole.secondary,
-          label: editing ? l10n.delete : l10n.cancel,
-          onPressed: () =>
-              Navigator.of(context).pop(editing ? const _Delete() : null),
-        ),
-        done: MarketButton(
-          key: const ValueKey('reminder-save'),
-          colors: c,
-          label: l10n.save,
-          onPressed: save,
-        ),
-      );
-    }
-    // Keep Save pinned in the regular layout.
-    return Column(
+
+    final editing = widget.editing != null;
+    return MarketFormSheet(
       key: const ValueKey('reminder-sheet'),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(
-              HlSpace.s5,
-              0,
-              HlSpace.s5,
-              HlSpace.s3,
-            ),
-            children: [
-              Semantics(
-                header: true,
-                child: HlWordWrapText(title, style: theme.textTheme.titleLarge),
-              ),
-              ...fields,
-            ],
-          ),
+      keepSummary: true,
+      header: MarketFormTitle(title),
+      form: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: HlSpace.s4,
+          vertical: HlSpace.s3,
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            HlSpace.s5,
-            HlSpace.s3,
-            HlSpace.s5,
-            HlSpace.s5,
-          ),
-          child: _ActionPair(
-            labels: [
-              if (widget.editing == null) l10n.cancel else l10n.delete,
-              l10n.save,
-            ],
-            children: [
-              SizedBox(
-                width: double.infinity,
-                child: widget.editing == null
-                    ? OutlinedButton(
-                        key: const ValueKey('reminder-cancel'),
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: HlWordWrapText(l10n.cancel),
-                      )
-                    : OutlinedButton.icon(
-                        key: const ValueKey('reminder-delete'),
-                        onPressed: () =>
-                            Navigator.of(context).pop(const _Delete()),
-                        icon: const Icon(Icons.delete_outline),
-                        label: HlWordWrapText(l10n.delete),
-                      ),
-              ),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  key: const ValueKey('reminder-save'),
-                  onPressed: save,
-                  child: HlWordWrapText(l10n.save),
-                ),
-              ),
-            ],
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: fields,
         ),
-      ],
+      ),
+      cancel: MarketButton(
+        key: editing
+            ? const ValueKey('reminder-delete')
+            : const ValueKey('reminder-cancel'),
+        colors: c,
+        role: editing ? MarketRole.destructive : MarketRole.secondary,
+        label: editing ? l10n.delete : l10n.cancel,
+        onPressed: () =>
+            Navigator.of(context).pop(editing ? const _Delete() : null),
+      ),
+      done: MarketButton(
+        key: const ValueKey('reminder-save'),
+        colors: c,
+        label: l10n.save,
+        onPressed: save,
+      ),
     );
   }
-}
-
-/// The sheet's two buttons side by side, or, when a label would not fit
-/// half the width at the reader's text size, one above the other at full
-/// width, so neither label breaks inside a word (Peter: menus and their
-/// pages wrap at twice the text size).
-class const _ActionPair({
-  required final List<String> labels,
-  required final List<Widget> children,
-}) extends StatelessWidget {
-  /// A button's room besides its label: its insets and an icon.
-  static const _chrome = 72.0;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final style = Theme.of(context).textTheme.labelLarge!;
-      final half = (constraints.maxWidth - HlSpace.s3) / 2;
-      final fits = labels.every((label) {
-        final painter = TextPainter(
-          text: TextSpan(text: label, style: style),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        )..layout();
-        final width = painter.width;
-        painter.dispose();
-        return width + _chrome <= half;
-      });
-      return fits
-          ? Row(
-              spacing: HlSpace.s3,
-              children: [for (final child in children) Expanded(child: child)],
-            )
-          : Column(spacing: HlSpace.s2, children: children);
-    },
-  );
 }
 
 /// [time] at the nearest five minutes within its hour, in minutes after

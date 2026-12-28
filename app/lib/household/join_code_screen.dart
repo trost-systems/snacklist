@@ -7,7 +7,6 @@ import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_confirm.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/join_code_cubit.dart';
@@ -65,11 +64,10 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
     super.dispose();
   }
 
-  Future<void> _join(CodeFound choice, MarketColors? colors) async {
+  Future<void> _join(CodeFound choice, MarketColors colors) async {
     final onboarding = context.read<OnboardingCubit>();
     final draft = onboarding.state;
-    if (colors != null &&
-        draft != null &&
+    if (draft != null &&
         draft.privateList &&
         (draft.items.isNotEmpty ||
             draft.name != null ||
@@ -106,7 +104,7 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
     final theme = Theme.of(context);
     final cubit = context.read<JoinCodeCubit>();
     final state = context.watch<JoinCodeCubit>().state;
-    final colors = MarketPreference.previewOf(context)?.of(theme.brightness);
+    final colors = MarketPreference.of(context).of(theme.brightness);
     final label = l10n.flatJoin;
     final submit = state is CodeFound
         ? () => unawaited(_join(state, colors))
@@ -120,9 +118,7 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
           header: true,
           child: Text(
             l10n.jh2JoinCodeHeading,
-            style: colors == null
-                ? theme.textTheme.headlineSmall
-                : MarketType.sheet.copyWith(color: colors.text),
+            style: MarketType.sheet.copyWith(color: colors.text),
           ),
         ),
         const SizedBox(height: HlSpace.s2),
@@ -177,19 +173,12 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
           ),
         },
         const SizedBox(height: HlSpace.s5),
-        if (colors != null)
-          MarketButton(
-            key: const ValueKey('join-code-join'),
-            label: label,
-            colors: colors,
-            onPressed: submit,
-          )
-        else
-          FilledButton(
-            key: const ValueKey('join-code-join'),
-            onPressed: submit,
-            child: Text(label),
-          ),
+        MarketButton(
+          key: const ValueKey('join-code-join'),
+          label: label,
+          colors: colors,
+          onPressed: submit,
+        ),
       ],
     );
   }
@@ -208,7 +197,7 @@ class const InvitePreviewCard({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
+
     final inviter = fields.inviter ? invite.inviter : null;
     final household = fields.household ? invite.household : null;
     final title = switch ((inviter, household)) {
@@ -223,7 +212,7 @@ class const InvitePreviewCard({
       if (fields.members) l10n.jh2PreviewMembers(invite.members),
       if (fields.openItems) l10n.jh2PreviewOpenItems(invite.openItems),
     ];
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     const key = ValueKey('join-code-preview');
     final content = Semantics(
       container: true,
@@ -237,7 +226,7 @@ class const InvitePreviewCard({
             Text(
               title,
               style: theme.textTheme.titleMedium?.copyWith(
-                color: c?.text ?? t.text,
+                color: c.text,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -245,27 +234,20 @@ class const InvitePreviewCard({
             if (facts.isNotEmpty)
               Text(
                 facts.join(' · '),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: c?.detail ?? t.textMuted,
-                ),
+                style: theme.textTheme.bodyMedium?.copyWith(color: c.detail),
               ),
           ],
         ),
       ),
     );
-    return c == null
-        ? HlSticker(key: key, child: content)
-        : DecoratedBox(
-            key: key,
-            decoration: BoxDecoration(
-              color: c.field,
-              border: Border.all(color: c.boundary),
-              borderRadius: marketCorners(
-                MarketTokens.round,
-                MarketTokens.tight,
-              ),
-            ),
-            child: content,
-          );
+    return DecoratedBox(
+      key: key,
+      decoration: BoxDecoration(
+        color: c.field,
+        border: Border.all(color: c.boundary),
+        borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
+      ),
+      child: content,
+    );
   }
 }

@@ -37,9 +37,6 @@ Widget storeAppShortcut(
     );
   }
 
-  if (activeMarketColors(context) == null) {
-    return builder(() => unawaited(open()), null);
-  }
   return _Shortcut(
     // Changing the selected app retires a pending result and its message.
     key: ValueKey((store.id, store.retailer?.key, app.android)),

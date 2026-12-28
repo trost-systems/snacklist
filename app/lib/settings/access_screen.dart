@@ -8,8 +8,6 @@ import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/design/field_border.dart';
-import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/hex_radio.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_confirm.dart';
@@ -18,7 +16,6 @@ import 'package:family_groceries/design/market_form.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/market_setup.dart';
-import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
@@ -84,7 +81,7 @@ class const AccessScreen({
     );
     // Let headings, empty states and retries read the palette even when
     // this page is opened outside the More shell.
-    final market = MarketPreference.previewOf(context);
+    final market = MarketScope.maybeOf(context) ?? MarketPreference.of(context);
     final page = _Access(
       market: market,
       onIphone: siri != null,
@@ -108,9 +105,7 @@ class const AccessScreen({
         unawaited(context.read<IntegrationLockCubit?>()?.refresh());
         return cubit;
       },
-      child: market != null && MarketScope.maybeOf(context) == null
-          ? MarketSurface(palette: market, child: page)
-          : page,
+      child: MarketSurface(palette: market, child: page),
     );
   }
 }
@@ -129,7 +124,7 @@ final _apiDocs = Uri.parse(
 );
 
 class const _Access({
-  required final MarketPalette? market,
+  required final MarketPalette market,
   required final bool onIphone,
   required final bool? showChatGpt,
   required final bool? showClaude,
@@ -209,9 +204,6 @@ class const _Access({
         household: household,
         paused: paused,
         unified: unified,
-        showChatGpt: showChatGpt ?? chatgptBrandLive,
-        showClaude: showClaude ?? state.claudeListing ?? claudeBrandLive,
-        claudeUrl: claudeUrl ?? claudeListingUrl,
       ),
       if (apiOffered || apiKeys.isNotEmpty)
         ..._apiSection(
@@ -228,13 +220,12 @@ class const _Access({
     // Wait for the details sheet to pop and use the owning page's messenger.
     void receipt(ConnectedApp app) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (market case final palette?
-            when context.mounted &&
-                TickerMode.valuesOf(context).enabled &&
-                ModalRoute.isCurrentOf(context) == true) {
+        if (context.mounted &&
+            TickerMode.valuesOf(context).enabled &&
+            ModalRoute.isCurrentOf(context) == true) {
           Notices.of(context).showSnackBar(
             marketConfirmation(
-              palette.of(Theme.of(context).brightness),
+              market.of(Theme.of(context).brightness),
               l10n.agentDisconnected(app.name),
             ),
           );
@@ -245,79 +236,27 @@ class const _Access({
     Widget appTile(ConnectedApp app) => _AppTile(
       app: app,
       paused: paused && app.name != _alexaClientName,
-      onDisconnected: market == null ? null : receipt,
+      onDisconnected: receipt,
     );
 
-    if (market != null) {
-      // Returning shoppers need the setup instructions independently of
-      // the optional first-trip experiment. The grant still requires OAuth.
-      final canSetUp =
-          !paused &&
-          context.watch<Entitlements?>()?.ownPremium is ActivePremium;
-      final panel = MarketAccessBody(
-        lock: lock,
-        voice: siri,
-        address: address,
-        keys: keys,
-        tile: appTile,
-        canSetUp: canSetUp,
-        showChatGpt: showChatGpt ?? chatgptBrandLive,
-      );
-      return Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: panel,
-        ),
-      );
-    }
-    final connections = <Widget>[
-      ...siri,
-      HlSectionLabel(
-        l10n.connectedApps,
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-      ),
-      ..._section(
-        context,
-        state.apps,
-        empty: l10n.noConnectedApps,
-        failed: l10n.agentReadFailed,
-        retry: () => unawaited(context.read<AccessCubit>().refreshApps()),
-        tile: appTile,
-      ),
-    ];
+    // Returning shoppers need the setup instructions independently of
+    // the optional first-trip experiment. The grant still requires OAuth.
+    final canSetUp =
+        !paused && context.watch<Entitlements?>()?.ownPremium is ActivePremium;
+    final panel = MarketAccessBody(
+      lock: lock,
+      voice: siri,
+      address: address,
+      keys: keys,
+      tile: appTile,
+      canSetUp: canSetUp,
+      showChatGpt: showChatGpt ?? chatgptBrandLive,
+    );
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
-        child: ListView(
-          key: const ValueKey('access-screen'),
-          // Clear of the floating tab pill.
-          padding: EdgeInsets.only(
-            top: 8,
-            bottom: 8 + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            ?lock,
-            ...[
-              HlSectionLabel(
-                l10n.agentConnect,
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(l10n.agentInstructions),
-              ),
-              ...address,
-              ...connections,
-              HlSectionLabel(
-                l10n.agentAdvanced,
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-              ),
-            ],
-            ...keys,
-          ],
-        ),
+        child: panel,
       ),
     );
   }
@@ -349,23 +288,14 @@ class const _Access({
   }) => switch (section) {
     SectionLoading() => const [_loading],
     SectionFailed() => [
-      if (activeMarketColors(context) != null)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
-          child: MarketRetryLine(
-            message: failed,
-            retryKey: const ValueKey('access-retry'),
-            retry: retry,
-          ),
-        )
-      else
-        ListTile(
-          title: Text(failed),
-          trailing: TextButton(
-            onPressed: retry,
-            child: Text(AppLocalizations.of(context).retry),
-          ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
+        child: MarketRetryLine(
+          message: failed,
+          retryKey: const ValueKey('access-retry'),
+          retry: retry,
         ),
+      ),
     ],
     SectionLoaded(value: []) => [_emptyKeys(context, empty)],
     SectionLoaded(:final value) => [for (final v in value) tile(v)],
@@ -402,32 +332,17 @@ Future<bool> _confirm(
   required String action,
 }) async {
   final l10n = AppLocalizations.of(context);
-  final c = activeMarketColors(context);
+  final c = marketColors(context);
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (dialog) => c != null
-        ? MarketConfirm(
-            colors: c,
-            question: title,
-            explanation: body,
-            confirm: action,
-            cancel: l10n.cancel,
-            destructive: true,
-          )
-        : AlertDialog(
-            title: Text(title),
-            content: Text(body),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialog).pop(false),
-                child: Text(l10n.cancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialog).pop(true),
-                child: Text(action),
-              ),
-            ],
-          ),
+    builder: (dialog) => MarketConfirm(
+      colors: c,
+      question: title,
+      explanation: body,
+      confirm: action,
+      cancel: l10n.cancel,
+      destructive: true,
+    ),
   );
   return confirmed ?? false;
 }
@@ -443,15 +358,13 @@ Future<bool> _attempt(
 }) async {
   final l10n = AppLocalizations.of(context);
   final messenger = Notices.of(context);
-  final c = activeMarketColors(context);
+  final c = marketColors(context);
   try {
     await action();
     return true;
   } on Object catch (e) {
     final error = failure ?? _errorText(l10n, e, kind, unified: unified);
-    messenger.showSnackBar(
-      c == null ? SnackBar(content: Text(error)) : marketRejection(c, error),
-    );
+    messenger.showSnackBar(marketRejection(c, error));
     return false;
   }
 }
@@ -540,28 +453,18 @@ class const _SiriCard({required final List<AccessToken> shortcutTokens})
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     void phrases() {
-      if (c != null) {
-        unawaited(showMarketForm<void>(context, const _SiriPhrases()));
-      } else {
-        showDialog<void>(
-          context: context,
-          builder: (_) => const _SiriPhrases(),
-        );
-      }
+      unawaited(showMarketForm<void>(context, const _SiriPhrases()));
     }
 
     const key = ValueKey('siri-card');
     const action = ValueKey('siri-phrases');
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: c == null ? 0 : HlSpace.s2,
+      spacing: HlSpace.s2,
       children: [
-        Text(
-          l10n.siriSayHint,
-          style: c == null ? null : MarketType.row.copyWith(color: c.text),
-        ),
+        Text(l10n.siriSayHint, style: MarketType.row.copyWith(color: c.text)),
         const _SiriTip(),
         for (final token in shortcutTokens)
           Padding(
@@ -571,34 +474,19 @@ class const _SiriCard({required final List<AccessToken> shortcutTokens})
           ),
         Align(
           alignment: Alignment.centerRight,
-          child: c == null
-              ? TextButton(
-                  key: action,
-                  onPressed: phrases,
-                  child: Text(l10n.siriShowPhrases),
-                )
-              : MarketAction(
-                  key: action,
-                  label: l10n.siriShowPhrases,
-                  onPressed: phrases,
-                ),
+          child: MarketAction(
+            key: action,
+            label: l10n.siriShowPhrases,
+            onPressed: phrases,
+          ),
         ),
       ],
     );
-    if (c != null) {
-      return Padding(
-        key: key,
-        padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
-        child: content,
-      );
-    }
-    return Card(
+
+    return Padding(
       key: key,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        child: content,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
+      child: content,
     );
   }
 }
@@ -630,53 +518,31 @@ class const _SiriPhrases() extends StatelessWidget {
     final languages = l10n.localeName == 'en'
         ? [english, german]
         : [german, english];
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final content = SingleChildScrollView(
-      padding: c == null ? null : const EdgeInsets.all(HlSpace.s4),
+      padding: const EdgeInsets.all(HlSpace.s4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: c == null ? 0 : HlSpace.s2,
+        spacing: HlSpace.s2,
         children: [
           for (final (language, phrases) in languages) ...[
-            if (c != null)
-              MarketSectionTitle(language, inset: false)
-            else
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 4),
-                child: Text(
-                  language,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
+            MarketSectionTitle(language, inset: false),
             for (final phrase in phrases)
               Text(
                 l10n.siriPhrase(phrase),
-                style: c == null
-                    ? null
-                    : MarketType.row.copyWith(color: c.text),
+                style: MarketType.row.copyWith(color: c.text),
               ),
           ],
         ],
       ),
     );
-    if (c != null) {
-      return MarketMenuSheet(
-        title: l10n.siriPhrasesTitle,
-        closeKey: const ValueKey('siri-phrases-close'),
-        palette: marketPalette(context),
-        child: SafeArea(top: false, child: content),
-      );
-    }
-    return AlertDialog(
-      title: Text(l10n.siriPhrasesTitle),
-      content: content,
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.close),
-        ),
-      ],
+
+    return MarketMenuSheet(
+      title: l10n.siriPhrasesTitle,
+      closeKey: const ValueKey('siri-phrases-close'),
+      palette: marketPalette(context),
+      child: SafeArea(top: false, child: content),
     );
   }
 }
@@ -694,7 +560,7 @@ class const _TokenTile({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final lastUsed = token.lastUsedAt;
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final key = token.kind == AccessKind.api
         ? const ValueKey('api-key-tile')
         : null;
@@ -712,33 +578,25 @@ class const _TokenTile({
     ].join(' · ');
     final revoke = IconButton(
       tooltip: l10n.revokeToken(label),
-      style: c == null ? null : marketMenuIcon(c, quiet: true),
-      icon: Icon(Icons.delete_outline, color: c?.error),
+      style: marketMenuIcon(c, quiet: true),
+      icon: Icon(Icons.delete_outline, color: c.error),
       onPressed: () => unawaited(_revoke(context)),
     );
-    if (c != null) {
-      return MarketMenuRow(
-        key: key,
-        label: label,
-        icon: icon,
-        detail: details,
-        extra: paused
-            ? Text(
-                l10n.integrationPaused,
-                key: const ValueKey('access-paused'),
-                style: MarketType.row.copyWith(color: c.pending),
-              )
-            : null,
-        action: revoke,
-        stackActionAtLargeText: true,
-      );
-    }
-    return ListTile(
+
+    return MarketMenuRow(
       key: key,
-      leading: Icon(icon),
-      title: Text(label),
-      subtitle: _Subtitle(details, paused: paused),
-      trailing: revoke,
+      label: label,
+      icon: icon,
+      detail: details,
+      extra: paused
+          ? Text(
+              l10n.integrationPaused,
+              key: const ValueKey('access-paused'),
+              style: MarketType.row.copyWith(color: c.pending),
+            )
+          : null,
+      action: revoke,
+      stackActionAtLargeText: true,
     );
   }
 
@@ -824,26 +682,17 @@ class const _Endpoint({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final copy = IconButton(
       tooltip: AppLocalizations.of(context).copy,
-      style: c == null ? null : marketMenuIcon(c),
+      style: marketMenuIcon(c),
       icon: const Icon(Icons.copy),
       onPressed: () => unawaited(copyWithNotice(context, url)),
     );
     final address = SelectionArea(
-      child: Text(
-        url,
-        style: c == null ? null : MarketType.row.copyWith(color: c.text),
-      ),
+      child: Text(url, style: MarketType.row.copyWith(color: c.text)),
     );
-    if (c == null) {
-      return ListTile(
-        title: address,
-        subtitle: Text(description),
-        trailing: copy,
-      );
-    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: HlSpace.s4,
@@ -862,10 +711,8 @@ class const _Endpoint({
 }
 
 Widget _emptyKeys(BuildContext context, String text) {
-  final c = activeMarketColors(context);
-  if (c == null) {
-    return ListTile(title: Text(text));
-  }
+  final c = marketColors(context);
+
   return Padding(
     padding: const EdgeInsets.symmetric(
       horizontal: HlSpace.s4,
@@ -876,35 +723,14 @@ Widget _emptyKeys(BuildContext context, String text) {
 }
 
 Widget _keyHeading(BuildContext context, Key key, String title) =>
-    activeMarketColors(context) != null
-    ? MarketSectionTitle(title, key: key)
-    : HlSectionLabel(
-        title,
-        key: key,
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-      );
+    MarketSectionTitle(title, key: key);
 
 Widget _keyButton(
   BuildContext context, {
   required Key key,
   required String text,
   required VoidCallback create,
-}) {
-  if (activeMarketColors(context) != null) {
-    return MarketAction(
-      key: key,
-      label: text,
-      icon: Icons.add,
-      onPressed: create,
-    );
-  }
-  return FilledButton.tonalIcon(
-    key: key,
-    icon: const Icon(Icons.add),
-    label: Text(text),
-    onPressed: create,
-  );
-}
+}) => MarketAction(key: key, label: text, icon: Icons.add, onPressed: create);
 
 /// The MCP server's URL and the MCP tokens of [household], the one open
 /// now. Rows of the page's list, so screen readers get the heading and each
@@ -915,9 +741,6 @@ List<Widget> _mcpSection(
   required String? household,
   required bool paused,
   required bool unified,
-  required bool showChatGpt,
-  required bool showClaude,
-  required String claudeUrl,
 }) {
   final l10n = AppLocalizations.of(context);
   return [
@@ -1047,8 +870,7 @@ class const _AppTile({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final palette = MarketScope.maybeOf(context);
+    final palette = marketPalette(context);
     final cubit = context.read<AccessCubit>();
     Future<bool> remove(BuildContext source, ConnectedApp target) async {
       final done = await _disconnectApp(source, target);
@@ -1063,10 +885,10 @@ class const _AppTile({
       showModalBottomSheet<void>(
         context: context,
         useRootNavigator: true,
-        showDragHandle: palette == null,
+        showDragHandle: false,
         isScrollControlled: true,
         useSafeArea: true,
-        backgroundColor: activeMarketColors(context)?.paper,
+        backgroundColor: marketColors(context).paper,
         builder: (_) {
           final details = AppPermissions(
             onDisconnect: remove,
@@ -1076,51 +898,25 @@ class const _AppTile({
           );
           return BlocProvider.value(
             value: cubit,
-            child: palette == null
-                ? details
-                : MarketAppSheet(palette: palette, child: details),
+            child: MarketAppSheet(palette: palette, child: details),
           );
         },
       );
     }
 
-    if (palette != null) {
-      final others = switch (cubit.state.apps) {
-        SectionLoaded(:final value) => value.any(
-          (candidate) =>
-              candidate.name == app.name && candidate.clientId != app.clientId,
-        ),
-        _ => false,
-      };
-      return MarketAppRow(
-        app: app,
-        showOrigin: others,
-        paused: paused,
-        review: review,
-        disconnect: disconnect,
-      );
-    }
-    final lastUsed = app.lastUsedAt;
-    return FocusRingTile(
-      key: ValueKey('app-${app.clientId}'),
-      child: ListTile(
-        leading: const Icon(Icons.smart_toy_outlined),
-        title: Text(app.name),
-        subtitle: _Subtitle(
-          [
-            ?app.device,
-            l10n.connectedOn(app.grantedAt),
-            if (lastUsed != null) l10n.lastActiveOn(lastUsed),
-          ].join(' · '),
-          paused: paused,
-        ),
-        onTap: review,
-        trailing: IconButton(
-          tooltip: l10n.disconnectApp(app.name),
-          icon: const Icon(Icons.link_off),
-          onPressed: disconnect,
-        ),
+    final others = switch (cubit.state.apps) {
+      SectionLoaded(:final value) => value.any(
+        (candidate) =>
+            candidate.name == app.name && candidate.clientId != app.clientId,
       ),
+      _ => false,
+    };
+    return MarketAppRow(
+      app: app,
+      showOrigin: others,
+      paused: paused,
+      review: review,
+      disconnect: disconnect,
     );
   }
 }
@@ -1147,33 +943,6 @@ Future<bool> _disconnectApp(BuildContext context, ConnectedApp app) async {
   );
 }
 
-/// A connection's details, below them "paused" while the household is
-/// locked (job 50).
-class const _Subtitle(final String details, {required final bool paused})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    if (!paused) {
-      return Text(details);
-    }
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(details),
-        Text(
-          AppLocalizations.of(context).integrationPaused,
-          key: const ValueKey('access-paused'),
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.primary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// Job 50: AI assistants are part of Snacklist Premium (Siri and Alexa stay
 /// free), for a household known to have none while the server enforces the
 /// lock. Nothing is removed; [offer] says how to unlock it.
@@ -1183,7 +952,7 @@ class const _PremiumCard({required final LockOffer offer})
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     void openPremium() => context.go(
       Uri(
         path: premiumPath,
@@ -1195,12 +964,10 @@ class const _PremiumCard({required final LockOffer offer})
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: PremiumFeaturesCard(
         title: l10n.integrationPremiumTitle,
-        titleStyle: c == null
-            ? theme.textTheme.titleMedium
-            : MarketType.section.copyWith(color: c.text),
+        titleStyle: MarketType.section.copyWith(color: c.text),
         body: l10n.integrationPremiumBody,
         footer: switch (offer) {
-          LockOffer.buy when c != null => SizedBox(
+          LockOffer.buy => SizedBox(
             width: double.infinity,
             child: MarketButton(
               key: const ValueKey('integration-buy'),
@@ -1208,11 +975,6 @@ class const _PremiumCard({required final LockOffer offer})
               label: l10n.integrationPremiumBuy,
               onPressed: openPremium,
             ),
-          ),
-          LockOffer.buy => FilledButton(
-            key: const ValueKey('integration-buy'),
-            onPressed: openPremium,
-            child: Text(l10n.integrationPremiumBuy),
           ),
           LockOffer.soon => Text(
             l10n.integrationPremiumSoon,
@@ -1259,30 +1021,17 @@ class _NameDialogState() extends State<_NameDialog> {
         onSubmitted: (_) => _submit(),
       ),
     );
-    final colors = activeMarketColors(context);
-    if (colors != null) {
-      return MarketDecision(
-        colors: colors,
-        question: l10n.createToken,
-        confirm: l10n.create,
-        cancel: l10n.cancel,
-        onConfirm: _submit,
-        onCancel: () => Navigator.of(context).pop(),
-        confirmAfterContent: true,
-        child: MarketSetupForm(child: content),
-      );
-    }
-    return AlertDialog(
-      scrollable: true,
-      title: Text(l10n.createToken),
-      content: content,
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(onPressed: _submit, child: Text(l10n.create)),
-      ],
+    final colors = marketColors(context);
+
+    return MarketDecision(
+      colors: colors,
+      question: l10n.createToken,
+      confirm: l10n.create,
+      cancel: l10n.cancel,
+      onConfirm: _submit,
+      onCancel: () => Navigator.of(context).pop(),
+      confirmAfterContent: true,
+      child: MarketSetupForm(child: content),
     );
   }
 }
@@ -1311,7 +1060,7 @@ class _ApiKeyDialogState() extends State<_ApiKeyDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = activeMarketColors(context);
+    final colors = marketColors(context);
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1336,62 +1085,35 @@ class _ApiKeyDialogState() extends State<_ApiKeyDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               for (final scopes in ApiScopes.values)
-                if (colors != null)
-                  MarketRadioRow<ApiScopes>(
-                    key: ValueKey(switch (scopes) {
-                      ApiScopes.read => 'api-scope-read',
-                      ApiScopes.readWrite => 'api-scope-write',
-                    }),
-                    colors: colors,
-                    value: scopes,
-                    label: _scopesLabel(l10n, scopes),
-                    subtitle: Text(switch (scopes) {
-                      ApiScopes.read => l10n.listKeyReadBody,
-                      ApiScopes.readWrite => l10n.listKeyReadWriteBody,
-                    }),
-                  )
-                else
-                  HexRadioTile<ApiScopes>(
-                    key: ValueKey(switch (scopes) {
-                      ApiScopes.read => 'api-scope-read',
-                      ApiScopes.readWrite => 'api-scope-write',
-                    }),
-                    value: scopes,
-                    title: Text(_scopesLabel(l10n, scopes)),
-                    subtitle: Text(switch (scopes) {
-                      ApiScopes.read => l10n.listKeyReadBody,
-                      ApiScopes.readWrite => l10n.listKeyReadWriteBody,
-                    }),
-                  ),
+                MarketRadioRow<ApiScopes>(
+                  key: ValueKey(switch (scopes) {
+                    ApiScopes.read => 'api-scope-read',
+                    ApiScopes.readWrite => 'api-scope-write',
+                  }),
+                  colors: colors,
+                  value: scopes,
+                  label: _scopesLabel(l10n, scopes),
+                  subtitle: Text(switch (scopes) {
+                    ApiScopes.read => l10n.listKeyReadBody,
+                    ApiScopes.readWrite => l10n.listKeyReadWriteBody,
+                  }),
+                ),
             ],
           ),
         ),
       ],
     );
     final title = widget.mcp ? l10n.createToken : l10n.createApiKey;
-    if (colors != null) {
-      return MarketDecision(
-        colors: colors,
-        question: title,
-        confirm: l10n.create,
-        cancel: l10n.cancel,
-        onConfirm: _submit,
-        onCancel: () => Navigator.of(context).pop(),
-        confirmAfterContent: true,
-        child: MarketSetupForm(child: content),
-      );
-    }
-    return AlertDialog(
-      scrollable: true,
-      title: Text(title),
-      content: content,
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(onPressed: _submit, child: Text(l10n.create)),
-      ],
+
+    return MarketDecision(
+      colors: colors,
+      question: title,
+      confirm: l10n.create,
+      cancel: l10n.cancel,
+      onConfirm: _submit,
+      onCancel: () => Navigator.of(context).pop(),
+      confirmAfterContent: true,
+      child: MarketSetupForm(child: content),
     );
   }
 }
@@ -1435,39 +1157,28 @@ class const _NewTokenDialog({
         ),
       ],
     );
-    final colors = activeMarketColors(context);
-    if (colors != null) {
-      return Dialog(
-        backgroundColor: colors.paper,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(HlSpace.s5),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(title, style: MarketType.sheet.copyWith(color: colors.text)),
-              const SizedBox(height: HlSpace.s4),
-              content,
-              const SizedBox(height: HlSpace.s4),
-              MarketButton(
-                colors: colors,
-                label: l10n.done,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
+    final colors = marketColors(context);
+
+    return Dialog(
+      backgroundColor: colors.paper,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(HlSpace.s5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: MarketType.sheet.copyWith(color: colors.text)),
+            const SizedBox(height: HlSpace.s4),
+            content,
+            const SizedBox(height: HlSpace.s4),
+            MarketButton(
+              colors: colors,
+              label: l10n.done,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
         ),
-      );
-    }
-    return AlertDialog(
-      title: Text(title),
-      content: content,
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.done),
-        ),
-      ],
+      ),
     );
   }
 }

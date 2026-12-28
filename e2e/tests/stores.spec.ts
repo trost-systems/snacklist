@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import { dragHandle, openStoreDetails, openStores, outline, sectionHeadings, sectionItems, setStore, storeOf, storeRow } from './catalog';
 import {
-  addedNote, addField, addItem, closeSheet, createInviteCode, enterItem, itemRow, joinWithCode, newEmail, openEdit,
+  addSheet, addField, addItem, closeSheet, createInviteCode, enterItem, itemRow, joinWithCode, newEmail, openEdit,
   openTab, screenshot, signUp, signUpWithHousehold, chainStores, storeDivider, tick, typeInto, within,
 } from './helpers';
 
@@ -53,7 +53,14 @@ test('STORE ORDERING: store sections follow the saved order and remember item as
   const stores = async () => (await outline(page)).map((section) => section.store);
   await expect.poll(stores).toEqual(['dm', 'Lidl', 'EDEKA']);
   await openStores(page);
-  await dragHandle(page, 'EDEKA verschieben', 'dm verschieben');
+  // Use the position menu for the saved order and a drag in the live sync case.
+  await page.getByRole('button', { name: 'EDEKA verschieben', exact: true }).click();
+  const [saved] = await Promise.all([
+    page.waitForResponse((response) => response.request().method() === 'POST'
+      && new URL(response.url()).pathname === '/rest/v1/rpc/reorder_stores'),
+    page.getByRole('button', { name: 'Erster Stopp', exact: true }).click(),
+  ]);
+  expect(saved.ok(), 'the server took the new order').toBe(true);
   await screenshot(page, '07-store-order');
   await openTab(page, 'Liste');
   await expect.poll(stores).toEqual(['EDEKA', 'dm', 'Lidl']);
@@ -66,8 +73,8 @@ test('STORE ORDERING: store sections follow the saved order and remember item as
   await addItem(page, 'Hack');
   await expect.poll(() => storeOf(page, 'Hack'), { message: 'bought at EDEKA last time, so added there' })
     .toBe('EDEKA');
-  await enterItem(page, 'Zahnpasta');
-  await expect(addedNote(page, 'Zahnpasta steht schon auf der Liste')).toBeVisible();
+  await typeInto(addField(page), 'Zahnpasta');
+  await expect(addSheet(page).getByRole('checkbox', { name: /^Zahnpasta/ })).toBeVisible();
   await closeSheet(page);
   await tick(page, 'Zahnpasta');
   await addItem(page, 'Zahnpasta');
@@ -93,11 +100,11 @@ test('store order and name changes sync live to the other member', async ({ brow
   const stores = async () => (await outline(lea)).map((section) => section.store);
   await expect.poll(stores).toEqual(['Supermarkt', 'Drogerie']);
   await openStores(peter);
-  await dragHandle(peter, 'Drogerie verschieben', 'Supermarkt verschieben', { untilSaved: false });
+  await dragHandle(peter, 'Drogerie verschieben', 'Supermarkt verschieben');
   await within(3_000, (timeout) => expect.poll(stores, { message: 'the store reorder reaches the second device', timeout })
     .toEqual(['Drogerie', 'Supermarkt']));
   await storeRow(peter, 'Drogerie').click();
-  await peter.getByRole('button', { name: 'Drogerie umbenennen' }).click();
+  await peter.getByRole('button', { name: 'Drogerie Laden umbenennen' }).click();
   await typeInto(peter.getByRole('textbox', { name: 'Name des Ladens' }), 'Markt');
   await peter.keyboard.press('Enter');
   await within(3_000, (timeout) => expect.poll(() => storeOf(lea, 'Spülmittel'), { message: 'the rename reaches the second device', timeout })
@@ -116,7 +123,7 @@ test('the list, item sheet and store details do not expose the retired category 
   await expect(page.getByRole('button', { name: /^Kategorie: / })).toHaveCount(0);
   await page.getByRole('button', { name: 'Abbrechen' }).click();
   await openStoreDetails(page, 'Supermarkt');
-  await expect(page.getByRole('button', { name: 'Supermarkt umbenennen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Supermarkt Laden umbenennen' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Kategorie hinzufügen' })).toHaveCount(0);
   await expect(page.getByText(/ verschieben$/)).toHaveCount(0);
 });

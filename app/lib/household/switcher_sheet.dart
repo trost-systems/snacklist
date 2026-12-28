@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:ui' show lerpDouble;
 
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_menu.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/household_switcher.dart';
 import 'package:family_groceries/household/list_contacts.dart';
@@ -117,7 +115,7 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
       MembersPage() => l10n.listsTitle,
       InvitePage(:final householdId) => householdOf(householdId)?.label(l10n),
     };
-    final market = activeMarketColors(context);
+
     // The system back goes a page back; a tap beside the sheet, Escape, a
     // drag down or ✕ closes it from any page.
     final view = BackButtonListener(
@@ -135,49 +133,22 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (market != null)
-              SharingHeader(
-                title: switch (page) {
-                  HouseholdsPage() => l10n.listsTitle,
-                  MembersPage(:final householdId) => householdOf(
-                    householdId,
-                  )!.pickerLabel(l10n, session.households),
-                  InvitePage() => l10n.switcherInvite,
-                },
-                back: switch ((previous, backTo)) {
-                  (final back?, final label?) => (
-                    label: label,
-                    go: () => _go(back),
-                  ),
-                  _ => null,
-                },
-              )
-            else
-              Row(
-                children: [
-                  Expanded(
-                    child: switch ((previous, backTo)) {
-                      (final back?, final label?) => SwitcherBackRow(
-                        label,
-                        onBack: () => _go(back),
-                      ),
-                      _ => const SizedBox.shrink(),
-                    },
-                  ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: HlSpace.s2),
-                    child: IconButton(
-                      key: const ValueKey('switcher-close'),
-                      style: IconButton.styleFrom(
-                        visualDensity: VisualDensity.standard,
-                      ),
-                      tooltip: l10n.close,
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ),
-                ],
-              ),
+            SharingHeader(
+              title: switch (page) {
+                HouseholdsPage() => l10n.listsTitle,
+                MembersPage(:final householdId) => householdOf(
+                  householdId,
+                )!.pickerLabel(l10n, session.households),
+                InvitePage() => l10n.switcherInvite,
+              },
+              back: switch ((previous, backTo)) {
+                (final back?, final label?) => (
+                  label: label,
+                  go: () => _go(back),
+                ),
+                _ => null,
+              },
+            ),
             Flexible(
               child: SharingPages(
                 resize: true,
@@ -189,13 +160,9 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
                       child: _HouseholdsView(
                         key: const ValueKey('switcher-households'),
                         session: _joining ?? session,
-                        onJoining: market == null
-                            ? null
-                            : (pending) {
-                                setState(
-                                  () => _joining = pending ? session : null,
-                                );
-                              },
+                        onJoining: (pending) {
+                          setState(() => _joining = pending ? session : null);
+                        },
                         open: (id) => _go(MembersPage(id)),
                       ),
                     ),
@@ -233,16 +200,13 @@ class const _HouseholdsView({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     final households = session.households;
     final shown = session.household.id;
     return CustomScrollView(
       shrinkWrap: true,
       slivers: [
-        if (market != null)
-          const SliverPadding(padding: EdgeInsets.only(top: HlSpace.s3))
-        else
-          SliverToBoxAdapter(child: HouseholdSheetTitle(l10n.listsTitle)),
+        const SliverPadding(padding: EdgeInsets.only(top: HlSpace.s3)),
         SliverToBoxAdapter(
           child: ListOffers(session: session, onJoining: onJoining),
         ),
@@ -267,10 +231,10 @@ class const _HouseholdsView({
                 ids.insert(to, ids.removeAt(i));
                 unawaited(_reorder(context, ids));
               },
-              child: householdTile(
+              builder: (moves) => householdTile(
                 context,
+                moveActions: moves,
                 household: household,
-                title: title,
                 pickerDetail: household.pickerDetail(l10n, households),
                 shown: isShown,
                 trailing: Row(
@@ -279,7 +243,7 @@ class const _HouseholdsView({
                     IconButton(
                       key: ValueKey('manage-list-${household.listId}'),
                       tooltip: l10n.flatListInfo(title),
-                      style: market == null ? null : marketMenuIcon(market),
+                      style: marketMenuIcon(market),
                       icon: const Icon(Icons.more_horiz),
                       onPressed: () => open(household.id),
                     ),
@@ -313,22 +277,22 @@ class const ReorderableRow({
   required final int index,
   required final int count,
   required final ValueChanged<int> move,
-  required final Widget child,
+  required final Widget Function(Map<CustomSemanticsAction, VoidCallback>)
+  builder,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Semantics(
-      container: true,
-      customSemanticsActions: {
+    return ReorderableDelayedDragStartListener(
+      index: index,
+      child: builder({
         if (index > 0)
           CustomSemanticsAction(label: l10n.listMoveUp): () => move(index - 1),
         if (index < count - 1)
           CustomSemanticsAction(label: l10n.listMoveDown): () =>
               move(index + 1),
-      },
-      child: ReorderableDelayedDragStartListener(index: index, child: child),
+      }),
     );
   }
 }
@@ -337,58 +301,13 @@ class const ReorderableRow({
 /// surface.
 ReorderItemProxyDecorator liftedRow(BuildContext context) {
   // The overlay is above the sheet's MarketScope.
-  final palette = MarketScope.maybeOf(context);
-  if (palette != null) {
-    return (child, _, _) => MarketSurface(
-      palette: palette,
-      child: Material(
-        color: palette.of(Theme.of(context).brightness).paper,
-        child: child,
-      ),
-    );
-  }
-  return (child, _, animation) => AnimatedBuilder(
-    animation: animation,
-    builder: (context, child) {
-      final theme = Theme.of(context);
-      final lift = Curves.easeOut.transform(animation.value);
-      return Material(
-        elevation: HlSticker.elevation(lerpDouble(0, 6, lift) ?? 0),
-        color:
-            theme.bottomSheetTheme.backgroundColor ?? theme.colorScheme.surface,
-        borderRadius: const BorderRadius.all(Radius.circular(HlRadius.s)),
-        child: child,
-      );
-    },
-    child: child,
-  );
-}
+  final palette = marketPalette(context);
 
-/// "‹ Haushalte", "‹ Zuhause" and "‹ Mitglieder": back to [label]'s page.
-class const SwitcherBackRow(
-  final String label, {
-  required final VoidCallback onBack,
-  super.key,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.only(start: HlSpace.s2),
-    child: Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: TextButton.icon(
-        key: const ValueKey('switcher-back'),
-        style: TextButton.styleFrom(
-          visualDensity: VisualDensity.standard,
-          minimumSize: const Size(HlSize.target, HlSize.target),
-        ),
-        icon: const Icon(Icons.arrow_back),
-        label: Semantics(
-          label: AppLocalizations.of(context).switcherBack(label),
-          excludeSemantics: true,
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-        onPressed: onBack,
-      ),
+  return (child, _, _) => MarketSurface(
+    palette: palette,
+    child: Material(
+      color: palette.of(Theme.of(context).brightness).paper,
+      child: child,
     ),
   );
 }

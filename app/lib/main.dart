@@ -11,7 +11,6 @@ import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/network.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/fonts.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/feedback/feedback_repository.dart';
 import 'package:family_groceries/home_widget/home_widget_sync.dart';
 import 'package:family_groceries/home_widget/widget_launch.dart';
@@ -133,8 +132,6 @@ Future<void> _main(
   // Before the session can emit: first_open waits for tester groups unless
   // the build or the device is already internal. Sessions are counted too.
   listenForAppOpens(analytics..holdFirstOpenForGroups());
-  appLook = await startLook(analytics.flags, cache);
-  keepLook(analytics.flags, cache);
   final reviewPrompt = _reviewPrompt = ReviewPrompt(
     cache,
     storeReview,

@@ -71,7 +71,6 @@ void main() {
   Future<void> start(
     WidgetTester tester, {
     void Function(String user, void Function() onChange)? watch,
-    bool market = false,
     MarketPalette palette = MarketPalette.pickle,
   }) async {
     tester.view
@@ -79,7 +78,7 @@ void main() {
       ..physicalSize = const Size(358, 780);
     addTearDown(tester.view.reset);
     final cache = DeviceCache(SharedPreferencesAsync());
-    final flags = Flags(forced: market ? marketFlags : {});
+    final flags = Flags();
     addTearDown(flags.close);
     final preference = MarketPreference(PaletteCache(name: palette.name));
     addTearDown(preference.close);
@@ -261,7 +260,7 @@ void main() {
   testWidgets('Market removal notice uses the current palette', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await start(tester, market: true, palette: MarketPalette.berry);
+    await start(tester, palette: MarketPalette.berry);
     await answer(tester, decline);
     final snack = tester.widget<SnackBar>(removed);
     final colors = MarketPalette.berry.of(Brightness.light);
@@ -287,7 +286,6 @@ void main() {
       void Function()? changed;
       await start(
         tester,
-        market: true,
         palette: MarketPalette.berry,
         watch: (_, onChange) => changed = onChange,
       );

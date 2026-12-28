@@ -11,7 +11,6 @@ import 'package:family_groceries/design/hex_pill.dart';
 import 'package:family_groceries/design/hex_radio.dart';
 import 'package:family_groceries/design/hex_segmented.dart';
 import 'package:family_groceries/design/hex_switch.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -248,16 +247,11 @@ final focusCases = <FocusCase>[
         find
             .descendant(
               of: find.byType(HexCheckbox),
-              matching: find.byType(CustomPaint),
+              matching: find.byType(Container),
             )
             .first,
       ),
-      bounds: (tester) => _centred(
-        find.byType(HexCheckbox),
-        softLook
-            ? const Size.square(HexCheckbox.height * 0.866)
-            : const Size(HexCheckbox.height * 0.866, HexCheckbox.height),
-      )(tester),
+      bounds: _rectOf(find.byType(HexCheckbox)),
       honey: on,
       inkWell: false,
     ),

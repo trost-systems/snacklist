@@ -27,7 +27,7 @@ class _Tracked() implements Analytics {
 
 /// The add sheet's state machine without its widgets: what is typed, the
 /// rows that answer it, the match rows (flag `add-match-rows`) and the
-/// details of the item just added (flag `add-feedback-list`).
+/// details of the item just added.
 void main() {
   late FakeRepository repo;
   late ListCubit list;
@@ -50,18 +50,11 @@ void main() {
 
   tearDown(() => list.close());
 
-  AddSheetCubit sheet({
-    bool matchRows = false,
-    bool feedback = false,
-    bool stable = false,
-  }) {
+  AddSheetCubit sheet({bool stable = false}) {
     final cubit = AddSheetCubit(
       list,
       debounce: Duration.zero,
       stableRows: () => stable,
-      addFeedback: () => feedback || matchRows,
-      compact: () => matchRows,
-      matchRows: () => matchRows,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -193,7 +186,7 @@ void main() {
   });
 
   test('a rename in the details of the item just added is saved', () async {
-    final cubit = sheet(feedback: true)
+    final cubit = sheet()
       ..show()
       ..key('Milch');
     final added = cubit.take(cubit.state.suggestions.first) as Added;
@@ -203,8 +196,7 @@ void main() {
     expect(repo.rows[added.item.id]!.name, 'Vollmilch');
   });
 
-  test('picking a store or category keeps the rows carried, the request '
-      'pending and the note on the match just taken', () async {
+  test('rows stay while loading and Undo keeps the next query', () async {
     final cubit = sheet()
       ..show()
       ..key('Milch');
@@ -213,19 +205,16 @@ void main() {
     cubit.key('Milchreis');
     await settle();
     expect((cubit.state.carried, cubit.state.fetching), (true, true));
-    cubit.pickStore('rewe');
-    expect((cubit.state.carried, cubit.state.fetching), (true, true));
     repo.suggestGate!.complete();
     repo.suggestGate = null;
     await settle();
 
     final brot = (list.addEntry(parseEntry('Brot')) as Added).item;
     await settle();
-    final matching = sheet(matchRows: true)
+    final matching = sheet()
       ..show()
       ..key('Brot');
     expect(matching.takeMatch(TickRow(list.state.items[brot.id]!)), isTrue);
-    matching.pickCategory('bakery');
     expect(matching.state.taken, isA<TickRow>());
     matching.key('E');
     final tick = matching.state.taken! as TickRow;
@@ -360,18 +349,14 @@ void main() {
 
   group('the details of the item just added', () {
     test('show only with the flag and until the next letter', () async {
-      for (final (feedback, name) in [(false, 'Butter'), (true, 'Käse')]) {
-        final cubit = sheet(feedback: feedback)
+      for (final name in ['Butter', 'Käse']) {
+        final cubit = sheet()
           ..show()
           ..key(name);
         final added = cubit.take(cubit.state.suggestions.first);
         await settle();
         expect(added, isA<Added>());
-        expect(
-          cubit.detailsItem?.name,
-          feedback ? name : isNull,
-          reason: 'flag ${feedback ? 'on' : 'off'}',
-        );
+        expect(cubit.detailsItem?.name, name);
         cubit.key('K');
         expect(cubit.detailsItem, isNull);
         await cubit.close();
@@ -391,7 +376,7 @@ void main() {
         }
       });
       addTearDown(sub.cancel);
-      final cubit = sheet(matchRows: true)
+      final cubit = sheet()
         ..show()
         ..key('Brot');
       expect(cubit.state.matches.whereType<TickRow>(), isNotEmpty);
@@ -406,7 +391,7 @@ void main() {
     test('of an item ticked meanwhile is refused and the text stays', () async {
       final brot = (list.addEntry(parseEntry('Brot')) as Added).item;
       await settle();
-      final cubit = sheet(matchRows: true)
+      final cubit = sheet()
         ..show()
         ..key('Brot');
       final row = TickRow(list.state.items[brot.id]!);
@@ -418,7 +403,7 @@ void main() {
 
     test('follow the list while text is typed, not once the sheet is '
         'closing', () async {
-      final cubit = sheet(matchRows: true)
+      final cubit = sheet()
         ..show()
         ..key('Brot');
       expect(cubit.state.matches, isEmpty);

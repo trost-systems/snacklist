@@ -1,4 +1,5 @@
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/chain_question.dart';
 import 'package:family_groceries/list/retailer.dart';
@@ -27,6 +28,7 @@ void main() {
         locale: locale,
         home: Scaffold(
           body: ChainQuestion(
+            colors: MarketPalette.pickle.light,
             storeName: store,
             chains: chains,
             existing: existing,
@@ -49,14 +51,11 @@ void main() {
     expect(answers, [lidl, null]);
   });
 
-  testWidgets('an existing store is asked by its name, with a plain Nein', (
+  testWidgets('a matching store name is asked once, with a plain Nein', (
     tester,
   ) async {
     await pump(tester, [lidl], store: 'Lidl', existing: true);
-    expect(
-      find.text('Ist dein „Lidl“ die Kette Lidl (Deutschland)?'),
-      findsOne,
-    );
+    expect(find.text('Ist das Lidl (Deutschland)?'), findsOne);
     await tester.tap(find.text('Nein'));
     expect(answers, [null]);
   });
@@ -94,9 +93,9 @@ void main() {
     final globus = [for (final m in matchRegistry('Globus', 'DE')) m.retailer];
     await pump(tester, globus, store: 'Globus');
     expect(find.text('Welches Globus?'), findsOne);
-    expect(find.widgetWithText(OutlinedButton, 'Globus'), findsOne);
-    expect(find.widgetWithText(OutlinedButton, 'Globus Baumarkt'), findsOne);
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Globus Baumarkt'));
+    expect(find.text('Globus'), findsOne);
+    expect(find.text('Globus Baumarkt'), findsOne);
+    await tester.tap(find.text('Globus Baumarkt'));
     expect(answers.single?.chain, 'globus-baumarkt');
   });
 }

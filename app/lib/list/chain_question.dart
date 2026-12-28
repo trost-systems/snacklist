@@ -42,21 +42,19 @@ class const ChainQuestion({
   required final List<Retailer> chains,
   required final bool existing,
   required final ValueChanged<Retailer?> onAnswer,
-  final MarketColors? colors,
+  required final MarketColors colors,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+
     final c = colors;
     final countries = {for (final chain in chains) chain.country};
     final single = chains.length == 1;
     // Keep an alias in the question. When the two names are identical
     // the country alone distinguishes the suggested chain.
     final sameName =
-        c != null &&
         single &&
         storeName.trim().toLowerCase() == chains.first.name.toLowerCase();
     final title = chainQuestionTitle(
@@ -74,23 +72,16 @@ class const ChainQuestion({
     };
     Widget choice(Key key, String label, Retailer? chain) {
       void pick() => onAnswer(chain);
-      if (c != null) {
-        return MarketButton(
-          key: key,
-          colors: c,
-          role: chain != null && single
-              ? MarketRole.primary
-              : MarketRole.secondary,
-          label: label,
-          onPressed: pick,
-        );
-      }
-      if (chain == null) {
-        return TextButton(key: key, onPressed: pick, child: Text(label));
-      }
-      return single
-          ? FilledButton(key: key, onPressed: pick, child: Text(label))
-          : OutlinedButton(key: key, onPressed: pick, child: Text(label));
+
+      return MarketButton(
+        key: key,
+        colors: c,
+        role: chain != null && single
+            ? MarketRole.primary
+            : MarketRole.secondary,
+        label: label,
+        onPressed: pick,
+      );
     }
 
     final buttons = [
@@ -134,44 +125,34 @@ class const ChainQuestion({
         Semantics(
           container: true,
           header: true,
-          child: c == null
-              ? Text(title, style: text.titleMedium)
-              : HlWordWrapText(
-                  title,
-                  style: (existing ? MarketType.action : MarketType.section)
-                      .copyWith(color: c.text),
-                ),
+          child: HlWordWrapText(
+            title,
+            style: (existing ? MarketType.action : MarketType.section).copyWith(
+              color: c.text,
+            ),
+          ),
         ),
         if (line != null)
           Padding(
             padding: const EdgeInsets.only(top: HlSpace.s1),
             child: Text(
               line,
-              style: c == null
-                  ? text.bodyMedium?.copyWith(color: t.textMuted)
-                  : (existing ? MarketType.detail : MarketType.body).copyWith(
-                      color: c.detail,
-                    ),
+              style: (existing ? MarketType.detail : MarketType.body).copyWith(
+                color: c.detail,
+              ),
             ),
           ),
         const SizedBox(height: HlSpace.s3),
-        if (c != null && existing && single)
+        if (existing && single)
           Row(
             spacing: HlSpace.s3,
             children: [for (final button in buttons) Expanded(child: button)],
           )
-        else if (c != null)
+        else
           Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: HlSpace.s2,
-            children: buttons,
-          )
-        else
-          Wrap(
-            spacing: HlSpace.s2,
-            runSpacing: HlSpace.s2,
-            crossAxisAlignment: WrapCrossAlignment.center,
             children: buttons,
           ),
       ],
@@ -187,12 +168,12 @@ Future<void> askChain(
   Store store,
   List<Retailer> chains,
   Future<bool> Function(String storeId, Retailer? chain) answer, {
-  MarketPalette? palette,
+  MarketPalette palette = MarketPalette.pickle,
 }) async {
   final picked = await showDialog<(Retailer?,)>(
     context: context,
     builder: (context) {
-      final c = palette?.of(Theme.of(context).brightness);
+      final c = palette.of(Theme.of(context).brightness);
       final content = ChainQuestion(
         storeName: store.name,
         chains: chains,
@@ -201,25 +182,20 @@ Future<void> askChain(
         onAnswer: (chain) => popIfCurrent(context, (chain,)),
       );
       const key = ValueKey('chain-question-dialog');
-      return c == null
-          ? AlertDialog(key: key, scrollable: true, content: content)
-          : Dialog(
-              key: key,
-              insetPadding: const EdgeInsets.all(HlSpace.s4),
-              backgroundColor: c.paper,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: marketCorners(
-                  MarketTokens.round,
-                  MarketTokens.tight,
-                ),
-                side: BorderSide(color: c.boundary),
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(HlSpace.s5),
-                child: content,
-              ),
-            );
+      return Dialog(
+        key: key,
+        insetPadding: const EdgeInsets.all(HlSpace.s4),
+        backgroundColor: c.paper,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
+          side: BorderSide(color: c.boundary),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(HlSpace.s5),
+          child: content,
+        ),
+      );
     },
   );
   if (picked case (final chain,)) {

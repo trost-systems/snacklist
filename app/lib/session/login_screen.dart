@@ -5,7 +5,6 @@ import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
-import 'package:family_groceries/design/brand_block.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_setup.dart';
@@ -80,15 +79,13 @@ class _LoginScreenState() extends State<LoginScreen> {
       SignedOut(:final deleted) => deleted,
       _ => null,
     };
-    final palette = MarketPreference.previewOf(context);
-    final inlineLegal = palette != null && marketScrollsLegal(context);
-    final brand = palette == null
-        ? const BrandBlock()
-        : Semantics(
-            label: l10n.appTitle,
-            header: true,
-            child: const MarketSignature(),
-          );
+    final palette = MarketPreference.of(context);
+    final inlineLegal = marketScrollsLegal(context);
+    final brand = Semantics(
+      label: l10n.appTitle,
+      header: true,
+      child: const MarketSignature(),
+    );
     final panel = SignInPanel(
       key: _panel,
       returnPath: switch (next) {
@@ -121,9 +118,7 @@ class _LoginScreenState() extends State<LoginScreen> {
                   key: const ValueKey('joiner-account-why'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyLarge?.copyWith(
-                    color:
-                        palette?.of(theme.brightness).detail ??
-                        SnacklistColors.of(theme.brightness).textMuted,
+                    color: palette.of(theme.brightness).detail,
                   ),
                 ),
               ],
@@ -179,12 +174,10 @@ class _LoginScreenState() extends State<LoginScreen> {
         ),
       ),
     );
-    return palette == null
-        ? page
-        : MarketSurface(
-            palette: palette,
-            child: MarketSetupForm(child: page),
-          );
+    return MarketSurface(
+      palette: palette,
+      child: MarketSetupForm(child: page),
+    );
   }
 }
 
@@ -208,8 +201,8 @@ Future<SignInIntent?> showInviteSignInSheet(BuildContext context) =>
       builder: (sheet) {
         final l10n = AppLocalizations.of(sheet);
         final theme = Theme.of(sheet);
-        final palette = MarketPreference.previewOf(sheet);
-        final c = palette?.of(theme.brightness);
+        final palette = MarketPreference.of(sheet);
+        final c = palette.of(theme.brightness);
         final form = SingleChildScrollView(
           key: const ValueKey('invite-sign-in-sheet'),
           padding: const EdgeInsets.all(HlSpace.s5),
@@ -221,9 +214,7 @@ Future<SignInIntent?> showInviteSignInSheet(BuildContext context) =>
                 header: true,
                 child: Text(
                   l10n.flatJoinPreview,
-                  style: c == null
-                      ? theme.textTheme.titleLarge
-                      : MarketType.sheet.copyWith(color: c.text),
+                  style: MarketType.sheet.copyWith(color: c.text),
                 ),
               ),
               const SizedBox(height: HlSpace.s2),
@@ -243,18 +234,13 @@ Future<SignInIntent?> showInviteSignInSheet(BuildContext context) =>
             ],
           ),
         );
-        return c == null
-            ? form
-            : MarketSurface(
-                palette: palette,
-                child: Material(
-                  color: c.paper,
-                  child: SafeArea(
-                    top: false,
-                    child: MarketSetupForm(child: form),
-                  ),
-                ),
-              );
+        return MarketSurface(
+          palette: palette,
+          child: Material(
+            color: c.paper,
+            child: SafeArea(top: false, child: MarketSetupForm(child: form)),
+          ),
+        );
       },
     );
 

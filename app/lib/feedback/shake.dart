@@ -214,14 +214,14 @@ Future<void> reportFromShake(BuildContext context) async {
       return;
     }
     final palette =
-        MarketScope.maybeOf(context) ?? MarketPreference.readPreview(context);
+        MarketScope.maybeOf(context) ?? MarketPreference.read(context);
     final choice = await showModalBottomSheet<_ShakeChoice>(
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
-      isScrollControlled: palette != null,
-      showDragHandle: palette == null ? null : false,
-      backgroundColor: palette?.of(Theme.of(context).brightness).paper,
+      isScrollControlled: true,
+      showDragHandle: false,
+      backgroundColor: palette.of(Theme.of(context).brightness).paper,
       constraints: const BoxConstraints(maxWidth: 640),
       sheetAnimationStyle: AnimationStyle(
         curve: HlEasing.standard,
@@ -274,177 +274,80 @@ class const ShakeSheet({required final bool withScreenshot, super.key})
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final c = activeMarketColors(context);
-    if (c != null) {
-      return SingleChildScrollView(
-        key: const ValueKey('shake-sheet'),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            MarketSign(
-              colors: c,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  HlSpace.s4,
-                  HlSpace.s1,
-                  HlSpace.s2,
-                  HlSpace.s4,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: MarketFormTitle(l10n.feedbackShakeTitle)),
-                    IconButton(
-                      key: const ValueKey('shake-close'),
-                      style: marketControl(c, title: true, onCover: true)
-                          .copyWith(
-                            minimumSize: const WidgetStatePropertyAll(
-                              Size.square(HlSize.target),
-                            ),
-                          ),
-                      tooltip: l10n.feedbackClose,
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(HlSpace.s4),
-              child: LayoutBuilder(
-                builder: (context, bounds) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: HlSpace.s3,
-                  children: [
-                    if (withScreenshot)
-                      MarketButton(
-                        key: const ValueKey('shake-with-screenshot'),
-                        colors: c,
-                        label: l10n.feedbackShakeWithScreenshot,
-                        onPressed: () =>
-                            Navigator.of(context)
-                                .pop(_ShakeChoice.withScreenshot),
-                      ).fitWidth(context, bounds.maxWidth),
-                    MarketButton(
-                      key: const ValueKey('shake-without'),
-                      colors: c,
-                      role: withScreenshot
-                          ? MarketRole.secondary
-                          : MarketRole.primary,
-                      label: l10n.feedbackShakeWithout,
-                      onPressed: () =>
-                          Navigator.of(context).pop(_ShakeChoice.without),
-                    ).fitWidth(context, bounds.maxWidth),
-                    Text(
-                      l10n.feedbackShakeOffHint,
-                      key: const ValueKey('shake-off-hint'),
-                      textAlign: TextAlign.center,
-                      style: MarketType.detail.copyWith(color: c.detail),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    const label = TextStyle(
-      fontFamily: HlFont.sans,
-      fontSize: 17,
-      fontWeight: FontWeight.w700,
-    );
-    const buttonSize = Size.fromHeight(52);
+    final c = marketColors(context);
+
     return SingleChildScrollView(
-      child: Padding(
-        key: const ValueKey('shake-sheet'),
-        padding: const EdgeInsets.fromLTRB(
-          HlSpace.s5,
-          HlSpace.s2,
-          HlSpace.s2,
-          HlSpace.s5,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: HlSpace.s3),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        l10n.feedbackShakeTitle,
-                        style: const TextStyle(
-                          fontFamily: HlFont.display,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          height: 1.2,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  key: const ValueKey('shake-close'),
-                  tooltip: l10n.feedbackClose,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(
-                top: HlSpace.s4,
-                right: HlSpace.s3,
+      key: const ValueKey('shake-sheet'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MarketSign(
+            colors: c,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HlSpace.s4,
+                HlSpace.s1,
+                HlSpace.s2,
+                HlSpace.s4,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (withScreenshot) ...[
-                    FilledButton.icon(
-                      key: const ValueKey('shake-with-screenshot'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: buttonSize,
-                        textStyle: label,
-                      ),
-                      onPressed: () =>
-                          Navigator.of(context)
-                              .pop(_ShakeChoice.withScreenshot),
-                      icon: const Icon(Icons.screenshot_outlined),
-                      label: Text(l10n.feedbackShakeWithScreenshot),
-                    ),
-                    const SizedBox(height: HlSpace.s3),
-                  ],
-                  OutlinedButton.icon(
-                    key: const ValueKey('shake-without'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: buttonSize,
-                      textStyle: label,
-                    ),
-                    onPressed: () =>
-                        Navigator.of(context).pop(_ShakeChoice.without),
-                    icon: const Icon(Icons.edit_note),
-                    label: Text(l10n.feedbackShakeWithout),
-                  ),
-                  const SizedBox(height: HlSpace.s4),
-                  Text(
-                    l10n.feedbackShakeOffHint,
-                    key: const ValueKey('shake-off-hint'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: t.textMuted),
+                  Expanded(child: MarketFormTitle(l10n.feedbackShakeTitle)),
+                  IconButton(
+                    key: const ValueKey('shake-close'),
+                    style: marketControl(c, title: true, onCover: true)
+                        .copyWith(
+                          minimumSize: const WidgetStatePropertyAll(
+                            Size.square(HlSize.target),
+                          ),
+                        ),
+                    tooltip: l10n.feedbackClose,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(HlSpace.s4),
+            child: LayoutBuilder(
+              builder: (context, bounds) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: HlSpace.s3,
+                children: [
+                  if (withScreenshot)
+                    MarketButton(
+                      key: const ValueKey('shake-with-screenshot'),
+                      colors: c,
+                      label: l10n.feedbackShakeWithScreenshot,
+                      onPressed: () =>
+                          Navigator.of(context)
+                              .pop(_ShakeChoice.withScreenshot),
+                    ).fitWidth(context, bounds.maxWidth),
+                  MarketButton(
+                    key: const ValueKey('shake-without'),
+                    colors: c,
+                    role: withScreenshot
+                        ? MarketRole.secondary
+                        : MarketRole.primary,
+                    label: l10n.feedbackShakeWithout,
+                    onPressed: () =>
+                        Navigator.of(context).pop(_ShakeChoice.without),
+                  ).fitWidth(context, bounds.maxWidth),
+                  Text(
+                    l10n.feedbackShakeOffHint,
+                    key: const ValueKey('shake-off-hint'),
+                    textAlign: TextAlign.center,
+                    style: MarketType.detail.copyWith(color: c.detail),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

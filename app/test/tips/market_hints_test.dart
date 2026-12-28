@@ -3,7 +3,6 @@ import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/theme.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/sticker.dart';
@@ -28,12 +27,7 @@ void _scale(WidgetTester tester, double scale) {
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
-Future<More> _open(
-  WidgetTester tester,
-  String path, {
-  bool wide = false,
-  bool market = true,
-}) {
+Future<More> _open(WidgetTester tester, String path, {bool wide = false}) {
   final preference = MarketPreference(
     PaletteCache(name: MarketPalette.berry.name),
   );
@@ -55,7 +49,7 @@ Future<More> _open(
     size: wide ? const Size(1200, 820) : const Size(320, 568),
     language: wide ? AppLanguage.en : AppLanguage.de,
     deviceBrightness: wide ? Brightness.light : Brightness.dark,
-    flags: {if (market) ...marketFlags, listDeclutterFlag, hideCategoriesFlag},
+    flags: {listDeclutterFlag, hideCategoriesFlag},
     seed: (repo) {
       repo
         ..me = 'sample'
@@ -91,8 +85,6 @@ Future<void> _reach(
 void main() {
   setUpAll(loadListFonts);
   setUpAll(fakeSupabase);
-  setUp(() => appLook = Look.soft);
-  tearDown(() => appLook = Look.hex);
 
   testWidgets('At 200% each open step keeps its own line and action', (
     tester,
@@ -220,19 +212,4 @@ void main() {
       expect(dismissed, 1);
     },
   );
-
-  testWidgets('Without Market the More route retains the original flat hint', (
-    tester,
-  ) async {
-    await _open(tester, tipsPath, market: false);
-    final tip = _key('tips-invite-partner');
-    expect(
-      find.descendant(of: tip, matching: find.byType(HlSticker)),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: tip, matching: find.byType(MarketAction)),
-      findsNothing,
-    );
-  });
 }
