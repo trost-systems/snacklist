@@ -5,7 +5,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
-import { prepare, reviewEvidence } from './production.mjs';
+import { listingProof, prepare, reviewEvidence } from './production.mjs';
+import listing from '../../ops/release-guard/lib/store-listing.json' with { type: 'json' };
+
+test('a publisher validates the actual store files and the exact authorized target', () => {
+  const { sha256, ...target } = listing;
+  assert.deepEqual(listingProof({ ...target, listing: sha256 }), { listing: sha256 });
+  assert.deepEqual(listingProof({ build: 1757 }), {});
+  assert.deepEqual(listingProof(target), {});
+  assert.throws(() => listingProof({ ...target, identity: 'already-qualified' }));
+  assert.throws(() => listingProof({ ...target, listing: 'bad' }));
+  assert.throws(() => listingProof({ ...target, listing: sha256, attempt: '3' }));
+});
 
 test('a held release reproduces its exact review while main retires a flag and opens another', t => {
   const cwd = process.cwd();

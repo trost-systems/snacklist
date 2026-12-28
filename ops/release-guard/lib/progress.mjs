@@ -145,7 +145,7 @@ export function progress(data, now) {
       !['record', 'complete'].includes(row.phase);
     rows.push({ version: row.version, build: row.build, sha: row.sha, run: row.run,
       ...(row.phase === 'submit-play' && row.observed?.play === 'managed' && rolloutAllowed(row) &&
-        { publishOnPlay: true }),
+        { publishOnPlay: true, ...(row.listing && { listing: row.listing }) }),
       phase: row.phase || 'queued', observed: row.observed, verified: Boolean(row.verifiedWebAt),
       ...(row.status === 'checking' && { nextRead: row.reader.due }),
       status: row.pausedAt ? 'paused' : row.status, wallMs, reviewMs, ownedMs,

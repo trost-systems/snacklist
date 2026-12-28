@@ -223,6 +223,36 @@ releases, sensitive changes and gaps in approval history still stop
 for review. A missing protection webhook can only expire a waiting
 `submit-review` job. Inspect the failed job and restore the rule.
 
+### Store listing changes
+
+The [listing plan](../marketing/store-listings/README.md) selects one exact
+internal run and upload attempt. A listing change needs a fresh owner
+decision even if the build would usually qualify automatically. In the
+private inbox expand **Store listing changes**, choose each language and
+store and check the text, preview, ordered sets, graphics and icon. The
+separate release notes describe what changed in this version. Opening
+the preview grants no authority.
+
+Deploy Guard from the reviewed checkout with ffmpeg available. Its static
+preview uses the public media and text in that checkout. A pinned
+`store-review` controller must also contain the exact reviewed plan and
+publisher. Verify the controller, main CI, app-specific store permissions
+and Play publishing mode before authorizing a submission. Do not mix in
+manual console edits or run the standalone Play text uploader.
+
+On Apple the job works on a manual-release draft, checks for conflicting
+edits against the live version and verifies the uploaded media, order,
+poster and text before submission. An interruption can leave a partial
+draft. Inspect it before using the protected retry. The job can complete
+an accepted prefix of a set. An unfamiliar or shared asset stops it.
+On Play the job stages the reviewed listing in the production track edit.
+It reads back the text and ordered image digests before committing. A
+failure before commit abandons that edit. If a response was lost, inspect
+both stores before any retry. The publisher checks the approved Apple
+listing and public Play listing again before advancing the release.
+No custom product pages, experiments, product prices or access flags are
+selected by this plan.
+
 ### Submit to both stores for review
 
 The [Play release API](https://developers.google.com/android-publisher/api-ref/rest/v3/applications.tracks.releases)

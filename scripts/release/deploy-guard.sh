@@ -6,6 +6,7 @@ cd "$(dirname "$0")/../../ops/release-guard"
 jq -e '.projectId == "prj_gHXc6MFAn3zUkXiyGJFj5Hrg4YiG" and .orgId == "team_IudIeLeFCx8U5zncDHnUOczr"' \
   .vercel/project.json >/dev/null
 mkdir -p public/assets
+ruby ../../app/fastlane/listing_package.rb gallery
 cp ../../site/public/fonts/{*.woff2,OFL-*.txt} ../../app/web/icons/{apple-touch-icon,Icon-192,Icon-512}.png \
   ../../site/public/tokens.css public/assets/
 npm ci --ignore-scripts --no-audit --no-fund

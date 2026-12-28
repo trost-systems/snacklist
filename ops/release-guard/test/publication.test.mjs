@@ -6,6 +6,9 @@ import { blocked, clearBlocked, markDispatch, nextDispatch, retryCheckout, revie
 import { tickAuth } from '../api/tick.js';
 import { validateRecord } from '../lib/record.mjs';
 import { owner, repoId } from '../lib/github.mjs';
+import listing from '../lib/store-listing.json' with { type: 'json' };
+import { playContext, scope } from '../lib/rollout.mjs';
+import { verifyListing } from '../lib/listing.mjs';
 
 const from = 'a'.repeat(40);
 const sha = 'b'.repeat(40);
@@ -55,6 +58,52 @@ function hold(t, row) {
 function approveRollout(s, row, now) {
   releaseDecision(s, { action: 'approve', identity: row.identity, rollout: row.rolloutRequest.challenge }, now);
 }
+
+test('one reviewed listing binds both store submissions, even for an already qualified build', () => {
+  const { sha256, ...target } = listing;
+  const data = state();
+  const c = { ...build, ...target };
+  const row = offer(data, c, { ...evidence, commits: [c.sha] }, clock);
+  assert.equal(row.status, 'pending');
+  assert.match(row.attention.join(' '), /listings/);
+  // An old inbox or submitter may have no listing plan at all.
+  row.attention = [];
+  const decision = { action: 'approve', identity: row.identity };
+  const observation = { context: playContext(row), at: clock };
+  for (const digest of [undefined, 'f'.repeat(64)]) {
+    assert.throws(() => releaseDecision(data, { ...decision, listing: digest }, clock, observation), /current listing/);
+  }
+  const before = scope(row);
+  releaseDecision(data, { ...decision, listing: sha256 }, clock, observation);
+  assert.equal(scope(row), before);
+  assert.equal(row.listing, sha256);
+  for (const [apple, grant] of [['draft', 'submit-apple'], ['ready', 'submit-play']]) {
+    const request = input(row, apple, 'absent');
+    for (const changed of [undefined, 'f'.repeat(64)]) {
+      assert.throws(() => advance(structuredClone(data), { ...request, listing: changed }, clock + 1), /Store files/);
+    }
+    assert.equal(advance(data, { ...request, listing: sha256 }, clock + 1).step, grant);
+  }
+  const held = { ...input(row, 'ready', 'managed'), listing: sha256 };
+  assert.equal(advance(data, held, clock + 2).step, 'blocked');
+  assert.ok(row.rolloutRequest);
+  assert.throws(() => verifyListing(row, sha256));
+  verifyListing(row, sha256, 'pending');
+  assert.throws(() => verifyListing(row, checksum, 'pending'));
+  process.env.GUARD_MODE = 'ship';
+  try {
+    releaseDecision(data, { ...decision, listing: sha256, rollout: row.rolloutRequest.challenge }, clock + 3);
+    for (const [apple, step] of [['ready', 'release-apple'], ['live', 'web']]) {
+      const request = input(row, apple, 'live');
+      assert.throws(() => advance(data, request, clock + 4), /Store files/);
+      assert.equal(advance(data, { ...request, listing: sha256 }, clock + 4).step, step);
+    }
+  } finally { delete process.env.GUARD_MODE; }
+  for (const change of [{ run: '1' }, { attempt: '3' }, { sha }, { version: '1.0.9' },
+    { listing: 'f'.repeat(64) }, { build: row.build + 1 }]) {
+    assert.throws(() => scope({ ...row, ...change }), /Listing plan changed/);
+  }
+});
 
 test('a successful Release job, exact attempt, repository and matching web artifact are mandatory', () => {
   assert.deepEqual(validateManifest(build, run, archive), { ...build, archive: checksum });

@@ -1,4 +1,5 @@
 import { readReview, reviewHash } from './review-link.js';
+import { preview } from './store-preview.js';
 
 const get = id => document.getElementById(id);
 const text = (tag, value, cls) => {
@@ -416,7 +417,10 @@ function progressCard(row) {
     play.href = 'https://play.google.com/console/';
     play.target = '_blank';
     play.rel = 'noopener noreferrer';
-    box.append(text('p', 'Publish only build ' + row.build + ' in Play Console. In Publishing overview, check that the batch contains only the reviewed changes. Pause if anything else is queued.', 'hint'), play);
+    box.append(text('p', 'Publish only build ' + row.build +
+      (row.listing ? ' and its reviewed English and German listing changes, including the Play icon,' : '') +
+      ' in Play Console. In Publishing overview, check that the batch contains only the reviewed changes. Pause if anything else is queued.', 'hint'), play);
+    if (row.listing) preview(box, row.listing);
   } else if (review) {
     box.append(text('p', 'Apple · ' + review.apple + '   /   Play · ' + review.play,
       'muted'));
@@ -571,9 +575,10 @@ function actionCard(row, kind) {
     article.append(text('span', subtitle + ' · ' + new Date(row.firstSeen).toLocaleString(), 'muted'), text('h2', title));
   }
   article.append(text('p', summary, row.playForm ? 'review-summary' : ''));
+  const listingReady = release && row.listing ? preview(article, row.listing) : null;
   if (release) {
     const notes = document.createElement('details');
-    notes.append(text('summary', 'Review both store listings'));
+    notes.append(text('summary', row.listing ? 'Release notes for both stores' : 'Review both store listings'));
     for (const [platform, label] of [['app_store', 'App Store'], ['play', 'Google Play']]) {
       for (const lang of ['en', 'de']) {
         notes.append(text('strong', label + ' · ' + lang.toUpperCase()), text('p', row.store[platform][lang]));
@@ -597,15 +602,17 @@ function actionCard(row, kind) {
   const actions = text('div', '', 'actions');
   let readPlay;
   if (!release && !failure && !current.watch?.some(w => w.issue === row.issue)) article.append(watchForm(row));
-  const decide = action => {
+  const decide = async action => {
     const yes = action === 'approve';
+    const listing = yes && !retryRead && row.listing;
+    if (listing && !await listingReady) throw new Error('Refresh to check the listing files before approving.');
     const question = recheck ? 'Recheck held builds?' : afterPlay ? 'Release on Apple and web?' : rollout ? 'Approve this rollout?' :
       recheckReview ? 'Check both stores again?' : retryPlay ? 'Retry Play submission?' :
       appleSent ? 'Submit to Play for review?' : review ? 'Submit for review?' :
       resume ? 'Resume this rollout?' : 'Publish this build?';
     const detail = recheck ? 'Check both stores again and request a new GitHub review. The build stays on hold.' :
       afterPlay ? 'Google Play is already live. Recheck both stores, release this build on the App Store, then publish its matching web build.' :
-      rollout ? 'You’ll still need to publish only this build in Play Console. The App Store release follows, then web goes live.' :
+      rollout ? 'You’ll still need to publish the reviewed changes in Play Console. The App Store release follows, then web goes live.' :
       resume ? 'Continue the approved rollout of this exact build to the stores and web. Quality checks still apply.' :
       retryRead ? 'Read both stores once. This cannot submit or publish anything. Monitoring resumes if the held builds match.' :
       recheckReview ? 'Check the current store status. This cannot retry a submission or publish the build.' :
@@ -616,13 +623,15 @@ function actionCard(row, kind) {
     get('question').textContent = yes ? question : 'Stop this release?';
     const ref = text('strong', '', 'review-reference');
     ref.append(text('span', version), text('code', row.sha.slice(0, 12)));
-    get('subject').replaceChildren(ref, yes ? detail :
+    get('subject').replaceChildren(ref, yes ? detail + (listing ?
+      ' Includes German and English listing text, screenshots, app previews, Play graphics and the Market icon.' : '') :
       'Pause all remaining actions. This cannot withdraw an existing store submission.');
     get('confirm').textContent = yes ? approve : 'Stop release';
     get('confirm').onclick = () => {
       get('decision').close();
       run(async () => {
         await submit({ action, kind, identity: row.identity, ...(yes && retryRead && { action: 'retry-read', ticket: retryRead }),
+          ...(listing && { listing }),
           ...(yes && afterPlay && { afterPlay: true }),
           ...(yes && rollout && { rollout }), ...(yes && resume && { resume }),
           ...(yes && readPlay && { play: readPlay() }) });

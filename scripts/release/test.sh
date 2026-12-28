@@ -358,6 +358,11 @@ expect_match "gather + decide: 60-day refresh names the age" "$(field reason "$(
 meta="$(hcommit "Change Play copy" app/fastlane/metadata/en-US/description.txt)"
 ci_fixture "$meta" '{"workflow_runs": [{"status": "completed", "conclusion": "success"}]}'
 expect_eq "metadata does not rebuild mobile binaries" "$(gather MAIN_SHA="$meta" TRIGGER_SHA="$meta" | jq .candidates[0].app_changed)" false
+expect_eq "publication only keeps the existing candidate" \
+  "$(printf '%s\n' app/fastlane/{public_store,apple_assets,play_assets,listing_package}.rb marketing/store-listings/a.png | "$here/plan.sh" ships-app)" false
+for protected in Fastfile Matchfile store_release.rb; do
+  expect_eq "$protected still triggers a build" "$(printf '%s\n' app/fastlane/{public_store.rb,"$protected"} | "$here/plan.sh" ships-app)" true
+done
 expect_eq "test and metadata edits skip store builds" "$(printf '%s\n' app/test/a.dart app/test_driver/update_gate_probe.dart app/fastlane/metadata/de-DE/name.txt | "$here/plan.sh" ships-app)" false
 for input in vercel.json scripts/vercel.sh scripts/vercel-ignore.sh scripts/join-config.sh \
   scripts/release/web-build.sh scripts/release/web.mjs scripts/release/sourcemaps.sh scripts/release/scan-web.sh; do

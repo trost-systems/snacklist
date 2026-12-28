@@ -57,6 +57,7 @@ function subject(c) {
     c.run, c.attempt, c.sha, c.version, c.build, c.purchases, c.ipa, c.aab, c.web,
     c.startup, c.artifact, c.archive, c.identity, c.phase, c.approvedAt, c.retryAllowed,
     c.notes, c.store, c.from, c.launchPrices,
+    ...(c.listing ? [c.listing] : []),
   ])).digest('hex');
 }
 
@@ -317,7 +318,8 @@ export function submitOnly(s, who, input, now) {
   const { t, c } = session(s, who, 'opened', now);
   insist(input.run === c.run && input.action === 'submit', 'Wrong review candidate');
   const { apple, play } = input.snapshot || {};
-  const report = { snapshot: input.snapshot, apple: apple?.state, play: play?.state, quality: true, evidence: t.evidence };
+  const report = { snapshot: input.snapshot, apple: apple?.state, play: play?.state, quality: true,
+    listing: input.listing, evidence: t.evidence };
   if (!c.phase || c.phase === 'qualified') {
     insist(apple?.state === 'draft' && play?.state === 'absent', 'Unexpected submission outside Release Guard');
   }

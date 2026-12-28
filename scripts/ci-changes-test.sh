@@ -142,6 +142,7 @@ expect "app db" app/test/list/view_test.dart supabase/tests/rls.test.sql
 expect "heavy stack" supabase/tests/rls.test.sql supabase/migrations/20260101_role.sql
 expect "heavy stack app" app/test/list/views.dart app/lib/list/view.dart
 expect fastlane app/fastlane/metadata/de-DE/description.txt scripts/store-brands.baseline.json docs/store/LISTING.md
+expect "heavy fastlane" marketing/store-listings/Apple/de-DE/iPad-13/1-drop.ON-HOLD.png ops/release-guard/lib/store-listing.json
 expect "heavy stack app fastlane" app/fastlane/metadata/check.mjs
 expect none docs/CI.md
 expect none README.md site/content/guide.md .github/pull_request_template.md

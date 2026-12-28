@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "store_release"
+require_relative "apple_assets"
+require_relative "play_assets"
 
 # No build, upload, automatic selection of the latest build, or cancellation
 # of a submission here. A fresh read before each action makes a retry safe
@@ -25,7 +27,8 @@ module PublicStore
       raise "Publication has no matching grant" unless ENV.fetch("PUBLICATION_GRANT") == candidate.fetch("identity")
       raise "Invalid grant" unless candidate.fetch("identity").match?(/\A[0-9a-f]{64}\z/)
     end
-    { version: version, build: build, action: action, notes: candidate["store"], digest: candidate["aab"] }
+    package = ListingPackage.for_submission(candidate) if action == "submit" || candidate.key?("listing")
+    { version: version, build: build, action: action, notes: candidate["store"], digest: candidate["aab"], package: package }
   end
 
   def text(notes, store, lang)
@@ -70,7 +73,7 @@ module PublicStore
     response.to_models.fetch(0)
   end
 
-  def apple(app, build:, version:, action:, notes:, digest: nil)
+  def apple(app, build:, version:, action:, notes:, digest: nil, package: nil)
     raise "Unknown Apple operation" unless %w[inspect submit release].include?(action)
 
     versions = app.get_app_store_versions(filter: { platform: "IOS" }, includes: nil)
@@ -90,12 +93,16 @@ module PublicStore
       unless verified_notes?(notes, "app_store", v.get_app_store_version_localizations) { |l| [l.locale, l.whats_new] }
         return current.merge(state: "blocked", reason: "changed-release-notes")
       end
-      return current.merge(state: "live") if APPLE_LIVE.include?(state) && v == live
+      if APPLE_LIVE.include?(state) && v == live
+        AppleAssets.new(app, v, package).verify! if package
+        return current.merge(state: "live")
+      end
       return current.merge(state: "processing") if RELEASING.include?(state)
       return current.merge(state: "blocked", reason: "automatic-release") unless v.release_type == "MANUAL"
       return current.merge(state: "review") if REVIEW.include?(state)
       return current.merge(state: "blocked", reason: state) unless state == "PENDING_DEVELOPER_RELEASE"
 
+      AppleAssets.new(app, v, package).verify! if package
       if action == "release"
         v.create_app_store_version_release_request
         return current.merge(state: "processing")
@@ -114,7 +121,7 @@ module PublicStore
     end
     raise "Apple has not approved this build" if action != "submit"
 
-    submit_apple(app, v, version, build, notes)
+    submit_apple(app, v, version, build, notes, live: live, package: package)
     current.merge(state: "review")
   end
 
@@ -163,7 +170,7 @@ module PublicStore
     target
   end
 
-  def submit_apple(app, version_row, version, build, notes)
+  def submit_apple(app, version_row, version, build, notes, live: nil, package: nil)
     texts = LOCALES.transform_values { |lang| text(notes, "app_store", lang) }
     target = apple_build(app, version, build)
     submission = app.get_ready_review_submission(platform: "IOS")
@@ -183,6 +190,12 @@ module PublicStore
     raise "Refusing to replace another build" if selected && selected.id != target.id
     if existing.empty?
       version_row.update(attributes: { releaseType: "MANUAL" }) unless version_row.release_type == "MANUAL"
+      if package
+        fresh = app.get_app_store_versions(filter: { platform: "IOS" }, includes: nil).find { |v| v.id == version_row.id }
+        raise "App Store draft changed" unless fresh && fresh.version_string == version && selected_build(fresh)&.id == selected&.id
+
+        AppleAssets.new(app, fresh, package).stage!(live)
+      end
       locales = version_row.get_app_store_version_localizations
       raise "Localizations need review" unless locales.map(&:locale).sort == texts.keys.sort
 
@@ -194,6 +207,7 @@ module PublicStore
            verified_notes?(notes, "app_store", verified.get_app_store_version_localizations) { |l| [l.locale, l.whats_new] }
       raise "Apple metadata or selected build changed"
     end
+    AppleAssets.new(app, verified, package).verify! if package
     submission ||= app.create_review_submission(platform: "IOS")
     submission.add_app_store_version_to_review_items(app_store_version_id: verified.id) if existing.empty?
     items = review_items(submission)
@@ -237,7 +251,7 @@ module PublicStore
     { state: "managed" }
   end
 
-  def play(client, releases:, build:, version:, action:, notes:, digest: nil)
+  def play(client, releases:, build:, version:, action:, notes:, digest: nil, package: nil)
     raise "Unknown Play operation" unless %w[inspect submit].include?(action)
     tracks = client.tracks("production")
     unless tracks.length == 1 && matching_releases?(releases, build)
@@ -276,6 +290,7 @@ module PublicStore
           unless verified_notes?(notes, "play", Array(rows.first.release_notes)) { |l| [l.language, l.text] }
             return current.merge(state: "blocked", reason: "changed-release-notes")
           end
+          PlayAssets.new(client, package).verify! if package
           return current.merge(state: "live")
         end
         return current.merge(state: "blocked", reason: "partial-or-halted")
@@ -299,6 +314,7 @@ module PublicStore
     api = Google::Apis::AndroidpublisherV3
     texts = LOCALES.map { |locale, lang| api::LocalizedText.new(language: locale, text: text(notes, "play", lang)) }
     target = api::TrackRelease.new(name: "#{version} (#{build})", status: "completed", version_codes: [build], release_notes: texts)
+    PlayAssets.new(client, package).stage! if package
     client.update_track("production", api::Track.new(track: "production", releases: [target]))
     client.validate_current_edit!
     StoreRelease.commit(client)

@@ -17,8 +17,10 @@ set -euo pipefail
 # What ships when only these paths are unchanged is the same app, so a run skips it.
 app_paths=(app .fvmrc .github/workflows/release.yml vercel.json scripts/vercel.sh scripts/vercel-ignore.sh
   scripts/join-config.sh scripts/release/web-build.sh scripts/release/web.mjs scripts/release/sourcemaps.sh scripts/release/scan-web.sh)
-# Tests and storefront copy do not enter either mobile binary. Keep ships_app in sync.
-non_binary=(app/test app/test_driver app/widgetbook app/fastlane/metadata app/fastlane/test)
+# Tests, storefront copy and the post-build publisher never enter the
+# app. Fastfile, signing and internal upload changes still need a build.
+non_binary=(app/test app/test_driver app/widgetbook app/fastlane/metadata app/fastlane/test
+  app/fastlane/public_store.rb app/fastlane/listing_package.rb app/fastlane/apple_assets.rb app/fastlane/play_assets.rb)
 # How far back from main's tip a run looks for the newest green commit.
 max_candidates=30
 
