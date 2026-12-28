@@ -3,6 +3,7 @@ import process from 'node:process';
 import { chromium, firefox, webkit } from '../../../e2e/node_modules/playwright/index.mjs';
 import { readFile } from 'node:fs/promises';
 import { strict as assert } from 'node:assert';
+import listing from '../lib/store-listing.json' with { type: 'json' };
 const engine = { chromium, firefox, webkit }[process.env.GUARD_UI_BROWSER || 'chromium'];
 const browser = await engine.launch();
 const root = new URL('../public/', import.meta.url);
@@ -11,7 +12,8 @@ const fixture = { number: 42, title: 'Fix offline edits after switching lists', 
   source: 'external', attention: ['External contribution', 'Sensitive or unclassified files'],
   firstSeen: 1800000000000, files: 2, additions: 20, deletions: 7, paths: ['app/lib/list/model.dart'],
   risky: ['supabase/migrations/20261120133500_list_members.sql'], identity: 'fixture' };
-const types = { html: 'text/html', js: 'application/javascript', css: 'text/css', png: 'image/png', woff2: 'font/woff2' };
+const types = { html: 'text/html', js: 'application/javascript', css: 'text/css', png: 'image/png', woff2: 'font/woff2',
+  json: 'application/json', mp4: 'video/mp4' };
 try {
   for (const [width, colorScheme] of [[358, 'light'], [358, 'dark'], [980, 'light'], [980, 'dark']]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme, serviceWorkers: 'block' });
@@ -272,6 +274,72 @@ try {
     assert.match(await page.locator('#subject').textContent(), /separate rollout approval/);
     await save(confirmChoice);
     assert.deepEqual(decisions.pop(), { action: 'approve', kind: 'release', identity: 'tested' });
+    const market = { ...held, version: listing.version, build: listing.build, sha: listing.sha, listing: listing.sha256 };
+    releases[0] = market;
+    await page.reload();
+    const gallery = page.locator('.listing-preview');
+    await gallery.locator('summary').first().click();
+    const select = page.getByLabel('Store and language');
+    for (const key of ['Apple/en-US', 'Apple/de-DE', 'Play/en-US', 'Play/de-DE']) {
+      await select.selectOption(key);
+      const apple = key.startsWith('Apple');
+      assert.equal(await gallery.locator('img').count(), apple ? 12 : 20);
+      assert.equal(await gallery.locator('video').count(), apple ? 1 : 0);
+      if (apple) {
+        const video = gallery.locator('video');
+        const url = await video.getAttribute('src');
+        assert.equal(await video.getAttribute('poster'), url + '.png');
+        assert.equal(await gallery.getByRole('link', { name: 'Open video ↗' }).getAttribute('href'), url);
+      }
+      if (!apple) assert.match(await gallery.locator('[data-group="Icon"] img').getAttribute('src'), /icon-512/);
+      const images = gallery.locator('img');
+      assert((await images.first().getAttribute('alt')).length > 5);
+      assert((await images.first().getAttribute('src')).includes('/' + listing.sha256 + '/' + key + '/'));
+      await gallery.evaluate(node => node.scrollIntoView());
+      await images.first().evaluate(image => { image.loading = 'eager'; });
+      await page.waitForFunction(() => document.querySelector('.listing-preview img')?.naturalWidth > 0);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= globalThis.innerWidth));
+      if (process.env.SHOTS) {
+        await images.evaluateAll(nodes => Promise.all(nodes.map(img => { img.loading = 'eager'; return img.decode(); })));
+        const path = process.env.SHOTS + '/listing-' + key.replace('/', '-') + '-' + width + colorScheme;
+        await page.screenshot({ path: path + '.png' });
+        if (apple) {
+          const video = gallery.locator('video');
+          await video.evaluate(async element => {
+            const image = new Image();
+            image.src = element.poster;
+            await image.decode();
+            element.scrollIntoView({ block: 'center' });
+          });
+          await page.screenshot({ path: path + '-video.png' });
+          if (process.env.GUARD_UI_BROWSER === 'webkit') {
+            await video.evaluate(async element => {
+              element.muted = true;
+              await element.play();
+            });
+            await page.waitForFunction(() => document.querySelector('.listing-preview video')?.currentTime > 0.1);
+            await video.evaluate(element => element.pause());
+          }
+        }
+        await gallery.getByText('All listing text').click();
+        await gallery.evaluate(node => node.scrollIntoView());
+        await page.screenshot({ path: path + '-text.png' });
+        await gallery.getByText('All listing text').click();
+      }
+    }
+    await gallery.getByText('All listing text').click();
+    await gallery.getByText('Full description', { exact: true }).waitFor();
+    await page.getByText('Approve for review', { exact: true }).click();
+    assert.match(await page.locator('#subject').textContent(), /Market icon/);
+    await save(confirmChoice);
+    assert.deepEqual(decisions.pop(), { action: 'approve', kind: 'release', identity: 'tested', listing: listing.sha256 });
+    market.listing = '0'.repeat(64);
+    await page.reload();
+    await page.getByText(/Listing preview unavailable/).waitFor();
+    await page.getByText('Approve for review', { exact: true }).click();
+    await page.getByText(/Refresh to check the listing/).waitFor();
+    assert(!await page.locator('#decision').isVisible());
+    releases[0] = held;
     for (const apple of ['draft', 'review', 'ready']) {
       const sent = apple !== 'draft';
       held.playForm = 'signed-check-' + apple;

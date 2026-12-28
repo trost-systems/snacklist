@@ -1,8 +1,10 @@
 # Store listing copy
 
-**Market review copy, on hold.** The App Store and Google Play fields cover German (de-DE) and
+**Market copy for 1.0.8+1756.** The App Store and Google Play fields cover German (de-DE) and
 English (en-US). Read them with the [Market artwork and delivery checklist](../STORE_SCREENSHOTS.md#market-listing).
-No prior listing approval applies to changed files. The staged texts have no publishing authority.
+Peter approved the exact Market copy and artwork, including the Play icon, on 2026-12-28.
+The [listing plan](../../marketing/store-listings/README.md) binds those files to the build.
+Changing them requires a new review. Publication goes through the protected release process.
 
 ## How to use
 
@@ -167,9 +169,7 @@ Reason: `docs/PURCHASES.md` "Per-user Premium" (job 185) has the buyer hold Prem
 
 ## Store-upload gate list
 
-Open items that must be closed before any store upload:
-
-- N-438: re-film the en-US `1-add-tick.mp4` (it shows the German suggestion „Honig“ at about 4.6 s), plus any site clip cut from the same take, before upload.
-- Market artwork and all changed text fields are on hold for the checks above. The screenshot package
-  contains no video. Check actual video slots and inherited poster frames separately. Omitting a clip
-  from a review package does not clear N-438.
+- N-438 still excludes the historical English take and its derivatives. The replacement
+  Market preview shows “Honey” at 4.6 seconds. Use only the video selected by the listing plan.
+- Check the store records for any additional destinations, inherited art and custom pages.
+  The publisher manages the German and English main listings only. Keep the product texts separate.

@@ -16,7 +16,7 @@
 #             the Kotlin's JVM unit tests plus the update recovery flow. The probe,
 #             update gate and emulator scripts also select native. Other Dart in app/lib
 #             is compiled by the flutter, web-prod and e2e gates already.
-#   fastlane  only when app/fastlane/, app/Gemfile*, its gate or play-listing.yml changes
+#   fastlane  also covers the reviewed listing inputs and Play icon
 #   emails    only when the mails' sources or outputs change: emails/, supabase/templates/,
 #             supabase/config.toml, the design tokens, the Market foundations, the mail assets in
 #             site/public/email/ or its gate
@@ -105,10 +105,10 @@ checks_only='^(\.github/workflows/price-drift\.yml|scripts/iap/((price_drift|rev
 # Lint always runs the guard and landing tests. Keep release policy,
 # deployment and repair.mjs (read by the Flutter gate) on the full path.
 inbox_api='api/(inbox|worker)\.js|lib/(http|notify|progress|pulls|worker)\.mjs'
-inbox_ui='public/(inbox\.(js|css)|index\.html|manifest\.webmanifest|review-link\.js|sw\.js)'
+inbox_ui='public/(inbox\.(js|css)|index\.html|manifest\.webmanifest|review-link\.js|store-preview\.js|sw\.js)'
 guard_tests='test/(ui|github-settings|[a-z-]+\.test)\.mjs'
 mac_worker='MacAlerts\.swift|(repair-worker|after-merge)\.mjs|(after-merge|install-mac-worker)\.sh'
-guard_tools="^(ops/release-guard/($inbox_api|$inbox_ui|$guard_tests)|scripts/release/($mac_worker))$"
+guard_tools="^(ops/release-guard/($inbox_api|$inbox_ui|$guard_tests|lib/store-listing\.json)|scripts/release/($mac_worker))$"
 off_app="^(site|nexus|marketing|research|mcp-proxy|docs)/|^tool/(hotspots|hillclimb)/|$checks_only|$guard_tools"
 stack_only='^(supabase|alexa|e2e)/'
 heavy=$site_holds stack=false app=false native=false fastlane=false emails=false
@@ -120,6 +120,7 @@ if [[ -n $code ]]; then
 fi
 grep -qE '^app/(ios|android)/|^app/pubspec\.(yaml|lock)$|^scripts/gates/(android|ios|ios-storekit)\.sh$|^scripts/ios/build-for-testing\.sh$|^scripts/(siri-vocabulary|app-shortcuts-bundle)\.py$|^scripts/release/(android-emulator\.sh|android-smoke\.py|ios-simulator\.sh|ios-smoke\.(rb|swift)|qualify-mac\.sh)$|^app/test_driver/update_gate_probe\.dart$|^app/lib/(more/store_updates|shell/update_gate)\.dart$|^scripts/ci/gradle-maven-mirror\.sh$|^scripts/ci/maven-central-mirror\.(init|test)\.gradle$' <<<"$files" && native=true
 grep -qE '^app/(fastlane/|Gemfile)|^scripts/gates/fastlane\.sh$|^\.github/workflows/play-listing\.yml$' <<<"$files" && fastlane=true
+grep -qE '^marketing/store-listings/|^design/brand/market/lettering/symbol/avatar-512\.png$|^ops/release-guard/lib/store-listing\.json$' <<<"$files" && fastlane=true
 grep -qE '^(emails/|supabase/templates/|supabase/config\.toml$|design/tokens/|design/brand/market/foundations/|site/public/email/|scripts/gates/emails\.sh$)' <<<"$files" && emails=true
 # Only narrow a complete, known set of paths. A mixed diff keeps the union of the original
 # gates, and --no-renames above keeps a deletion from hiding a move out of production code.

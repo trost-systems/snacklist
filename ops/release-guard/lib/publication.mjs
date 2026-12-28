@@ -9,6 +9,7 @@ import { readTicket } from './review-watch.mjs';
 import { confirmPlay, heldByPlay, requestPlayCheck, requestRollout, requestAfterPlay, publisherRun,
   confirmRollout, renewRollout, rolloutAllowed } from './rollout.mjs';
 import { sha } from './policy.mjs';
+import { approveListing, listingFor, verifyListing } from './listing.mjs';
 
 const insist = (ok, message) => { if (!ok) throw new Refusal(409, message); };
 const hex = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
@@ -128,6 +129,7 @@ export function offer(data, c, evidence, now) {
     return existing;
   }
   const attention = gateFor(data, c, evidence);
+  if (listingFor(c)) attention.push('Review the German and English store listings and media.');
   const identity = digest({ ...c, from: evidence.from, notes: evidence.notes });
   const row = { ...c, identity, from: evidence.from, notes: evidence.notes, firstSeen: now, attention,
     status: attention.length ? 'pending' : 'authorized', phase: 'qualified', store: evidence.store, reviewOnly: true };
@@ -180,6 +182,7 @@ export function releaseDecision(state, body, now, observation) {
     }
   } else if (body.action === 'approve') {
     insist(!readTicket(state), 'Use Retry store checks for a reader outage');
+    approveListing(item, body);
     confirmPlay(item, observation, now);
     confirmRollout(item, body, now);
     delete item.readFailure;
@@ -227,6 +230,7 @@ export function advance(data, input, now, submitOnly = false, publisherJob = nul
   insist(row && row.identity === input.identity && row.notes === input.notes &&
     ['approved', 'authorized'].includes(row.status), 'Approval required');
   insist(input.quality === true, 'Quality gate blocked the release');
+  verifyListing(row, input.listing);
   const overlap = submitOnly && row.phase === 'submit-apple' && input.apple === 'review' &&
     input.play === 'absent' && heldByPlay(row, now);
   const checkingPlay = row.phase === 'submit-play' && !row.rollout && !row.rolloutRequest;

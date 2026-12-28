@@ -253,12 +253,13 @@ export async function ownerRollout(request = guard, render = prepare) {
   assert(evidence.notes === c.notes && evidence.from === c.from && isDeepStrictEqual(evidence.store, c.store),
     'Rollout evidence changed');
   const result = await request({ action: 'owner-rollout', run: c.run, identity: c.identity, rollout,
-    evidence, quality: true, snapshot: { apple, play }, notes: evidence.notes });
+    evidence, quality: true, snapshot: { apple, play }, notes: evidence.notes, ...listingProof(c) });
   assert(isDeepStrictEqual(result, { accepted: true, identity: c.identity }), 'Rollout approval was not verified');
   write(dir('changes.json'), changes);
   write(dir('rollout.json'), { rollout, identity: c.identity, notes: c.notes, apple });
   note('Guard verified the owner review. In Play Console → Publishing overview, check the entire batch. ' +
-    'Publish only if its sole change is Snacklist production ' + c.version + ' build ' + c.build +
+    'Publish only Snacklist production ' + c.version + ' build ' + c.build +
+    (c.listing ? ' and the reviewed main listing text, screenshots, graphics and icon in en-US and de-DE' : '') +
     '. Keep Managed publishing on. If anything differs, stop.');
 }
 
@@ -272,10 +273,23 @@ async function afterPlay(c, request) {
     isDeepStrictEqual(json(dir('rollout.json')), { rollout, identity: c.identity, notes: c.notes, apple }),
     'The approved Apple hold and full Play release must match');
   const result = await request({ action: 'advance', identity: c.identity, quality: true, snapshot: { apple, play },
-    apple: apple.state, play: play.state, notes: c.notes });
+    apple: apple.state, play: play.state, notes: c.notes, ...listingProof(c) });
   assert(isDeepStrictEqual(result, { step: 'release-apple', identity: c.identity }), 'Unexpected Apple authorization');
   output('operation', result.step);
   output('grant', result.identity);
+}
+
+// Check the exact listing inventory on the admitted runner before consuming
+// a one-use submission grant. Fastlane checks it again before any edit.
+export function listingProof(c) {
+  const plan = json(new URL('../../ops/release-guard/lib/store-listing.json', import.meta.url));
+  if (c.listing === undefined && (c.build !== plan.build || !c.identity)) return {};
+  assert(typeof c.listing === 'string' && /^[a-f0-9]{64}$/.test(c.listing), 'Invalid store listing');
+  assert(['version', 'build', 'run', 'attempt', 'sha'].every(key => c[key] === plan[key]) &&
+    plan.sha256 === c.listing, 'Listing target changed');
+  const proof = execFileSync('ruby', ['app/fastlane/listing_package.rb', 'check'], { encoding: 'utf8' }).trim();
+  assert(proof === 'Verified listing ' + c.listing, 'Listing does not match approval');
+  return { listing: c.listing };
 }
 
 export async function qualify(request = guard) {
@@ -296,7 +310,7 @@ export async function qualify(request = guard) {
   if (!ready) return note('Waiting for release authorization. No store write.');
   write(dir('candidate.json'), { ...c, store, identity });
   write(dir('changes.json'), changes);
-  const result = await request({ action: 'advance', identity, ...checks,
+  const result = await request({ action: 'advance', identity, ...checks, ...listingProof(c),
     apple: apple.state, play: play.state, notes: evidence.notes });
   assert(['wait', 'blocked', 'submit-apple', 'submit-play', 'release-apple', 'web', 'record'].includes(result.step),
     'Unknown release operation');
@@ -346,7 +360,7 @@ export function checkedSubmission(c, result) {
 async function submitOnly() {
   const c = json(dir('candidate.json'));
   const snapshot = { apple: json(dir('apple.json')), play: json(dir('play.json')) };
-  const result = await guard({ action: 'submit', run: c.run, snapshot }, 'submission');
+  const result = await guard({ action: 'submit', run: c.run, snapshot, ...listingProof(c) }, 'submission');
   const approved = checkedSubmission(c, result);
   if (!approved) return note('No submission granted. Check the private release inbox.');
   write(dir('candidate.json'), approved);
@@ -362,7 +376,7 @@ export function publicCheck(c, apple, play) {
     apple?.state === 'live' && apple.live === c.version && apple.live_build === c.build &&
     play?.state === 'live' && play.live_build === c.build, 'Both stores must serve the approved build');
   return { action: 'confirm-public', identity: c.identity, notes: c.notes, quality: true, snapshot: { apple, play },
-    apple: apple.state, play: play.state };
+    apple: apple.state, play: play.state, ...listingProof(c) };
 }
 
 async function confirmPublic() {

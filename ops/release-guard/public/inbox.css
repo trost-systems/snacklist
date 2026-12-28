@@ -42,6 +42,23 @@ article[data-release] h2 { margin: 0 0 4px; font-size: 26px; }
 article[data-release] code { font: 600 16px/1.35 ui-monospace,monospace; }
 article[data-release] details { padding-block: 12px; }
 article[data-release] summary { font: 650 16px/1.5 Inter,sans-serif; letter-spacing: 0; }
+.listing-preview h3 { margin: 18px 0 0; font: 750 22px/1.2 "Bricolage Grotesque",sans-serif; }
+.listing-preview p { margin: 6px 0 14px; white-space: pre-line; }
+.listing-preview strong { display: block; margin: 14px 0 8px; }
+.listing-preview small { color: var(--hl-color-text-muted); }
+.listing-media { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; margin-bottom: 20px; }
+.listing-media img,.listing-media video { display: block; width: 100%; height: auto; border-radius: 6px; }
+.listing-media[data-group="iPhone-6.9"] img { aspect-ratio: auto 1320 / 2868; }
+.listing-media[data-group="iPad-13"] img { aspect-ratio: auto 3 / 4; }
+.listing-media[data-group="Phone"] img,.listing-media[data-group="Tablet-7"] img { aspect-ratio: auto 9 / 16; }
+.listing-media[data-group="Tablet-10"] img { aspect-ratio: auto 16 / 9; }
+.listing-media video { grid-column: 1 / -1; max-width: 240px; aspect-ratio: 886 / 1920; background: var(--hl-color-ink); }
+.listing-media video + a { grid-column: 1 / -1; width: fit-content; padding-block: 8px; }
+.listing-media[data-group="Feature-graphic"] a { grid-column: 1 / -1; max-width: 480px; }
+.listing-media[data-group="Icon"] a { grid-column: 1 / -1; max-width: 112px; }
+@media (max-width: 650px) {
+  .listing-media { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
 body:has(#decision[open]) article[data-release] .actions { visibility: hidden; }
 .review-reference { display: flex; align-items: center; flex-wrap: wrap; width: fit-content; gap: 4px 12px; font: 750 20px/1.3 "Bricolage Grotesque",sans-serif; letter-spacing: -.015em; text-decoration: none; }
 .review-reference code { font: 600 18px/1.35 ui-monospace,monospace; letter-spacing: 0; }

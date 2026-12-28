@@ -9,3 +9,4 @@ bundle exec fastlane lanes
 bundle exec ruby fastlane/test/play_listing_test.rb
 bundle exec ruby fastlane/test/store_release_test.rb
 bundle exec ruby fastlane/test/public_store_test.rb
+bundle exec ruby fastlane/test/store_assets_test.rb

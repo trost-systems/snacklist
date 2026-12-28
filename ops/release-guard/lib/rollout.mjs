@@ -1,6 +1,7 @@
 import process from 'node:process';
 import { createHash, randomBytes } from 'node:crypto';
 import { owner, Refusal } from './github.mjs';
+import { listingFor } from './listing.mjs';
 
 // Review and publication have different authority even on the same build.
 // Include both sets of localized notes and all three artifacts in the
@@ -9,6 +10,7 @@ export const scope = row => createHash('sha256').update(JSON.stringify([
   row.identity, row.run, row.attempt, row.sha, row.from, row.version, row.build,
   row.purchases, row.ipa, row.aab, row.artifact, row.archive, row.web, row.startup,
   row.notes, row.store.app_store.de, row.store.app_store.en, row.store.play.de, row.store.play.en,
+  ...(listingFor(row) ? [listingFor(row)] : []),
 ])).digest('hex');
 
 // A track reports release state, not the publishing switch or the whole
@@ -116,7 +118,8 @@ export function requestRollout(row, now) {
     row.rolloutRequest.controller = /^(?!0{40}$)[a-f0-9]{40}$/.test(controller) ? controller : null;
   }
   row.status = 'pending';
-  row.attention = ['Both stores approved. Before you approve rollout, check that Play will publish only build ' + row.build + '.'];
+  row.attention = ['Both stores approved. Before you approve rollout, check that Play will publish only build ' + row.build +
+    (row.listing ? ' and the reviewed English and German main listing changes.' : '.')];
   row.firstSeen = now;
   for (const key of ['pushed', 'seen', 'reminded', 'fallback', 'lease']) delete row[key];
 }

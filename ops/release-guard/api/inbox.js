@@ -9,6 +9,7 @@ import { liveReviews, progress, reviewProgress } from '../lib/progress.mjs';
 import { currentReview, githubOnly, pendingPlay, visibleReview } from '../lib/workflow-reviews.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
 import { releaseDecision } from '../lib/publication.mjs';
+import { listingFor } from '../lib/listing.mjs';
 import { readTicket, retryRead } from '../lib/review-watch.mjs';
 import { requireProtection } from '../lib/protection.mjs';
 import { freshGrant, liveSessions, revokeSession } from '../lib/policy.mjs';
@@ -97,7 +98,9 @@ export const GET = restrict(async request => {
     requests: Object.values(data.requests).filter(r => r.status === 'pending'),
     reviews: reviewProgress(data),
     grants: liveSessions(data, now).map(({ id, branch, expires, pull }) => ({ id, branch, expires, pull })),
-    releases: await inboxReleases(data, () => github('inspect')),
+    releases: (await inboxReleases(data, () => github('inspect'))).map(row => ({
+      ...row, listing: listingFor(data.releases[row.run]),
+    })),
     workers: Object.entries(data.workers || {}).map(([key, r]) => ({
       key, agent: r.author === owner ? 'My Mac' : 'Remote agent', expires: r.expires,
     })),

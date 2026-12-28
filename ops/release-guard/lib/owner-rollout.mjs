@@ -6,6 +6,7 @@ import { verifyOwnerReview } from './owner-review.mjs';
 import { verifyObservation, gateFor, offer, liveMode } from './publication.mjs';
 import { scope, renewRollout, rolloutAllowed } from './rollout.mjs';
 import { healthy } from './signals.mjs';
+import { verifyListing } from './listing.mjs';
 
 const lifetime = 20 * 60000;
 const sha = value => typeof value === 'string' && /^(?!0{40}$)[a-f0-9]{40}$/.test(value);
@@ -127,6 +128,7 @@ export async function acceptOwner(who, input, client = github, update = change, 
       row.ownerReview.at === binding.at && row.ownerReview.controller === binding.controller,
     'Rollout changed while checking the review');
     insist(input.evidence && input.evidence.notes === row.notes, 'Missing qualified evidence');
+    verifyListing(row, input.listing, 'pending');
     gateFor(s, row, input.evidence);
     verifyObservation(s, row, { ...input, apple: 'ready', play: 'managed' }, false);
     offer(s, row, input.evidence, now);

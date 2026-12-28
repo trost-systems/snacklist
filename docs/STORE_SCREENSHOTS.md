@@ -1,8 +1,9 @@
 # Store screenshots
 
-Use `scripts/store-screenshots.sh --market` for current store artwork. **All new artwork and copy are on hold.**
-The script writes local files only. Keep the review package private. Earlier approvals for the blue and yellow
-assets do not cover the Market sequence. Leave the historical files in `marketing/store-assets/` alone.
+Use `scripts/store-screenshots.sh --market` for current store artwork. The script writes local files only.
+Keep source captures, private receipts and operator notes with the review evidence. Commit the public
+[store artwork and copy](../marketing/store-listings/README.md) for use by the protected publisher.
+Leave the historical files in `marketing/store-assets/` alone.
 
 ## Market listing
 
@@ -88,7 +89,7 @@ Run locally while review is pending. A manual Actions run would create a reposit
 1. The release owner compares the actual editable version, locales, inherited assets, videos, tablet sets,
    custom product pages, experiments and Play custom listings with the private manifest. Public storefront
    samples cannot establish these. Rebuild any missing variant. Check for legacy art in alternate languages
-   and video poster frames. Keep [N-438 and the copy gates](store/LISTING.md#store-upload-gate-list) open.
+   and video poster frames. Follow [N-438 and the copy gates](store/LISTING.md#store-upload-gate-list).
 2. Peter reviews both languages, sequence, artwork, Play icon replacement, text and destination inventory.
    Legal reviews the exact hashes, claims, notices, rights and subscription disclosures. Release authorization,
    store review and publishing remain separate decisions. Never rename held files to remove the hold.
@@ -101,7 +102,8 @@ Run locally while review is pending. A manual Actions run would create a reposit
 4. For Play, map the three screenshot sets, localized feature graphic and
    [icon](https://developer.android.com/distribute/google-play/resources/icon-design-specifications) to their
    individual [listing asset slots](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en).
-   The existing text lane handles title, short and full description only. It cannot deliver these images.
+   The production publisher stages the approved images and copy in the same edit as the matching
+   production track. Do not run the separate text lane during a release.
    Preserve managed publishing and existing edits. Check translations, alt text and all device previews
    in draft, then reconcile the public result after the separately authorized release. CDN renditions
    can be resized or recompressed. Compare upload receipts to original hashes and the visible order separately.
