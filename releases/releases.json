@@ -684,6 +684,243 @@
           }
         }
       }
+    },
+    {
+      "version": "1.0.7",
+      "channel": "public",
+      "date": "2026-12-28",
+      "day": 67,
+      "build": 1748,
+      "sha": "33d0999db5e16b80f81051f34867c90c185a91d0",
+      "previous_sha": "070d924abd7c171c6bae43ccea4d7e25df2e2033",
+      "stores": {
+        "app_store": true,
+        "play": true,
+        "web": true
+      },
+      "stats": {
+        "commits": 50,
+        "additions": 165947,
+        "deletions": 9106,
+        "files_changed": 1558,
+        "contributors": [
+          {
+            "name": "petertrost-bot",
+            "github": "petertrost-bot",
+            "commits": 38,
+            "additions": 162926,
+            "deletions": 10044,
+            "bot": true
+          },
+          {
+            "name": "Peter Trost",
+            "github": "peter-trost",
+            "commits": 37,
+            "additions": 162717,
+            "deletions": 9918,
+            "bot": false
+          },
+          {
+            "name": "Peter Trost",
+            "github": null,
+            "commits": 21,
+            "additions": 152052,
+            "deletions": 9000,
+            "bot": false
+          },
+          {
+            "name": "Cursor Agent",
+            "github": null,
+            "commits": 12,
+            "additions": 146547,
+            "deletions": 7933,
+            "bot": false
+          },
+          {
+            "name": "dependabot[bot]",
+            "github": "dependabot[bot]",
+            "commits": 3,
+            "additions": 202,
+            "deletions": 159,
+            "bot": true
+          },
+          {
+            "name": "Codex",
+            "github": "codex",
+            "commits": 1,
+            "additions": 142149,
+            "deletions": 7377,
+            "bot": false
+          },
+          {
+            "name": "snacklist-release-guard[bot]",
+            "github": "snacklist-release-guard[bot]",
+            "commits": 1,
+            "additions": 355,
+            "deletions": 238,
+            "bot": true
+          }
+        ],
+        "automated_commits": 39,
+        "loc": {
+          "total": 503417,
+          "languages": [
+            {
+              "language": "Dart",
+              "files": 750,
+              "lines": 211861
+            },
+            {
+              "language": "JavaScript",
+              "files": 566,
+              "lines": 94292
+            },
+            {
+              "language": "TypeScript",
+              "files": 410,
+              "lines": 85965
+            },
+            {
+              "language": "SQL",
+              "files": 255,
+              "lines": 51981
+            },
+            {
+              "language": "CSS",
+              "files": 47,
+              "lines": 17877
+            },
+            {
+              "language": "Shell",
+              "files": 171,
+              "lines": 14638
+            },
+            {
+              "language": "Python",
+              "files": 63,
+              "lines": 10974
+            },
+            {
+              "language": "HTML",
+              "files": 57,
+              "lines": 9819
+            },
+            {
+              "language": "Swift",
+              "files": 21,
+              "lines": 3273
+            },
+            {
+              "language": "Ruby",
+              "files": 8,
+              "lines": 1455
+            },
+            {
+              "language": "Kotlin",
+              "files": 9,
+              "lines": 1139
+            },
+            {
+              "language": "C/C++",
+              "files": 4,
+              "lines": 143
+            }
+          ]
+        }
+      },
+      "notes": {
+        "de": "",
+        "en": ""
+      },
+      "changelog": {
+        "title": {
+          "de": "",
+          "en": ""
+        },
+        "items": {
+          "new": [],
+          "improved": [
+            {
+              "de": "Tippe zum Bearbeiten auf den Artikelnamen und zum Abhaken auf das Kästchen.",
+              "en": "Tap an item’s name to edit it and its checkbox to mark it bought.",
+              "pr": 885,
+              "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+            },
+            {
+              "de": "Bei großer Schrift hast du mehr Platz für die Eingabe, auch wenn die Tastatur offen ist.",
+              "en": "With larger text, you have more room to type while the keyboard is open.",
+              "pr": 885,
+              "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+            },
+            {
+              "de": "Bei reduzierter Bewegung bleiben die Pfeile beim erneuten Synchronisieren ruhig. Abgehakte Artikel werden sofort durchgestrichen.",
+              "en": "With reduced motion on, the retry arrows stay still and checked items show the full strike-through right away.",
+              "pr": 885,
+              "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+            }
+          ],
+          "fixed": [
+            {
+              "de": "Wenn sich ein Artikel nicht abhaken lässt, bleibt er sichtbar und du kannst es erneut versuchen.",
+              "en": "If a check-off fails, the item stays visible so you can try again.",
+              "pr": 885,
+              "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+            },
+            {
+              "de": "Wenn dein Name direkt nach der Anmeldung noch nicht geladen werden kann, versucht es Snacklist kurz darauf erneut.",
+              "en": "If your name can’t load right after sign-in, Snacklist tries again a moment later.",
+              "pr": 885,
+              "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+            },
+            {
+              "de": "Wenn sich deine Zugänge nicht laden lassen, kannst du es direkt noch einmal versuchen.",
+              "en": "If your connected apps or access keys fail to load, you can retry right there.",
+              "pr": 885,
+              "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+            },
+            {
+              "de": "Wenn das Kopieren eines Einladungslinks fehlschlägt, erfährst du es gleich.",
+              "en": "If an invite link couldn’t be copied, you’ll know right away.",
+              "pr": 885,
+              "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+            },
+            {
+              "de": "Wenn du das Konto wechselst, bleiben Nachrichtenentwürfe und Bildschirmfotos beim richtigen Konto.",
+              "en": "Switching accounts keeps feedback drafts and screenshots with the right account.",
+              "pr": 885,
+              "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+            },
+            {
+              "de": "Beim Navigieren mit der Tastatur bleibt der ausgewählte Artikel über dem Eingabefeld sichtbar.",
+              "en": "When you use the keyboard, the focused item stays visible above the entry field.",
+              "pr": 885,
+              "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+            },
+            {
+              "de": "Wenn du beim Suchen nach einem Geschäft schnell weitertippst, bleiben die Ergebnisse aktuell.",
+              "en": "Store search results stay up to date as you type.",
+              "pr": 951,
+              "sha": "15d68dbcc4ec73882c52495e4cc056ea11d54acb"
+            },
+            {
+              "de": "Wenn du im Browser die Menge änderst, kannst du gleich den nächsten Artikel eingeben.",
+              "en": "After changing the quantity in your browser, you can type the next item right away.",
+              "pr": 951,
+              "sha": "15d68dbcc4ec73882c52495e4cc056ea11d54acb"
+            }
+          ]
+        },
+        "store": {
+          "app_store": {
+            "de": "Verbessert:\n• Tippe zum Bearbeiten auf den Artikelnamen und zum Abhaken auf das Kästchen.\n• Bei großer Schrift hast du mehr Platz für die Eingabe, auch wenn die Tastatur offen ist.\n• Bei reduzierter Bewegung bleiben die Pfeile beim erneuten Synchronisieren ruhig. Abgehakte Artikel werden sofort durchgestrichen.\n\nBehoben:\n• Wenn sich ein Artikel nicht abhaken lässt, bleibt er sichtbar und du kannst es erneut versuchen.\n• Wenn dein Name direkt nach der Anmeldung noch nicht geladen werden kann, versucht es Snacklist kurz darauf erneut.\n• Wenn sich deine Zugänge nicht laden lassen, kannst du es direkt noch einmal versuchen.\n• Wenn das Kopieren eines Einladungslinks fehlschlägt, erfährst du es gleich.\n• Wenn du das Konto wechselst, bleiben Nachrichtenentwürfe und Bildschirmfotos beim richtigen Konto.\n• Beim Navigieren mit der Tastatur bleibt der ausgewählte Artikel über dem Eingabefeld sichtbar.\n• Wenn du beim Suchen nach einem Geschäft schnell weitertippst, bleiben die Ergebnisse aktuell.\n• Wenn du im Browser die Menge änderst, kannst du gleich den nächsten Artikel eingeben.",
+            "en": "Improved:\n• Tap an item’s name to edit it and its checkbox to mark it bought.\n• With larger text, you have more room to type while the keyboard is open.\n• With reduced motion on, the retry arrows stay still and checked items show the full strike-through right away.\n\nFixed:\n• If a check-off fails, the item stays visible so you can try again.\n• If your name can’t load right after sign-in, Snacklist tries again a moment later.\n• If your connected apps or access keys fail to load, you can retry right there.\n• If an invite link couldn’t be copied, you’ll know right away.\n• Switching accounts keeps feedback drafts and screenshots with the right account.\n• When you use the keyboard, the focused item stays visible above the entry field.\n• Store search results stay up to date as you type.\n• After changing the quantity in your browser, you can type the next item right away."
+          },
+          "play": {
+            "de": "Verbessert:\n• Tippe zum Bearbeiten auf den Artikelnamen und zum Abhaken auf das Kästchen.\n• Bei großer Schrift hast du mehr Platz für die Eingabe, auch wenn die Tastatur offen ist.\n• Bei reduzierter Bewegung bleiben die Pfeile beim erneuten Synchronisieren ruhig. Abgehakte Artikel werden sofort durchgestrichen.\n\nBehoben:\n• Wenn sich ein Artikel nicht abhaken lässt, bleibt er sichtbar und du kannst es erneut versuchen.\n\nAlle Änderungen: snacklist.app/de/changelog#v1-0-7",
+            "en": "Improved:\n• Tap an item’s name to edit it and its checkbox to mark it bought.\n• With larger text, you have more room to type while the keyboard is open.\n• With reduced motion on, the retry arrows stay still and checked items show the full strike-through right away.\n\nFixed:\n• If a check-off fails, the item stays visible so you can try again.\n• If your name can’t load right after sign-in, Snacklist tries again a moment later.\n\nAll changes: snacklist.app/en/changelog#v1-0-7"
+          }
+        }
+      }
     }
   ]
 }
