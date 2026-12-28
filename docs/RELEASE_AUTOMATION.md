@@ -438,10 +438,18 @@ returns the work to the protected publisher for a fresh check.
 
 ### Recover a held review after main moves
 
-If a Production run waited for environment review and newer scans cover a
-later commit, start a fresh check on current main. Rerunning the older
-checkout cannot validate the new scans. Check the build selected by Guard
-before approving any rollout.
+If newer scans arrive while Production waits for environment review,
+the original checkout fails before reaching the stores. When Guard confirms
+that main moved, the first affected reconciliation gets one early retry
+on the current revision. The failed run stays visible. Subsequent failures
+use the normal 15-minute delay. A fresh run needs fresh environment review
+and repeats every check. Rerunning the older checkout cannot validate the
+new scans. Check the build selected by Guard before approving any rollout.
+
+When a newer internal build finishes during review, its completion can
+refresh health and queue that build. It may request publisher access only
+when that same build is next. If another build takes its place during the
+wait, the job exits without operating on the replacement.
 
 For a qualified build the publisher reproduces the exact draft digest,
 commit range and localized store texts. When flags or pending notes moved
@@ -814,6 +822,16 @@ untrusted data. Confirming **Resolve** can unblock publication. It cancels the q
 and revokes automatic merge permission for that report. A more recent
 occurrence or an increase in the crash or affected user count reopens it,
 even when the total has stayed flat across the sliding window.
+
+After GitHub environment review, a regular Production check needs a crash
+report less than two minutes old to leave room for the 18-minute job.
+When needed, Guard dispatches one `snacklist-refresh-health` event. Only
+the `ops` reader runs. It sends fresh aggregate counts without selecting
+a candidate, reading stores or opening another publisher review. The
+waiting job checks for up to two minutes and stops if the release changes,
+an exception is open or the report never arrives. Guard still checks the
+20-minute limit before every publication decision. The separate named
+GitHub rollout approval keeps its original expiry.
 
 Under **Authorize automatic fixes**, choose the exact feature file and
 **My Mac** for a known issue. Confirm the file independently. The scope lasts

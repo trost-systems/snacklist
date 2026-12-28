@@ -432,17 +432,17 @@ export async function queue(runId) {
     return c.run;
   });
 }
-export async function work() {
+export async function work(onlyRun) {
   const { data } = await readState(await github('state'));
-  return planWork(data);
+  return planWork(data, onlyRun);
 }
 
 // The paid-launch check applies while enabling purchases and up to the
 // first store submission. A later pricing incident must not hold back a
 // crash fix or strand an approved release partway between the two stores.
-export function planWork(data) {
+export function planWork(data, onlyRun) {
   const c = currentWork(data);
-  if (!c) return null;
+  if (!c || (onlyRun !== undefined && c.run !== onlyRun)) return null;
   const launchPrices = c.purchases === true && data.last?.purchases !== true &&
     (!c.phase || c.phase === 'qualified' || c.retryAllowed === 'submit-apple');
   return { ...c, launchPrices };

@@ -1,6 +1,6 @@
 // Read-only release preflight. Unknown or stale provider data must fail closed.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
@@ -26,6 +26,23 @@ export async function reportWait(error, env = process.env, send = guard) {
   throw error;
 }
 const categories = ['actions', 'javascript-typescript', 'python', 'ruby'];
+
+// An analysis can finish on a newer main while the pinned checkout waits
+// for environment review. Never ignore it or fetch and run different code.
+export function evidenceChanges(sha, env = process.env, git = execFileSync) {
+  try { git('git', ['merge-base', '--is-ancestor', sha, 'HEAD']); }
+  catch {
+    if (env.GITHUB_JOB === 'reconcile' && env.GITHUB_EVENT_NAME === 'repository_dispatch' &&
+        env.GITHUB_RUN_ATTEMPT === '1' && !env.ROLLOUT_LABEL && env.GITHUB_ENV) {
+      // Only a constant reaches the job's final failure-reporting step.
+      appendFileSync(env.GITHUB_ENV, 'SNACKLIST_SUPERSEDED_CHECKOUT=true\n');
+    }
+    throw new Error('Release evidence is outside this checkout. Start a fresh Production check on current main.');
+  }
+  const paths = git('git', ['diff', '--name-only', '--no-renames', '-z', sha, 'HEAD'], { encoding: 'utf8' });
+  return paths.split('\0').filter(Boolean);
+}
+
 const code = {
   actions: /^\.github\/(?:workflows|actions)\/.*\.ya?ml$/,
   'javascript-typescript': /\.[cm]?[jt]sx?$/i,
@@ -205,14 +222,7 @@ async function preflight() {
   ]);
   const since = new Map();
   const changed = sha => {
-    if (!since.has(sha)) {
-      try { execFileSync('git', ['merge-base', '--is-ancestor', sha, 'HEAD']); }
-      catch {
-        throw new Error('Release evidence is outside this checkout. Start a fresh Production check on current main.');
-      }
-      const paths = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', sha, 'HEAD'], { encoding: 'utf8' });
-      since.set(sha, paths.split('\0').filter(Boolean));
-    }
+    if (!since.has(sha)) since.set(sha, evidenceChanges(sha));
     return since.get(sha);
   };
   securityGate({ analyses, alerts, dependabot, issues, nightly: nightly.workflow_runs[0], backend,

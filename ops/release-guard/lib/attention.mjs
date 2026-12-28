@@ -39,6 +39,20 @@ export function clearBlocked(s, run) {
   const item = s.incidents['blocked-' + run];
   if (item) item.status = 'resolved';
 }
+// Shorten the delay once per incident, only for a superseded first
+// preflight. A new dispatch still needs all environment and owner gates.
+export function retryCheckout(s, run, who, main) {
+  const c = currentWork(s);
+  const failure = s.incidents['blocked-' + run];
+  if (who.event_name !== 'repository_dispatch' || who.actor_id !== '371076044' || who.run_attempt !== '1' ||
+      !/^(?!0{40}$)[a-f0-9]{40}$/.test(main) || main === who.sha || c?.run !== run || s.dispatched?.run !== run ||
+      c.pausedAt || c.retryRequired || c.retryAllowed ||
+      c.rollout?.github || c.rolloutRequest?.github || c.lastJob === who.run_id + '-1' ||
+      failure?.status !== 'pending' || failure.checkoutRetry) return;
+  failure.checkoutRetry = who.run_id;
+  s.dispatched.superseded = true;
+}
+
 export function reviewSignal(s, body, now) {
   const item = Object.values(s.incidents).find(i => i.identity === body.identity);
   if (!item || item.status !== 'pending') throw new Refusal(409, 'Refresh the inbox');
@@ -84,6 +98,9 @@ export function nextDispatch(s, now) {
       s.dispatched.at < pending.reader.due);
   }
   const failure = s.incidents['blocked-' + pending.run];
+  if (s.dispatched?.run === pending.run && s.dispatched.superseded && failure?.status === 'pending') {
+    return s.dispatched.at <= now - 100000;
+  }
   // Two-minute probes around store transitions. Slow down for a long
   // review. Allow scheduler jitter without overlapping active runs.
   const reviewing = pending.observed?.apple === 'review' || pending.observed?.play === 'review';

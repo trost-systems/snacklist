@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import process from 'node:process';
 import { strict as assert } from 'node:assert';
-import { advisorGate, advisors, dependabotAlerts, dependencyGate, launchPricing, priceInputs, reportWait, securityGate } from './quality.mjs';
+import { advisorGate, advisors, dependabotAlerts, dependencyGate, evidenceChanges, launchPricing, priceInputs, reportWait, securityGate } from './quality.mjs';
 import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
 import { healthRows, watchMessage, watchPlan, watchResult } from './health.mjs';
 import { budgets, checkTransfer } from './performance.mjs';
@@ -101,6 +101,45 @@ test('only an exclusive first Guard dispatch can name a rollout job', t => {
   }
   watchPlan(report, env);
   assert.equal(readFileSync(env.GITHUB_OUTPUT, 'utf8'), 'rollout=' + rollout + '\nreview=true\nobserve=false\n');
+});
+
+test('a delayed environment approval waits only for health on the same release and fails closed', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'refresh-'));
+  const settings = { RELEASE_RUN: '', ROLLOUT_LABEL: '', RUNNER_TEMP: dir,
+    GITHUB_OUTPUT: join(dir, 'output'), GITHUB_STEP_SUMMARY: join(dir, 'summary') };
+  for (const [key, value] of Object.entries(settings)) {
+    const saved = process.env[key];
+    t.after(() => { if (saved === undefined) delete process.env[key]; else process.env[key] = saved; });
+    process.env[key] = value;
+  }
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const held = { waitForHealth: '987' };
+  const candidate = { run: '987', sha: 'a'.repeat(40), version: '1.0.7', build: 1748, purchases: true, launchPrices: false };
+  const ready = { candidate, publication: true };
+  let waits = 0;
+  const sleep = ms => { assert.equal(ms, 5000); waits++; };
+  await assert.rejects(plan(() => held, sleep), /Timed out/);
+  assert.equal(waits, 24);
+  for (const response of [{ waitForHealth: '988' }, { ...ready, publication: false },
+    { ...ready, candidate: { ...candidate, run: '988' } }, { ...ready, candidate: null }]) {
+    await assert.rejects(plan(input => input.refreshHealth ? held : response, sleep), /changed/);
+  }
+  await assert.rejects(plan(() => ({ waitForHealth: 987 }), sleep), /Invalid health/);
+  assert.throws(() => readFileSync(settings.GITHUB_OUTPUT), /ENOENT/);
+  const calls = [];
+  await plan(input => {
+    calls.push(input);
+    return calls.length < 3 ? held : ready;
+  }, sleep);
+  assert.deepEqual(calls, [{ action: 'plan', refreshHealth: true }, { action: 'plan', ...held }, { action: 'plan', ...held }]);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'candidate.json'))), candidate);
+  assert.equal(readFileSync(settings.GITHUB_OUTPUT, 'utf8'), 'active=true\nlaunch_prices=false\n');
+  process.env.RELEASE_RUN = '988';
+  writeFileSync(settings.GITHUB_OUTPUT, '');
+  const unexpected = () => assert.fail('Unexpected health wait for another build');
+  await plan(() => ready, unexpected);
+  await plan(() => held, unexpected);
+  assert.equal(readFileSync(settings.GITHUB_OUTPUT, 'utf8'), 'active=false\nactive=false\n');
 });
 
 test('one reviewed rollout checks both holds, waits, then accepts only one matching Apple action', async t => {
@@ -544,6 +583,23 @@ test('only enabling purchases needs fresh evidence from the current protected pr
     { steps: [{ ...job.steps[0], conclusion: 'skipped' }] }]) {
     await assert.rejects(check({}, change), /comparison did not pass/);
   }
+});
+
+test('an unrelated scan always fails and only a first ordinary reconciliation requests a fresh checkout', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'checkout-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const env = { GITHUB_JOB: 'reconcile', GITHUB_EVENT_NAME: 'repository_dispatch', GITHUB_RUN_ATTEMPT: '1',
+    GITHUB_ENV: join(dir, 'environment') };
+  const sha = '8'.repeat(40);
+  const unknown = () => { throw new Error('untrusted provider error'); };
+  for (const patch of [{ GITHUB_RUN_ATTEMPT: '2' }, { GITHUB_JOB: 'review-quality' }, { ROLLOUT_LABEL: 'owner' },
+    { GITHUB_EVENT_NAME: 'workflow_dispatch' }]) {
+    assert.throws(() => evidenceChanges(sha, { ...env, ...patch }, unknown), /outside this checkout/);
+  }
+  assert.deepEqual(evidenceChanges(sha, env, (_, args) => args[0] === 'diff' ? 'first\0second\0' : ''), ['first', 'second']);
+  assert.throws(() => readFileSync(env.GITHUB_ENV), /ENOENT/);
+  assert.throws(() => evidenceChanges(sha, env, unknown), /outside this checkout/);
+  assert.equal(readFileSync(env.GITHUB_ENV, 'utf8'), 'SNACKLIST_SUPERSEDED_CHECKOUT=true\n');
 });
 
 test('only the protected review preflight can report a missing dependency and it still fails', async () => {

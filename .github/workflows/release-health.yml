@@ -1,0 +1,32 @@
+name: Refresh release health
+
+# After a long wait for environment review, refresh the aggregate report
+# without starting another Production run or requesting store access.
+on:
+  repository_dispatch:
+    types: [snacklist-refresh-health]
+
+permissions: {}
+
+jobs:
+  refresh-health:
+    if: >-
+      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'repository_dispatch' && github.event.action == 'snacklist-refresh-health' &&
+      github.actor_id == '371076044' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: ops
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Refresh aggregate crash counts after environment review
+        env:
+          POSTHOG_QUERY_API_KEY: ${{ secrets.POSTHOG_QUERY_API_KEY }}
+        run: node scripts/release/health.mjs refresh

@@ -90,10 +90,13 @@ export function receive(s, rows, now) {
   }
   return { received: true };
 }
+export function hasCrash(s, c) {
+  return Object.values(s.incidents).some(row =>
+    row.kind === 'error' && row.status === 'pending' && row.version === c.version && row.build === c.build);
+}
 export function healthy(s, c, now) {
   return s.health?.at <= now && s.health.at > now - 20 * 60000 &&
-    s.health.checked?.includes(c.version + '+' + c.build) && !Object.values(s.incidents).some(row =>
-    row.kind === 'error' && row.status === 'pending' && row.version === c.version && row.build === c.build);
+    s.health.checked?.includes(c.version + '+' + c.build) && !hasCrash(s, c);
 }
 export function claim(s, author, now) {
   if (![bot, owner].includes(author)) throw new Refusal(403, 'Unregistered worker');

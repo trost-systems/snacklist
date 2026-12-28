@@ -1,7 +1,7 @@
 import { change, github, readState, Refusal } from '../lib/github.mjs';
 import { restrict, requireWorkflow } from '../lib/http.mjs';
 import { advance, offer, queue, work, liveMode, pushWeb, verifyObservation } from '../lib/publication.mjs';
-import { blocked, clearBlocked } from '../lib/attention.mjs';
+import { blocked, clearBlocked, retryCheckout } from '../lib/attention.mjs';
 import { requireProtection } from '../lib/protection.mjs';
 import { acceptOwner, ownerPlan, requireOwnerJob, verifyContinuation } from '../lib/owner-rollout.mjs';
 import { rolloutAllowed } from '../lib/rollout.mjs';
@@ -9,11 +9,18 @@ import { healthy } from '../lib/signals.mjs';
 import { notify } from '../lib/notify.mjs';
 import { record } from '../lib/record.mjs';
 import { enabled, refresh } from '../lib/pulls.mjs';
+import { planAfterReview } from '../lib/dispatch.mjs';
 
 export const POST = restrict(async request => {
   const who = await requireWorkflow(request, 'production.yml', 'release');
   const input = await request.json();
   if (input.action === 'plan') {
+    if (Object.hasOwn(input, 'waitForHealth')) {
+      if (Object.hasOwn(input, 'run') || Object.hasOwn(input, 'rollout') || typeof input.waitForHealth !== 'string') {
+        throw new Refusal(400, 'Only the waiting release can be checked');
+      }
+      return planAfterReview(who, input);
+    }
     if (Object.hasOwn(input, 'rollout')) {
       if (Object.hasOwn(input, 'run') || typeof input.rollout !== 'string') {
         throw new Refusal(400, 'Only the reserved rollout can be selected');
@@ -23,7 +30,8 @@ export const POST = restrict(async request => {
     }
     if (enabled()) await notify();
     if (input.run) await queue(input.run);
-    return { candidate: await work(), publication: liveMode() };
+    if (input.refreshHealth === true) return planAfterReview(who, input);
+    return { candidate: await work(input.run), publication: liveMode() };
   }
   if (input.action === 'owner-rollout') {
     const result = await acceptOwner(who, input);
@@ -31,7 +39,17 @@ export const POST = restrict(async request => {
     return result;
   }
   if (input.action === 'blocked') {
-    await change('Record a failed production preflight', s => blocked(s, input.run, who.run_id, Date.now()));
+    let head;
+    if (input.superseded === true && who.event_name === 'repository_dispatch' && who.run_attempt === '1') {
+      try {
+        const read = await github('inspect');
+        head = (await read('/git/ref/heads/main')).object.sha;
+      } catch { /* Missing proof keeps the normal failure delay. */ }
+    }
+    await change('Record a failed production preflight', s => {
+      blocked(s, input.run, who.run_id, Date.now());
+      if (head) retryCheckout(s, input.run, who, head);
+    });
     if (enabled()) await notify();
     return { received: true };
   }

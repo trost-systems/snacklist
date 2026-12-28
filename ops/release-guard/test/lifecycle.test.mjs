@@ -199,6 +199,10 @@ for (const [inline, github, afterPlay] of scenarios) test('signed main → revie
     if (route === '/pulls/9/files') return json([{ filename: records }]);
     if (route === '/actions/workflows/393139098/runs') return json({ 'workflow_runs': [] });
     if (route === '/actions/workflows/production.yml/runs') return json({ workflow_runs: [{ status: 'in_progress' }] });
+    if (route === '/dispatches' && method === 'POST' && afterPlay) {
+      assert.deepEqual(body, { 'event_type': 'snacklist-refresh-health' });
+      return json({});
+    }
     if (route === '/commits/' + commit + '/check-runs') return json({ 'check_runs': [] });
     if (route === '/check-runs') return json({});
     unknown.push(method + ' ' + route);
@@ -206,6 +210,7 @@ for (const [inline, github, afterPlay] of scenarios) test('signed main → revie
   }
   const api = await import('../api/publication.js');
   const signals = await import('../api/signals.js');
+  const reader = await import('../api/health.js');
   const web = await import('../api/web.js');
   async function send(input, expected = 200, environment = 'release', changes = {}) {
     const token = await new SignJWT({
@@ -216,8 +221,9 @@ for (const [inline, github, afterPlay] of scenarios) test('signed main → revie
     }).setProtectedHeader({ alg: 'RS256', kid: 'local' }).setIssuer(issuer).setAudience(origin)
       .setSubject('repo:trost-systems@267752722/snacklist@1429864759:environment:' + environment)
       .setJti(String(attempt)).setIssuedAt().setExpirationTime('1m').sign(privateKey);
-    const endpoint = environment === 'ops' && input.action !== 'confirm-public' ? 'signals' : 'publication';
-    const call = endpoint === 'signals' ? signals.POST : api.POST;
+    const endpoint = input.action === 'refresh-health' ? 'health' :
+      environment === 'ops' && input.action !== 'confirm-public' ? 'signals' : 'publication';
+    const call = { health: reader.POST, signals: signals.POST, publication: api.POST }[endpoint];
     const r = await call(new Request(origin + '/api/' + endpoint, { method: 'POST',
       headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
       body: JSON.stringify(input) }));
@@ -448,6 +454,26 @@ for (const [inline, github, afterPlay] of scenarios) test('signed main → revie
       const changed = structuredClone(live);
       changed.snapshot.play.live_build--;
       await send(changed, 409, 'release', job);
+      data.health.at = Date.now() - 36 * 60000;
+      await send(live, 409, 'release', job);
+      const wait = await send({ action: 'plan', refreshHealth: true }, 200, 'release', job);
+      assert.deepEqual(wait, { waitForHealth: manifest.run });
+      const check = { action: 'plan', ...wait };
+      await send({ ...check, run: manifest.run }, 400, 'release', job);
+      assert.deepEqual(await send(check, 200, 'release', job), wait);
+      const refresh = { action: 'refresh-health', rows: [] };
+      const dispatch = { 'event_name': 'repository_dispatch', 'actor_id': '371076044', 'run_attempt': '1',
+        'workflow_ref': repo + '/.github/workflows/release-health.yml@refs/heads/main' };
+      await send(refresh, 403, 'ops');
+      await send(refresh, 403, 'release', dispatch);
+      await send(live, 403, 'release', dispatch);
+      await send({ rows: [] }, 403, 'ops', dispatch);
+      await send(refresh, 403, 'ops', { ...dispatch, 'run_attempt': '2' });
+      await send({ ...refresh, run: manifest.run }, 400, 'ops', dispatch);
+      assert.deepEqual(await send(refresh, 200, 'ops', dispatch), { received: true });
+      assert.equal((await send(check, 200, 'release', job)).candidate.identity, identity);
+      assert.equal(data.releases[data.active].rolloutRequest, undefined);
+      assert.equal(data.releases[data.active].rollout, undefined);
       assert.deepEqual(await send(live, 200, 'release', job), { step: 'wait' });
       const [pending] = await inboxReleases(data, () => assert.fail('Unexpected GitHub rollout'));
       assert.equal(pending.status, 'pending');
