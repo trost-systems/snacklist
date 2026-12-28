@@ -1,46 +1,34 @@
-# Decluttered list
+# List picker and header
 
-**Market picker.** Tap the shopping title to open Lists. The down arrow closes the first page. Back returns one level and Close dismisses the sheet from a deeper page. Keep those controls within reach when the contents scroll. For an incoming [personal invitation](household-invites.md#market-sharing-preview), check the small “Invite waiting” caption without any names. With two matching list titles, retain the audience or identifier in that space and show the envelope with an accessible hint. Shopping and synchronization updates alone should not fetch invitations again. Last verified 20 December 2026 at local commit `d610cb55` with Flutter tests and mobile web emulation.
-
-**Market preview.** [Enable Market](quick-add.md#market-preview). The household label can yield to the list name at large type. Preserve both in the accessible name. For [independent lists with the same name](lists-and-claims.md), keep the distinguishing line visible even at 320 px and double-size text. Edit and the folded sync button remain separate targets. Last verified on 20 December 2026 at local commit `b0a1a1ce` with Flutter tests.
-
-> **Independent lists pilot, off by default.** „Liste wechseln“ / “Switch list” opens one picker. Use the menu on the list’s row for sharing and membership. The picker also works when the separate decluttering experiment is off.
->
-> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, switcher tests and the compact web flow. The existing experience is described below.
-
-The list has one switcher and no second header row. Open the switcher for lists, members and invitations.
+Tap the shopping list title to see your lists. Each row has a separate management action. The list you are looking at and the default for voice input can differ.
 
 ## Sub-features
 
-- `ld-switcher` top left of the list one raised button shows the household small and grey over the shown list in bold („Familie Brandt“ over „Einkaufsliste“), with an up-down icon. Its accessible name is „<list> · <household>“ („Einkaufsliste · Familie Brandt“), its hint „Liste oder Haushalt wechseln“ / "Switch list or household". It shows with one household and one list too. There is no row of list tabs under it.
-- `ld-glass` the status bar area and the bar are one clear layer (job 242, Peter on build 1325): the rows scroll on under it in full, with no blur, tint or edge line; the switcher, Anpassen and the new-adds capsule keep their own faces. While the add sheet is open (`add-feedback-list`, on for all users) the whole bar fades out over the 300 ms glide, takes no taps and is out of the screen reader's view, and the rows take its room up to the status bar; it fades back on close (quick-add `qa-feedback-list`). The summary block of `ld-total` and „Zuletzt verwendet“ are not shown while the sheet is open. Not with `add-ae2-list-peeks`: the bar, the summary and „Zuletzt verwendet“ stay (quick-add `qa-ae2-peeks`). Once rows pass under the status bar, it alone gets a scrim (the page's colour fading out downwards) so the clock stays readable. Taps on the layer never reach a row under it.
-- `ld-bottom` the add field and the tab pill float over the list with nothing behind them: the rows (and the summary block) stay in full view between and beside them, with no fade. The list ends with room for both, so at its end the last row and „Zuletzt verwendet“ (open from the start since `recently-used-open` went full, tick-and-undo) lie above the add field, with the summary block between them only when prices are on (`ld-total`).
-- `ld-pill` The tab bar shows „Liste“ and „Mehr“ (List and More).
-- `ld-sheet` a tap on the switcher opens the sheet on the shown household's page: „‹ Haushalte“ / "‹ Households"; the household's name (no „<n> offen“ since job 474; each list keeps its count), a pencil button „Haushalt umbenennen“ / "Rename household" (the same rename dialog as More's household page) and the button „Einladen“ / "Invite" (no icon before the name); the members row „3 Mitglieder · 1 Einladung offen“ / "3 members · 1 open invite" (the invites part only with open person invites); „Listen“ / "Lists" with each list (open count, a check on the shown one, a menu „Aktionen für „<name>““ with „Umbenennen“ and „Löschen“, not on the last list); „Neue Liste“; then „Beitrittsanfragen“ / "Join requests" with the switch „Beitritte bestätigen“ / "Confirm new members" (owner and admins only; its subtitle „Neue Leute warten, bis ein Admin sie aufnimmt.“, one screen-reader stop with it), and a red „Haushalt verlassen“ / "Leave household" (the same dialog as before; the sheet closes after leaving). „Als Standard nutzen“ is not on this page: the default is the `ld-voice` row. A tap on a list shows it and closes the sheet; on another household's page it switches to that household and shows that list.
-- `ld-households` „‹ Haushalte“ shows today's „Deine Haushalte“ without the invite buttons: each household with a chevron, a tap opens its page (it does not switch). Pending join requests, „Neuer Haushalt“, „Mit Code beitreten“ are as today. Below them one row for Siri, Alexa & AI (`ld-voice`).
-- `ld-voice` the households page's last row reads „Siri, Alexa & KI nutzen:“ / "Siri, Alexa & AI add to:", then the default household after a house icon and its list for Siri, Alexa & AI after a checklist icon (also a household's only list), each on its own line and wrapping (no „…“). Screen readers hear it as one: „Siri, Alexa & KI nutzen: Haushalt: <household> Liste: <list>“ / "Siri, Alexa & AI add to: Household: <household> List: <list>" (job 248). A tap opens „Standard für Siri, Alexa & KI“ with „‹ Haushalte“: each household, a check on the default. A tap on one with two lists or more opens „Liste für Siri, Alexa & KI“ with „‹ Siri, Alexa & KI“ / "‹ Siri, Alexa & AI" and „Was du sagst, ohne eine Liste zu nennen, landet in „<household>“ auf dieser Liste.“, each list with a check on the current pick; a tap on a list saves it and the household and goes back to the households, whose row names both. A tap on a household without a list step saves it at once. Back from the list step saves nothing. Both pages wait for the server before moving on (the tapped row shows it is busy, the others take no tap) and show a snackbar when the save fails (`voice_default_pages.dart`), unlike the flag-off picker, which shows the change at once.
-- `ld-members` the members row opens „Mitglieder“ / "Members" with „‹ <household>“: each member with their role and, for the owner and admins, the same menu as on More's household page (remove asks „<Name> entfernen?“); „Leute einladen“ / "Invite people" (a page of the same sheet, job 242); „Offene Einladungen“ / "Open invites" with each open person invite's code, „gültig bis …“ and „Widerrufen“ / "Revoke" (no confirm, as on the invite sheet).
-- `ld-invite` „Einladen“ on the household's page and „Leute einladen“ on the members page open „Leute einladen“ / "Invite people" as a page of the same sheet, not a second sheet (job 242): „‹ Mitglieder“ / "‹ Members", the title, the household's name and the invite panel as on More's Einladungen (Neue Einladung, the group link with its QR code, Teilen, Link kopieren, Code kopieren, Neuen Link erstellen). It scrolls inside the sheet; back shows the members page with the new invite under „Offene Einladungen“.
-- `ld-back` back goes invite → members → household page → households, and list step → household step → households for Siri, Alexa & AI. The system back (Android) goes the same way. A tap beside the sheet, Escape, dragging it down or the ✕ „Schließen“ / "Close" top right closes it from any page. Back and ✕ stay at the top while a long page scrolls under them, and the sheet never grows over the status bar: its drag handle always shows below it (job 242).
-- `ld-reorder` press and hold a list or a household, then drag it up or down. The lists' order is the household's (as „Nach oben“ / „Nach unten“ on the old household page); the households' order is each member's own, kept on the server, and also orders them in MCP and in the flag-off household sheet (the public API lists no households). Screen readers in the phone apps get „Nach oben“ / „Nach unten“ actions on each row (not on the web, whose engine has no custom actions). Moving another list first never changes the list on screen. Offline, changing lists is refused with „Listen lassen sich nur mit Verbindung anlegen, umbenennen, sortieren oder löschen.“, also for another household's lists.
+- `ld-switcher` The header shows the selected list. Stores and connection status have separate controls.
+- `ld-sheet` A private list says „Nur du“ / “Only you”. Shared lists show a head count. Equal names need distinguishing details.
+- `ld-voice` „Standard für Spracheingaben“ / “Voice default” marks the destination for unnamed voice requests.
+- `ld-members` The management page shows members and actions allowed for the current shopper.
+- `ld-invite` Owners and admins can invite from the members section. An incoming [invitation](household-invites.md#market-sharing-preview) should show a cue without the sender’s name on the closed picker.
+- `ld-back` Back moves up one level. Close dismisses the picker.
+- `ld-reorder` Hold and drag a list. Check the selected list and voice default stay unchanged.
 
 ## How to get to it (user POV)
 
-- A plain `helpers/launch.sh` build.
-- Tab „Liste“ → the switcher top left → the shown household's page; „‹ Haushalte“ → all households; the members row → „Mitglieder“. On screen the back row is an arrow and the page's name; its accessible name is „Zurück: <Seite>“ / "Back: <page>" (`getByRole('button', { name: /^Zurück: / })`; „Zurück: Haushalte“, „Zurück: Familie Brandt“, „Zurück: Mitglieder“, „Zurück: Siri, Alexa & KI“, driven 2026-11-15 on c3ea4261). The ✕ is „Schließen“.
+- „Liste“ / “List” → list title → „Listen“ / “Lists”. Select a row to open it.
+- Use „{name} verwalten“ / “Manage {name}” beside a row for members, sharing and list settings.
+- Use „Neue Liste“ / “New list” or „Mit Code beitreten“ / “Join with a code” below the rows.
 
 ## Driving it with Playwright
 
-- `node journeys/list-declutter.mjs <dir> [--lang de|en] [--dark] [--scale 1.3]` on `demo-familie` or `demo-family-en` (not through drive.sh: a sub-feature journey). It adds two lists, a second household and an open person invite through the API, shoots the list (top, scrolled, the end; the total only on a build with prices), the three sheet pages and the members page, drags a list and a household by real touch (CDP touch events, 700 ms hold) and checks the new orders through `lists` and `my_households`, and that the switcher still names the same list. It removes what it added.
-- `node journeys/voice-default.mjs <dir> [--lang de|en] [--dark] [--scale 2]` (`ld-voice`) on `demo-familie` or `demo-family-en`, on a 320 × 568 phone: adds a second household with a long name and a second list there, shoots the row, the household step and the list step, goes back from the list step and checks through `my_households` and `default_list` that nothing was saved, then picks the long list and checks the household and the list on the server and the row's accessible name. `--scale 2` sets the text size after signing in. It leaves the household at the end.
-- The switcher: `page.getByRole('button', { name: / · Familie Brandt$/ })`. With the sheet open the header is under the barrier and has no role: read the switcher before opening or after closing (Escape).
-- Text size 130 %: set `document.documentElement.style.fontSize = '130%'` at DOMContentLoaded (`context.addInitScript`).
-- Run the list layout and household switcher tests in `app/test/list/list_declutter_test.dart` and `app/test/household/switcher_sheet_test.dart`.
+Preconditions: fresh German `demo-familie`, healthy default build.
+
+- Run `helpers/drive.sh lists-and-claims`. Inspect the picker and management captures. The button „Familie Brandt“ opens „Listen“. The row names three people and the voice default. „Familie Brandt verwalten“ opens the members and „Einladen“ action.
+- With a second list, use Tab and Enter to open its management action. Close and confirm the original list remains selected. Then select the other row, reopen the picker and compare the voice default.
+- Check matching titles at 320 px with double-size text. Verify the extra detail, Back and Close stay reachable.
 
 ## Gotchas
 
-- Without the flag the list uses tabs and More contains the household rows.
-- A first list stored as „Einkaufsliste“ shows as "Shopping list" in English (`listName`): compare what the switcher shows, not the database name.
-- `ReorderableDelayedDragStartListener` needs the hold to stay still for the long-press time; a mouse drag without the hold scrolls the sheet instead.
+- The older `list-declutter.mjs` and `voice-default.mjs` create household fixtures using retired navigation. Use the picker steps above.
+- A drag without the initial hold scrolls the picker.
 
-**Last verified.** 27 December 2026 on the removal branch based on `33d0999d`, with Flutter widget tests in English and German.
+**Last verified.** 28 December 2026 at `6268578e`, German web picker and member management with one shared list. Reordering and duplicate titles require additional fixtures.

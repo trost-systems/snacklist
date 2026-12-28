@@ -1,14 +1,14 @@
-# Live sync between household members
+# Live sync between list members
 
 **Market recovery.** On the same demo list, check off an item on phone A and wait for its removal on phone B. Undo on A and verify a single active item with the original identity on both phones. Check off a second item on B, let Undo expire and return the item via Recently used. If a partner restores an item first, drop the stale action and keep their details. A fresh partner update just before losing connection must leave both notices readable and the first grocery tappable.
 
 **Last verified for recovery** on 20 December 2026 at local commit `b0a1a1ce`. Two signed-in web profiles exercised the shared list. Flutter tests covered the races and the 320 px layout.
 
-> **Independent lists pilot, off by default.** Only members get changes to this list. Removing someone from one list leaves other shared lists alone. The app checks access again when a device reconnects. These checks stay active when a newer build shows the old picker.
+> **List access.** Only members get changes to this list. Removing someone from one list leaves other shared lists alone. The app checks access again when a device reconnects.
 >
-> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, web test with two signed-in shoppers and an offline removal. The existing experience is described below.
+> **Earlier verification.** 19 December 2026, code version 74f0b85f, web test with two signed-in shoppers and an offline removal.
 
-**Market preview · 20 December 2026 · local commit `59e8a88f`.** See the [preview recipe](../../verify-snacklist/features/quick-add.md#market-preview). In two separate browser profiles on the same list, choose Berry and Lemon. Add Olive oil on the first and change its quantity to two. Confirm the second receives one tinted row for two bottles without a refresh and keeps its colour. At 358 px the sign can show the full name on two lines. At 320 px with German at 200%, expect the short count, a labelled Edit icon and an accessible name for the list and household. The first store stays visible. Sync trouble still takes priority. The usual layout below remains available with the preview off.
+**Market · 20 December 2026 · local commit `59e8a88f`.** See [Quick add](quick-add.md#market-preview). In two separate browser profiles on the same list, choose Berry and Lemon. Add Olive oil on the first and change its quantity to two. Confirm the second receives one tinted row for two bottles without a refresh and keeps its colour. At 358 px the sign can show the full name on two lines. At 320 px with German at 200%, expect the short count, a labelled Edit icon and an accessible name for the list and household. The first store stays visible. Sync trouble still takes priority. The usual layout below remains available with the preview off.
 
 Members of one household see each other's changes without reloading: an item one adds appears on the other's list, a tick makes it vanish, edits and moves show in the new place, a delete removes it. Partner adds the user has not looked at yet are tinted and the bar above the list says „1 neu von Noah Brandt“ (the partner's display name) until each item has been more than half on screen for 3 seconds. Offline or while syncing fails, the sync indicator (job 161) shows a card under the bar that folds into a pill right of the switcher (the button top left naming the list and household, [list-declutter](./list-declutter.md)); nothing shows while online, also while changes are being sent.
 

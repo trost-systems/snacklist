@@ -3,7 +3,7 @@ import { expect, type Locator, test, type Page } from './fixtures';
 import { openStores, storeRow } from './catalog';
 import {
   addField, addedNote, addItem, addSheet, boxOf, itemName, itemRow, newEmail, password, screenshot, signUpWithHousehold, typeInto, inviteCodeLabel, wheelTo,
-  openEmailSignIn,
+  openEmailSignIn, settledBox,
   ensurePasswordAccount,
   openHouseholds, openListSharing,
   expectSignedOutStart,
@@ -342,7 +342,8 @@ test('wide screens: a rail, a sheet as wide as the list column, More in two pane
   await signUpWithHousehold(page, newEmail('wide'));
   const railList = page.getByRole('tab', { name: 'Liste', exact: true });
   await expect(railList, 'the rail has the tabs').toBeVisible();
-  const rail = await boxOf(railList);
+  // The tab becomes visible while the list is still sliding in after sign-up.
+  const rail = await settledBox(railList);
   expect(rail.x, 'the rail is on the left').toBeLessThan(120);
 
   await typeInto(addField(page), 'Butter');

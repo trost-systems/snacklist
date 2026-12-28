@@ -2,6 +2,10 @@
 
 What Snacklist does today, in plain words, with the exact button and screen labels in German and English. Snacklist PM and anyone writing emails, site copy or instructions reads this file. The checks behind each section are the other files in this folder.
 
+## Current verification scope
+
+The 28 December 2026 source review at `6268578e` confirmed that the app always uses Market and individual lists. Ignore older instructions to enable these pilots. Separate availability rules still apply to integrations, purchases and device features. A local test does not establish that a feature is published.
+
 ## How to use this
 
 - Describe only what a section says the app does. If it is not here, ask before you write it.
@@ -64,7 +68,7 @@ The app is called Snacklist. It used to be called Hummlist. The app, its Siri ph
 
 ## Reporting illegal content on snacklist.app
 
-> **Market.** In the app, a shopper can cover sensitive details before sending a report and keep the number from the receipt. [Check the flow](report-content.md). Last verified in Flutter tests on 23 December 2026.
+> **Market.** In the app, a shopper can cover sensitive details before sending a report and keep the number from the receipt. On an independent list the form talks about the list, not a household. [Check the flow](report-content.md). Last verified in Flutter tests on 23 December 2026.
 
 **What it does.** snacklist.app has a form for reporting content in Snacklist that someone believes is illegal, for example an item, a list, a list name or a photo. The form at snacklist.app/inhalte-melden (EN: snacklist.app/en/report) is linked as „Inhalte melden“ (EN: "Report content") in the footer of every page of the site and from the Impressum. No account is needed. The form asks what it is about (six kinds, such as „Beleidigung, Bedrohung oder Hetze“ / "Insults, threats or hate"), where the content is, why it is illegal (at least 20 characters), and, recommended but optional, a name and e-mail address; a box confirms the report is made in good faith. After „Meldung senden“ (EN: "Send report") the page shows a number such as M-7K3Q-9XWD; with an e-mail address a confirmation mail follows. A person, Peter, reads and decides every report, with no automated decision. Reports about child sexual abuse material can be sent without a name or address. Below the form the same page states Snacklist's rules for content and how reports are handled.
 
@@ -113,7 +117,7 @@ The app is called Snacklist. It used to be called Hummlist. The app, its Siri ph
 
 ## Usage-data question (analytics consent)
 
-> **Private Market preview.** The privacy link works with a keyboard. Visiting it does not opt anyone in. [Check the flow](privacy-consent.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
+> **Market.** The privacy link works with a keyboard. Visiting it does not opt anyone in. [Check the flow](privacy-consent.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
 **Market.** In More → Usage data, tapping the switch when it is off opens a separate question in your colours. Choose “Don't allow” and the switch stays off. Only “Allow” turns it on. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter consent tests.
 
@@ -158,7 +162,7 @@ Last verified on 27 December 2026 in local Flutter tests based on `33d0999d` wit
 
 ## Sharing a list
 
-Open the list picker, manage one list and choose **Share list**. An owner
+Open the list picker, manage one list and choose „Einladen“ / “Invite”. An owner
 or admin can send one person a seven-day invitation as a link, code or QR.
 All three forms represent the same invitation. Only that list is shared.
 A shopper can also invite someone they already shop with on another list.
@@ -173,7 +177,7 @@ Last verified on 27 December 2026 in local Flutter tests based on `33d0999d` wit
 
 ## Your name
 
-**Independent lists pilot, off by default.** The app explains that people you share lists with and anyone with your invitation link or code can see your name. In the Market preview an unsuccessful save keeps your edit for another try. Last verified on 21 December 2026 at local commit `fc0e2722` in the setup text and Flutter editor tests.
+**List access.** The app explains that people you share lists with and anyone with your invitation link or code can see your name. In the Market preview an unsuccessful save keeps your edit for another try. Last verified on 21 December 2026 at local commit `fc0e2722` in the setup text and Flutter editor tests.
 
 **Name lookup during sign-in.** The display name step keeps its existing rules. A newly issued sign-in can briefly be ahead of the service clock. The name lookup then tries once more. A continuing failure still offers Try again. Last verified on 20 December 2026 at local commit `3040b025`.
 
@@ -205,15 +209,17 @@ Check the other member sees the claim. Withdraw it or check off the item and
 confirm the claim clears. Verify that a second private list stays separate
 across a reload.
 
-Last verified on 27 December 2026 in local Flutter tests based on `33d0999d` with the list-only changes.
+Verified on 28 December 2026 at `6268578e` with two German web sessions. Noah saw Mia claim Nudeln and withdraw the claim without reloading.
+
+Previously verified on 27 December 2026 in local Flutter tests based on `33d0999d` with the list-only changes.
 
 ## Links into the app
 
 **Market.** The signed-in mobile web prompt says “Open in app” or „In App öffnen“. Installation and link handling still depend on the phone. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
 
-> **Independent lists pilot, off by default.** An invite for one list previews its name and asks you to join. „Liste beitreten“ / “Join list” adds only that list. Your other lists stay with you. Never promise that a forwarded link can only be used by the intended person.
+> **List access.** An invite for one list previews its name and asks you to join. „Liste beitreten“ / “Join list” adds only that list. Your other lists stay with you. Never promise that a forwarded link can only be used by the intended person.
 >
-> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, join screens, local web flow and invite RPC tests. The existing experience is described below.
+> **Earlier verification.** 19 December 2026, code version 74f0b85f, join screens, local web flow and invite RPC tests.
 
 **What it does.** In the web app at app.snacklist.app (app.hummlist.com shows the same app) and in the test apps from 6 Nov on (see the Never-claims below), a link opens that screen of Snacklist: in the iPhone or Android app when it is installed, otherwise in the browser. A link can open the list, the add field, one store's part of the list, the More tab and its pages (for example „Einladungen“ / "Invites" or „Einstellungen“ / "Settings"), or an invite. In a browser an invite link (`app.snacklist.app/join/<code>`) shows a short page about the invite with „Im Browser beitreten“ (EN: "Join in the browser"), which opens the web app's join screen. Someone who is signed out signs in first and then lands on the linked screen. Someone without a household signs up and gives their name. Once the guided start is under way, a link to the list or Mehr does not open those screens: the setup finishes first, including the invite step, and on the iPhone and Android apps the Premium page once at the end, and then the linked screen opens. An invite link still joins.
 
@@ -249,13 +255,13 @@ Last verified on 27 December 2026 in local Flutter tests based on `33d0999d` wit
 ## Quick add
 
 **Last verified on 28 December 2026 at local commit `ebec3de3` in Flutter tests.** Market is the only app design in this branch. No design flags are required.
-> **Market pilot.** After changing the quantity, a shopper can tap the field once and enter the next item. The next suggestion appears even on a slow screen update. Checked on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+> **Market.** After changing the quantity, a shopper can tap the field once and enter the next item. The next suggestion appears even on a slow screen update. Checked on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 
 With reduced motion or animations disabled, the line through an item appears at once. The shopper can still see what they checked off before the item leaves the list.
 
 **Last verified for check-off motion.** 21 December 2026 on `9be289f9` in Flutter tests.
 
-> **Private Market preview.** Keyboard focus stays in view above the pinned item field as a shopper moves through the list. [Check the flow](quick-add.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
+> **Market.** Keyboard focus stays in view above the pinned item field as a shopper moves through the list. [Check the flow](quick-add.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
 **Internal artwork check.** Look for separate pictures for chicken thighs and drumsticks, or fresh and frozen strawberries. “Garden fork”, “Dog chew” and „Schlosserhammer“ also have their own drawings. The app avoids guessing between “Frozen corn or peas”. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter product matching tests.
 
@@ -299,9 +305,9 @@ With reduced motion or animations disabled, the line through an item appears at 
 
 ## Due again
 
-> **Independent lists pilot, off by default.** The list remembers usual quantities, past purchases and when an item is due again. Your own additions can move an item higher in your suggestions. Repeating it on the same day gives no extra boost. An item from a different list cannot influence these suggestions.
+> **List access.** The list remembers usual quantities, past purchases and when an item is due again. Your own additions can move an item higher in your suggestions. Repeating it on the same day gives no extra boost. An item from a different list cannot influence these suggestions.
 >
-> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, database tests for ranking two shoppers and isolating history. The existing experience is described below.
+> **Earlier verification.** 19 December 2026, code version 74f0b85f, database tests for ranking two shoppers and isolating history.
 
 **What it does.** Snacklist notices what a household buys regularly. When you open the add bar with nothing typed, items that are probably running out show up as „Wieder fällig“ (EN: "Due again"); one tap puts them on the list with the quantity from last time. An item shows up once it was bought on at least two different days and about its usual time between purchases has passed. Below them come the items used in the last 30 days, marked „Zuletzt verwendet“ (EN: "Recently used"), up to 10 rows in all. The sheet opens small, with three of them; the others scroll.
 
@@ -320,9 +326,9 @@ With reduced motion or animations disabled, the line through an item appears at 
 
 ## Dictation
 
-> **Independent lists pilot, off by default.** The microphone adds to the open list unless you name a different one. “Add lipstick to Gifts” sends the item to Gifts and identifies that list in the confirmation. The phone keeps your current list open. A missing or ambiguous destination adds nothing.
+> **List access.** The microphone adds to the open list unless you name a different one. “Add lipstick to Gifts” sends the item to Gifts and identifies that list in the confirmation. The phone keeps your current list open. A missing or ambiguous destination adds nothing.
 >
-> **Last verified for the pilot.** 19 December 2026, code version 31ae44c6, dictation parsing, device queue and reconnect tests. The existing experience is described below.
+> **Earlier verification.** 19 December 2026, code version 31ae44c6, dictation parsing, device queue and reconnect tests.
 
 **What it does.** In the iPhone and Android apps, a microphone next to the add bar lets people speak what they need. Snacklist listens in the app's language, German or English, on the phone only, so the voice never goes to a server. The words appear as they are spoken, the latest always in view, and, when the person pauses, Snacklist splits the sentence into separate items ("Milch, zwei Gurken und Klopapier", in English "milk, two bananas and bread") and adds them. An amount said after the item counts too: „Gurken zwei“ adds 2 Gurken. Brand and details are read out as when typing: „Windeln Pampers Größe 3“ adds Windeln with the brand Pampers and the detail Größe 3. A product name that starts with a number stays whole, as when typing: „Drei Glocken Nudeln“ is one item, while „drei Äpfel“ adds 3 Äpfel. It then shows a short message with what it added. One sentence takes up to 30 items; with more, the first 30 are added and the message asks to say the rest again. Without a connection the sentence can't be split: it stays in the field with the add sheet open, and the message says to tap Send on the keyboard, which adds it as one entry to check.
 
@@ -405,13 +411,13 @@ Each field's name sits above its field, except the amount, which is one control 
 
 ## Tips on the list
 
-> **Private Market preview.** First steps and the actions on Tips remain readable at larger text sizes. [Check the flow](tips.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
+> **Market.** First steps and the actions on Tips remain readable at larger text sizes. [Check the flow](tips.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
 **Market.** The Tips page in More uses the same colour as the list. Last verified on 21 December 2026 at local commit `fc0e2722` in the page code.
 
 **Internal Market first list preview.** The first grocery stays above First steps. The checklist makes room while item details are open and fades as the last item is checked. Last verified on 20 December 2026 at local commit `3040b025`.
 
-**Independent list pilot.** First steps says “Joined the list” when the invitation shares a single list. “Joined the household” applies when the invitation includes all of a household’s lists. Last verified in Flutter tests on 20 December 2026 at local commit `1216c08d`.
+**Shared lists.** First steps says “Joined the list” when the invitation shares a single list. “Joined the household” applies when the invitation includes all of a household’s lists. Last verified in Flutter tests on 20 December 2026 at local commit `1216c08d`.
 
 **What it does.** In a new household, once the first item is on the list, a small card „Erste Schritte“ (EN: "First steps") shows at the top (an empty list shows nothing). Its steps are these:
 - „Liste angelegt“ (EN: "List started"). Someone who joined the household as a member (not as an admin) sees „Haushalt beigetreten“ (EN: "Joined the household") instead.
@@ -459,33 +465,23 @@ Each step ticks itself off when it happens; „Einladen“ (EN: "Invite") and �
 
 ## Categories (hidden in the app)
 
-> **Independent lists pilot, off by default.** The app hides category controls and the list-only assistant has no category tools, filters or labels. Items follow the route through each store.
->
-> **Last verified for the pilot.** 23 December 2026, rebased onto main 7555d046; production switches stay off. Earlier: 20 December 2026, local changes based on bdfedd48, app flags and MCP discovery and read tests. The existing experience is described below.
+Items are still classified automatically. The shopping list has no category headings and shoppers choose a store in item details. Use „Läden“ / “Stores” to manage stores.
 
-**What it does.** Since 22 November 2026 the app shows no categories. The list has no category headings, adding or editing an item offers a store but no category, „Anpassen“ (EN: "Edit") lists only the stores, and a store's page has its name and, for a store matched to a chain, the chain and its app. Snacklist still files every item in a category behind the scenes, such as Kühlregal for Hafermilch (see „Automatic category“), and that keeps the items of each store in its walking order. Siri, Alexa, AI assistants and the API work as before. Every household has 11 categories: Obst & Gemüse, Brot & Backwaren, Kühlregal, Fleisch/Wurst/Fisch, Vorrat & Konserven, Süßes & Snacks, Getränke, Tiefkühl, Haushalt, 👶 Drogerie, Sonstiges (EN: Fruit & veg, Bread & bakery, Chilled, Meat & fish, Pantry, Sweets & snacks, Drinks, Frozen, Household, 👶 Drugstore, Other). A store called „Baumarkt“ (EN: also "Hardware store") brings seven more for DIY items, which keep a Baumarkt's walking order (paint first, garden by the tills).
+**Never claim** that shoppers can pick, rename or reorder categories in the app.
 
-**How to get there.** Users don't. The order comes from the stores: „Anpassen“ on the list orders the stores (see „Stores, walk order and the sections of the list“).
-
-**Never claim.**
-- That users can see, add, rename, reorder or delete categories in the app, or pick one for an item.
-- That categories are gone or deleted, or that the order of the list changed: the order is the same as before, without the headings.
-- That categories are per store, or that a store's order of categories can be changed in the app.
-- That Snacklist knows a particular DIY chain; it recognizes only the generic word „Baumarkt“ (or "Hardware store", „Heimwerkermarkt“, "DIY store").
-
-**Last verified.** 29 November 2026, code version 1c480ef6, in the web app (German): no category name on the list or the sheets; in a test build with categories shown, the same order with headings. Earlier: 28 November 2026, code version 15145842, in the web app (German): no category name on the list, the sheets, „Läden“ or a store's page; in a test build with categories shown, the same order with headings. Earlier: 27 November 2026, code version 72516831, in the web app (German): no category name on the list, the add and edit sheets or „Läden“; in a test build with categories, the headings. Earlier: 26 November 2026, code version e6697500, in the web app (German): no category name on the list, the add and edit sheets or „Läden“. Earlier: 25 November 2026, code version 448caf1d, in the web app (German): no category name on the list, the add and edit sheets or „Läden“. Earlier: 24 November 2026, code version 8290425e, in the web app (German): no category name on the list, the add and edit sheets, „Läden“ or a store's screen. Earlier: 23 November 2026, code version d023441d, in the web app (German): no category on the list, in the add and edit sheets, „Läden“ or a store's page, and the list in the same order as with categories shown. 21 November 2026, before it reached the main code, in a test build of the web app and as users have it (German): the same 12 items in the same order both ways, no category on the list, in the add sheet, the edit sheet, „Läden“ or a store's page with the switch on. The categories screens before they were hidden: 19 November 2026, code version af0287cf.
+**Last verified.** 28 December 2026 at `6268578e`, German web list, item details, stores and saved category for Joghurt.
 
 ## Stores, walk order and the sections of the list
 
-> **Market pilot.** Both store pickers track the latest search. The store-app step is optional. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+> **Market.** Both store pickers track the latest search. The store-app step is optional. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 
 At large text sizes, the item count and arrow can move below the store name so the name stays readable. Last verified in the private Market pilot on 21 December 2026 at `5d21b541`.
 
 **Market.** During store creation, add an app shortcut or skip it and keep the store. Last verified on 21 December 2026 at `aff33fe8`. When only stores are editable here, tap **Läden** / **Stores** at the top of the list. Tap or drag a number to move a stop. Tap a name to rename or delete it. Removing a store keeps the groceries under **Ohne Laden** / **No store** and removes that store’s aisle order. Other members of the same list see the new order. A single stop needs no number or shared-order hint. Do not promise that an assistant can reorder the stops. Last verified on 21 December 2026 at 05b32cfb with two local shoppers, English and German Flutter web and widget tests.
 
-> **Independent lists pilot, off by default.** A list has its own stores and walking order. Changes are shared within that list. Assistants show the open count for each store and put items without a store last. A shopper can move several items to a store at once. A new list starts with its own settings, even when both lists have the same members.
+> **List access.** A list has its own stores and walking order. Changes are shared within that list. Assistants show the open count for each store and put items without a store last. A shopper can move several items to a store at once. A new list starts with its own settings, even when both lists have the same members.
 >
-> **Last verified for the pilot.** 23 December 2026, rebased onto main 7555d046; production switches stay off. Earlier: 20 December 2026, local changes based on bdfedd48, independent list and MCP store order tests. The existing experience is described below.
+> **Earlier verification.** 23 December 2026, rebased onto main 7555d046. Earlier: 20 December 2026, local changes based on bdfedd48, independent list and MCP store order tests.
 
 **What it does.** The list is split into one section per store (only stores that have something on the list), then „Ohne Laden“. Inside a store, items follow that store's own walking order, without headings in between, so the list follows the way you walk through the shop. An item moves to another store in its edit sheet, and the household remembers which store an item belongs to. A new item added in the app with no store of its own goes to the store the household uses most for its category (Kefir goes where the milk goes). The list itself never drags: the order of the stores is changed in „Anpassen“. A new household has the stores it picked at the start; you can change their order and add your own stores (Rewe, the market, the bakery), each with its own walking order, rename them or delete them. A store called „Baumarkt“ (onboarding offers it too) brings a Baumarkt walking order (paint first, garden by the tills), and DIY items such as screws, paint or potting soil go to it on their own. Each item shows a small picture when its name says what it is (about 1,400 everyday items in German and English, from bananas to gift cards and screws); anything else shows a plain rounded square instead of a guess. New item pictures can arrive without an app update; the list's contents are never sent for that.
 
@@ -511,7 +507,7 @@ At large text sizes, the item count and arrow can move below the store name so t
 
 ## Opening a store's app
 
-> **Private Market preview.** A failed store shortcut can be tried again from the list without checking off another item. [Check the flow](store-apps.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
+> **Market.** A failed store shortcut can be tried again from the list without checking off another item. [Check the flow](store-apps.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
 **Market.** Match a store to a chain to add its app shortcut. The shopper can skip the shortcut and choose later in Stores. No retailer account is connected. Last verified on 21 December 2026 at `aff33fe8`. A store added elsewhere can prompt a match with a chain. Look below **Laden hinzufügen** / **Add store** in **Läden** / **Stores**. It leaves groceries in place while you shop. Tap the name to manage a match or choose an app. Its button sits beside the store heading on your list. The first tip names the app. Last verified on 21 December 2026 at 05b32cfb in Flutter, Chromium and WebKit using a local test assistant and a simulated launcher. Keep the existing retailer and device restrictions below.
 
@@ -535,11 +531,11 @@ At large text sizes, the item count and arrow can move below the store name so t
 
 **Last verified.** 29 November 2026, code version 1c480ef6, in the web app (German): a store matched while it is typed, its app card, the „… ist erledigt“ card; in a test build without it, none of that. Earlier: 28 November 2026, code version 15145842, in the web app (German): a store matched while it is typed, its app card and the key in its header, the „… ist erledigt“ card; in a test build without it, none of that. Earlier: 27 November 2026, code version 72516831, in the web app (German): a store matched while its name is typed, the „App“ card and the list header's key, the card after a store's last item; and in a test build with it switched off, none of it. Earlier: 26 November 2026, in the app's automatic tests (not driven): a screen reader reading the „… ist erledigt“ card as it appears and moving to it. Earlier: 26 November 2026, code version e6697500, in the web app as users have it (German): REWE offered while typing „Re“, „Ist das Lidl (Deutschland)?“, the store's „App“ card and the button on the list opening Lidl Plus's Google Play page, the setup's store step with the chains of a browser set to Germany and none for one set to the US, „Neuer Haushalt“ with the chains, and the „… ist erledigt“ card. Earlier: 25 November 2026, code version 448caf1d (the card going away on leaving the app: widget tests only, 25 November 2026), in the web app (German): nothing of it on the build users had then; in a test build, a matched store's app card and key and the „… ist erledigt“ card. Earlier: 24 November 2026, code version 8290425e, in the web app (German): nothing of it on the build users have; in a test build, a store named „Globus“ asked „Welches Globus?“ with „Globus“ and „Globus Baumarkt“, the app buttons, and the done card after a store's last item. Earlier: 23 November 2026, code version d023441d, in a test build of the web app (German): chains offered while typing, „Ist das Lidl (Deutschland)?“, the App card and the store's key, „… ist erledigt“ with „Lidl Plus öffnen“, and IKEA recognised. 21 November 2026, code version 01119769, in a test build of the web app (German): REWE offered while typing „Re“, „Ist das Lidl (Deutschland)?“ for „Lidl am Markt“, the store's „App“ card and the button on the list opening Lidl Plus's Google Play page, the short line going after the first tap; the setup's store step with a browser set to Germany and to Austria, and „Neuer Haushalt“ set to Austria. Without it, as users had it then: no chain offered, nothing asked, no button. The phone apps' opening of an installed app was not checked (no phone). The iPhone opening the chain's app directly (URL schemes and the chains' own links): 21 November 2026, in the unit tests and an iOS Simulator check of the opening step; not yet on a phone. The „… ist erledigt“ card: 22 November 2026, code version 002cfcb8, in a test build of the web app (German, two members): it came after the ticker's last tick, „App öffnen“ opened Lidl Plus's Google Play page and the card stayed, the member who only added saw none, a store without a chain got none, the X held after a reload, and a new item ticked off brought it back; 310 % text kept the button under the title; a card closed while offline stayed closed once the phone was back online. Store names up to 40 characters wrap in full (widget tests). The „Welches Globus?“ question was driven in the web app on 23 November 2026 (code version 42c8a2b55, German, in a test build): a new store „Globus“ asks with „Globus“ and „Globus Baumarkt“, an existing store „Globus“ on the list asks „Welche Kette ist dein „Globus“?“.
 
-## The list in your walking order (built, not switched on)
+## The list in your walking order
 
-> **Independent lists pilot, off by default.** Each store has a separate walking order for each list. Everyone on the list shares the route. New items without a known place follow the known items in the order you add them. You can put items in the order you pass them in the store. A new list starts in walking order without requiring the separate trip detection feature.
->
-> **Last verified for the pilot.** 23 December 2026, rebased onto main 7555d046; production switches stay off. Earlier: 20 December 2026, local changes based on bdfedd48, store order, independent list isolation and MCP batch tests. The existing experience is described below.
+Each list has its own walking order per store. The people sharing a list share that order. Automatic detection has a separate setting.
+
+**Verified on 28 December 2026 at `6268578e`.** On the local web build, five ticks followed by a manual detection run moved the order closer to the walk. The settings switch was on. This check did not test opting out or the automatic schedule.
 
 **What it does.** Snacklist learns the order in which you walk through a store from the timing of ticks. You can also move an item by hand or turn automatic detection off.
 
@@ -559,7 +555,7 @@ At large text sizes, the item count and arrow can move below the store name so t
 
 **Last verified.** 27 December 2026 on the removal branch based on `33d0999d`, with Flutter widget tests in English and German.
 
-## Live sync between household members
+## Live sync between list members
 
 With either reduced motion or animations disabled, the retry arrows stay still. The status can fade between messages. The retry stays available after an error.
 
@@ -567,9 +563,9 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 **Market.** A person’s name or a count shows new additions. If the connection drops at the same time, both updates have room above the groceries. A partner can restore an item before you do. That removes the old Undo action. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
 
-> **Independent lists pilot, off by default.** Only members get changes to this list. Removing someone from one list leaves other shared lists alone. The app checks access again when a device reconnects. These checks stay active when a newer build shows the old picker.
+> **List access.** Only members get changes to this list. Removing someone from one list leaves other shared lists alone. The app checks access again when a device reconnects.
 >
-> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, web test with two signed-in shoppers and an offline removal. The existing experience is described below.
+> **Earlier verification.** 19 December 2026, code version 74f0b85f, web test with two signed-in shoppers and an offline removal.
 
 **Internal preview only.** A new item from another shopper has a tinted row. Their name can take the place of the character in the sign. When space is tight the sign can show just the count. The full label remains available to screen readers. Last verified on 20 December 2026 in Flutter tests on local commit `59e8a88f`.
 
@@ -589,11 +585,13 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## Working offline
 
+**Verified on 28 December 2026 at `6268578e`.** Six offline entries reached the server only after the browser reconnected. Their names and quantities matched online entry.
+
 **Market.** “Saved on this device.” means the other shopper may still be waiting for the change. “Sync paused” offers Retry. When a change is refused, the message names the affected grocery. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
 
-> **Independent lists pilot, off by default.** After the app learns that you lost access, it clears that list’s saved copy and pending edits. If a list moved during conversion, the server refuses a stale add instead of putting it on the first list. You can add the item again on its intended list. Someone still offline can see data they already downloaded.
+> **List access.** After the app learns that you lost access, it clears that list’s saved copy and pending edits. If a list moved during conversion, the server refuses a stale add instead of putting it on the first list. You can add the item again on its intended list. Someone still offline can see data they already downloaded.
 >
-> **Last verified for the pilot.** 19 December 2026, code version bd370ca5, database tests and a two-browser removal with a queued change on a migrated list. The existing experience is described below.
+> **Earlier verification.** 19 December 2026, code version bd370ca5, database tests and a two-browser removal with a queued change on a migrated list.
 
 **What it does.** The shopping list keeps working without a connection: adding, ticking off, putting back and editing items all show up immediately and are sent automatically once the phone is back online. The app also opens offline and shows the last list it had. A dark card at the top of the list says „Offline“ as soon as the phone loses its connection (flight mode, Wi-Fi off), with no tap needed (right after the app starts or comes back to the front, it first waits up to 10 seconds for the server, see step 4), and goes away on its own a moment after the connection is back, when changes from others in the household arrive again right away; it folds into a small „Offline“ pill after about 3 s or as soon as the user scrolls. When the server has trouble instead, and the app's own retry a few seconds later fails too, a yellow „Sync gestört“ (EN: "Sync failing") card says the changes are saved on the phone; a tap tries again, and once it works the card simply goes away. A single hiccup that the retry gets past shows nothing. Nothing shows while everything is in sync. Suggestions while typing still work offline, from items the household used before, even with a typo or part of a word, and the empty field still shows what is due again. A few settings-type actions (reordering stores, adding, renaming or deleting a store, adding, renaming, reordering or deleting a list, creating or joining a household, exporting data, deleting the account, sending feedback) need a connection and say so, also while the dialog or sheet they were started from is still open. If someone else added the same item while you were offline, your add becomes theirs when it syncs (no second row), and what you did to it offline, like ticking it off, goes to theirs. Amounts typed offline are read the same way as online, also as words („zwei Gurken“, "two apples"). Brand and details typed offline („Windeln Pampers Größe 3“) are sorted out when the add syncs, as for an online add. Someone in several households can switch to another one while offline: what they changed in the first is still sent once the phone is back online, without opening it again.
 
@@ -615,35 +613,16 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## Decluttered list
 
-**Internal Market sharing preview.** When a direct invitation arrives, the current list button says “Invite waiting” or shows an envelope if the second line already helps identify the list. Open Lists to see who invited you and what they want to share. You can finish shopping first. Last verified in Flutter tests on 20 December 2026 at local commit `d610cb55`.
+Tap the list title to see „Listen“ / “Lists”. A shared list shows its head count. The voice default has a separate label. Tap a row to open it or use „{name} verwalten“ / “Manage {name}” to see members and options. Owners and admins can invite someone from there.
 
-**Market.** The switcher leaves room for Edit and the connection indicator. With two independent lists of the same name, the distinguishing line stays visible on a small phone. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
+The picker also offers „Neue Liste“ / “New list” and „Mit Code beitreten“ / “Join with a code”. A new list is private until you share it. Opening a list leaves the voice default unchanged.
 
-> **Independent lists pilot, off by default.** „Liste wechseln“ / “Switch list” opens one picker. Use the menu on the list’s row for sharing and membership. The picker also works when the separate decluttering experiment is off.
->
-> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, switcher tests and the compact web flow. The existing experience is described below.
-
-**What it does.** Use the button at the top left to switch lists or households. The header stays in place while the list scrolls. The add field and tab bar float over the list.
-
-**How to get there.**
-1. Tab „Liste“, the button top left.
-2. Another household: in that sheet the back arrow „Haushalte“ (EN "Households"), then the household, then one of its lists.
-3. Members: the members row under the household's name.
-4. Reorder: press and hold a list or a household in the sheet, drag up or down.
-
-**Never claim.**
-- Grocery prices, a shopping total or a currency selector.
-- That the order of households is shared: it is each person's own; the order of lists is the household's.
-- That lists can be reordered offline.
-
-**Last verified.** 27 December 2026 on the removal branch based on `33d0999d`, with Flutter widget tests in English and German.
-
-# Settings, help and account
+**Last verified.** 28 December 2026 at `6268578e`, German web picker, management, create and join screens. English labels checked in the translation file.
 
 ## Theme: System, light, dark
 
 **Last verified on 28 December 2026 at local commit `ebec3de3` in Flutter tests.** Market is the only app design in this branch. No design flags are required.
-**Private Market preview.** Dark raised controls use a tinted rim and shadow. The phone controls its status icons. Market gives the clock a readable background. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
+**Market.** Dark raised controls use a tinted rim and shadow. The phone controls its status icons. Market gives the clock a readable background. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
 
 **Market.** Your colours follow you into Account, Usage data and Notifications & Reminders. They also stay in the name editor and the reminder sheet. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter widgets.
 
@@ -695,7 +674,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## App icon
 
-**What it does.** Snacklist has a new app icon for everyone from the version that carries it (planned for the 1 December release): a yellow ring with rounded corners on blue, inside it a white tile with a blue tick. It replaces the hexagon icon. The same icon shows in the browser tab, on the start, sign-in and „Willkommen bei Snacklist“ screens, in the Alexa skill and in the app stores. Emails built from this version show a yellow apple with a check and the Market colours instead; sign-in mails change only once the new templates are on the hosted project. On iPhone it has a dark and a tinted version, on Android a themed one that takes the phone's colours.
+The app launcher and splash screens use the Market apple. Check each store listing, website and third-party icon separately before describing it. Do not promise that users can choose an icon.
 
 **How to get there.** Nothing to do: it comes with the app update.
 
@@ -704,7 +683,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 - That this app change also updates the website’s recordings, store screenshots or Home Screen widgets.
 - That users can choose between icons. There is one icon.
 
-**Last verified.** 23 December 2026, code version 8f02aacc plus the email change, from the code: the email header loads the Market apple. Earlier: 28 November 2026, code version 15145842, from the code: the icon files match their source. Earlier: 27 November 2026, code version 72516831, from the code: the icon files match their source (not on a device). Earlier: 25 November 2026, code version 448caf1d: the generated icon files match their sources. Earlier: 23 November 2026, code version d023441d, from the generated icon files (unchanged) and the web app's icons. 22 November 2026, code version 1ea8a0ef9 with the new icon files, from the generated icon files and their previews (iOS light, dark and tinted, Android themed light and dark) and the app's goldens; not yet on a phone.
+**Last checked.** 28 December 2026 at `6268578e`, from the asset generator. Device appearance remains unverified.
 
 ## App language
 
@@ -726,7 +705,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## Feedback
 
-> **Private Market preview.** Use “Contact support” for a note or an idea. A shopper can check a screenshot again without turning its attachment back on. [Check the flow](feedback.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
+> **Market.** Use “Contact support” for a note or an idea. A shopper can check a screenshot again without turning its attachment back on. [Check the flow](feedback.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
 **What it does.** Users can send Snacklist Support a short note from inside the app: a bug, an idea or anything else, up to 2000 characters. They can optionally say Snacklist Support may contact them. The app attaches its version, device type and language, but never anything from the shopping list on its own. If there is no connection the note stays in the form and can be sent again. The same page, „Feedback & Ideen“ (EN: "Feedback & ideas"), lists the user's own notes with their status and Snacklist Support's replies, and a few ideas the household can give a +1.
 
@@ -755,15 +734,15 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 > **Private Market mobile preview.** Tab labels stay in place while one filled selection slides between them. Reduced motion switches it instantly, and large text remains usable. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
 
-> **Private Market preview.** A guide link and the store button on a required update are reachable by keyboard. [Check the flow](more-help.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
+> **Market.** A guide link and the store button on a required update are reachable by keyboard. [Check the flow](more-help.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
 **Market.** Account, Usage data, Notifications & Reminders and Tips now carry the shopper’s list colour. A wide window keeps the menu alongside the selected page. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter personal settings tests and the Tips page code.
 
-> **Market preview, off by default.** Choose Integrations & Access for the short OAuth guide, a copyable setup prompt (Copy setup instructions / Anleitung kopieren) and connected apps; keys stay under Advanced. Use Settings for your own colours, appearance and language. On wide screens the menu stays visible while you check a setting. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+> **Market.** Choose Integrations & Access for the short OAuth guide, a copyable setup prompt (Copy setup instructions / Anleitung kopieren) and connected apps; keys stay under Advanced. Use Settings for your own colours, appearance and language. On wide screens the menu stays visible while you check a setting. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 
-> **Independent lists pilot, off by default.** Open a list’s menu to share it, manage members, set its voice default or leave. There is no separate household to set up in More.
+> **List access.** Open a list’s menu to share it, manage members, set its voice default or leave. There is no separate household to set up in More.
 >
-> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, switcher tests and web navigation. The existing experience is described below.
+> **Earlier verification.** 19 December 2026, code version 74f0b85f, switcher tests and web navigation.
 
 **What it does.** The app has two tabs, „Liste“ and „Mehr“ (EN “List” and “More”). On phones the tab bar floats at the bottom of the screen.
 
@@ -814,9 +793,9 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 **Local check.** Copying the email address confirms success only when the device accepts it. A failed copy can be retried on Account. In the private Market preview the deletion dialog keeps your colours, including from the welcome screen. If your account has Premium, you still need to acknowledge what happens to it and type the confirmation word. A user who has not joined a list yet is told there is no shared list data. Last verified on 23 December 2026 at local commit `35dafbe9` in the web app (German) for the welcome deletion dialog, and on 21 December 2026 at local commit `fc0e2722` in Flutter widgets with simulated clipboard and account services.
 
-> **Independent lists pilot, off by default.** Before you delete your account, the dialog names each list other members keep and each list deleted because you are its only member. In your data export, `list_access` contains your list memberships, voice defaults, refresh time, outstanding invitations and connected apps’ list permissions. An invitation omits the other shopper’s account ID.
+> **List access.** Before you delete your account, the dialog names each list other members keep and each list deleted because you are its only member. In your data export, `list_access` contains your list memberships, voice defaults, refresh time, outstanding invitations and connected apps’ list permissions. An invitation omits the other shopper’s account ID.
 >
-> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, account dialog and database export tests. The existing experience is described below.
+> **Earlier verification.** 19 December 2026, code version 74f0b85f, account dialog and database export tests.
 
 **What it does.** The Konto page shows the user's name („Dein Name“, EN "Your name"; a tap changes it) and the signed-in email address with a copy button („Kopiert“, EN "Copied"). Every user can download a copy of their data as a JSON file and delete their account for good. Before deleting, the app says what happens to each of the user's households: one stays for the others (the user's items remain, without their name), or, where the user is the last member, it is deleted with its list, history, categories and stores. With independent lists the dialog names lists instead, and a user who is not on a list yet hears „Du bist auf keiner Liste, geteilte Daten gibt es nicht.“ (EN: "You're not on a list, so there's no shared data."). A user who has Snacklist Premium on their own account (bought for life, yearly, or a free unlock such as the beta thanks) is told first that Premium belongs to their account and ends when they delete it, and that a yearly subscription keeps being billed by Apple or Google until they cancel it in the App Store or on Google Play. While their yearly subscription renews, a button „Abo verwalten“ (EN: "Manage subscription") opens the store's subscription settings. A link asks Apple or Google for a refund, and they tick a box before deleting. A household's Premium alone does not bring up this warning. If the user owned a household that stays, ownership passes to another member (the app does not say so). The user confirms by typing a word. Single data can also be removed without deleting the account: an item from the list (with a screen reader's „Löschen“ action; a tap only ticks it off into „Zuletzt verwendet“), an access key or connected app on „Integrationen & Zugänge“ (EN: "Integrations & Access"), and usage data by switching it off.
 
@@ -842,25 +821,25 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## AI assistants and access keys
 
-> **Private Market preview.** Eligible Premium shoppers see a copyable prompt and localized paste instructions first. The closed manual setup row opens three optional steps; its ChatGPT link appears only when available. Existing keys and connected apps remain accessible. The separate first-trip experience stays off. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
+> **Market.** Eligible Premium shoppers see a copyable prompt and localized paste instructions first. The closed manual setup row opens three optional steps; its ChatGPT link appears only when available. Existing keys and connected apps remain accessible. The separate first-trip experience stays off. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
 
-> **Private Market preview.** The advanced section shows the server addresses and key permissions in the chosen appearance. Existing keys can still be revoked when new API keys are unavailable. Last verified in Flutter on 26 December 2026 at `6ae6d2c7`.
+> **Market.** The advanced section shows the server addresses and key permissions in the chosen appearance. Existing keys can still be revoked when new API keys are unavailable. Last verified in Flutter on 26 December 2026 at `6ae6d2c7`.
 
 > **Assistant tools.** An assistant can read a list in walking order with counts by store, add or edit up to 100 items at once, check them off, restore them and remove them. It can move items together or change the walking order. Similar items stay separate until the shopper asks to merge them.
 >
-> **Last verified for the pilot.** 23 December 2026, rebased onto main 7555d046; production switches stay off. Earlier: 20 December 2026, local changes based on bdfedd48, consent, creating a private list with 100 items, adding another 100 and retrying both calls on a 358 px release web build. The existing experience is described below.
+> **Earlier verification.** 23 December 2026, rebased onto main 7555d046. Earlier: 20 December 2026, local changes based on bdfedd48, consent, creating a private list with 100 items, adding another 100 and retrying both calls on a 358 px release web build.
 
 The permission page for older clients and the screens to create and revoke access keys now follow your chosen appearance. Last verified in the private Market pilot on 21 December 2026 at `5d21b541`.
 
 **Local check.** Copying an address or key confirms success only once the device accepts it. In the private Market assistant setup a failed copy offers manual selection of the server address. Copying an address does not connect an assistant. Last verified on 21 December 2026 at local commit `fc0e2722` by reviewing the copy behaviour in the app code and the large-text key dialogs in Flutter tests.
 
-> **Independent lists pilot, off by default.** Keep this out of published copy. Ordinary independent-list approvals cover one specific list. With the independent-list tools enabled (server switch `app_switches.mcp_lists`), **List access** / **Listenzugriff** lets the shopper choose one or more lists. **Create private lists** / **Private Listen erstellen** is unchecked initially. Check it to let this connection create private lists and use those too. Leave it off to share just the chosen lists. Even checking every individual list excludes later lists. Only **All current and future lists** / **Alle jetzigen und künftigen Listen** includes shared lists the shopper joins later. List creation is included in that choice.
+> **Assistant permissions.** Keep this out of published copy. Ordinary independent-list approvals cover one specific list. With the independent-list tools enabled (server switch `app_switches.mcp_lists`), **List access** / **Listenzugriff** lets the shopper choose one or more lists. **Create private lists** / **Private Listen erstellen** is unchecked initially. Check it to let this connection create private lists and use those too. Leave it off to share just the chosen lists. Even checking every individual list excludes later lists. Only **All current and future lists** / **Alle jetzigen und künftigen Listen** includes shared lists the shopper joins later. List creation is included in that choice.
 >
 > **Review access** / **Zugriff prüfen** names the assistant, the selected lists, the requested abilities and the data the provider will receive. Only **Allow** / **Erlauben** connects it. **More → Integrations & Access** shows the scope and list names. Disconnect and reconnect to change them. Disconnecting leaves the lists and groceries in place. Earlier approvals and personal keys gain no new lists. A purchase never authorizes an assistant.
 >
-> **Market pilot.** Personal Premium shoppers can open an available assistant listing or copy setup instructions to their preferred compatible chat. They still need to sign in and review access. Copying instructions never grants access. For selected lists, creating private lists requires a separate opt-in. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+> **Market.** Personal Premium shoppers can open an available assistant listing or copy setup instructions to their preferred compatible chat. They still need to sign in and review access. Copying instructions never grants access. For selected lists, creating private lists requires a separate opt-in. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 >
-> **Last verified for the pilot.** 23 December 2026: **Create private lists** starts unchecked on the list-access page (German and English Flutter tests). Earlier: 21 December 2026 at local commit `4046463e` with all seven choices in English and German Flutter tests. List selection and approval no longer overlap when moving between them. Also checked approval and revocation against an isolated compatible MCP server before the setup copy change. The server changes are separate. The existing experience is described below.
+> **Earlier verification.** 23 December 2026: **Create private lists** starts unchecked on the list-access page (German and English Flutter tests). Earlier: 21 December 2026 at local commit `4046463e` with all seven choices in English and German Flutter tests. List selection and approval no longer overlap when moving between them. Also checked approval and revocation against an isolated compatible MCP server before the setup copy change. The server changes are separate.
 
 **What it does.** An AI assistant that supports MCP can do what the consent page „Zugriff erlauben?“ says while assistants cannot manage lists and stores: „Einträge deiner Einkaufsliste lesen. Kann auch Einträge hinzufügen, ändern, abhaken und löschen.“ (EN: "Read your shopping list. Can also add, change, tick off and remove items."). In a household that sorts by its shopping trips (being tested, not for everyone yet), it can also put an item next to another („die Eier hinter das Mehl“) and set the order of a whole store, and it reads the list store by store in that order. Its ticks never count as a shopping trip. It can also change an item (its name, amount, brand, details or list), put ticked items back on the list, look up a single item and merge two entries into one, like „Zusammenführen“ in the app: when it adds something similar to what is already on the list („Karotten“ next to „Möhren“), it says so, and merges the two only if the user asks; the amounts then add up. A removed item is gone like one deleted in the app: Snacklist still remembers its category and store for the next time. It can also tell what the household usually buys (ranked like the suggestions in the app, starting with a few letters if asked) and what was ticked off lately, like „Zuletzt verwendet“ in the app. The user connects it by signing in when the assistant asks (a page „Zugriff erlauben?“ with „Erlauben“ and „Ablehnen“) or with an access key („Zugriffsschlüssel“, EN: "access key") made in the app under „MCP-Server“, which is shown once. After „Erlauben“ the page shows „Verbunden“ and „Fertig, du kannst zu <Assistent> zurückkehren.“ with the assistant's own name (EN: "Connected", "Done, you can return to <assistant>.") while the assistant finishes connecting (this can take about 10 seconds). Asked what's on the list, the assistant also gets how many items are open on the whole list and how many were ticked in the last 24 hours. An amount written before or after the item, like „2 Gurken“ or „Gurken 3“, becomes the amount; numbers that belong to the name stay in it („Windeln Größe 4“, „Büroklammern 100“). In the app the user sees the addresses, the keys and the connected assistants, and can revoke or disconnect any of them at once. Each connected assistant shows where it was approved, like „Chrome · macOS“, when it was connected and when it was last active; a tap on it explains in plain words what it may do, with the button to disconnect it. The page has two sections, „MCP-Server“ (EN: "MCP server") for assistants and „API“ for the user's own scripts. Each starts with the household its keys belong to, in bold: „Schlüssel für „Zuhause““ (EN: "Keys for “Zuhause”"), the household open in the app, where a new key works. On an independent list the same line names the list. Everyone sees this line, also with one household. An assistant signed in with the user's account can list all their households and work in any of them by name. Assistants on the newest version of the connection standard for AI assistants (MCP, version of 28 July 2026) connect the same way and need no setup either: the consent page shows the name the assistant publishes for itself. Since 24 November 2026 it needs Snacklist Premium of the user's own account (see the first "Never claim" line below). Setup guide: snacklist.app/de/anleitungen/claude (EN /en/guides/claude).
 
@@ -896,7 +875,7 @@ The permission page for older clients and the screens to create and revoke acces
 
 ## Siri
 
-> **Private Market preview.** In Lists, use the menu beside a list to set it as the default for voice requests and shopping reminders. The open shopping list stays the same. The Siri examples are available in English and German in one sheet. Last verified in Flutter on 26 December 2026 at `46124b7b`.
+> **Market.** In Lists, use the menu beside a list to set it as the default for voice requests and shopping reminders. The open shopping list stays the same. The Siri examples are available in English and German in one sheet. Last verified in Flutter on 26 December 2026 at `46124b7b`.
 
 > **Independent lists.** „Als Standardliste festlegen“ / “Set as default list” chooses where an unnamed request goes. You can name another list, for example “Add milk to Groceries”. A missing or ambiguous destination adds nothing. If you lose your default, unnamed requests pause. Siri may transcribe the app name as „Snackliste“. A list with that exact name takes precedence. Otherwise the app name alone leaves the destination unchanged.
 >
@@ -928,7 +907,7 @@ The permission page for older clients and the screens to create and revoke acces
 
 **What it does.** See the open count on the Home Screen, check off a grocery in the app and see the count change. Tap the widget to open Snacklist. This works without Premium. The announcement hold ended on 3 December 2026.
 
-> **Market pilot.** The device palette follows the shopper’s choice. The widget uses the phone’s light or dark appearance. Check placement and large type on both platforms before describing sizes or controls in public copy. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+> **Market.** The device palette follows the shopper’s choice. The widget uses the phone’s light or dark appearance. Check placement and large type on both platforms before describing sizes or controls in public copy. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 
 **How to get there.**
 1. iPhone: touch and hold an empty spot on the Home Screen, „Bearbeiten“ (EN "Edit") → „Widget hinzufügen“ (EN "Add Widget") → Snacklist, pick small or medium.
@@ -949,9 +928,9 @@ The permission page for older clients and the screens to create and revoke acces
 
 ## Alexa skill
 
-> **Independent lists pilot, off by default.** The skill can use only the list you shared with it. Changing the voice default does not give the skill access to a private list. If the destination is unavailable or ambiguous, nothing is added.
+> **List access.** The skill can use only the list you shared with it. Changing the voice default does not give the skill access to a private list. If the destination is unavailable or ambiguous, nothing is added.
 >
-> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, Alexa handler and store integration tests, without a live skill change. The existing experience is described below.
+> **Earlier verification.** 19 December 2026, code version 74f0b85f, Alexa handler and store integration tests, without a live skill change.
 
 **What it does.** With the Snacklist skill a household member can say „Alexa, sag Snacklist, füg Milch und Eier hinzu“; the items land on the shared list, sorted by category, and Alexa says „Ich habe Milch und Eier auf die Snacklist gesetzt.“ What is open already it names in one sentence: „Schon auf der Snacklist: Milch.“ Saying just „Butter“ while „Butter Weihenstephan“ (a brand) or „Bio Butter“ is open, Alexa asks whether to add another Butter; yes adds it, no adds nothing. With „Butter gesalzen“ open, plain „Butter“ is simply added. An amount said after the item counts too: „Zwiebeln drei“ adds 3 Zwiebeln. A product name that starts with a number stays whole: „Drei Glocken Nudeln“ is one item. „Alexa, frag Snacklist, was auf der Liste steht“ reads the open items (up to ten, then „und N weitere“; with eleven it reads all eleven). On an Alexa device set to English it understands "Alexa, ask Snacklist to add milk and eggs" and "Alexa, ask Snacklist what's on the list" and answers in English ("I put milk and eggs on Snacklist."). The skill passed Amazon certification and has been live in the Alexa Skill Store worldwide since 2026-11-16.
 
@@ -1012,7 +991,7 @@ Your appearance carries through Premium, including billing reminders and help wi
 
 ## Notification when someone adds something
 
-> **Private Market preview.** If the name preference can’t load, Retry reads it again. The app waits for the saved setting before showing the switch. Last verified in Flutter on 26 December 2026 at `6ae6d2c7`.
+> **Market.** If the name preference can’t load, Retry reads it again. The app waits for the saved setting before showing the switch. Last verified in Flutter on 26 December 2026 at `6ae6d2c7`.
 
 **What it does.** On supported iPhones and Android phones, open „Mehr → Benachrichtigungen & Erinnerungen“ / “More → Notifications & Reminders”. Turn on „Wenn jemand etwas hinzufügt“ / “When someone adds something” and allow notifications. The alert starts off. Tap an alert to open the list.
 
@@ -1026,9 +1005,9 @@ If a household member adds milk, you might see „Lea hat Milch hinzugefügt“ 
 
 ## Shopping-day reminder (weekday fallback)
 
-> **Independent lists pilot, off by default.** If a shopper loses their default list, reminders pause. Choosing a new default resumes the saved schedule for that list. A list they were invited to never takes over automatically.
+> **List access.** If a shopper loses their default list, reminders pause. Choosing a new default resumes the saved schedule for that list. A list they were invited to never takes over automatically.
 >
-> **Last verified for the pilot.** 19 December 2026, code version 98c82a5a, database and picker tests. The existing experience is described below.
+> **Earlier verification.** 19 December 2026, code version 98c82a5a, database and picker tests.
 
 **When it appears.** On supported phones the [shopping reminders](#shopping-reminders) editor takes precedence. The older „Einkaufstag-Erinnerung“ / “Shopping-day reminder” section appears only when that editor is unavailable and weekday reminders are enabled.
 
@@ -1045,11 +1024,11 @@ Choose one or more shopping days in More → Notifications & Reminders. The firs
 
 ## Shopping reminders
 
-> **Private Market preview.** The clock and typed time entry follow the selected colours. Confirm the time and then save the reminder. Last verified in Flutter on 26 December 2026 at `6ae6d2c7`.
+> **Market.** The clock and typed time entry follow the selected colours. Confirm the time and then save the reminder. Last verified in Flutter on 26 December 2026 at `6ae6d2c7`.
 
-> **Independent lists pilot, off by default.** If a shopper loses their default list, reminders pause. Choosing a new default resumes the saved schedule for that list. A list they were invited to never takes over automatically.
+> **List access.** If a shopper loses their default list, reminders pause. Choosing a new default resumes the saved schedule for that list. A list they were invited to never takes over automatically.
 >
-> **Last verified for the pilot.** 19 December 2026, code version 98c82a5a, database and picker tests. The existing experience is described below.
+> **Earlier verification.** 19 December 2026, code version 98c82a5a, database and picker tests.
 
 **What it does.** On supported iPhones and Android phones open „Mehr → Benachrichtigungen & Erinnerungen“ / “More → Notifications & Reminders”. Under „Einkaufserinnerungen“ / “Shopping reminders”, choose „Erinnerung hinzufügen“ / “Add reminder”. Pick one shopping day, choose „Am Tag davor“ / “The day before” or „Am Einkaufstag“ / “On the day”, then choose a time in five-minute steps. A new reminder starts at 19:00 on the day before. Use the time wheel on iPhone, the clock dial on Android or type a time.
 

@@ -2,6 +2,12 @@
 
 This directory is the maintained record of what Snacklist does today, one file per user-facing feature. Agents use it to verify behavior on the web build with the verify-snacklist skill. Writers use [FEATURES-FOR-WRITERS.md](./FEATURES-FOR-WRITERS.md), the plain-language version for emails, site copy and instructions. A PR that changes user-facing behavior updates the feature file and FEATURES-FOR-WRITERS.md (including its last-verified line) in the same PR.
 
+## Current build
+
+Market and independent lists are permanent. The list title opens the picker. Use the menu beside a list to manage it. Changing the open list leaves the voice default alone. Household IDs in fixture data identify storage partitions. A second list needs its own membership.
+
+Older verification notes describe a pilot, the household switcher, visible category controls, shopping trips and History. Those variants are retired. Omitting flags cannot restore them. Treat dated screenshots as historical evidence and check current labels before using older journeys.
+
 ## Baseline preconditions
 
 - Your checkout's `supabase/config.toml` has your job's port block and project id (local only, skip-worktree; COORDINATION.md). Helpers refuse the canonical 543xx block.
@@ -49,54 +55,54 @@ Keep implementation details out of the map. Name only user paths, stable handles
 
 Getting started
 
-- [app-icon](./app-icon.md): the app icon (AI1 Soft tile) on iOS, Android, the web, the splash screens, the brand block and the store files.
+- [app-icon](./app-icon.md) covers the Market apple on app launchers and splash screens. Check store and site assets separately.
 - [sign-in](./sign-in.md): email and password, sign-up with email confirmation, the sign-in link by email (no code), Google and Apple, the invite sheet „Konto erstellen“ or „Anmelden“, sign-out.
 - [privacy-consent](./privacy-consent.md): the usage-data question as the guided start's first step or after the first sign-in on a device, its exact text, and changing it later under Mehr → Nutzungsdaten.
-- [display-name](./display-name.md): the name step „Wie sollen wir dich nennen?“ after sign-in (required before a household is made or joined, once with „Jetzt nicht“ for an e-mail-prefix name) and Mehr › Konto › „Dein Name“.
-- [onboarding](./onboarding.md): the guided start signed out („Los geht's“, „Mit wem“, name or „Bestehendem Haushalt beitreten“ with a code, stores, „Was fehlt gerade?“, the account last, the name step, several invites with a live „beigetreten“), kept on the device until the sign-up; „Willkommen bei Snacklist“ and joining with a code.
-- [household-invites](./household-invites.md): inviting by code or link from the switcher sheet (a person link with QR code: 7 days, one person; a group link: 30 days, up to 50 people, admins only), the join page, a link that joins with no tap, roles and removing members, join approval, revoking, switching households.
-- [lists-and-claims](./lists-and-claims.md): several lists per household (switched and managed in the switcher sheet's „Listen“, moving items; tabs on the flag-off screen only) and „Ich bringe das“ claims (job 169b K, L).
-- [app-links](./app-links.md): app.snacklist.app and app.hummlist.com links to the list, the add sheet, a store, More's pages and invites; they open the installed app or the web app and wait through sign-in (and the name step for a new account).
+- [display-name](./display-name.md) covers the name other shoppers see and how to change it under Mehr → Konto.
+- [onboarding](./onboarding.md) covers starting a private list before sign-up, resuming a draft and joining a list.
+- [household-invites](./household-invites.md) covers how owners and admins share one list by link, QR or code. Preview the list, confirm joining and check revocation with a second member.
+- [lists-and-claims](./lists-and-claims.md) covers switching and managing lists, the voice default and item claims.
+- [app-links](./app-links.md) covers list, add, store and invite links through sign-in. Old history and household links return to the list.
 
 The website
 
-- [Website and waitlist](./waitlist.md) covers the shared list demo, shopping order, downloads, support and the separate waitlist and beta stages.
+- [waitlist](./waitlist.md): website and waitlist coverage includes the shared list demo, shopping order, downloads, support and the separate waitlist and beta stages.
 - [report-content](./report-content.md): snacklist.app's DSA report form (/inhalte-melden, /en/report), its confirmation mail and Peter's decision path (live, no flag); the in-app entry is on for users since 2026-11-29 (flag `report-content-entry`, full, Peter E4-A).
 
 The list
 
-- [quick-add](./quick-add.md): the add bar and add sheet, suggestions made on the device at each key and their sources, quantities, tap or Enter to add, the compact sheet's chip row after an add (amount, store, details; no note, no undo), the last two adds behind the open sheet, duplicates.
+- [quick-add](./quick-add.md): the add bar and add sheet, suggestions made on the device at each key and their sources, quantities, tap or Enter to add, the compact sheet's chip row after an add (amount, store, details; no note, no undo), the highlighted new row, duplicates.
 - [usuals](./usuals.md): „Wieder fällig“ suggestions for items the household buys regularly.
 - [dictation](./dictation.md): the microphone in the add bar (iOS and Android apps only).
 - [tick-and-undo](./tick-and-undo.md) covers ticking items, Undo and Recently used.
-- [edit-item](./edit-item.md): the edit sheet (name, brand, details, quantity, store, category, list, „Ich bringe das“), merging a rename onto an open item; no delete (ticking removes).
-- [tips](./tips.md): the „Erste Schritte“ checklist at the top of the List tab, then at most one hint per app start (card or callout) chosen by what the user has done, and Mehr → „Tipps“.
+- [edit-item](./edit-item.md) covers item details, quantity, store, placement and claims.
+- [tips](./tips.md) covers „Erste Schritte“ below the groceries, contextual hints and Mehr → Tipps.
 - [classifier](./classifier.md): the automatic category for every new item, learning from moves, spelling variants and synonyms.
-- [categories](./categories.md): the 11 seeded categories still sort the list, but with the flag `hide-categories` (full since 2026-11-22) users see no category text anywhere; the screens to add, rename, delete and reorder them („Anpassen“ → „Ohne Laden“, every store's details) only on a `VH_FLAGS_OFF=hide-categories` build.
-- [stores-walk-order](./stores-walk-order.md): store sections in walk order (no category dividers for users since `hide-categories` went full), nothing on the list drags, a tap on a store divider folds it (a hold does nothing), the stores screen under Liste → „Anpassen“ and a store's details (add, rename, delete, reorder), adding a store from the store chip, item→store memory and the store by category for app adds.
+- [categories](./categories.md) covers hidden category controls and server classification.
+- [stores-walk-order](./stores-walk-order.md) covers list-specific stores, walking order and folding sections.
 - [learned-order](./learned-order.md) covers manual placement, automatic detection and its opt-out.
 - [household-add-alert](./household-add-alert.md) covers the optional “When someone adds something” alerts on phones. “Leave my name out of notifications” is also available on the web.
 - [shopping-day-reminder](./shopping-day-reminder.md) covers the fallback weekday buttons when scheduled reminders are unavailable. They set a reminder for 19:00 on the previous day.
 - [shopping-reminders](./shopping-reminders.md) covers up to 14 personal reminders under More → Notifications & Reminders on supported phones. Choose the shopping day, the day before or the same day, and a time.
 - [store-apps](./store-apps.md): behind the flag `open-store-app` (full since 2026-11-25, Peter OS-A): a store matched to a chain (offered while its name is typed, „Ist das Lidl (Deutschland)?“ once, a card on the list for older stores, the „Zugeordnet“ line and picker on its details) opens the chain's app from its list header's key or its „App“ card, with a choice where a chain has two apps; the card „… ist erledigt“ with „App öffnen“ after a linked store's last tick.
-- [live-sync](./live-sync.md): members see each other's changes live; „N neu von <Name>“ and the sync icon beside the switcher.
+- [live-sync](./live-sync.md) covers changes from other members of the open list and the status of the connection.
 - [offline](./offline.md): what works without a connection, what waits, and the messages.
 - [list-declutter](./list-declutter.md) covers the list switcher, header and floating controls.
 
 Settings, help and account
 
-- [theme](./theme.md): light, dark or device theme under Mehr → Einstellungen.
+- [theme](./theme.md) covers device, light or dark appearance and the personal list palette under Mehr → Einstellungen.
 - [language](./language.md): German, English or the device's language, and which texts stay German.
 - [feedback](./feedback.md): Mehr → „Feedback & Ideen“: write to Snacklist Support (with a marked-up, coverable screenshot), the user's notes with status and replies, ideas with +1s; shake on phones.
-- [rate-snacklist](./rate-snacklist.md): Mehr → „Snacklist bewerten“ (iPhone and Android apps) and the system rating dialog after a completed trip in public store builds; behind `rating-triggers-v2` (full since 2026-11-25). Trip mode itself stays off (Peter HP2), so the emptied-list moment still stands; the trip moments ST1 and ST2 only run if trip mode is on. Evidence from before the sweep is filed under the old id `rate-hummlist`.
+- [rate-snacklist](./rate-snacklist.md) covers native store rating and the completion prompt. Check the web exclusions separately.
 - [more-help](./more-help.md): the tabs, every Mehr entry in order, help and contact, guides on snacklist.app (Siri, Alexa, Claude), the Nutzungsdaten page and the legal rows (imprint, privacy policy, terms, licenses), version.
 - [account-deletion](./account-deletion.md): Mehr → Konto: the name row, data export, account deletion, deleting single data without deleting the account.
 
 Connections and Premium
 
-- [ai-assistants](./ai-assistants.md): connecting an AI assistant through MCP (https://mcp.snacklist.app), the consent page, Mehr → Integrationen & Zugänge with the sections MCP-Server and API (one shared cap of 20 keys; any key works on MCP, the API and Siri's Shortcut) and connected apps; the public API (`/v1/...`).
+- [ai-assistants](./ai-assistants.md) covers assistant setup, MCP consent, scoped access, connected apps and API keys.
 - [siri](./siri.md): the Siri Shortcut today, native Siri (announced for the tested claims only since 2026-12-03), Siri keys.
-- [home-widgets](./home-widgets.md): the iPhone and Android Home Screen widget (built, announcement held).
+- [home-widgets](./home-widgets.md) covers iPhone and Android Home Screen widgets, open counts and palette updates.
 - [alexa](./alexa.md): the Alexa skill (live): linking, adding and reading by voice.
 - [premium](./premium.md) explains the account’s Premium status and integration access.
 

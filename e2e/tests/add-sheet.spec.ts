@@ -334,8 +334,12 @@ test('the mouse wheel over the floating field and the tab pill scrolls the list;
   const { error } = await api.from('items').insert(names.map((name) => ({ household_id: must(household, 'household').id, name })));
   if (error) throw error;
   await page.reload();
-  const first = itemRow(page, 'Artikel 00');
-  await expect(first).toHaveCount(1);
+  // Flutter only renders part of the list. Pick a row far enough down to
+  // stay visible after 120 px, then follow its name as the viewport changes.
+  const fourth = page.getByRole('checkbox', { name: /^Artikel \d{2}$/ }).nth(3);
+  await expect(fourth).toBeInViewport();
+  const anchor = itemRow(page, must(await fourth.getAttribute('aria-label'), 'visible item name'));
+  await expect(anchor).toHaveCount(1);
 
   const field = await boxOf(addField(page));
   const pill = await boxOf(listTab(page));
@@ -343,12 +347,12 @@ test('the mouse wheel over the floating field and the tab pill scrolls the list;
     ['the field', { x: field.x + field.width / 2, y: field.y + field.height / 2 }],
     ['the tab pill', { x: pill.x + pill.width / 2, y: pill.y + pill.height / 2 }],
   ] as const) {
-    const before = (await boxOf(first)).y;
+    const before = (await boxOf(anchor)).y;
     await page.mouse.move(at.x, at.y);
     await page.mouse.wheel(0, 120);
-    await expect.poll(async () => before - (await boxOf(first)).y, `the wheel over ${where}`).toBe(120);
+    await expect.poll(async () => before - (await boxOf(anchor)).y, `the wheel over ${where}`).toBe(120);
     await page.mouse.wheel(0, -120);
-    await expect.poll(async () => (await boxOf(first)).y).toBe(before);
+    await expect.poll(async () => (await boxOf(anchor)).y).toBe(before);
   }
   await expect(sheet(page)).toHaveCount(0);
   await addField(page).click();

@@ -1,6 +1,6 @@
 # Siri (Shortcut and native Siri)
 
-**Market preview.** Use two independent lists. Open Lists, choose the menu beside the other list and select Set as default list. Return to Lists. Check that Voice default appears only on that row, the first list stays open and no household selector appears. With the iPhone fixture, open Show Siri phrases and check both languages and the close button at 320 px.
+**Market.** Use two independent lists. Open Lists, choose the menu beside the other list and select Set as default list. Return to Lists. Check that Voice default appears only on that row, the first list stays open and no household selector appears. With the iPhone fixture, open Show Siri phrases and check both languages and the close button at 320 px.
 
 > **Independent lists.** „Als Standardliste festlegen“ / “Set as default list” chooses where an unnamed request goes. You can name another list, for example “Add milk to Groceries”. A missing or ambiguous destination adds nothing. If you lose your default, unnamed requests pause. Siri may transcribe the app name as „Snackliste“. A list with that exact name takes precedence. Otherwise the app name alone leaves the destination unchanged.
 >

@@ -50,14 +50,15 @@ docker exec -i "supabase_db_$VH_PROJECT_ID" psql -U postgres -v ON_ERROR_STOP=1 
 
 if [[ $build == 1 ]]; then
   log "flutter build web (release, wasm) against $SUPABASE_URL"
-  defines="$(mktemp --suffix=.json)"
+  defines_dir="$(mktemp -d)"
+  defines="$defines_dir/defines.json"
+  trap 'rm -f "$defines"; rmdir "$defines_dir"' EXIT
   vh_defines >"$defines"
   (cd "$REPO_ROOT/app" && flutter pub get >/dev/null && flutter build web --release --no-web-resources-cdn --wasm \
     --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
     --dart-define-from-file="$defines" >"$VH_STATE_DIR/build.log" 2>&1 \
-    && MARKET_PREVIEW="$(vh_market_preview)" "$REPO_ROOT/scripts/join-config.sh" build/web) \
-    || { rm -f "$defines"; echo "web build failed; see $VH_STATE_DIR/build.log" >&2; exit 1; }
-  rm -f "$defines"
+    && "$REPO_ROOT/scripts/join-config.sh" build/web) \
+    || { echo "web build failed; see $VH_STATE_DIR/build.log" >&2; exit 1; }
   # flutter build web --output leaves out assets/FontManifest.json (no text renders), so the build
   # goes to app/build/web and is copied; the e2e gate's next run rebuilds app/build/web anyway.
   rm -rf "$VH_BUILD_DIR"
@@ -68,7 +69,7 @@ fi
 [[ -d $REPO_ROOT/e2e/node_modules ]] || (cd "$REPO_ROOT/e2e" && npm ci >/dev/null)
 posthog_host="$(sed -n 's/^ *"POSTHOG_HOST": *"\([^"]*\)".*/\1/p' "$REPO_ROOT/app/config/e2e.json")"
 pid="$(vh_server_pid)"
-if [[ -n $pid ]] && ! tr '\0' ' ' <"/proc/$pid/cmdline" | grep -q "serve.mjs $VH_BUILD_DIR $VH_WEB_PORT"; then
+if [[ -n $pid ]] && ! vh_own_server "$pid"; then
   echo "port $VH_WEB_PORT is held by pid $pid, which is not this instance's server; set VH_WEB_PORT" >&2
   exit 1
 fi
@@ -77,7 +78,7 @@ if [[ -z $pid ]]; then
     >"$VH_STATE_DIR/serve.log" 2>&1 &
   for _ in $(seq 50); do curl -fs -o /dev/null "$VH_WEB_URL/" && break; sleep 0.2; done
   pid="$(vh_server_pid)"
-  [[ -n $pid ]] || { echo "the web server did not come up; see $VH_STATE_DIR/serve.log" >&2; exit 1; }
+  vh_own_server "$pid" || { echo "the web server did not come up; see $VH_STATE_DIR/serve.log" >&2; exit 1; }
 fi
 
 run=""

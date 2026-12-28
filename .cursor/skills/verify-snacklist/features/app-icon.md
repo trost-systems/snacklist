@@ -1,11 +1,11 @@
 # App icon
 
-Snacklist's icon on the Home Screen, in the app drawer, the browser tab, the stores and Alexa: AI1 "Soft tile" since job 385 (Peter's pick from round AI, job 372). A yellow (honey) rounded-square ring on cobalt, inside it a white rounded tile with a cobalt check. It replaced icon #5 "Wabenstapel" (hexagons) for everyone; an icon cannot sit behind a flag.
+The app launcher and splash screens use the Market Sprig apple. Check each published surface independently. The site, store marketing assets and Alexa icons have separate outputs.
 
 ## Sub-features
 
-- `icon-ios` iOS: light, dark (honey ring on `#0b1024`, a `#9fb6ff` tile, a dark check) and tinted (ring and check in one colour, the inner tile left out). iOS 26 renders the layered `AppIcon.icon` (Icon Composer); older iOS the 1024 PNGs.
-- `icon-android` Android: adaptive icon (cobalt background, ring, tile and check foreground) with a monochrome layer for themed icons (ring and check); legacy PNGs for Android 7.
+- `icon-ios` Check the launcher in light, dark and tinted appearance.
+- `icon-android` Check adaptive masks and themed icons separately.
 - `icon-web` web app: favicon (SVG follows the browser's light or dark scheme, PNG fallback), PWA icons with a maskable pair, Apple touch icon.
 - `icon-splash` the splash screens (iOS launch screen, Android 12 splash and older, the web's `#splash`): the icon on a rounded tile, centred on the surface colour.
 - `icon-brand-block` the brand block on the start, login and welcome screens: the icon at 56 dp over the wordmark.
@@ -18,8 +18,8 @@ Snacklist's icon on the Home Screen, in the app drawer, the browser tab, the sto
 
 ## Driving it
 
-- All files come from `design/app-icon/build.mjs` (art module `design/app-icon/art/ai1.mjs`); `node design/app-icon/build.mjs --check` (lint gate) fails when one differs.
-- `node design/app-icon/build.mjs --previews` writes `docs/screenshots/385/icon/`: the iOS light, dark and tinted masks, Android masks and themed light and dark, the splash and the small sizes.
+- Run `node design/app-icon/build.mjs --check`. The app slots come from `design/app-icon/market/`. The generator also checks separate Soft tile outputs.
+- Inspect the built favicon and launch assets directly. The old Soft tile previews cannot prove the current launcher.
 - Brand block: the goldens `start-*`, `login-*` and `jh2-invite-sheet-*` in `app/test/design/goldens/`; in the web app, signed out, the start screen at `/start`.
 
 ## Gotchas

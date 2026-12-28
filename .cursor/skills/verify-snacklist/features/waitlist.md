@@ -27,7 +27,7 @@ The checked-in stage in `site/config/stage.ts` is `launch`. This version of `/de
 3. Pick „Bäckerei“ / “Bakery” to put it first in the example route.
 4. Open a recording. With reduced motion, press Play to begin. Pause to read the current frame. Rotate the phone and resume at the same point in the matching layout.
 5. Choose „App laden“ / “Get the app” for the download block. On a small screen the menu opens the guides and language switcher.
-6. Check old confirmation links lead to the right language’s downloads. Run `node site/checks/waitlist.mjs site/dist` locally to test both email links with a stand-in. The only forwarded requests in a launch build are for unsubscribe.
+6. Check old confirmation links lead to the right language’s downloads. Run `SITE_STAGE=waitlist node site/checks/waitlist.mjs site/dist` on a local waitlist build to test both email links with a stand-in. The only forwarded requests in a launch build are for unsubscribe.
 
 ### Earlier stages
 
@@ -43,7 +43,7 @@ For launch, run `cd site && npm ci && npm run build`. From `site/checks` install
 
 For the full local waitlist mail path use `SITE_STAGE=waitlist` for both the build and preview. Preconditions include a local Supabase stack with this checkout's migrations; `supabase functions serve` with `WAITLIST_PROXY_SECRET`, `WAITLIST_HMAC_SECRET`, `RESEND_API_KEY` and `RESEND_API_URL` pointing at a stand-in that logs mails; `cd site && npm run build`; the preview server (`site/scripts/preview.mjs`, `startPreview({ port })`) with `WAITLIST_UPSTREAM_URL=http://127.0.0.1:<api port>/functions/v1/waitlist` and the same proxy secret. Only `test@snacklist.app`, `test+<anything>@snacklist.app` and (until the old entry goes) `hello+<anything>@hummlist.com` addresses.
 
-- Form, stub upstream: `cd site/checks && npm ci` once, then `SITE_STAGE=waitlist node site/checks/waitlist.mjs site/dist --port <prefix>10` after building the same stage (default port 57640; `flock /tmp/fg-e2e.lock` when the box is busy) checks errors, success, honeypot, confirm and unsubscribe pages, no cookies, no off-origin requests, no console errors.
+- Form with a stub upstream. Run `.cursor/skills/verify-snacklist/helpers/verify_coverage.py --site` from the repository root in a disposable checkout. Set `SITE_STAGE=waitlist` for both the build and the browser check when running manually. Otherwise the local API can return 410 even when the form renders. The runner uses port `<VH_PREFIX>10` (57610 by default). The browser test checks errors, success, honeypot, confirm and unsubscribe pages, no cookies, no off-origin requests, no console errors.
 - Sign up: `getByLabel(/E-Mail-Adresse/)`, `getByRole('radio', { name: 'iPhone' })`, wait 2 s (sends within 1.5 s of page load are dropped as bots), `getByRole('button', { name: 'Auf die Warteliste' }).last()`; result: an element with `data-state="done"`; the form is `#test form`.
 - Confirm: open the confirm URL from the stand-in's log, `getByRole('button')` with „bestätigen“; result `data-state="confirmed"`; again: `data-state="invalid"`.
 - Landing: `PORT=<prefix>90 node site/scripts/preview.mjs` after the build. `getByRole('group', { name: 'Wo kauft ihr zuerst ein?' })`, click each `getByRole('button', { name: 'Bäckerei' })` (and the others); result `aria-pressed="true"` and the list's first `listitem` reads „Bäckerei“, the other three in the order Wochenmarkt, Supermarkt, Drogerie minus the pressed one. `page.locator('video')`: four, each with an `aria-label` (DE and EN at /de and /en).
@@ -57,3 +57,5 @@ For the full local waitlist mail path use `SITE_STAGE=waitlist` for both the bui
 - Sends within 1.5 s of page load, or with the hidden `website` field filled, answer like a success and store nothing.
 - Without `WAITLIST_MAIL_ALLOW=*` only `test@snacklist.app`, `test+…@snacklist.app` and (until the old allow-list entry goes) `hello+…@hummlist.com` addresses are stored.
 - Never read real waitlist rows (Peter's rule); count only your own test addresses.
+
+**Verified on 28 December 2026 at `6268578e`.** The waitlist stage passed 108 browser checks with 14 stub calls. Live mail was outside this check.

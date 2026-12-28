@@ -25,7 +25,7 @@ if [[ -n $run ]] && stack_running; then
 fi
 
 pid="$(vh_json serverPid)"
-if [[ -n $pid && -r /proc/$pid/cmdline ]] && tr '\0' ' ' <"/proc/$pid/cmdline" | grep -q "serve.mjs $VH_BUILD_DIR $VH_WEB_PORT"; then
+if vh_own_server "$pid"; then
   kill "$pid"
   echo "stopped web server pid $pid"
 fi

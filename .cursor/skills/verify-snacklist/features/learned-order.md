@@ -1,8 +1,8 @@
 # Learned order
 
-> **Independent lists pilot, off by default.** Each store has a separate walking order for each list. Everyone on the list shares the route. New items without a known place follow the known items in the order you add them. You can put items in the order you pass them in the store. A new list starts in walking order without requiring the separate trip detection feature.
->
-> **Last verified for the pilot.** 23 December 2026, rebased onto main 7555d046; production switches stay off. Earlier: 20 December 2026, local changes based on bdfedd48, store order, independent list isolation and MCP batch tests. The existing experience is described below.
+Each list has its own walking order per store. The people sharing a list share that order. Automatic detection has a separate setting.
+
+**Verified on 28 December 2026 at `6268578e`.** On the local web build, five ticks followed by a manual detection run moved the order closer to the walk. The settings switch was on. This check did not test opting out or the automatic schedule.
 
 ## What shoppers see
 
