@@ -1,5 +1,116 @@
 # Store screenshots
 
+Use `scripts/store-screenshots.sh --market` for current store artwork. **All new artwork and copy are on hold.**
+The script writes local files only. Keep the review package private. Earlier approvals for the blue and yellow
+assets do not cover the Market sequence. Leave the historical files in `marketing/store-assets/` alone.
+
+## Market listing
+
+The first four images follow the same errand. The last drop of oil goes into the pan. Mia adds bread while
+the shopper is out. Groceries are shared and Gifts is private. Fold the market section to see the bakery.
+On phones the shopper finds the same oil by typing a few letters, then undoes an early check mark.
+Tablets finish on the product details and Mia’s offer to bring bread. The dark closing frame is an app setting.
+The colours belong to the shopper. A colour does not identify a person, a store or an access level.
+
+| Set | Output PNG | Frames per locale | View |
+| --- | --- | ---: | --- |
+| `appstore-iphone69` | 1320 × 2868 | 6 | Portrait, 358 logical pixels wide |
+| `appstore-ipad13` | 2064 × 2752 | 6 | Portrait, native rail and two columns, close-ups of the two sheets |
+| `play-phone` | 1080 × 1920 | 6 | Portrait, 360 logical pixels wide |
+| `play-tablet7` | 1440 × 2560 | 6 | Full portrait app, no added text |
+| `play-tablet10` | 3200 × 1800 | 6 | Full landscape app, no added text |
+| Play feature graphic | 1024 × 500 | 1 | Pickle making dinner, centre clear for playback |
+| Play icon | 512 × 512 | 1 | Unchanged Sprig master, same bytes for both locales |
+
+The full run covers de-DE and en-US on the main listings. It makes 60 screenshots, two graphics and two icon
+placements. The bundled iOS 1024 px icon is a separate comparison file. The four-frame
+[studio study](../design/studio/listing/README.md) remains available separately.
+
+### Build and inspect
+
+Use the Flutter SDK from `.fvmrc` (set `FLUTTER_DIR` if needed), Node 22.18 or later, Git, jq, ffmpeg and
+ffprobe. Install the locked dependencies in `e2e/` and `marketing/store-screenshots/` and the matching
+Chromium with `(cd e2e && npx playwright install chromium)`. The Flutter fixture and offline compositor
+need no store account, server, hosted analytics, simulator or live data.
+
+```bash
+# With no variables this records HEAD and leaves the version unspecified.
+# To review a particular candidate, supply its verified full commit and version.
+# export MARKET_SOURCE=<40-character-commit> MARKET_RELEASE=<version+build>
+scripts/store-screenshots.sh --market
+out=marketing/store-screenshots/out/market
+node marketing/store-screenshots/market/check.mjs "$out"
+node --test marketing/store-screenshots/market/market.test.mjs
+node app/fastlane/metadata/check.mjs
+deno run --allow-read scripts/store-brands.ts
+
+# Check reproducibility before making another private copy.
+before="$(mktemp)"
+cp "$out/manifest.json" "$before"
+scripts/store-screenshots.sh --market
+node marketing/store-screenshots/compare.mjs "$before" "$out/manifest.json"
+```
+
+The version label is supplied by the release owner. The source check compares the working app, translations,
+native projects, assets and SDK/dependency pins against the commit. The source label alone cannot identify
+a store binary. Recheck the target build and any runtime flags at handoff. Market and independent lists are
+part of the app after #958 and #959. Earlier builds require their own availability evidence. A historical
+`market-quick-add` entry in the release ledger is insufficient.
+
+The default output is disposable. Set `STORE_SHOTS_OUT` to an empty private parent directory to keep a
+second copy. Each successful run replaces its own `market/` folder there. Use
+`--market --compose-only` for new words or artwork on the same captured app and fixture.
+`--locale de-DE` and `--store play` select a subset. Pass `--selected` to the checker only for those proofs.
+Run locally while review is pending. A manual Actions run would create a repository artifact.
+
+- Open `index.html` offline. Read the two phone rows at 112 px first, then the larger sheets and individual
+  full-resolution images. Check every locale and size, quantities, truncation, modal corners, dark contrast
+  and the new-item highlight. `proofs/` holds thumbnails and both sheet sizes. Each locale has an overview.
+- `manifest.json` binds ordered files to store, slot, locale, dimensions, format, bytes, SHA-256, captions,
+  alt text, hold, crop and capture receipt. `CAPTIONS.md` and `summary.md` give readable review tables.
+  `text-manifest.json` covers the 16 listing fields separately, hashing both file bytes and the value without
+  the final newline. `copy/` holds the matching text. Keep Play’s Fastlane language folders text-only.
+- Keep `raw/` and its hidden `.products/` receipts with the private evidence. The
+  [Flutter test](../app/test/household/market_listing_test.dart) pumps the app shell with fictional independent
+  lists, local repositories and platform variants. It checks the incoming highlight, list switcher, fold,
+  suggested match, Undo, editor and assignment. These captures demonstrate the UI. They do not measure
+  live sync latency or verify a purchase, device microphone or store account.
+- Edit `market` in `marketing/store-screenshots/captions.yaml` and the order in `sets.mjs`.
+  [The compositor](../marketing/store-screenshots/market/frame.mjs) verifies product receipts and draws
+  outside the app. A sheet uses the app’s rounded outline to exclude the background scrim. The checks
+  cover word limits, art collisions, contrast, the 20% lettering budget, safe area and lossless RGB
+  encoding. The checker rebuilds each app crop and compares every placed RGB pixel with the export.
+  The 32-bit Play icon comes from `design/brand/market/lettering/symbol/avatar-512.png`.
+  Use `python3 design/brand/market/check.py` and `node design/app-icon/build.mjs --check` to check the masters.
+
+### Delivery after approval
+
+1. The release owner compares the actual editable version, locales, inherited assets, videos, tablet sets,
+   custom product pages, experiments and Play custom listings with the private manifest. Public storefront
+   samples cannot establish these. Rebuild any missing variant. Check for legacy art in alternate languages
+   and video poster frames. Keep [N-438 and the copy gates](store/LISTING.md#store-upload-gate-list) open.
+2. Peter reviews both languages, sequence, artwork, Play icon replacement, text and destination inventory.
+   Legal reviews the exact hashes, claims, notices, rights and subscription disclosures. Release authorization,
+   store review and publishing remain separate decisions. Never rename held files to remove the hold.
+   A changed file or target needs fresh review. The generator has no approval or upload switch.
+3. For an authorized handoff, use the [Apple sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
+   on an [editable version](https://developer.apple.com/help/app-store-connect/manage-app-information/upload-app-previews-and-screenshots/).
+   Follow [guideline 2.3.3](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata).
+   Reconcile the App Information fields, version text, promotions and keywords separately. Replace each whole
+   set in numeric order. Keep the app icon bundled with the binary.
+4. For Play, map the three screenshot sets, localized feature graphic and
+   [icon](https://developer.android.com/distribute/google-play/resources/icon-design-specifications) to their
+   individual [listing asset slots](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en).
+   The existing text lane handles title, short and full description only. It cannot deliver these images.
+   Preserve managed publishing and existing edits. Check translations, alt text and all device previews
+   in draft, then reconcile the public result after the separately authorized release. CDN renditions
+   can be resized or recompressed. Compare upload receipts to original hashes and the visible order separately.
+
+## Historical web pipeline
+
+The remaining sections explain the older asset set. Its household, voice, assistant and legacy branding
+examples are historical. The unqualified command can replace the entire default output directory.
+
 The Play Store and App Store screenshots, the Play feature graphic and the Play icon come from one
 command. It films the real Snacklist web build against a local Supabase stack with the demo
 household „Unser Haushalt“ (Anna and Jonas, generic stores only) and frames the captures in the
@@ -7,7 +118,7 @@ look Peter picked in job 214: FR2 Großschrift (honey, a two-line Bricolage head
 the app as a card with an ink border, no shadow (Peter, job 369: only buttons cast one), on the canvas foot) with FR1's Wabenband in
 cobalt behind the cards. Nothing is uploaded anywhere.
 
-## Run it
+### Reproduce the older captures
 
 ```bash
 scripts/store-screenshots.sh                          # de-DE and en-US, Play and App Store
@@ -16,7 +127,6 @@ scripts/store-screenshots.sh --premium-label          # „Mit Snacklist Premium
 scripts/store-screenshots.sh --compose-only --premium-label  # reframe the last captures
 scripts/store-screenshots.sh --keep                   # leave stack, server and seeded runs up
 scripts/store-screenshots.sh --videos                 # then marketing/videos/remake.sh add-tick household-sync
-scripts/store-screenshots.sh --market                 # the Market preview's phone covers (below)
 ```
 
 It needs what the verify-snacklist skill needs (Docker, the Supabase CLI, CI's Flutter, Node,
@@ -51,42 +161,7 @@ artifact `store-screenshots-<sha>` (`-premium-label` added with the label, `-mar
 covers). The workflow runs only when someone starts it, and never
 uploads to a store.
 
-## Market preview
-
-The default run shows the launch build (the old design). `--market` makes the phone screenshots of
-the Market preview, German and English, for both stores. The flag `market-quick-add` stays off for
-users, so every file is held as `.ON-HOLD.png`.
-
-```bash
-scripts/store-screenshots.sh --market                 # capture and compose, about 30 s after flutter pub get
-scripts/store-screenshots.sh --market --locale de-DE --store play
-scripts/store-screenshots.sh --market --compose-only  # new words or covers over the last frames
-```
-
-It needs CI's Flutter, Node, ffmpeg and Playwright's Chromium: no Docker, stack or web build.
-
-- **Frames.** The Flutter widget tests `app/test/list/market_history_test.dart` and
-  `market_editor_test.dart` write them into `out/market/raw/{squeeze,editor}`
-  (design/studio/listing/README.md), not the web build. The tests force `market-quick-add` and its
-  prerequisites on themselves (`app/test/design/market_fixture.dart`), so `marketing/CAPTURE_FLAGS`
-  stays as it is and the hero and demo videos keep their look. Each frame needs its `.products`
-  receipt for the current product drawings. To film the web build with Market instead (not wired
-  here), launch verify-snacklist with `VH_DEFINES="FLAGS_ON=market-quick-add"`
-  (its `features/quick-add.md`, "Market preview").
-- **Covers.** `marketing/store-screenshots/market.mjs` draws each one with the listing study's
-  cover and art (`design/studio/listing/draw.mjs`) and puts the Flutter crop of `scenes.mjs` under it.
-- **Words.** `captions.yaml`, `market:` per locale, `status: on-hold`. They started as a copy of
-  `design/studio/listing/copy.json`; the store files read `captions.yaml`, the listing study reads
-  `copy.json`, so change both while the two should match.
-- **Output.** `out/market/<locale>/<set>/<n>-<shot>.ON-HOLD.png` with a contact sheet per locale,
-  `manifest.json`, `summary.md` and `CAPTIONS.md`. A run without `--market` empties `out/`,
-  `out/market/` included.
-- **Shots.** `squeeze`, `suggestion`, `stops`, `share`, for `play-phone` and `appstore-iphone69`.
-- **Not covered.** The tablet sets, the Play feature graphic and the icon have no Market version
-  (App Store Connect asks for 13" iPad shots of an app that runs on iPad). Do that, check the frames
-  against the shipping app and have Peter and Legal approve the words before any upload.
-
-## Output
+### Older output
 
 `marketing/store-screenshots/out/` (git-ignored). Every file is a 24-bit RGB PNG without alpha.
 
@@ -108,7 +183,7 @@ tablet in portrait, and never the More list (it shows the Premium row). The regi
 sizes, viewports and shots is `marketing/store-screenshots/sets.mjs`; capture and compose both
 read it.
 
-## Shots
+### Older shots
 
 | Shot | What it shows | How the data arrives |
 | --- | --- | --- |
@@ -179,7 +254,7 @@ The run fails, and `summary.md` lists why, when:
 - an alt text is missing or longer than 140 characters, or the shots in `captions.yaml` differ
   from `sets.mjs`.
 
-## Deterministic output
+### Compare legacy captures
 
 A rerun on the same commit and machine writes byte-identical files. Compare two runs with:
 
@@ -204,7 +279,7 @@ What makes it so:
 
 A different Chromium or font build can change anti-aliased pixels; compare runs on one machine.
 
-## Add or change a shot
+### Add or change a legacy shot
 
 1. Add the shot to `SHOTS` (and a set's `shots`) in `sets.mjs`, and to every locale in
    `captions.yaml` with `status: draft`.

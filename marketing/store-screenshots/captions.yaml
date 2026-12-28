@@ -17,8 +17,8 @@
 #         premium:         the label --premium-label puts on the frame once AI assistants are paid
 #                          (Apple 2.3.2, N-193; no price, 2.3.7)
 #     feature: { status, tagline, alt }    the Play feature graphic
-#     market:              `--market` only: one entry per MARKET_SHOTS id of sets.mjs, in store order,
-#                          with status, h, s (two lines) and alt
+#     market:              `--market` only: shared labels for the two six-frame sequences in sets.mjs,
+#                          with status, h (headline), s (subline) and alt
 #
 # The words a sticker shows are what the capture really sends: the voice sentence goes to the
 # local voice function, the assist items to the local mcp function.
@@ -76,29 +76,57 @@ de-DE:
     status: approved
     tagline: Gemeinsam einkaufen, ohne Werbung.
     alt: Gemeinsame Einkaufsliste ohne Werbung; zwei neue Einträge von Anna sind gelb markiert.
-  # `--market` (market.mjs): the Market preview's phone covers, words from design/studio/listing
-  # (copy.json), h and s two lines each. On hold while the flag market-quick-add is off.
   market:
-    squeeze:
+    drop:
       status: on-hold
-      h: ["Fast leer?", "Notiert."]
-      s: ["Noch im Bad setz ich’s", "auf unsere Liste."]
-      alt: "Der letzte Klecks aus der Tube. Zahnpasta mit Minze steht auf der Einkaufsliste. Das Kästchen ist noch leer."
-    suggestion:
+      h: ["Öl alle?", "Ab auf", "die Liste."]
+      s: []
+      alt: "Olivenöl steht mit dem Zusatz „Nativ extra“ auf der Einkaufsliste, gleich über Tomaten und Basilikum."
+    together:
       status: on-hold
-      h: ["Minze?", "Wie immer."]
-      s: ["Ich tippe „zahn“ und", "wähle meine Sorte."]
-      alt: "Nach „zahn“ schlägt Snacklist die Zahnpasta mit Minze von einem früheren Einkauf in der Drogerie vor."
-    stops:
+      h: ["Mia fehlt", "noch Brot."]
+      s: ["Du siehst im Laden,", "was sie hinzufügt."]
+      alt: "Mia hat Sauerteigbrot auf die gemeinsame Liste gesetzt. Der Eintrag ist unter Bäckerei hervorgehoben."
+    lists:
       status: on-hold
-      h: ["Eine Liste.", "Zwei Läden."]
-      s: ["Ich wähle den Laden", "für jeden Artikel."]
-      alt: "Eine Liste mit Zahnpasta unter Drogerie und Brot unter Markt. Beide Artikel sind noch offen."
-    share:
+      h: ["Einkauf", "teilen."]
+      s: ["Die Geschenkliste", "bleibt privat."]
+      alt: "Der Listenwechsel zeigt den Einkauf für zwei Personen und die private Liste Geschenke mit einem Schloss."
+    stores:
       status: on-hold
-      h: ["Wer bringt", "was mit?"]
-      s: ["Lea bringt zwei", "Bananen mit."]
-      alt: "Beim Bearbeiten der Bananen sehe ich, dass Lea zwei mitbringt. Ich kann meinen Anteil angeben."
+      h: ["Weiter zur", "Bäckerei."]
+      s: ["Pro Laden siehst du,", "was noch fehlt."]
+      alt: "Der Wochenmarkt ist eingeklappt. Unter Bäckerei stehen Sauerteigbrot und zwei Croissants zum Abhaken."
+    usual:
+      status: on-hold
+      h: ["Das Öl", "von neulich."]
+      s: ["Ein paar Buchstaben", "und schon ist es da."]
+      alt: "Nach „Oli“ erscheint das schon einmal gekaufte Olivenöl mit dem Detail „Nativ extra“ und dem Wochenmarkt."
+    undo:
+      status: on-hold
+      h: ["Zu früh", "abgehakt?"]
+      s: ["Ein Tipp holt das Öl", "zurück auf die Liste."]
+      alt: "Nach dem Abhaken steht Olivenöl unter Zuletzt verwendet. Die Schaltfläche Rückgängig holt es zurück."
+    details:
+      status: on-hold
+      h: ["Welches Öl?", "Nativ extra."]
+      s: ["Schreib dazu,", "welche Sorte du willst."]
+      alt: "Im Editor für Olivenöl stehen die Menge, die Eigenschaft „Nativ extra“ und der Wochenmarkt."
+    bring:
+      status: on-hold
+      h: ["Wer bringt", "das Brot?"]
+      s: ["Mia hat es schon", "übernommen."]
+      alt: "In der dunklen Einkaufsliste steht beim Sauerteigbrot, dass Mia es mitbringt."
+    feature:
+      status: on-hold
+      h: ["Du kochst.", "Ich kauf ein."]
+      s: []
+      alt: "Du kochst. Ich kauf ein. Die grüne Snacklist-Figur hebt Spaghetti aus einem roten Topf."
+    icon:
+      status: on-hold
+      h: []
+      s: []
+      alt: "Das Snacklist-Symbol mit dem gelben Apfel und zwei grünen Blättern."
 
 en-US:
   shots:
@@ -148,26 +176,54 @@ en-US:
     status: approved
     tagline: Shop together, no ads.
     alt: A shared shopping list without ads; the two items Anna just added are highlighted in yellow.
-  # `--market` (market.mjs): the Market preview's phone covers, words from design/studio/listing
-  # (copy.json), h and s two lines each. On hold while the flag market-quick-add is off.
   market:
-    squeeze:
+    drop:
       status: on-hold
-      h: ["Almost out?", "On our list."]
-      s: ["I add it while I’m", "still at the sink."]
-      alt: "A tube gives up its last drop. Mint toothpaste is on the shopping list, still unchecked."
-    suggestion:
+      h: ["Out of oil?", "On the list."]
+      s: []
+      alt: "The grocery list shows olive oil with the detail “Extra virgin,” followed by tomatoes and basil."
+    together:
       status: on-hold
-      h: ["Mint?", "As usual."]
-      s: ["I type “tooth” and pick", "the one I bought before."]
-      alt: "Typing “tooth” brings up mint toothpaste from a previous purchase at the chemist."
-    stops:
+      h: ["Mia needs", "bread, too."]
+      s: ["See what she adds", "while you shop."]
+      alt: "Mia added sourdough bread to the shared list. Her addition is highlighted under Bakery."
+    lists:
       status: on-hold
-      h: ["One list.", "Two stops."]
-      s: ["I pick a store", "for each item."]
-      alt: "The same list groups mint toothpaste under Chemist and bread under Market. Both items are unchecked."
-    share:
+      h: ["One list", "to share."]
+      s: ["Another just for you."]
+      alt: "The list picker shows Groceries shared by two people and a private Gifts list with a lock."
+    stores:
       status: on-hold
-      h: ["Who brings", "what?"]
-      s: ["Lea’s bringing", "two bananas."]
-      alt: "The banana editor shows that Lea’s bringing two. My “I’ll bring it” box is still empty."
+      h: ["Next stop,", "the bakery."]
+      s: ["See what you need", "at each store."]
+      alt: "The farmers market is folded away. Sourdough bread and two croissants are still on the bakery list."
+    usual:
+      status: on-hold
+      h: ["That same", "olive oil."]
+      s: ["Type a few letters", "to find it again."]
+      alt: "Typing “Oli” brings up the olive oil you bought before, with the note “Extra virgin” and the farmers market."
+    undo:
+      status: on-hold
+      h: ["Checked it", "off too soon?"]
+      s: ["One tap puts the oil", "back on your list."]
+      alt: "Olive oil is under Recently used after being checked off. Undo puts it back on the list."
+    details:
+      status: on-hold
+      h: ["Which oil?", "Extra virgin."]
+      s: ["Add the details", "that matter to you."]
+      alt: "The olive oil editor shows the quantity, the note “Extra virgin” and the farmers market."
+    bring:
+      status: on-hold
+      h: ["Who’s got", "the bread?"]
+      s: ["Mia’s bringing it."]
+      alt: "In dark mode, the sourdough bread entry under Bakery shows that Mia is bringing it."
+    feature:
+      status: on-hold
+      h: ["You cook.", "I’ll shop."]
+      s: []
+      alt: "You cook. I’ll shop. The green Snacklist character lifts spaghetti from a red pot."
+    icon:
+      status: on-hold
+      h: []
+      s: []
+      alt: "The Snacklist icon with a yellow apple and two green leaves."

@@ -1,24 +1,20 @@
-Snacklist ist die Einkaufsliste für alle, die gemeinsam einkaufen: Paare, Familien, WGs und Vereine. Alle sehen dieselbe Liste. Was jemand hinzufügt oder abhakt, erscheint nach wenigen Sekunden bei den anderen.
+Der letzte Tropfen Olivenöl landet in der Pfanne. Du setzt Öl auf die Einkaufsliste. Während du schon auf dem Markt bist, fällt Mia noch das Brot ein. Ihren Eintrag siehst du direkt auf eurer Liste.
 
-SCHNELL HINZUFÜGEN
-Tippe auf „Was brauchst du?“ und schreib los. Snacklist macht mit jedem Buchstaben Vorschläge, findet auch trotz Tippfehler, was du meinst, und liest Mengen heraus („2 l Milch“, „Eier x6“). Vorschläge und Mengen funktionieren auch ohne Verbindung. „Wieder fällig“ zeigt, was bei euch wohl bald ausgeht, und „Zuletzt verwendet“ holt Abgehaktes mit einem Tippen zurück.
+EINE LISTE TEILEN, DIE ANDERE FÜR DICH BEHALTEN
+Jede Liste startet privat. Teile den Wocheneinkauf mit deinem Partner und die Picknickliste mit Freunden. Die Geschenkliste behältst du für dich. Jede Einladung gilt nur für die gewählte Liste.
 
-GEMEINSAM
-• Ein Haushalt, eine Liste: Einladung per Link oder Code
-• Mehrere Listen, zum Beispiel Wocheneinkauf und Baumarkt, und mehrere Haushalte
-• Neue Einträge der anderen sind hervorgehoben
-• Die Liste ist nach Läden gegliedert, eigene Läden legst du selbst an
-• Bei einer Feier: „Ich bringe das“ zeigt, wer was mitbringt
+VOM WOCHENMARKT ZUR BÄCKEREI
+• Lege deine Läden an und ordne ihnen Artikel zu. Bist du auf dem Wochenmarkt fertig, klappst du ihn zu.
+• Neue Einträge der anderen sind hervorgehoben. Mit „Ich bringe das“ zeigt ihr, wer was mitbringt.
+• Zu früh abgehakt? Mit „Rückgängig“ holst du den Artikel zurück.
 
-UNTERWEGS
-• Läuft auch ohne Netz: Einträge hinzufügen, abhaken, ändern. Alles wird gesendet, sobald du wieder online bist.
+DAS ÖL VON NEULICH
+Schreib die Menge und die Sorte dazu. Beim nächsten Einkauf reichen oft ein paar Buchstaben, um das Olivenöl mit dem Zusatz „Nativ extra“ wiederzufinden.
 
-MIT DER STIMME
-• Diktieren in der iPhone- und Android-App: „Milch, zwei Gurken und Klopapier“ wird zu drei Einträgen. Die Spracherkennung läuft auf dem Gerät, deine Stimme wird nicht an einen Server geschickt.
-• Auf dem iPhone (ab iOS 17) kannst du mit Siri Einträge hinzufügen und dir deine Liste vorlesen lassen: sag „Füge Milch zu Snacklist hinzu“ oder „Was steht auf meiner Snacklist?“, auch auf Englisch. Beim ersten Mal tippst du auf Erlauben. iOS fragt manchmal, ob du Snacklist oder Notizen meinst.
+AUCH OHNE NETZ
+Ist deine Liste geöffnet, kannst du auch ohne Empfang Artikel hinzufügen, ändern und abhaken. Sobald du wieder online bist, gleicht Snacklist die Änderungen ab.
 
-KI-ASSISTENTEN
-KI-Assistenten, die MCP unterstützen, können deine Liste lesen, Einträge hinzufügen und abhaken. Du verbindest sie in der App unter „Mehr“ → „Zugänge“ und kannst den Zugang jederzeit beenden.
+Snacklist ist ohne Werbung. Deine Lieblingsfarbe für die Liste wählst du selbst. Die anderen behalten ihre eigene.
 
 SNACKLIST PREMIUM (OPTIONALER IN-APP-KAUF)
 Snacklist Premium gibt es jährlich oder als einmaligen Kauf (Lifetime, mit denselben Inhalten wie das Jahresabo).
@@ -29,5 +25,3 @@ Snacklist Premium jährlich: Laufzeit 1 Jahr. Das Abo verlängert sich automatis
 Datenschutzerklärung: https://snacklist.app/datenschutz
 Nutzungsbedingungen: https://snacklist.app/nutzungsbedingungen
 Standard-Lizenzvertrag von Apple (Licensed Application End User License Agreement): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-
-Siri ist eine Marke von Apple Inc.

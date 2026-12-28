@@ -40,11 +40,23 @@ export const SETS = {
   'appstore-ipad13': { store: 'appstore', rule: ['2064x2752', '2048x2732'], size: [2064, 2752], viewport: [768, 1024], dpr: 2.5, shots: IPAD_SHOTS, text: true },
 };
 
-// `--market` (market.mjs): the Market preview's covers of design/studio/listing. Phones only: the
-// tablet sets, the Play feature graphic and the icon come from a run without --market, so they do
-// not show Market yet.
-export const MARKET_SHOTS = ['squeeze', 'suggestion', 'stops', 'share'];
-export const MARKET_SETS = ['appstore-iphone69', 'play-phone'];
+// The Market sequence follows one shopping run. The two endings use different
+// controls on the larger screens. Play tablets show the entire app, no overlay.
+const opening = ['drop', 'together', 'lists', 'stores'];
+const phones = [...opening, 'usual', 'undo'];
+const tablets = [...opening, 'details', 'bring'];
+export const MARKET_SHOTS = [...new Set([...phones, ...tablets, 'feature', 'icon'])];
+export const MARKET_SETS = {
+  'appstore-iphone69': { shots: phones, raw: [1432, 3112], slot: 'iPhone 6.9' },
+  'appstore-ipad13': { shots: tablets, raw: [3354, 4472], slot: 'iPad 13' },
+  'play-phone': { shots: phones, raw: [1080, 2400], slot: 'phoneScreenshots' },
+  'play-tablet7': { shots: tablets, raw: [1440, 2560], slot: 'sevenInchScreenshots' },
+  'play-tablet10': { shots: tablets, raw: [3200, 1800], slot: 'tenInchScreenshots' },
+};
+
+export function marketSize(set) {
+  return SETS[set].text ? SETS[set].size : MARKET_SETS[set].raw;
+}
 
 export const FEATURE_GRAPHIC = { size: [1024, 500], store: 'play' };
 export const ICON = { size: [512, 512], store: 'play', source: 'marketing/store-icons/play-512.png' };

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { LOCALES, MARKET_SETS, MARKET_SHOTS, SETS, SHOTS, plan } from './sets.mjs';
+import { LOCALES, MARKET_SHOTS, SETS, SHOTS, plan } from './sets.mjs';
 
 const FILE = join(import.meta.dirname, 'captions.yaml');
 const ALT_MAX = 140;
@@ -40,20 +40,22 @@ export function textProblems(text, { store, premium = false } = {}) {
 const strings = (value) => (typeof value === 'string' ? [value] : Object.values(value ?? {}).flatMap(strings));
 
 const STATUSES = ['draft', 'approved', 'blocked', 'on-hold'];
-const twoLines = (value) => Array.isArray(value) && value.length === 2 && value.every(Boolean);
-
 function marketProblems(locale) {
   const words = marketCaptionsFor(locale);
   const ids = Object.keys(words);
-  if (ids.join() !== MARKET_SHOTS.join()) return [`${locale}: market shots are ${ids.join(', ')}, sets.mjs has ${MARKET_SHOTS.join(', ')} (store order)`];
+  if (ids.join() !== MARKET_SHOTS.join()) return [`${locale}: expected Market copy for ${MARKET_SHOTS.join(', ')}`];
   return Object.entries(words).flatMap(([id, c]) => {
     const where = `${locale} market ${id}`;
+    const lines = (v, min) => Array.isArray(v) && v.length >= min && v.length <= 3 && v.every((s) => typeof s === 'string' && s.trim());
     return [
-      !(twoLines(c.h) && twoLines(c.s)) && `${where}: needs h and s as two lines each`,
+      !lines(c.h, id === 'icon' ? 0 : 2) && `${where}: missing headline`,
+      !lines(c.s, ['drop', 'feature', 'icon'].includes(id) ? 0 : 1) && `${where}: missing subline`,
       (!c.alt || c.alt.length > ALT_MAX) && `${where}: alt text missing or over ${ALT_MAX} characters`,
-      !STATUSES.includes(c.status) && `${where}: status must be draft, approved, blocked or on-hold`,
-      // The four covers go to both stores, so every word has to pass both stores' rules.
-      ...['play', 'appstore'].flatMap((store) => strings({ h: c.h, s: c.s, alt: c.alt }).flatMap((t) => textProblems(t, { store }).map((p) => `${where} (${store}): "${t}" ${p}`))),
+      c.status !== 'on-hold' && `${where}: Market assets must remain on hold`,
+      // Even the Apple screenshots share Play's brand restrictions. Check
+      // complete lines as well as phrases that might straddle a line break.
+      ...[c.h?.join(' '), c.s?.join(' '), c.alt].flatMap((t) =>
+        textProblems(t, { store: 'play' }).map((p) => `${where}: "${t}" ${p}`)),
     ].filter(Boolean);
   });
 }
@@ -132,14 +134,13 @@ export function captionsDoc({ locales, stores, premiumLabel = false }) {
   ].join('\n')}\n`;
 }
 
-/** CAPTIONS.md of a `--market` run. */
-export function marketCaptionsDoc({ locales, stores }) {
-  const rows = locales.flatMap((locale) => MARKET_SETS.filter((set) => stores.includes(SETS[set].store)).flatMap((set) =>
-    Object.entries(marketCaptionsFor(locale)).map(([shot, c]) => [locale, set, shot, [...c.h, ...c.s].join(' / '), c.alt, c.status])));
-  return `${[
-    '# Every Market caption per frame and locale', '',
-    'The Market preview: the flag market-quick-add is off, so none of these go to a store yet.', '',
-    '| Locale | Set | Frame | Caption (headline / subline) | Alt text | Status |', '| --- | --- | --- | --- | --- | --- |',
-    ...rows.map((r) => `| ${r.join(' | ')} |`),
-  ].join('\n')}\n`;
+/** Include only the selected outputs. Play tablets carry alt text, no headlines. */
+export function marketCaptionsDoc(files) {
+  return [
+    '# Market captions and accessibility copy', '',
+    'On hold for owner, legal and release review. File order follows the manifest.', '',
+    '| Locale | Set | Frame | Caption | Alt text | Status |', '| --- | --- | --- | --- | --- | --- |',
+    ...files.map((f) => `| ${f.locale} | ${f.set} | ${f.shot} | ${f.caption || '—'} | ${f.alt} | ${f.status} |`),
+    '',
+  ].join('\n');
 }

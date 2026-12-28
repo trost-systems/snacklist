@@ -1,6 +1,5 @@
-// The cover of one record (scenes.mjs) without its app pixels: shared by build.mjs
-// and the store pipeline (marketing/store-screenshots/market.mjs), which each put
-// the Flutter crop into `place`.
+// The cover of one record (scenes.mjs) without its app pixels: build.mjs puts
+// the Flutter crop into `place`. The current store package shares the offline coverTab.
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
