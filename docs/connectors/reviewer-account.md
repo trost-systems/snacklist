@@ -26,9 +26,8 @@ through their secure forms or email (see `docs/done/415.md`, "FOR OPS").
 3. Access for the reviewer: while the server switch `integration_lock` is off, as in production
    today, nothing else is needed. If it is turned on before review, the account needs whatever the
    lock admits (the research and `docs/PURCHASES.md` describe the grant); decide that then.
-4. Leave the server switch `mcp_lists_stores` **off** for the submission: the five list and store
-   tools wait for Legal's privacy section 7 text (`docs/MCP.md`, NEEDS_LEAD Job 345), so the
-   directories see 17 tools. Switch it on only after Legal's yes, and then before the portal syncs.
+4. Verify that the directories see the 17 compatibility tools before submission.
+   The list-only catalog has a separate rollout (`docs/MCP.md`).
 
 ## Sign-in check (the password flow on our consent page)
 

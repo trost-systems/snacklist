@@ -1,20 +1,15 @@
-// Job 345: list_recent, suggest_items, list_categories with a store, and the list and store tools
-// behind app_switches.mcp_lists_stores (create_list, rename_list, add_store, rename_store,
-// set_store_layout), through the SDK's streamable HTTP handler as a client sees it, against the
-// local stack (FG_DB_TEST=1 and SUPABASE_DB_URL, like item_ops_integration_test.ts). They go
-// through the app's own database functions, so the answers are the app's.
+// Compatibility catalog reads and rejected management calls through the SDK's HTTP handler
+// against the local stack (FG_DB_TEST=1 and SUPABASE_DB_URL).
 import { assert, assertEquals, assertExists, assertStringIncludes } from '@std/assert';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import postgres from 'postgres';
 import type { Auth } from '../_shared/auth.ts';
 import { asUser, databaseUrl } from '../_shared/db.ts';
 import type { Access } from '../_shared/premium.ts';
-import { productionDeps } from './handler.ts';
-import { buildServer, SWITCHED_OFF, type Switches } from './tools.ts';
+import { readSwitches } from './handler.ts';
+import { buildServer } from './tools.ts';
 
 const enabled = Deno.env.get('FG_DB_TEST') === '1';
-
-const ON: Switches = { listsStores: true };
 
 type Item = { id: string; name: string; listId: string; tickedAt?: string };
 type Result = { isError?: boolean; content: { text: string }[] };
@@ -23,8 +18,8 @@ async function call(
   auth: Auth,
   name: string,
   args: Record<string, unknown>,
-  switches: Switches = ON,
 ): Promise<{ result?: Result; error?: { message: string } }> {
+  const switches = await readSwitches(auth);
   const res = await createMcpHandler(() =>
     buildServer(
       auth,
@@ -172,137 +167,31 @@ test("suggest_items due: true is the app's due set, not the due ones among the f
     assertEquals((await usuals({ due: true, limit: 2 })).length, 2);
   }));
 
-test('create_list and rename_list make and change lists like the app, one household only', () =>
-  withTwo(async (sql, { auth, householdId }, theirs) => {
-    const made = await ok<{ id: string; name: string }>(auth, 'create_list', {
-      name: '  Bau  markt ',
-    });
-    assertEquals(made.name, 'Bau markt');
-    const renamed = await ok<{ id: string; name: string }>(auth, 'rename_list', {
-      list: 'bau markt',
-      name: 'Baumarkt',
-    });
-    assertEquals(renamed, { id: made.id, name: 'Baumarkt' });
-    assertEquals(
-      await ok<{ id: string; name: string }>(auth, 'rename_list', {
-        list: made.id,
-        name: 'Baumarkt',
-      }),
-      renamed,
-      'a repeat changes nothing',
-    );
-    const lists = await ok<{ name: string }[]>(auth, 'list_lists', {});
-    assertEquals(lists.map((l) => l.name), ['Einkaufsliste', 'Baumarkt']);
-
-    const [their] = await sql<{ id: string; name: string }[]>`
-      select id, name from public.lists where household_id = ${theirs.householdId}`;
-    assertExists(their);
-    assertStringIncludes(
-      await refused(auth, 'rename_list', { list: their.id, name: 'Meins' }),
-      'nicht gefunden',
-    );
-    assertStringIncludes(
-      await refused(auth, 'create_list', { name: 'x', household: theirs.householdId }),
-      'gilt nur für den Haushalt',
-    );
-    const [still] = await sql<
-      { name: string }[]
-    >`select name from public.lists where id = ${their.id}`;
-    assertEquals(still?.name, their.name);
-
-    await sql`insert into public.lists (household_id, name, position)
-              select ${householdId}, 'Liste ' || n, 1 + n from generate_series(1, 48) n`;
-    assertStringIncludes(await refused(auth, 'create_list', { name: 'Zu viel' }), '50 Listen');
-  }));
-
-test('add_store, rename_store and set_store_layout: plain names, the walk order, one household', () =>
-  withTwo(async (sql, { auth, householdId }, theirs) => {
-    const rewe = await ok<{ id: string; name: string; created: boolean }>(auth, 'add_store', {
-      name: 'Rewe',
-    });
-    assertEquals([rewe.name, rewe.created], ['Rewe', true]);
-    assertEquals(
-      await ok(auth, 'add_store', { name: 'REWE' }),
-      { ...rewe, created: false },
-      'a known name is that store',
-    );
-    await ok(auth, 'add_store', { name: 'Aldi', chain: 'aldi-sued', country: 'DE' });
-    assertEquals(
-      [
-        ...await sql`select retailer_chain, retailer_country, retailer_app from public.stores
-                    where household_id = ${householdId} and name = 'Aldi'`,
-      ],
-      [{ retailer_chain: null, retailer_country: null, retailer_app: null }],
-      'a chain field is dropped: the store is its plain name',
-    );
-    await sql`delete from public.stores where household_id = ${householdId} and name = 'Aldi'`;
-    assertEquals(
-      await ok(auth, 'rename_store', { store: 'rewe', name: 'Rewe City' }),
-      { id: rewe.id, name: 'Rewe City' },
-    );
-    assertStringIncludes(
-      await refused(auth, 'rename_store', { store: 'Rewe City', name: 'dm' }),
-      'heißt schon',
-    );
-
-    const layout = await ok<{ store: string; categories: { name: string; hidden: boolean }[] }>(
-      auth,
-      'set_store_layout',
-      { store: 'Rewe City', categories: ['Getränke', 'kühlregal'], hidden: ['Drogerie'] },
-    );
-    assertEquals(layout.store, 'Rewe City');
-    assertEquals(layout.categories.slice(0, 2).map((c) => c.name), ['Getränke', 'Kühlregal']);
-    assertEquals(layout.categories.length, 11);
-    assertEquals(layout.categories.filter((c) => c.hidden).map((c) => c.name), ['👶 Drogerie']);
+test('list_categories reads the store layout within one household', () =>
+  withTwo(async (sql, { auth }, theirs) => {
     const read = await ok<{ name: string; hidden: boolean }[]>(auth, 'list_categories', {
-      store: 'Rewe City',
+      store: 'dm',
     });
-    assertEquals(
-      read.map((c) => [c.name, c.hidden]),
-      layout.categories.map((c) => [c.name, c.hidden]),
-    );
-
-    await ok(auth, 'add_items', {
-      items: [{ name: 'Brot' }, { name: 'Milch' }, { name: 'Wasser' }],
-    });
-    const { items } = await ok<{ items: Item[] }>(auth, 'list_items', { store: 'Rewe City' });
-    assertEquals(items.map((i) => i.name), ['Wasser', 'Milch', 'Brot'], 'list_items walks it');
-    assertStringIncludes(
-      await refused(auth, 'set_store_layout', {
-        store: 'Rewe City',
-        categories: ['Getränke', 'getraenke'],
-      }),
-      'doppelt',
-    );
+    assertEquals(read[0]?.name, '👶 Drogerie');
+    assertEquals(read.find((c) => c.name === 'Kühlregal')?.hidden, true);
 
     const [their] = await sql<{ id: string }[]>`
       select id from public.stores where household_id = ${theirs.householdId} and name = 'dm'`;
     assertExists(their);
-    for (
-      const [tool, args] of [
-        ['rename_store', { store: their.id, name: 'Meins' }],
-        ['set_store_layout', { store: their.id, categories: ['Kühlregal'] }],
-        ['list_categories', { store: their.id }],
-      ] as const
-    ) {
-      assertStringIncludes(await refused(auth, tool, args), 'nicht gefunden', tool);
-    }
-    const [dm] = await sql<
-      { name: string }[]
-    >`select name from public.stores where id = ${their.id}`;
-    assertEquals(dm?.name, 'dm');
-
-    await sql`insert into public.stores (household_id, name, sort_order)
-              select ${householdId}, 'Laden ' || n, 100 + n from generate_series(1, 46) n`;
-    assertStringIncludes(await refused(auth, 'add_store', { name: 'Penny' }), '50 Läden');
-    assertEquals(
-      (await sql`select 1 from public.stores where household_id = ${householdId}`).length,
-      50,
+    assertStringIncludes(
+      await refused(auth, 'list_categories', { store: their.id }),
+      'nicht gefunden',
     );
   }));
 
-test('mcp_lists_stores off: the list and store writes are no tools and change nothing', () =>
-  withTwo(async (sql, { auth, householdId }) => {
+test('compatibility catalog rejects list and store management without changing data', () =>
+  withTwo(async (_sql, { auth }) => {
+    const snapshot = async () => ({
+      lists: await ok(auth, 'list_lists', {}),
+      stores: await ok(auth, 'list_stores', {}),
+      layout: await ok(auth, 'list_categories', { store: 'dm' }),
+    });
+    const before = await snapshot();
     for (
       const [tool, args] of [
         ['create_list', { name: 'Baumarkt' }],
@@ -312,64 +201,12 @@ test('mcp_lists_stores off: the list and store writes are no tools and change no
         ['set_store_layout', { store: 'dm', categories: ['Kühlregal'] }],
       ] as const
     ) {
-      const { result, error } = await call(auth, tool, args, SWITCHED_OFF);
+      const { result, error } = await call(auth, tool, args);
       const text = JSON.stringify(result ?? error);
       assert(/not found|unknown/i.test(text), `${tool}: ${text}`);
     }
-    const [lists] = await sql<{ n: number }[]>`
-      select count(*)::int as n from public.lists where household_id = ${householdId}`;
-    const [stores] = await sql<{ n: number; names: string }[]>`
-      select count(*)::int as n, string_agg(name, ',' order by name) as names
-      from public.stores where household_id = ${householdId}`;
-    assertEquals([lists?.n, stores?.n, stores?.names], [1, 3, 'dm,Edeka,Lidl']);
-    const [order] = await sql<{ n: number }[]>`
-      select count(*)::int as n from public.store_category_order o
-      join public.stores s on s.id = o.store_id
-      where s.household_id = ${householdId} and s.name = 'dm' and o.sort_order = 10`;
-    assertEquals(order?.n, 1, 'dm keeps its seeded first category');
+    assertEquals(await snapshot(), before);
   }));
-
-test('production reads app_switches.mcp_lists_stores per request: off it lists none, on all five', () =>
-  withTwo(async (sql, { auth }) => {
-    const [before] = await sql<{ enabled: boolean }[]>`
-      select enabled from public.app_switches where key = 'mcp_lists_stores'`;
-    const listed = async () => {
-      const res = await productionDeps.serve(
-        new Request('http://edge/mcp', {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            accept: 'application/json, text/event-stream',
-            'mcp-protocol-version': '2025-11-25',
-          },
-          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
-        }),
-        auth,
-      );
-      const text = await res.text();
-      const data = text.split('\n').find((l) => l.startsWith('data: '));
-      const { result } = JSON.parse(data ? data.slice(6) : text);
-      return (result.tools as { name: string }[]).map((t) => t.name)
-        .filter((n) => SWITCHED_TOOLS.includes(n)).sort();
-    };
-    try {
-      await sql`update public.app_switches set enabled = false where key = 'mcp_lists_stores'`;
-      assertEquals(await listed(), []);
-      await sql`update public.app_switches set enabled = true where key = 'mcp_lists_stores'`;
-      assertEquals(await listed(), [...SWITCHED_TOOLS].sort());
-    } finally {
-      await sql`update public.app_switches set enabled = ${before?.enabled ?? false}
-                where key = 'mcp_lists_stores'`;
-    }
-  }));
-
-const SWITCHED_TOOLS = [
-  'create_list',
-  'rename_list',
-  'add_store',
-  'rename_store',
-  'set_store_layout',
-];
 
 test('review 0: a member of two households acts in the one a call names, else its default', () =>
   withTwo(async (sql, mine, theirs) => {
@@ -398,48 +235,13 @@ test('review 0: a member of two households acts in the one a call names, else it
     assertEquals(await usual({}), ['Eigenmilch']);
     assertEquals(await usual(there), ['Fremdbrot']);
 
-    const [theirList] = await sql<{ id: string; name: string }[]>`
-      select id, name from public.lists where household_id = ${theirs.householdId}`;
     const [theirStore] = await sql<{ id: string }[]>`
       select id from public.stores where household_id = ${theirs.householdId} and name = 'dm'`;
-    assertExists(theirList);
     assertExists(theirStore);
-    for (
-      const [tool, args] of [
-        ['rename_list', { list: theirList.id, name: 'Gekapert' }],
-        ['rename_store', { store: theirStore.id, name: 'Gekapert' }],
-        ['set_store_layout', { store: theirStore.id, categories: ['Sonstiges'] }],
-        ['list_categories', { store: theirStore.id }],
-      ] as const
-    ) {
-      assertStringIncludes(
-        await refused(auth, tool, args),
-        'nicht gefunden',
-        `${tool} by id, no household`,
-      );
-    }
-    const [stillList] = await sql<
-      { name: string }[]
-    >`select name from public.lists where id = ${theirList.id}`;
-    const [stillStore] = await sql<
-      { name: string }[]
-    >`select name from public.stores where id = ${theirStore.id}`;
-    assertEquals([stillList?.name, stillStore?.name], [theirList.name, 'dm']);
-
-    const made = await ok<{ id: string }>(auth, 'create_list', { name: 'Baumarkt' });
-    const shop = await ok<{ id: string }>(auth, 'add_store', { name: 'Rewe' });
-    const madeThere = await ok<{ id: string }>(auth, 'create_list', { name: 'Garten', ...there });
-    const homeOf = async (table: 'lists' | 'stores', id: string) =>
-      (await sql<{ h: string }[]>`select household_id as h from public.${
-        sql(table)
-      } where id = ${id}`)[0]?.h;
-    assertEquals(
-      [
-        await homeOf('lists', made.id),
-        await homeOf('stores', shop.id),
-        await homeOf('lists', madeThere.id),
-      ],
-      [mine.householdId, mine.householdId, theirs.householdId],
-      'without household the default one, with it the one named',
+    assertStringIncludes(
+      await refused(auth, 'list_categories', { store: theirStore.id }),
+      'nicht gefunden',
+      'list_categories by id, no household',
     );
+    await ok(auth, 'list_categories', { store: theirStore.id, ...there });
   }));

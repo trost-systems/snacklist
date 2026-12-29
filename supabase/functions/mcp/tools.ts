@@ -8,11 +8,8 @@ import type { UserEvent } from '../_shared/user_events.ts';
 import { asUser, ranOutOfTime, rowBusy, type Tx } from '../_shared/db.ts';
 import {
   addItems,
-  addStore,
   anchorOf,
   categories,
-  changeList,
-  createList,
   getItem,
   listCatalog,
   listItems,
@@ -22,8 +19,6 @@ import {
   placeItem,
   RECENT_SHOWN,
   removeItems,
-  renameStore,
-  setStoreLayout,
   setStoreOrder,
   STORE_ORDER_MAX,
   storeLayout,
@@ -147,7 +142,6 @@ export const toolScopes = {
   rename_list: 'write',
   add_store: 'write',
   rename_store: 'write',
-  set_store_layout: 'write',
 } as const satisfies Record<McpTool, Scope>;
 
 /**
@@ -155,7 +149,7 @@ export const toolScopes = {
  * reviews reject a tool that leaves one to the spec's defaults. openWorldHint is false throughout:
  * a tool reaches only the caller's household. destructiveHint is true where a call deletes data or
  * overwrites text the user typed (remove_items, merge_items, update_item, the renames), replaces
- * a store's whole order (set_store_order, set_store_layout) or overwrites an item's store,
+ * a store's whole order (set_store_order) or overwrites an item's store,
  * category or hand-placed position (move_item, place_item, job 432: moving resets the position),
  * false for additive writes and for ticking; clients ask the user
  * before a destructive call. idempotentHint is false where a repeat adds again.
@@ -310,13 +304,6 @@ export const toolAnnotations = {
   },
   rename_store: {
     title: 'Rename Store',
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: true,
-    openWorldHint: false,
-  },
-  set_store_layout: {
-    title: 'Set Store Aisle Order',
     readOnlyHint: false,
     destructiveHint: true,
     idempotentHint: true,
@@ -550,9 +537,6 @@ function run(
             'list_categories',
             'list_stores',
             'suggest_items',
-            'add_store',
-            'rename_store',
-            'set_store_layout',
           ].includes(tool))
         ) await listOf(tx, h, list);
         return await body(tx, h);
@@ -655,32 +639,22 @@ export async function listLists(tx: Tx, household: string): Promise<ListEntry[]>
   return options.map((l) => ({ id: l.id, name: l.name, default: l.id === defaultList.id }));
 }
 
-/**
- * Server switches (public.app_switches) a request reads before the tools are built. Off, a tool
- * behind a switch is not registered: absent from tools/list, and a call is an unknown tool.
- */
+/** Catalog and permissions read before building the tools for each request. */
 export type Switches = {
-  /**
-   * mcp_lists_stores (job 345): create_list, rename_list, add_store, rename_store and
-   * set_store_layout. Off until privacy section 7 names lists and stores for assistants.
-   */
-  listsStores: boolean;
   /**
    * mcp_lists: the list-only catalog for converted accounts, including
    * create_list, rename_list, add_store and rename_store. Off until privacy
    * section 7 names list creation, store management and future lists.
-   * Separate from mcp_lists_stores so enabling this catalog does not expose
-   * those tools to legacy connections.
    */
   mcpLists?: boolean;
   listOnly?: boolean;
   canCreate?: boolean;
 };
 
-export const SWITCHED_OFF: Switches = { listsStores: false };
+export const SWITCHED_OFF: Switches = {};
 
 /** The switches a request reads, by their app_switches keys. */
-export const switchKeys = { listsStores: 'mcp_lists_stores', mcpLists: 'mcp_lists' } as const;
+export const switchKeys = { mcpLists: 'mcp_lists' } as const;
 
 export function buildServer(
   auth: Auth,
@@ -1165,112 +1139,6 @@ export function buildServer(
         list,
       )(),
   );
-
-  if (switches.listsStores) {
-    const listName = storedText.trim().min(1).max(60).describe('Name of the list, e.g. "Baumarkt"');
-    const storeNew = storedText.trim().min(1).max(40).describe(
-      'Name of the store, only the name, e.g. "Rewe" or "Wochenmarkt"',
-    );
-
-    server.registerTool('create_list', {
-      title: toolAnnotations.create_list.title,
-      description: 'Creates a new shopping list at the end of the lists, as in the app. At ' +
-        "most 50 lists per household. Only at the user's explicit request. For an independent " +
-        'list, create a new list in Snacklist and share it separately.',
-      inputSchema: z.object({ name: listName, household: householdRef }),
-      annotations: toolAnnotations.create_list,
-    }, ({ name, household }) =>
-      call('create_list', once, household, async (tx, h) => {
-        const { id, name: created } = await createList(tx, h, name);
-        return { id, name: created };
-      })());
-
-    server.registerTool('rename_list', {
-      title: toolAnnotations.rename_list.title,
-      description: 'Renames a shopping list. A second call changes nothing.',
-      inputSchema: z.object({
-        list: storedText.min(1).max(60).describe(
-          'The list (list_lists): its id or exact name',
-        ),
-        name: listName.describe('New name of the list'),
-        household: householdRef,
-      }),
-      annotations: toolAnnotations.rename_list,
-    }, ({ list, name, household }) =>
-      call('rename_list', once, household, async (tx, h) => {
-        const { id, name: renamed } = await changeList(tx, h, list, { name });
-        return { id, name: renamed };
-      }, list)());
-
-    server.registerTool('add_store', {
-      title: toolAnnotations.add_store.title,
-      description: 'Creates a store, as in the app. Only the name, not a retail chain. If the ' +
-        'name already exists (upper and lower case and umlauts do not matter), it answers with ' +
-        'that store and "created": false. At most 50 stores per household.',
-      inputSchema: z.object({ name: storeNew, household: householdRef, list: listRef }),
-      annotations: toolAnnotations.add_store,
-    }, ({ name, household, list }) =>
-      call('add_store', once, household, async (tx, h) => {
-        const { store, created } = await addStore(tx, h, name);
-        return { id: store.id, name: store.name, created };
-      }, list)());
-
-    server.registerTool(
-      'rename_store',
-      {
-        title: toolAnnotations.rename_store.title,
-        description: 'Renames a store. If another store already has that name, nothing changes ' +
-          'and the call reports it.',
-        inputSchema: z.object({
-          store: storeName,
-          name: storeNew.describe('New name of the store, only the name'),
-          household: householdRef,
-          list: listRef,
-        }),
-        annotations: toolAnnotations.rename_store,
-      },
-      ({ store, name, household, list }) =>
-        call('rename_store', once, household, async (tx, h) => {
-          const { id, name: renamed } = await renameStore(tx, h, store, name);
-          return { id, name: renamed };
-        }, list)(),
-    );
-
-    server.registerTool(
-      'set_store_layout',
-      {
-        title: toolAnnotations.set_store_layout.title,
-        description:
-          'Sets the order in which the categories come in a store (the walking route, as in ' +
-          'the app under the store). "categories": those named first, in this order, the others ' +
-          'after them in their previous order. "hidden": all categories that the store does not ' +
-          'carry; if omitted, they stay as they are. With learned order (list_items "order": ' +
-          '"walk"), the walking route is only the starting order for new items; place_item and ' +
-          'set_store_order set the order of the items in the store. Answer: the whole walking ' +
-          'route (like list_categories with "store").',
-        inputSchema: z.object({
-          store: storeName,
-          categories: z.array(categoryName).max(200).optional(),
-          hidden: z.array(categoryName).max(200).optional(),
-          household: householdRef,
-          list: listRef,
-        }),
-        annotations: toolAnnotations.set_store_layout,
-      },
-      ({ store, categories: order, hidden, household, list }) =>
-        call('set_store_layout', once, household, async (tx, h) => {
-          const layout = await setStoreLayout(tx, h, store, { order, hidden });
-          return {
-            store: layout.store.name,
-            categories: layout.categories.map((c) => ({
-              id: c.id,
-              name: c.name,
-              hidden: c.hidden,
-            })),
-          };
-        }, list)(),
-    );
-  }
 
   server.registerTool(
     'list_stores',
