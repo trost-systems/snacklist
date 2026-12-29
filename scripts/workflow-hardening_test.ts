@@ -15,21 +15,25 @@ function repo(files: Record<string, string>, entries?: unknown[]): string {
   return dir;
 }
 
-Deno.test('only the unchanged secretless rehearsal may exercise the review gate', () => {
-  const file = '.github/workflows/review-gate.yml';
-  const source = Deno.readTextFileSync(new URL('../' + file, import.meta.url));
-  assertEquals(check(repo({ [file]: source })), []);
-  for (const [path, data] of [
-    [WF, source],
-    [file, source.replace('permissions: {}', 'permissions: write-all')],
-    [file, source.replace('permissions: {}', 'permissions: { id-token: write }')],
-    [file, source.replace('inputs.outcome', 'secrets.REVIEW_API_KEY_P8')],
-    [file, source.replace('runs-on: ubuntu-24.04', 'runs-on: self-hosted')],
-    [file, source.replace('test "$EXPECTED" = approve', 'echo other-command')],
-    [file, source.replace('store-review\n    steps:', 'release\n    steps:')],
-  ]) {
-    assert(path && data);
-    assert(check(repo({ [path]: data })).length > 0);
+Deno.test('only the unchanged secretless rehearsals may exercise their gates', () => {
+  for (const [file, environment] of [
+    ['.github/workflows/review-gate.yml', 'store-review'],
+    ['.github/workflows/rollout-gate.yml', 'approved-rollout'],
+  ] as const) {
+    const source = Deno.readTextFileSync(new URL('../' + file, import.meta.url));
+    assertEquals(check(repo({ [file]: source })), []);
+    for (const [path, data] of [
+      [WF, source],
+      [file, source.replace('permissions: {}', 'permissions: write-all')],
+      [file, source.replace('permissions: {}', 'permissions: { id-token: write }')],
+      [file, source.replace('inputs.outcome', 'secrets.REVIEW_API_KEY_P8')],
+      [file, source.replace('runs-on: ubuntu-24.04', 'runs-on: self-hosted')],
+      [file, source.replace('test "$EXPECTED" = approve', 'echo other-command')],
+      [file, source.replace(environment + '\n    steps:', 'release\n    steps:')],
+    ]) {
+      assert(path && data);
+      assert(check(repo({ [path]: data })).length > 0);
+    }
   }
 });
 
@@ -61,6 +65,21 @@ Deno.test('unattended credentials are confined to the internal build and exclude
   assertEquals(validate(release, 'android-build', 'internal', 'ANDROID_KEYSTORE_BASE64'), []);
   assertEquals(validate(release, 'web', 'internal', 'POSTHOG_PROJECT_API_KEY'), []);
   const production = '.github/workflows/production.yml';
+  const automatic = 'APPROVED_API_KEY_P8';
+  assertEquals(validate(production, 'approved-rollout', 'approved-rollout', automatic), []);
+  for (const [file, job, environment, key] of [
+    [production, 'approved-rollout', 'release', automatic],
+    [production, 'submit-review', 'store-review', automatic],
+    [production, 'approved-rollout', 'approved-rollout', 'REVIEW_API_KEY_P8'],
+    [production, 'approved-rollout', 'approved-rollout', 'APP_STORE_CONNECT_API_KEY_P8'],
+    [production, 'approved-rollout', '{ name: approved-rollout, deployment: false }', automatic],
+    [production, 'health', 'ops', automatic],
+    [production, 'reconcile', 'approved-rollout', automatic],
+    [WF, 'approved-rollout', 'approved-rollout', automatic],
+    [release, 'ios', 'approved-rollout', automatic],
+  ] as const) {
+    assert(validate(file, job, environment, key).some((m) => m.includes('automatic publisher isolation')));
+  }
   const review = 'REVIEW_API_KEY_P8';
   assertEquals(
     validate(production, 'submit-review', 'store-review', review),

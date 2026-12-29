@@ -32,7 +32,7 @@ export async function guard(body, target = 'publication', deadline = null) {
     signal: timeout(12000), redirect: 'error' });
   assert(auth.ok, 'Cannot authenticate this job');
   const { value } = await auth.json();
-  assert(['signals', 'publication', 'submission', 'health'].includes(target), 'Unknown guard service');
+  assert(['signals', 'publication', 'submission', 'approved', 'health'].includes(target), 'Unknown guard service');
   const response = await fetch(origin + '/api/' + target, {
     method: 'POST', redirect: 'error', signal: timeout(55000),
     headers: { Authorization: 'Bearer ' + value, 'Content-Type': 'application/json' },
@@ -70,11 +70,22 @@ export function prepare(c, apple, play, tmp) {
 // against the guard's last known release. The isolated submission job must
 // independently confirm the baseline with live store reads before use.
 export function reviewEvidence(c, previous, tmp) {
+  return reviewPacket(c, previous, tmp).evidence;
+}
+
+export function reviewPacket(c, previous, tmp) {
   const prior = previous || legacy;
-  return compose(c, tmp, prior.sha === legacy.sha, base => {
+  const finish = c.appleFirst && ['release-apple', 'web', 'record'].includes(c.phase);
+  if (finish && c.phase === 'record' && c.recordDigest && json('releases/releases.json').releases.at(-1)?.sha === c.sha) {
+    // The guard independently verifies the landed record digest and origin.
+    assert(c.from === prior.sha, 'Record baseline changed');
+    return { evidence: { from: c.from, notes: c.notes, store: c.store, commits: [c.sha] }, files: {} };
+  }
+  const { evidence, changes } = compose(c, tmp, prior.sha === legacy.sha, base => {
     assert(base.sha === prior.sha && base.version === prior.version && base.build === prior.build,
       'Review baseline differs from the public record');
-  }).evidence;
+  });
+  return { evidence, ...(finish && { files: changes }) };
 }
 
 const draftDigest = draft => createHash('sha256').update(JSON.stringify(draft)).digest('hex');
@@ -337,14 +348,16 @@ async function reviewPlan() {
 
 async function reviewPreflight() {
   const { candidate: c, previous } = json(dir('review.json'));
-  const evidence = reviewEvidence(c, previous, env.RUNNER_TEMP);
-  const result = await guard({ action: 'review-preflight', run: c.run, evidence, quality: true }, 'signals');
+  const packet = reviewPacket(c, previous, env.RUNNER_TEMP);
+  const result = await guard({ action: 'review-preflight', run: c.run, ...packet, quality: true }, 'signals');
   assert(result.prepared === true, 'Submission evidence was not accepted');
 }
 
 export function checkedSubmission(c, result) {
   assert(['wait', 'submit-apple', 'submit-play'].includes(result.step), 'This job may only submit for review');
   if (result.step === 'wait') return null;
+  if (c.appleFirst) assert(result.step === 'submit-apple' && c.phase === 'qualified' && c.identity,
+    'Only the initial Apple review belongs in this job');
   assert(typeof result.identity === 'string' && /^[a-f0-9]{64}$/.test(result.identity) &&
     (c.identity === undefined || c.identity === result.identity), 'Unexpected review identity');
   for (const store of ['app_store', 'play']) {
@@ -367,6 +380,41 @@ async function submitOnly() {
   output('operation', result.step);
   output('grant', approved.identity);
   note('Granted one held submission for ' + approved.version + '+' + approved.build + '.');
+}
+
+// Do not accept a generic grant, a changed identity or an operation
+// inconsistent with the two live inspections in this exact job.
+export function checkedDelivery(c, apple, play, result) {
+  assert(c.appleFirst && !c.appleFirst.challenge && c.appleFirst.at === c.approvedAt &&
+    Number.isSafeInteger(c.approvedAt) && c.status === 'approved' && !c.pausedAt &&
+    typeof c.identity === 'string' && /^[a-f0-9]{64}$/.test(c.identity) && result.identity === c.identity,
+  'Missing automatic release approval');
+  const step = result.step;
+  if (c.phase === 'submit-apple') {
+    assert(step === 'submit-play' && apple.state === 'ready' && play.state === 'absent',
+      'Apple must hold the approved build before Play submission');
+  } else if (c.phase === 'submit-play') {
+    assert(step === 'release-apple' && apple.state === 'ready' && play.state === 'live' && play.live_build === c.build,
+      'Play must serve the approved build before Apple release');
+  } else {
+    assert(['release-apple', 'web', 'record'].includes(c.phase) && step === (c.phase === 'record' ? 'record' : 'web'),
+      'Unexpected automatic release operation');
+    publicCheck(c, apple, play);
+  }
+  return step;
+}
+
+async function deliver() {
+  const c = json(dir('candidate.json'));
+  const apple = json(dir('apple.json'));
+  const play = json(dir('play.json'));
+  const result = await guard({ action: 'deliver', run: c.run, identity: c.identity,
+    snapshot: { apple, play }, ...listingProof(c) }, 'approved');
+  if (result.step === 'blocked') return note('Automatic publication paused. Inspect the private release inbox.');
+  const step = checkedDelivery(c, apple, play, result);
+  output('operation', step);
+  output('grant', c.identity);
+  note('Approved ' + step + ' for ' + c.version + '+' + c.build + '.');
 }
 
 export function publicCheck(c, apple, play) {
@@ -395,12 +443,13 @@ async function finish() {
     catch { if (attempt < 11) await delay(10000); }
   }
   assert(live, 'Production web is not verified. The record stays unchanged and the next run retries.');
-  const result = await guard({ action: 'record', identity: c.identity, files: json(dir('changes.json')) });
+  const result = c.appleFirst ? await guard({ action: 'record', identity: c.identity }, 'approved') :
+    await guard({ action: 'record', identity: c.identity, files: json(dir('changes.json')) });
   note(result.number ? 'Release record PR #' + result.number + ' is passing through CI.' : 'Verified and recorded.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const call = { plan, qualify, finish, blocked, 'owner-rollout': ownerRollout, 'review-plan': reviewPlan,
+  const call = { plan, qualify, finish, deliver, blocked, 'owner-rollout': ownerRollout, 'review-plan': reviewPlan,
     'review-preflight': reviewPreflight, 'submit-only': submitOnly, 'confirm-public': confirmPublic }[process.argv[2]];
   assert(typeof call === 'function', 'Unknown production operation');
   await call();

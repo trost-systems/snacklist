@@ -25,7 +25,7 @@ function verifyJobs(page, run, label, reserved, now) {
     publisher?.status === 'in_progress' && publisher.conclusion === null &&
     reserved <= completed && completed <= started && started <= now &&
     jobs.every(j => j === health || j === publisher ||
-      ['review-quality', 'submit-review'].includes(j.name) && j.status === 'completed' && j.conclusion === 'skipped'),
+      ['review-quality', 'submit-review', 'approved-rollout'].includes(j.name) && j.status === 'completed' && j.conclusion === 'skipped'),
   'Unexpected production job or health check');
 }
 

@@ -380,11 +380,17 @@ function watchForm(row) {
 
 const duration = ms => Math.floor(ms / 60000) + 'm ' + Math.floor(ms / 1000 % 60) + 's';
 function heldForConsent(row, timing) {
-  return (row.rolloutRequest || row.playForm) && row.run === timing.run &&
+  return (row.rolloutRequest || row.playForm || row.appleFirst) && row.run === timing.run &&
     row.build === timing.build && row.sha === timing.sha;
 }
 function reviewStage(row) {
   const { apple, play } = row.observed || {};
+  if (row.appleFirst) {
+    if (row.phase === 'submit-apple' && apple === 'review') return 'Waiting for Apple review';
+    if (row.phase === 'submit-apple' && apple === 'ready') return 'Verifying Apple approval';
+    if (row.phase === 'submit-play' && play === 'reported') return 'Checking the full Play rollout';
+    if (row.phase === 'release-apple' && apple === 'reported') return 'Checking both public builds';
+  }
   if (!['review', 'ready'].includes(apple)) return;
   if (row.phase === 'submit-apple' && play === 'absent') return 'Waiting for Play submission';
   if (row.phase !== 'submit-play') return;
@@ -426,7 +432,13 @@ function progressCard(row) {
       'muted'));
     if (stale) box.append(text('p', 'Last checked ' + new Date(review.at).toLocaleString() +
       '. Waiting for a successful store check.', 'hint'));
-    if (reviewStage(row)) box.append(text('p', 'Keep both stores on hold until rollout is approved here.', 'muted'));
+    if (row.appleFirst && row.pause) {
+      box.append(text('p', row.phase === 'submit-apple' ?
+        'Once Apple approves, Guard submits to Play. Google publishes automatically.' :
+        'Guard releases Apple after Google Play is live, then web after both stores are live.', 'muted'));
+    } else if (!row.appleFirst && reviewStage(row)) {
+      box.append(text('p', 'Keep both stores on hold until rollout is approved here.', 'muted'));
+    }
   }
   box.append(text('p', duration(row.ownedMs) + (row.overBudget ? ' · Over 30 min' : ' of 30 min') +
     (row.verified ? ' to go live' : ' so far'), row.overBudget ? 'hint' : ''));
@@ -515,15 +527,17 @@ function actionCard(row, kind) {
   }
   if (row.kind === 'protection') {
     const controller = row.area === 'controller';
+    const automatic = row.area === 'automatic';
     const link = text('a', controller ? 'Review workflow changes ↗' : 'Review GitHub settings ↗');
-    const page = row.area === 'environments' ? 'environments' : 'rules';
+    const page = row.area === 'environments' || automatic ? 'environments' : 'rules';
     link.href = 'https://github.com/trost-systems/snacklist/' +
       (controller ? 'commits/main/.github/workflows/production.yml' : 'settings/' + page);
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     article.append(text('span', new Date(row.firstSeen).toLocaleString(), 'muted'),
-      text('h2', controller ? 'Store submissions paused' : 'Release protection changed'),
-      text('p', controller ?
+      text('h2', automatic ? 'Automatic release paused' : controller ? 'Store submissions paused' : 'Release protection changed'),
+      text('p', automatic ?
+        'Verify the approved publishing mode, both protected environments and the controller revisions. Apple-first publishing also requires the separate Play listing workflow to be disabled.' : controller ?
         'The production workflow changed. Review it and update the approved revision in both GitHub and Release Guard. PRs can still merge.' :
         'Automatic merges and publication are paused. Check the ' + row.area +
         ' settings in GitHub. This alert clears when the required protections return.'), link);
@@ -531,6 +545,7 @@ function actionCard(row, kind) {
     return article;
   }
   const release = kind === 'release';
+  const automatic = release && row.appleFirst;
   const github = release && row.rolloutRequest?.github === true;
   const job = github && row.rolloutRequest.job;
   const linked = !row.pausedAt && typeof job === 'string' && /^[1-9]\d{0,15}$/.test(job) && Number.isSafeInteger(Number(job));
@@ -538,13 +553,14 @@ function actionCard(row, kind) {
   const afterPlay = rollout && row.rolloutRequest.afterPlay;
   const resume = release && (!github || row.pausedAt) && row.resume;
   const recheck = github && resume;
-  const review = release && !github && row.reviewOnly && !rollout && !resume;
+  const review = release && !automatic && !github && row.reviewOnly && !rollout && !resume;
   const retryPlay = review && row.phase === 'submit-play' && row.retryRequired;
   const recheckReview = review && row.phase === 'submit-play' && !row.retryRequired;
   const retryRead = recheckReview && row.readTicket;
   const appleSent = review && (row.phase === 'submit-apple' && !row.retryRequired || retryPlay) &&
     ['ready', 'review'].includes(row.observed?.apple) && row.observed.play === 'absent';
-  const approve = recheck ? 'Recheck held builds' : afterPlay ? 'Approve Apple and web' : rollout ? 'Approve rollout' : resume ? 'Resume rollout' : review ?
+  const approve = automatic ? (row.pausedAt ? 'Resume automatic release' : 'Approve review and release') :
+    recheck ? 'Recheck held builds' : afterPlay ? 'Approve Apple and web' : rollout ? 'Approve rollout' : resume ? 'Resume rollout' : review ?
     (retryPlay ? 'Retry Play review' : retryRead ? 'Retry store checks' : recheckReview ? 'Recheck stores' :
       row.retryRequired ? 'Retry submission' : appleSent ? 'Continue to Play review' :
       row.pausedAt ? 'Resume review' : 'Approve for review') :
@@ -582,13 +598,18 @@ function actionCard(row, kind) {
   const listingReady = release && row.listing ? preview(article, row.listing) : null;
   if (release) {
     const notes = document.createElement('details');
-    notes.append(text('summary', row.listing ? 'Release notes for both stores' : 'Review both store listings'));
+    notes.append(text('summary', row.listing || automatic ? 'Release notes for both stores' : 'Review both store listings'));
     for (const [platform, label] of [['app_store', 'App Store'], ['play', 'Google Play']]) {
       for (const lang of ['en', 'de']) {
         notes.append(text('strong', label + ' · ' + lang.toUpperCase()), text('p', row.store[platform][lang]));
       }
     }
     article.append(notes);
+    if (automatic) {
+      if (!row.listing) article.append(text('p', 'No listing changes. Only the build and release notes will change.', 'muted'));
+      article.append(text('p', 'Apple reviews first. Google Play publishes automatically after its review. ' +
+        'Guard then releases Apple and verifies both stores before publishing web.', 'hint'));
+    }
     const diff = text('a', 'Full diff ↗');
     diff.href = 'https://github.com/trost-systems/snacklist/compare/' + row.from + '...' + row.sha;
     diff.target = '_blank';
@@ -600,7 +621,7 @@ function actionCard(row, kind) {
       'Waiting for the matching GitHub review. Refresh to check again.';
     if (hint) article.append(text('p', hint, 'hint'));
     article.append(diff, text('span', ' · '));
-    if (row.pausedAt && !github) article.append(text('p', 'Paused by you. Check both stores before resuming.', 'hint'));
+    if (row.pausedAt && !github && !automatic) article.append(text('p', 'Paused by you. Check both stores before resuming.', 'hint'));
   }
   article.append(link);
   const actions = text('div', '', 'actions');
@@ -610,11 +631,16 @@ function actionCard(row, kind) {
     const yes = action === 'approve';
     const listing = yes && !retryRead && row.listing;
     if (listing && !await listingReady) throw new Error('Refresh to check the listing files before approving.');
-    const question = recheck ? 'Recheck held builds?' : afterPlay ? 'Release on Apple and web?' : rollout ? 'Approve this rollout?' :
+    const question = automatic ? (row.pausedAt ? 'Resume automatic publication?' : 'Approve all three platforms?') :
+      recheck ? 'Recheck held builds?' : afterPlay ? 'Release on Apple and web?' : rollout ? 'Approve this rollout?' :
       recheckReview ? 'Check both stores again?' : retryPlay ? 'Retry Play submission?' :
       appleSent ? 'Submit to Play for review?' : review ? 'Submit for review?' :
       resume ? 'Resume this rollout?' : 'Publish this build?';
-    const detail = recheck ? 'Check both stores again and request a new GitHub review. The build stays on hold.' :
+    const detail = automatic ? (row.pausedAt ?
+      'Check both stores and continue the remaining steps automatically. Guard will not repeat a previous store request.' :
+      'Submit this build and these notes to Apple. Once approved, submit to Google Play for automatic publication. ' +
+      'Release Apple after Play goes live, then web after both stores are live. No further approval is required.') :
+      recheck ? 'Check both stores again and request a new GitHub review. The build stays on hold.' :
       afterPlay ? 'Google Play is already live. Recheck both stores, release this build on the App Store, then publish its matching web build.' :
       rollout ? 'You’ll still need to publish the reviewed changes in Play Console. The App Store release follows, then web goes live.' :
       resume ? 'Continue the approved rollout of this exact build to the stores and web. Quality checks still apply.' :
@@ -636,11 +662,13 @@ function actionCard(row, kind) {
       run(async () => {
         await submit({ action, kind, identity: row.identity, ...(yes && retryRead && { action: 'retry-read', ticket: retryRead }),
           ...(listing && { listing }),
+          ...(yes && automatic && { appleFirst: automatic.challenge }),
           ...(yes && afterPlay && { afterPlay: true }),
           ...(yes && rollout && { rollout }), ...(yes && resume && { resume }),
           ...(yes && readPlay && { play: readPlay() }) });
         if (yes && current && !current.releases.some(r => r.identity === row.identity)) {
-          if (recheck) notice('Rechecking held builds for ' + version + '.');
+          if (automatic) notice('Automatic release approved for ' + version + '.');
+          else if (recheck) notice('Rechecking held builds for ' + version + '.');
           else if (rollout) notice('Rollout approved for ' + version + '.');
           else if (recheckReview) notice('Rechecking both stores for ' + version + '.');
           else if (appleSent) notice('Play review authorized for ' + version + '. Waiting for Google to confirm.');
@@ -684,7 +712,7 @@ function actionCard(row, kind) {
     else actions.append(text('span', 'Seen · reminders paused', 'muted'));
   }
   article.append(actions);
-  const timing = (rollout || linked || readPlay) && current.progress?.find(r => heldForConsent(row, r));
+  const timing = (rollout || linked || readPlay || automatic) && current.progress?.find(r => heldForConsent(row, r));
   if (timing) article.append(text('p', 'Awaiting your approval · ' + duration(timing.ownedMs) +
     (timing.overBudget ? ' · Over 30 min' : ' of 30 min') + ' so far, excluding ' + duration(timing.reviewMs) +
     ' in store review.', timing.overBudget ? 'hint' : 'muted'));
@@ -821,7 +849,7 @@ async function load(confirmed = []) {
   // Keep the rollout above the fold even when the previous build and the
   // in-flight build both have timing reports. A PR deep link still wins.
   const queue = get('queue');
-  if (current.releases.some(r => r.rolloutRequest || r.playForm)) get('progress').before(queue);
+  if (current.releases.some(r => r.rolloutRequest || r.playForm || r.appleFirst)) get('progress').before(queue);
   else get('progress').after(queue);
   queue.replaceChildren(...current.releases.map(r => actionCard(r, 'release')),
     ...current.incidents.filter(r => r.kind === 'workflow').map(r => actionCard(r, 'incident')),

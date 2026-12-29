@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
-import { listingProof, prepare, reviewEvidence } from './production.mjs';
+import { checkedDelivery, checkedSubmission, listingProof, prepare, reviewEvidence, reviewPacket } from './production.mjs';
 import listing from '../../ops/release-guard/lib/store-listing.json' with { type: 'json' };
 
 test('a publisher validates the actual store files and the exact authorized target', () => {
@@ -73,6 +73,8 @@ test('a held release reproduces its exact review while main retires a flag and o
   commit('Open another feature for the next release');
 
   const { evidence, changes } = render(row);
+  assert.deepEqual(reviewPacket({ ...row, appleFirst: {} }, base, tmp), { evidence });
+  assert.deepEqual(reviewPacket({ ...row, appleFirst: {}, phase: 'release-apple' }, base, tmp), { evidence, files: changes });
   assert.deepEqual(evidence, reviewed);
   assert.deepEqual(render({ ...row, ...later }).evidence, later);
   assert.deepEqual(Object.keys(changes).sort(), ['releases/' + pending, 'releases/releases.json']);
@@ -86,4 +88,32 @@ test('a held release reproduces its exact review while main retires a flag and o
   gates({ future: full, visible: off });
   commit('Close a previously public gate');
   assert.throws(() => render(row), /record validation failed/);
+});
+
+test('a pinned automatic job verifies the exact phase and independent store reads before using a grant', () => {
+  const identity = 'a'.repeat(64);
+  const c = { identity, notes: 'b'.repeat(64), build: 1800, version: '2.0.0', status: 'approved',
+    appleFirst: { at: 100 }, approvedAt: 100 };
+  const held = { state: 'ready' };
+  const absent = { state: 'absent' };
+  const live = { state: 'live', live: c.version, 'live_build': c.build };
+  for (const [phase, apple, play, step] of [
+    ['submit-apple', held, absent, 'submit-play'], ['submit-play', held, live, 'release-apple'],
+    ['release-apple', live, live, 'web'], ['web', live, live, 'web'], ['record', live, live, 'record'],
+  ]) {
+    const row = { ...c, phase };
+    const grant = { identity, step };
+    assert.equal(checkedDelivery(row, apple, play, grant), step);
+    for (const other of ['submit-apple', 'submit-play', 'release-apple', 'wait', 'web', 'record'].filter(x => x !== step)) {
+      assert.throws(() => checkedDelivery(row, apple, play, { identity, step: other }));
+    }
+    for (const patch of [{ pausedAt: 2 }, { approvedAt: 99 }, { appleFirst: null }, { identity: 'changed' }]) {
+      assert.throws(() => checkedDelivery({ ...row, ...patch }, apple, play, grant));
+    }
+    assert.throws(() => checkedDelivery(row, { state: 'review' }, play, grant));
+    assert.throws(() => checkedDelivery(row, apple, { state: 'managed' }, grant));
+    if (play === live) assert.throws(() => checkedDelivery(row, apple, { ...play, 'live_build': 1799 }, grant));
+    if (apple === live) assert.throws(() => checkedDelivery(row, { ...apple, live: '1.0.0' }, play, grant));
+    assert.throws(() => checkedSubmission(row, { identity, step: 'submit-play' }), /initial Apple review/);
+  }
 });

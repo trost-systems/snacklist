@@ -137,10 +137,10 @@ export async function reconcileRecord(data, read, update = change) {
   });
 }
 
-export async function record(identity, changes) {
+export async function record(identity, changes, automatic = false) {
   const { data } = await readState(await github('state'));
   const row = data.releases[data.active];
-  if (!liveMode() || !row || row.identity !== identity || data.web !== row.run ||
+  if (!liveMode() || !row || Boolean(row.appleFirst) !== automatic || row.identity !== identity || data.web !== row.run ||
       !['web', 'record'].includes(row.phase) || !rolloutAllowed(row)) {
     throw new Refusal(409, 'Release was not verified');
   }

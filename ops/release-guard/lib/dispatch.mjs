@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
+import process from 'node:process';
 import { change, github, Refusal, repoId } from './github.mjs';
 import { liveMode, planWork } from './publication.mjs';
 import { hasCrash, healthy } from './signals.mjs';
 import { deferred, dispatchTarget, nextDispatch, markDispatch } from './attention.mjs';
-import { controller, reviewLane, reviewWorkflowMatches, waitingForHold } from './submission.mjs';
+import { controller, requireReviewProtection, reviewLane, reviewWorkflowMatches, waitingForHold } from './submission.mjs';
 import { protectionIncident } from './protection.mjs';
+import { matchesPolicy } from './approval.mjs';
 
 // Environment approval can take longer than the 20-minute crash window.
 // Leave the full 18-minute publisher timeout available after planning.
@@ -66,6 +68,24 @@ export async function retryReady(task, read, now) {
     Date.parse(run.updated_at) >= Math.floor(task.at / 1000) * 1000;
 }
 
+// A drifted rule would otherwise leave a new job waiting for a deployment
+// callback on every retry. Admission and redemption still check independently.
+async function dispatchIssue(data, candidate, read) {
+  if (candidate.phase && !matchesPolicy(candidate)) return 'automatic';
+  if (!reviewLane(data)) return null;
+  const pin = controller();
+  if (!await reviewWorkflowMatches(read, 'main', pin)) return 'controller';
+  if (process.env.APPLE_FIRST_CONTROLLER) {
+    try {
+      await requireReviewProtection(read, pin);
+    } catch (error) {
+      if (!(error instanceof Refusal) || ![403, 404, 409].includes(error.status)) throw error;
+      return 'automatic';
+    }
+  }
+  return null;
+}
+
 export async function dispatchWork(data, client = github, update = change) {
   if (!liveMode() || !nextDispatch(data, Date.now()) || waitingForHold(data, Date.now())) return false;
   const candidate = dispatchTarget(data, Date.now());
@@ -75,19 +95,15 @@ export async function dispatchWork(data, client = github, update = change) {
   if (!await retryReady(task, read, Date.now())) return false;
   const runs = await read('/actions/workflows/production.yml/runs?branch=main&per_page=10');
   if (runs.workflow_runs.some(r => r.status !== 'completed')) return false;
-  if (reviewLane(data)) {
-    const matches = await reviewWorkflowMatches(read, 'main', controller());
-    // Keep PR merges and read-only store monitoring independent of the
-    // submission controller. Only the reviewed pin or the workflow can fix it.
-    if (!matches || data.incidents.controller?.status === 'pending') {
-      await update('Check the store review workflow', s => {
-        if (reviewLane(s)?.run === candidate.run) {
-          protectionIncident(s, matches ? null : 'controller', Date.now(), 'controller');
-        }
-      });
-    }
-    if (!matches) return false;
+  const issue = await dispatchIssue(data, candidate, read);
+  if (issue || data.incidents.controller?.status === 'pending' && reviewLane(data)) {
+    await update('Check the store review workflow', s => {
+      if (dispatchTarget(s, Date.now())?.run === candidate.run) {
+        protectionIncident(s, issue, Date.now(), 'controller');
+      }
+    });
   }
+  if (issue) return false;
   const reserved = await update('Reserve a release check', s => reserve(s, candidate, Date.now(), task?.job));
   if (!reserved) return false;
   const send = await client('dispatch');

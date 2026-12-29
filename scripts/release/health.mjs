@@ -40,7 +40,9 @@ export async function healthRows(env, request = fetch) {
 }
 
 export function watchPlan(report, env) {
-  const { received, requestReview, watch, submission, rollout } = report;
+  const { received, requestReview, watch, submission, rollout, delivery } = report;
+  if (delivery !== undefined && (delivery !== true || received !== true || submission !== true ||
+      requestReview !== false || rollout !== undefined || watch)) throw new Error('Invalid automatic publisher mode');
   if (!received || ((watch || submission) && requestReview !== false) || (watch && submission)) {
     throw new Error('Invalid release health response');
   }
@@ -56,6 +58,7 @@ export function watchPlan(report, env) {
   }
   appendFileSync(env.GITHUB_OUTPUT, 'review=' + (requestReview === true) + '\nobserve=' + Boolean(watch) + '\n');
   if (submission === true) appendFileSync(env.GITHUB_OUTPUT, 'submission=true\n');
+  if (delivery === true) appendFileSync(env.GITHUB_OUTPUT, 'delivery=true\n');
 }
 
 export function watchResult(env) {

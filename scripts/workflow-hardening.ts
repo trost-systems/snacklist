@@ -7,7 +7,7 @@
 // - secret-needs-environment: a job that reads a secret declares `environment:`. A workflow file on
 //   any pushed branch can read a repository-level secret; an environment can be limited to main,
 //   and its secrets go only to its jobs. `internal` is for testing builds, `store-review` for
-//   the isolated and custom-gated submission job, `release` for public
+//   the isolated submission job, `approved-rollout` for owner-approved automatic delivery, `release` for public
 //   store operations and certificate maintenance, `ops` the
 //   one of the scheduled production jobs (backup, RevenueCat deletion, price drift), `push-e2e`
 //   the Android push evidence run's (a short-lived synthetic test token, deleted after); any other
@@ -25,7 +25,7 @@
 // finding any more is stale.
 // Usage: deno run --allow-read --config scripts/deno.json scripts/workflow-hardening.ts [repo-dir]
 import { parse } from '@std/yaml';
-import { matchesRehearsal, rehearsalPath } from '../ops/release-guard/lib/review-gate.mjs';
+import { matchesRehearsal, rehearsalPath, rolloutPath } from '../ops/release-guard/lib/review-gate.mjs';
 
 const ALLOW_FILE = 'scripts/workflow-hardening.allow.json';
 const RULES = [
@@ -73,6 +73,7 @@ const REVIEW_SECRETS = new Set([
   'REVIEW_ISSUER_ID',
   'REVIEW_API_KEY_P8',
 ]);
+const APPROVED_SECRETS = new Set(['APPROVED_API_KEY_ID', 'APPROVED_ISSUER_ID', 'APPROVED_API_KEY_P8']);
 // The unattended environment and release.yml are reserved for each other.
 // Explicit names prevent a fallback to a publisher key or the writable Match key.
 const INTERNAL_WORKFLOW = '.github/workflows/release.yml';
@@ -296,8 +297,32 @@ function findingsIn(file: string, doc: Record<string, unknown>, local: LocalActi
     }
 
     const submission = file === REVIEW_WORKFLOW && job === 'submit-review';
+    const publisher = file === REVIEW_WORKFLOW && job === 'approved-rollout';
     // check() verifies the full bytes before allowing this one inert job.
-    if (file === rehearsalPath && job === 'probe' && name === 'store-review' && !read.length) {
+    if (
+      job === 'probe' && !read.length &&
+      (file === rehearsalPath && name === 'store-review' ||
+        file === rolloutPath && name === 'approved-rollout')
+    ) {
+      continue;
+    }
+    if (
+      name.toLowerCase() === 'approved-rollout' || publisher ||
+      read.some((s) => APPROVED_SECRETS.has(s.toUpperCase()))
+    ) {
+      if (
+        !publisher || environment !== 'approved-rollout' ||
+        read.some((s) => !APPROVED_SECRETS.has(s.toUpperCase()))
+      ) {
+        findings.push({
+          file,
+          job,
+          rule: 'secret-needs-environment',
+          covers: read.length ? read : [ALL],
+          message: `${file}: job '${job}' violates automatic publisher isolation. ` +
+            'Only approved-rollout in production.yml can use that environment and its keys.',
+        });
+      }
       continue;
     }
     if (
@@ -437,8 +462,9 @@ export function check(repoDir: string): string[] {
   for (const file of [...workflows, ...actions]) {
     const text = read(`${repoDir}/${file}`);
     if (text === undefined) continue;
-    if (file === rehearsalPath && !matchesRehearsal(text)) {
-      problems.push(file + ': the empty store-review rehearsal must match the pinned workflow.');
+    if ((file === rehearsalPath || file === rolloutPath) && !matchesRehearsal(text, file)) {
+      const name = file === rolloutPath ? 'approved-rollout' : 'store-review';
+      problems.push(file + ': the empty ' + name + ' rehearsal must match the pinned workflow.');
     }
     let doc: unknown;
     try {

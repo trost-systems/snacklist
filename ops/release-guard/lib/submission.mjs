@@ -5,16 +5,19 @@ import process from 'node:process';
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { appId, change, github, installation, owner, repo, repoId, Refusal } from './github.mjs';
-import { matchesRehearsal, rehearsalPath } from './review-gate.mjs';
+import { matchesRehearsal, rehearsalPath, rolloutPath } from './review-gate.mjs';
 import { requireProtection, environment } from './protection.mjs';
 import { healthy } from './signals.mjs';
 import { blocked, clearBlocked } from './attention.mjs';
-import { heldByPlay, requestPlayCheck } from './rollout.mjs';
+import { heldByPlay, requestPlayCheck, rolloutAllowed } from './rollout.mjs';
 import { advance, liveMode, offer, planWork, verifyObservation } from './publication.mjs';
+import { appleFirstAllowed, appleFirstController, deliveryDue, matchesPolicy, pauseAppleFirst } from './approval.mjs';
+import { observeStores } from './progress.mjs';
+import { verifyListing } from './listing.mjs';
 
 const path = '.github/workflows/production.yml';
 const target = 'store-review';
-const home = '/environments/' + target;
+const delivery = 'approved-rollout';
 const duration = 15 * 60000;
 const insist = (v, m) => { if (!v) throw new Refusal(409, m); };
 
@@ -31,6 +34,10 @@ export function controller() {
 export function reviewLane(s) {
   if (!liveMode() || !controller()) return null;
   const c = planWork(s);
+  if (c?.appleFirst) {
+    return appleFirstAllowed(c) && (c.phase === 'qualified' || deliveryDue(c)) ? c : null;
+  }
+  if (c?.phase && !matchesPolicy(c)) return null;
   if (!c || c.rollout || c.pausedAt || c.retryRequired ||
       c.phase && !['qualified', 'submit-apple'].includes(c.phase) && c.retryAllowed !== 'submit-play') return null;
   return c;
@@ -40,7 +47,7 @@ export function reviewLane(s) {
 // Turn that into the same actionable inbox decision as new candidates.
 export function waitingForHold(s, now) {
   const c = reviewLane(s);
-  return Boolean(c?.holdNeededAt && c.phase === 'submit-apple' && !heldByPlay(c, now));
+  return Boolean(c?.holdNeededAt && !c.appleFirst && c.phase === 'submit-apple' && !heldByPlay(c, now));
 }
 
 export function alertMissingHold(s, now) {
@@ -58,6 +65,7 @@ function subject(c) {
     c.startup, c.artifact, c.archive, c.identity, c.phase, c.approvedAt, c.retryAllowed,
     c.notes, c.store, c.from, c.launchPrices,
     ...(c.listing ? [c.listing] : []),
+    ...(c.appleFirst ? [c.appleFirst, c.attemptedAt, c.appleReadyAt, c.playReportedAt, c.appleReportedAt] : []),
   ])).digest('hex');
 }
 
@@ -66,8 +74,10 @@ export function reserveSubmission(s, who, now) {
   if (!c || !source(who) || waitingForHold(s, now)) return false;
   if (s.submission && BigInt(who.run_id) <= BigInt(s.submission.job)) return false;
   if (!healthy(s, c, now)) return false;
+  const publish = deliveryDue(c);
   s.submission = { job: who.run_id, head: who.sha, run: c.run, at: now, stage: 'reserved',
-    subject: subject(c), controller: controller() };
+    subject: subject(c), controller: publish ? appleFirstController() : controller(),
+    ...(publish && { delivery: true }) };
   return true;
 }
 
@@ -81,6 +91,7 @@ export function failedSubmission(s, run, now) {
       !['failure', 'timed_out', 'cancelled', 'action_required'].includes(run.conclusion)) return false;
   task.stage = 'failed';
   delete task.evidence;
+  delete task.files;
   blocked(s, task.run, task.job, now);
   return true;
 }
@@ -103,27 +114,28 @@ export async function expireSubmission(s, now, read, client = github, update = c
   const task = s.submission;
   if (!liveMode() || !task || !['prepared', 'admitted', 'expired'].includes(task.stage) ||
       !(now - task.at >= duration) || !/^[1-9]\d{0,15}$/.test(task.job)) return false;
-  const pin = controller();
+  const pin = task.delivery ? appleFirstController() : controller();
   if (!pin || task.controller.env !== pin.env || task.controller.rule !== pin.rule) return false;
   const root = '/actions/runs/' + task.job;
   const run = await read(root);
   // The run can still be in progress. Only its one waiting job is eligible.
   if (!['waiting', 'in_progress'].includes(run.status) || !expected(run, task.job, task.head)) return false;
   const page = await read(root + '/attempts/1/jobs?per_page=100');
-  if (waitingJob(page, run)?.name !== 'submit-review') return false;
+  if (waitingJob(page, run)?.name !== (task.delivery ? delivery : 'submit-review')) return false;
   const retired = await update('Expire a missed store-review admission', data => {
     const t = data.submission;
     if (t?.job !== task.job || t.head !== task.head || t.at !== task.at || t.stage !== task.stage ||
         t.controller.env !== pin.env || t.controller.rule !== pin.rule) return false;
     t.stage = 'expired';
     delete t.evidence;
+    delete t.files;
     blocked(data, t.run, t.job, now);
     return true;
   });
   if (!retired) return false;
   const reply = await client('deployment');
   await reply(root + '/deployment_protection_rule', 'POST', {
-    'environment_name': target, state: 'rejected', comment: 'Submission checks expired. Run fresh checks.',
+    'environment_name': task.delivery ? delivery : target, state: 'rejected', comment: 'Submission checks expired. Run fresh checks.',
   });
   return true;
 }
@@ -131,10 +143,12 @@ export async function expireSubmission(s, now, read, client = github, update = c
 function session(s, who, stage, now) {
   const c = reviewLane(s);
   const t = s.submission;
+  const pin = t?.delivery ? appleFirstController() : controller();
   insist(source(who) && c && t && t.stage === stage && t.job === who.run_id &&
     t.head === who.sha && t.subject === subject(c) && t.at <= now && now - t.at < duration &&
-    t.controller.sha === controller().sha && t.controller.env === controller().env &&
-    t.controller.rule === controller().rule && healthy(s, c, now), 'Review session expired or changed');
+    pin && Boolean(t.delivery) === deliveryDue(c) && t.controller.sha === pin.sha &&
+    t.controller.env === pin.env && t.controller.rule === pin.rule && healthy(s, c, now),
+  'Review session expired or changed');
   return { c, t };
 }
 
@@ -153,30 +167,50 @@ export function prepareReview(s, who, input, now) {
     'Missing submission evidence');
   // The trusted controller will read both stores itself before offer().
   // A preflight cannot introduce a new candidate or issue any store grant.
+  if (t.delivery) {
+    insist(input.evidence.notes === c.notes && input.evidence.from === c.from &&
+      JSON.stringify(input.evidence.store) === JSON.stringify(c.store), 'Approved release evidence changed');
+    if (['release-apple', 'web', 'record'].includes(c.phase)) {
+      insist(input.files && !Array.isArray(input.files) && typeof input.files === 'object' &&
+        JSON.stringify(input.files).length < 250000, 'Missing release record');
+      t.files = input.files;
+    }
+  }
   t.evidence = input.evidence;
   t.stage = 'prepared';
   return { prepared: true };
 }
 
 export async function requireReviewProtection(read, config) {
+  await requireRule(read, target, config);
+  if (process.env.APPLE_FIRST_CONTROLLER) {
+    const pin = appleFirstController();
+    const standalone = await read('/actions/workflows/play-listing.yml');
+    insist(standalone?.path === '.github/workflows/play-listing.yml' && standalone.state === 'disabled_manually',
+      'Disable separate Play listing uploads before Apple-first publishing');
+    await requireRule(read, delivery, pin);
+  }
+}
+
+async function requireRule(read, name, config) {
   const [ok, custom] = await Promise.all([
-    environment(read, target, config.env), read(home + '/deployment_protection_rules'),
-    requireProtection(read),
+    environment(read, name, config.env), read('/environments/' + name + '/deployment_protection_rules'),
+    name === target && requireProtection(read),
   ]);
   const rules = custom?.custom_deployment_protection_rules;
   insist(ok && custom?.total_count === 1 && Array.isArray(rules) && rules.length === 1 &&
     rules[0]?.enabled === true && rules[0].id === config.rule && rules[0].app?.id === appId,
-    'Restore the store-review deployment rule');
+    'Restore the ' + name + ' deployment rule');
 }
 
-function eventJob(payload, event = 'repository_dispatch') {
+function eventJob(payload, event = 'repository_dispatch', name = target) {
   const prefix = 'https://api.github.com/repos/' + repo + '/actions/runs/';
   const url = payload.deployment_callback_url;
   if (payload.action !== 'requested' || payload.event !== event ||
       payload.installation?.id !== installation ||
       payload.repository?.id !== repoId || payload.repository.full_name !== repo ||
-      payload.environment !== target || !['main', 'refs/heads/main'].includes(payload.ref) ||
-      payload.deployment?.environment !== target || typeof url !== 'string' || !url.startsWith(prefix)) return;
+      payload.environment !== name || !['main', 'refs/heads/main'].includes(payload.ref) ||
+      payload.deployment?.environment !== name || typeof url !== 'string' || !url.startsWith(prefix)) return;
   return /^([1-9]\d{0,15})\/deployment_protection_rule$/.exec(url.slice(prefix.length))?.[1];
 }
 
@@ -201,11 +235,15 @@ function expected(run, id, head) {
 async function rehearse(payload, client, clock) {
   const now = clock();
   const { GUARD_MODE, STORE_REVIEW_CONTROLLER, STORE_REVIEW_WATCH, STORE_REVIEW_PROBE } = process.env;
-  const id = eventJob(payload, 'workflow_dispatch');
-  if (!id || GUARD_MODE !== 'gate' || STORE_REVIEW_CONTROLLER || STORE_REVIEW_WATCH ||
-      process.env.GITHUB_ROLLOUT_CONTROLLER) return false;
+  const publish = payload.environment === delivery;
+  const name = publish ? delivery : target;
+  const filePath = publish ? rolloutPath : rehearsalPath;
+  const id = eventJob(payload, 'workflow_dispatch', name);
+  if (!id || GUARD_MODE !== 'gate' || process.env.APPLE_FIRST_CONTROLLER ||
+      process.env.GITHUB_ROLLOUT_CONTROLLER || (publish ? STORE_REVIEW_PROBE :
+        STORE_REVIEW_CONTROLLER || STORE_REVIEW_WATCH || process.env.APPLE_FIRST_PROBE)) return false;
   const [, sha, env, rule, start] = /^([a-f0-9]{40}):([1-9]\d{0,14}):([1-9]\d{0,14}):(\d{13})$/
-    .exec(STORE_REVIEW_PROBE || '') || [];
+    .exec((publish ? process.env.APPLE_FIRST_PROBE : STORE_REVIEW_PROBE) || '') || [];
   const inWindow = time => time >= Number(start) && time < Number(start) + 30 * 60000;
   if (!sha || !inWindow(now)) return false;
   insist(payload.sha === sha && payload.deployment.sha === sha, 'Stale rehearsal request');
@@ -213,8 +251,9 @@ async function rehearse(payload, client, clock) {
   const root = '/actions/runs/' + id;
   const snapshot = () => Promise.all([read(root), read(root + '/attempts/1/jobs?per_page=100'), read('/commits/main')]);
   const [initial, workflow, file] = await Promise.all([
-    snapshot(), read('/actions/workflows/review-gate.yml'), read('/contents/' + rehearsalPath + '?ref=' + sha),
-    requireReviewProtection(read, { env: Number(env), rule: Number(rule) }), green(read, sha),
+    snapshot(), read('/actions/workflows/' + filePath.split('/').at(-1)), read('/contents/' + filePath + '?ref=' + sha),
+    requireRule(read, name, { env: Number(env), rule: Number(rule) }), green(read, sha),
+    publish && requireProtection(read),
   ]);
   // The event may precede the waiting job in Actions. After the other reads,
   // refresh an early snapshot once. Never retry a decision or accept a queued job.
@@ -225,10 +264,10 @@ async function rehearse(payload, client, clock) {
   if (early(run.status) || pending && ['waiting', 'in_progress'].includes(run.status)) {
     [run, page, main] = await snapshot();
   }
-  insist(main.sha === sha && workflow.path === rehearsalPath && workflow.state === 'active' &&
-    Number.isSafeInteger(workflow.id) && workflow.id === run.workflow_id && run.path === rehearsalPath &&
-    file.path === rehearsalPath && file.type === 'file' && file.encoding === 'base64' &&
-    matchesRehearsal(Buffer.from(file.content, 'base64')), 'Rehearsal workflow changed');
+  insist(main.sha === sha && workflow.path === filePath && workflow.state === 'active' &&
+    Number.isSafeInteger(workflow.id) && workflow.id === run.workflow_id && run.path === filePath &&
+    file.path === filePath && file.type === 'file' && file.encoding === 'base64' &&
+    matchesRehearsal(Buffer.from(file.content, 'base64'), filePath), 'Rehearsal workflow changed');
   // A redelivery for a run left waiting before the window must stay blocked.
   const created = Date.parse(run.created_at);
   insist(created >= Number(start) && created <= now &&
@@ -241,8 +280,8 @@ async function rehearse(payload, client, clock) {
   const reply = await client('deployment');
   insist(inWindow(clock()), 'Rehearsal window expired');
   await reply(root + '/deployment_protection_rule', 'POST', {
-    'environment_name': target, state: job.name === 'probe-approve' ? 'approved' : 'rejected',
-    comment: 'Empty store-review environment test. No store or release operation.',
+    'environment_name': name, state: job.name === 'probe-approve' ? 'approved' : 'rejected',
+    comment: 'Empty ' + name + ' environment test. No store or release operation.',
   });
   return true;
 }
@@ -261,8 +300,11 @@ export async function reviewWorkflowMatches(read, ref, pin) {
 // follow a URL from the event or accept a run identity on its authority.
 export async function reviewDeployment(payload, client = github, update = change, clock = Date.now) {
   if (payload.event === 'workflow_dispatch') return rehearse(payload, client, clock);
-  const id = eventJob(payload);
+  const publish = payload.environment === delivery;
+  const name = publish ? delivery : target;
+  const id = eventJob(payload, 'repository_dispatch', name);
   if (!id || !liveMode()) return false;
+  if (publish && !appleFirstController()) return false;
   const pin = controller();
   if (!pin) return false;
   const read = await client('inspect');
@@ -284,7 +326,8 @@ export async function reviewDeployment(payload, client = github, update = change
   // or its finished dependencies. Refresh reads once, never a decision.
   const checks = ['health', 'review-quality'];
   insist(Array.isArray(initial?.jobs), 'Missing review jobs');
-  const pending = [...checks, 'submit-review'].some(name => {
+  const recipient = publish ? delivery : 'submit-review';
+  const pending = [...checks, recipient].some(name => {
     const job = initial.jobs.find(j => j.name === name);
     return !job || early.includes(job.status) || checks.includes(name) && job.status === 'in_progress';
   });
@@ -295,7 +338,7 @@ export async function reviewDeployment(payload, client = github, update = change
       'Review run or main changed');
     jobs = page;
   }
-  insist(waitingJob(jobs, run)?.name === 'submit-review', 'Unexpected review recipient');
+  insist(waitingJob(jobs, run)?.name === recipient, 'Unexpected review recipient');
   for (const name of checks) {
     const matches = jobs.jobs.filter(j => j.name === name);
     insist(matches.length === 1 && matches[0].head_sha === main.sha && matches[0].run_id === run.id &&
@@ -304,26 +347,30 @@ export async function reviewDeployment(payload, client = github, update = change
   const who = { 'actor_id': String(run.actor.id), 'event_name': run.event, 'run_id': id, 'run_attempt': '1', sha: main.sha };
   const expires = await update('Admit a single verified store review job', s => {
     const { t } = session(s, who, 'prepared', clock());
+    insist(Boolean(t.delivery) === publish, 'Different protected environment');
     t.stage = 'admitted';
     return t.at + duration;
   });
   const reply = await client('deployment');
   insist(clock() < expires, 'Review session expired');
   await reply(root + '/deployment_protection_rule', 'POST', {
-    'environment_name': target, state: 'approved', comment: 'One verified submission job. Public rollout remains separately protected.',
+    'environment_name': name, state: 'approved', comment: publish ?
+      'One job for the exact release pre-approved by the owner.' :
+      'One verified submission job. Public rollout remains separately protected.',
   });
   return true;
 }
 
-export function openSubmission(s, who, now) {
+export function openSubmission(s, who, now, publish = false) {
   const { t, c } = session(s, who, 'admitted', now);
+  insist(Boolean(t.delivery) === publish, 'Different protected environment');
   t.stage = 'opened';
   return { controller: t.controller.sha, candidate: c };
 }
 
 export function submitOnly(s, who, input, now) {
   const { t, c } = session(s, who, 'opened', now);
-  insist(input.run === c.run && input.action === 'submit', 'Wrong review candidate');
+  insist(!t.delivery && input.run === c.run && input.action === 'submit', 'Wrong review candidate');
   const { apple, play } = input.snapshot || {};
   const report = { snapshot: input.snapshot, apple: apple?.state, play: play?.state, quality: true,
     listing: input.listing, evidence: t.evidence };
@@ -338,6 +385,15 @@ export function submitOnly(s, who, input, now) {
   t.stage = 'used';
   delete t.evidence;
   if (row.status === 'pending') return { step: 'wait' };
+  if (row.appleFirst) {
+    insist(appleFirstAllowed(row) && row.phase === 'qualified' && apple.state === 'draft' &&
+      play.state === 'absent' && !row.attemptedAt, 'Only the first manual Apple submission is permitted');
+    verifyListing(row, input.listing);
+    observeStores(row, report, now);
+    row.phase = 'submit-apple';
+    row.attemptedAt = now;
+    return { step: row.phase, identity: row.identity, store: row.store };
+  }
   // advance consumes the check with the Play grant, never with an observation.
   const held = heldByPlay(row, now);
   const result = advance(s, { ...report, identity: row.identity, notes: row.notes }, now, true);
@@ -346,4 +402,64 @@ export function submitOnly(s, who, input, now) {
   if (result.step === 'submit-play') insist(held && row.playUsedAt === now, 'Verify Managed publishing');
   if (!result.identity) return { step: result.step === 'blocked' ? 'wait' : result.step };
   return { step: result.step, identity: row.identity, store: row.store };
+}
+
+// Each admitted job redeems at most one action. Persist the attempt before
+// returning the grant. A missing response leaves a read, never another write.
+export function approvedStep(s, who, input, now) {
+  const { t, c } = session(s, who, 'opened', now);
+  const row = s.releases[s.active];
+  insist(t.delivery && input.action === 'deliver' && input.run === c.run && row?.run === c.run &&
+    input.identity === row.identity && appleFirstAllowed(row), 'Wrong automatic release');
+  verifyListing(row, input.listing);
+  const apple = input.snapshot?.apple?.state;
+  const play = input.snapshot?.play?.state;
+  const report = { apple, play, snapshot: input.snapshot, quality: true };
+  const submit = row.phase === 'submit-apple';
+  const release = row.phase === 'submit-play';
+  t.stage = 'used';
+  delete t.evidence;
+  // The reader only wakes this job. An inconsistent second read or a
+  // partially published track must stop before any credential can be used.
+  try {
+    insist(submit ? apple === 'ready' && play === 'absent' :
+      release ? apple === 'ready' && play === 'live' :
+      apple === 'live' && play === 'live' && rolloutAllowed(row), 'Unexpected store state');
+    verifyObservation(s, row, report, false);
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    delete t.files;
+    pauseAppleFirst(row, 'The full store check did not match the approved release. Inspect both stores before resuming.', now);
+    return { step: 'blocked' };
+  }
+  clearBlocked(s, c.run);
+  observeStores(row, report, now);
+  for (const key of ['appleReadyAt', 'playReportedAt', 'appleReportedAt', 'probe']) delete row[key];
+  if (submit || release) {
+    if (release) {
+      row.rollout = { scope: row.appleFirst.scope, by: owner, at: row.approvedAt };
+      row.reviewOnly = false;
+    }
+    row.phase = submit ? 'submit-play' : 'release-apple';
+    row.attemptedAt = now;
+  } else {
+    insist(t.files, 'Missing verified release record');
+    s.web = row.run;
+    if (row.phase !== 'record') row.phase = 'web';
+    t.stage = 'promoting';
+    t.subject = subject(planWork(s));
+  }
+  return { step: row.phase, identity: row.identity };
+}
+
+// The web smoke can only finish the exact record from the quality job.
+// The publisher cannot supply paths or arbitrary repository content.
+export function approvedFiles(s, who, input, now) {
+  const { t, c } = session(s, who, 'promoting', now);
+  insist(t.delivery && input.action === 'record' && input.identity === c.identity && t.files &&
+    ['web', 'record'].includes(c.phase) && s.web === c.run && rolloutAllowed(c), 'No approved release record');
+  const files = t.files;
+  delete t.files;
+  t.stage = 'used';
+  return files;
 }

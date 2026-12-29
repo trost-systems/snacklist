@@ -10,6 +10,7 @@ import { confirmPlay, heldByPlay, requestPlayCheck, requestRollout, requestAfter
   confirmRollout, renewRollout, rolloutAllowed } from './rollout.mjs';
 import { sha } from './policy.mjs';
 import { approveListing, listingFor, verifyListing } from './listing.mjs';
+import { approveAppleFirst, matchesPolicy, pauseAppleFirst, selectAppleFirst } from './approval.mjs';
 
 const insist = (ok, message) => { if (!ok) throw new Refusal(409, message); };
 const hex = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
@@ -122,7 +123,7 @@ export function gateFor(data, c, evidence) {
 // An exact listing plan can arrive after qualification. A newer internal
 // upload has no right to drop it while the owner is reviewing the artwork.
 function replaceable(row) {
-  return row.phase === 'qualified' && row.status !== 'approved' && !row.pausedAt && !listingFor(row);
+  return row.phase === 'qualified' && row.status !== 'approved' && !row.pausedAt && !row.appleFirst && !listingFor(row);
 }
 
 export function offer(data, c, evidence, now) {
@@ -139,6 +140,7 @@ export function offer(data, c, evidence, now) {
   const identity = digest({ ...c, from: evidence.from, notes: evidence.notes });
   const row = { ...c, identity, from: evidence.from, notes: evidence.notes, firstSeen: now, attention,
     status: attention.length ? 'pending' : 'authorized', phase: 'qualified', store: evidence.store, reviewOnly: true };
+  selectAppleFirst(row);
   if (data.active) {
     const current = data.releases[data.active];
     if (c.build <= current.build) throw new Refusal(409, 'A newer build is already in flight');
@@ -158,6 +160,10 @@ export function releaseDecision(state, body, now, observation) {
   if (body.action === 'pause') {
     insist(['approved', 'authorized', 'checking'].includes(item.status) && !['record', 'complete'].includes(item.phase),
       'No active release to pause');
+    if (item.appleFirst) {
+      pauseAppleFirst(item, 'You paused automatic publication. Check both stores before resuming.', now);
+      return { status: item.status };
+    }
     delete item.reader;
     delete item.readFailure;
     item.pausedAt = now;
@@ -178,6 +184,8 @@ export function releaseDecision(state, body, now, observation) {
     if (item.phase === 'qualified') {
       item.status = 'rejected';
       delete state.active;
+    } else if (item.appleFirst) {
+      pauseAppleFirst(item, 'Further actions paused. A store may already be processing the last request.', now);
     } else {
       // A store may already be processing the update. Keep the candidate
       // visible and paused until the owner explicitly resumes this identity.
@@ -188,9 +196,16 @@ export function releaseDecision(state, body, now, observation) {
     }
   } else if (body.action === 'approve') {
     insist(!readTicket(state), 'Use Retry store checks for a reader outage');
+    insist(matchesPolicy(item), 'Restore the publishing mode selected at qualification');
     approveListing(item, body);
-    confirmPlay(item, observation, now);
-    confirmRollout(item, body, now);
+    if (item.appleFirst) {
+      insist(!observation, 'Use the all-platform release decision');
+      approveAppleFirst(item, body, now);
+    } else {
+      insist(body.appleFirst === undefined, 'Refresh the current review');
+      confirmPlay(item, observation, now);
+      confirmRollout(item, body, now);
+    }
     delete item.readFailure;
     delete item.holdNeededAt;
     if (item.retryRequired) {
@@ -233,6 +248,7 @@ export function nextStep(apple, play, parallel = false) {
 
 export function advance(data, input, now, submitOnly = false, publisherJob = null) {
   const row = data.releases[data.active];
+  insist(!row?.appleFirst && !process.env.APPLE_FIRST_CONTROLLER, 'Use the dedicated Apple-first publisher');
   insist(row && row.identity === input.identity && row.notes === input.notes &&
     ['approved', 'authorized'].includes(row.status), 'Approval required');
   insist(input.quality === true, 'Quality gate blocked the release');
