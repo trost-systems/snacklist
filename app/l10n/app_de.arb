@@ -4009,15 +4009,15 @@
   "@agentReviewAll": {
     "description": "Assistant setup and list access"
   },
-  "agentItems": "Artikel lesen, hinzufügen, ändern, abhaken und entfernen. Häufige Einkäufe und Mengen sehen.",
+  "agentItems": "Artikel lesen, hinzufügen, ändern, abhaken und entfernen, auf geteilten Listen auch Artikel anderer Mitglieder. Häufige Einkäufe und Mengen sehen.",
   "@agentItems": {
     "description": "Assistant setup and list access"
   },
-  "agentManage": "Läden und Laufwege verwalten. Listen umbenennen, wenn du das darfst.",
+  "agentManage": "Läden anlegen und umbenennen und Laufwege verwalten. Listen umbenennen, wenn du das darfst.",
   "@agentManage": {
     "description": "Assistant setup and list access"
   },
-  "agentRecipient": "{client} und sein Anbieter erhalten die Inhalte der freigegebenen Listen.",
+  "agentRecipient": "{client} und sein Anbieter erhalten die Inhalte der freigegebenen Listen. Der Anbieter verarbeitet sie nach seinen eigenen Datenschutzbestimmungen.",
   "@agentRecipient": {
     "description": "Assistant setup and list access",
     "placeholders": {
