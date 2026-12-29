@@ -248,10 +248,10 @@ test('job 397: the privacy text follows unified-keys, the guides follow unified-
   assert.doesNotMatch(main(before, '/datenschutz'), /Ein Zugriffsschlüssel gilt nur/);
   assert.doesNotMatch(main(before, '/en/privacy'), /An access key works/);
   for (const site of [text, all]) {
-    assert.match(main(site, '/datenschutz'), /Nach der Umstellung auf eigene Listen gilt ein Zugriffsschlüssel nur für die Liste/);
+    assert.match(main(site, '/datenschutz'), /Ein Zugriffsschlüssel gilt nur für die Liste, für die du ihn erstellt hast/);
     // Section 9's analytics event keeps its name „API-Schlüssel genutzt“ (consent text, unchanged).
     assert.doesNotMatch(main(site, '/datenschutz'), /mit einem API-Schlüssel|Rechtsgrundlage für API-Schlüssel|Ein Zugriffstoken gilt/);
-    assert.match(main(site, '/en/privacy'), /After the change to separate lists, an access key works only for the list/);
+    assert.match(main(site, '/en/privacy'), /An access key works only for the list you created it in/);
     assert.doesNotMatch(main(site, '/en/privacy'), /with an API key|Legal basis for API keys|An access token works/);
   }
 
@@ -280,31 +280,31 @@ test('privacy section 7 names list creation, stores and future lists only after 
   const after = buildSite({ env: PROD, repo: { flags: hold(true) } });
 
   assert.match(main(before, '/datenschutz'), /Eine erlaubte Verbindung arbeitet in deinem Standardhaushalt/);
-  assert.doesNotMatch(main(before, '/datenschutz'), /Ein Zugriffsschlüssel für eine eigene Liste kann keine Listen anlegen/);
+  assert.doesNotMatch(main(before, '/datenschutz'), /Ein Zugriffsschlüssel kann keine Listen anlegen/);
   assert.match(main(before, '/datenschutz'), /die Einträge, Listen, Läden und Kategorien dieses einen Haushalts/);
-  assert.doesNotMatch(main(before, '/datenschutz'), /Nach der Umstellung auf eigene Listen gilt das nur für die Liste/);
+  assert.doesNotMatch(main(before, '/datenschutz'), /Wer den Schlüssel hat, kann damit nur auf die Liste zugreifen/);
   assert.match(main(before, '/en/privacy'), /An approved connection works in your default household/);
-  assert.doesNotMatch(main(before, '/en/privacy'), /An access key for a separate list cannot create lists/);
+  assert.doesNotMatch(main(before, '/en/privacy'), /An access key cannot create lists/);
   assert.match(main(before, '/en/privacy'), /the items, lists, stores and categories of that one household/);
-  assert.doesNotMatch(main(before, '/en/privacy'), /After the change to separate lists, this applies only to the list/);
+  assert.doesNotMatch(main(before, '/en/privacy'), /Whoever has the key can use it only for the list you created the key for/);
 
-  assert.match(main(after, '/datenschutz'), /Ein Zugriffsschlüssel für eine eigene Liste kann keine Listen anlegen/);
+  assert.match(main(after, '/datenschutz'), /Ein Zugriffsschlüssel kann keine Listen anlegen/);
   assert.match(main(after, '/datenschutz'), /alle aktuellen und künftigen Listen/);
   assert.match(main(after, '/datenschutz'), /Auf jeder freigegebenen Liste kann eine Verbindung auch Läden anlegen und umbenennen/);
   assert.match(main(after, '/datenschutz'), /Eine bestehende Verbindung behält die Berechtigung/);
-  assert.match(main(after, '/datenschutz'), /Eine erlaubte Verbindung arbeitet dann in deinem Standardhaushalt/);
+  assert.match(main(after, '/datenschutz'), /Eine erlaubte Verbindung arbeitet nur auf den Listen, die du auswählst/);
   assert.match(main(after, '/datenschutz'), /Auf einer geteilten Liste erhält der Assistent auch Einträge, die andere Mitglieder eingetragen haben/);
   assert.match(main(after, '/datenschutz'), /Diese Angaben löschen wir, wenn du die Verbindung trennst, sonst mit deinem Konto/);
-  assert.match(main(after, '/datenschutz'), /Nach der Umstellung auf eigene Listen gilt das nur für die Liste, für die du den Schlüssel erstellt hast/);
+  assert.match(main(after, '/datenschutz'), /Wer den Schlüssel hat, kann damit nur auf die Liste zugreifen/);
   assert.doesNotMatch(main(after, '/datenschutz'), /sobald das Anlegen von Listen für Haushalte eingeschaltet ist/);
-  assert.match(main(after, '/en/privacy'), /An access key for a separate list cannot create lists/);
+  assert.match(main(after, '/en/privacy'), /An access key cannot create lists/);
   assert.match(main(after, '/en/privacy'), /all current and future lists/);
   assert.match(main(after, '/en/privacy'), /On every list you approve, a connection can also add and rename stores/);
   assert.match(main(after, '/en/privacy'), /An existing connection keeps the permission you already gave/);
-  assert.match(main(after, '/en/privacy'), /An approved connection then works in your default household/);
+  assert.match(main(after, '/en/privacy'), /An approved connection works only on the lists you choose/);
   assert.match(main(after, '/en/privacy'), /On a shared list, the assistant also receives items that other members added/);
   assert.match(main(after, '/en/privacy'), /We delete this data when you disconnect the connection, and otherwise with your account/);
-  assert.match(main(after, '/en/privacy'), /After the change to separate lists, this applies only to the list you created the key for/);
+  assert.match(main(after, '/en/privacy'), /Whoever has the key can use it only for the list you created the key for/);
   assert.doesNotMatch(main(after, '/en/privacy'), /once list creation for households is switched on/);
 });
 
