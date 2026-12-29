@@ -778,6 +778,11 @@ on issues. Closing or relabeling one is an operational decision. Release
 requires successful full CI within 36 hours, applicable CodeQL analyses
 within eight days, no open high or critical code findings, and no high,
 critical or unscored dependencies in either GitHub Dependabot or OSV.
+If a recent successful CodeQL scan covers an earlier commit and files
+in that language changed, the same job checks again after 10, 20, 30 and
+30 seconds. It reads open findings after the scans catch up. A missing,
+expired or failed analysis, an API error or a revision outside the checkout
+stops the check immediately. The job never retries a store operation.
 Only the production reconciliation job requests GitHub's
 [read-only Dependabot permission](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions).
 The pinned version of actionlint predates this scope. The repository lint
