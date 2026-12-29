@@ -225,11 +225,13 @@ export function reserveNotices(s, reviews, now) {
     ...(row.kind === 'workflow' && { workflow: row }),
     ...(pulls.has(row) && { number: row.number, head: row.head, at: row.firstSeen }),
   }));
-  // An accepted run gets one short follow-up, independent of any previous
-  // acknowledgement. It never schedules a second decision or a fallback.
+  // Prompt once per managed rollout. For an inbox decision, wait for
+  // a new observation so an old held card cannot prompt a Play write.
   const play = pendingPlay(s, now);
-  if (play && !(play.lease > now) && play.playNotified !== play.rollout.github) {
-    batch.push({ id: play.identity, type: 'play', publication: true, build: play.build, job: play.rollout.github });
+  const handoff = play && (play.rollout.github ??
+    (play.observed.at >= play.approvedAt && 'guard-' + play.rollout.at));
+  if (handoff && !(play.lease > now) && play.playNotified !== handoff) {
+    batch.push({ id: play.identity, type: 'play', publication: true, build: play.build, job: handoff });
     pending.push(play);
   }
   if (!batch.length) return null;

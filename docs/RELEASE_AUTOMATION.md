@@ -655,10 +655,16 @@ Never edit a stored approval to fit a new draft.
    commit range, version, build, purchase setting, localizations and all
    three artifacts. A stale card, an earlier retry or a workflow report
    cannot approve it. A paused rollout needs a fresh resume decision.
-4. Confirm the saved decision, recheck the complete Play batch and publish
-   only that reviewed build in Play Console. Approval in the inbox alone
-   does not press Google's publish button. Wait for Play to serve the exact
-   build before the protected Apple release. Web follows both public stores.
+4. Confirm the saved decision. In managed mode, **Play Console action needed**
+   means Google is still holding the release. A fresh check of the held pair
+   prompts one follow-up alert, even if you marked the approval as seen.
+   In Publishing overview, recheck the complete batch and publish only that
+   reviewed build and its approved listing changes. Stop on any other change.
+5. After Play reports publication, the inbox approval path still needs Peter
+   to unlock the GitHub `release` environment. That job verifies the exact
+   production rollout before requesting Apple distribution. Web follows
+   both public stores. The [one-approval flow](#one-approval-before-apple-review)
+   uses a separate publisher and skips both manual steps.
    If a store withdraws approval, investigate before continuing. Never
    publish a different build to clear a mismatch.
 

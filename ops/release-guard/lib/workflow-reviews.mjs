@@ -158,10 +158,25 @@ export async function currentReview(state, inspect, clock = Date.now) {
 
 export function pendingPlay(state, now) {
   const row = state.releases[state.active];
-  if (row && row.run === state.active && held(row) && row.status === 'approved' && !row.rolloutRequest &&
-      state.incidents.protection?.status !== 'pending' &&
-      runId(row.rollout?.github) && rolloutAllowed(row) && process.env.GUARD_MODE === 'ship' &&
-      process.env.STORE_REVIEW_WATCH === 'enabled' && sha(row.rollout.controller) &&
+  if (!row || row.run !== state.active || !held(row) || row.status !== 'approved' ||
+      row.appleFirst || row.playReportedAt || row.retryRequired || row.retryAllowed ||
+      state.incidents?.protection?.status === 'pending' || process.env.GUARD_MODE !== 'ship' ||
+      process.env.STORE_REVIEW_WATCH !== 'enabled' || process.env.APPLE_FIRST_CONTROLLER ||
+      !rolloutAllowed(row)) return;
+  // An inbox decision has no GitHub job ID. Never recover a partial or
+  // expired GitHub binding as an inbox decision. A store read can only
+  // identify the held pair, not the contents of Google's publishing batch.
+  if (!githubOnly(row)) {
+    if (!process.env.GITHUB_ROLLOUT_CONTROLLER && row.rollout.afterPlay === undefined &&
+        row.playBatchPendingAt === undefined && row.recoveryReview === undefined &&
+        row.rollout.controller === undefined && row.rollout.reservedAt === undefined &&
+        row.approvedBy === owner && validNumber(row.rollout.at) && validNumber(row.approvedAt) &&
+        row.rollout.at <= row.approvedAt && row.approvedAt <= now &&
+        validNumber(row.observed.at) && row.observed.at <= now &&
+        now - row.observed.at < 8 * 60000) return row;
+    return;
+  }
+  if (runId(row.rollout.github) && sha(row.rollout.controller) &&
       row.rollout.controller === process.env.GITHUB_ROLLOUT_CONTROLLER &&
       validNumber(row.rollout.reservedAt) && now - row.rollout.reservedAt < reviewWindow &&
       validNumber(row.playBatchPendingAt) && row.rollout.reservedAt <= row.playBatchPendingAt &&

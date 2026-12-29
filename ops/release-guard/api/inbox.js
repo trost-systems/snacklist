@@ -6,7 +6,7 @@ import { pair, unpair } from '../lib/worker.mjs';
 import { enroll, safeTarget } from '../lib/signals.mjs';
 import { deferred, reviewSignal } from '../lib/attention.mjs';
 import { liveReviews, progress, reviewProgress } from '../lib/progress.mjs';
-import { currentReview, githubOnly, pendingPlay, visibleReview } from '../lib/workflow-reviews.mjs';
+import { currentReview, githubOnly, visibleReview } from '../lib/workflow-reviews.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
 import { releaseDecision } from '../lib/publication.mjs';
 import { listingFor } from '../lib/listing.mjs';
@@ -89,11 +89,6 @@ export const GET = restrict(async request => {
       }
     } catch { /* Missing scope options must not prevent the owner from seeing an incident. */ }
   }
-  const timeline = progress(data, now);
-  for (const item of timeline) {
-    const row = data.releases[item.run];
-    if (row?.rollout?.github !== undefined && pendingPlay(data, now) !== row) delete item.publishOnPlay;
-  }
   return {
     active: enabled(), push: keys().push.publicKey, devices: data.devices.map(d => d.id),
     requests: Object.values(data.requests).filter(r => r.status === 'pending'),
@@ -106,7 +101,7 @@ export const GET = restrict(async request => {
       key, agent: r.author === owner ? 'My Mac' : 'Remote agent', expires: r.expires,
     })),
     watch: Object.entries(data.watch || {}).filter(([, r]) => r.expires > now).map(([issue, r]) => ({ issue, feature: r.feature, target: r.target, expires: r.expires })),
-    incidents, targets, progress: timeline,
+    incidents, targets, progress: progress(data, now),
   };
 }, ['GET']);
 
