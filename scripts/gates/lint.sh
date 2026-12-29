@@ -11,7 +11,7 @@ source "$(dirname "$0")/../lib.sh"
 cd "$REPO_ROOT"
 actionlint
 mapfile -t shell_files < <(shell_scripts)
-shellcheck "${shell_files[@]}"
+shellcheck "${shell_files[@]}" scripts/ci/mac/*.sh
 (cd e2e && { [[ -d node_modules ]] || npm ci; } && npx tsc --noEmit -p .)
 # emails/ is a tsc project of the TypeScript pack below; its tsc needs the package installed.
 (cd emails && { [[ -d node_modules ]] || npm ci --no-audit --no-fund; })
@@ -23,6 +23,8 @@ python3 -B .cursor/skills/verify-snacklist/helpers/test_verify_coverage.py
 scripts/ci-changes-test.sh
 scripts/ios/build-for-testing-test.sh
 node --test scripts/ci/impact.test.mjs scripts/ci/retry-native.test.mjs scripts/ci/queue-reuse.test.mjs
+node --test scripts/ci/mac/*.test.mjs
+python3 -B scripts/ci/mac/helper_test.py
 scripts/ci-main-reuse-test.sh
 scripts/landing-test.sh
 scripts/stack-pr-test.sh

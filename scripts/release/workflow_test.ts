@@ -13,6 +13,7 @@ interface Step {
   with?: Record<string, string | boolean>;
 }
 interface Job {
+  'runs-on'?: string;
   name?: string;
   outputs?: Record<string, string>;
   environment?: string | { name: string; deployment?: boolean };
@@ -487,9 +488,56 @@ Deno.test('selected native jobs prove the actual gate ran before ci-ok can pass'
   assert(stop?.if?.includes("needs.changes.outputs.native != 'false'"));
   assertEquals(stop.run, 'exit 1');
   for (const job of ['android', 'ios', 'ios-storekit']) {
-    assertEquals(jobs[job]?.outputs?.tested, '${{ steps.native.outcome }}');
+    assertEquals(jobs[job]?.outputs?.tested, job === 'android' ? '${{ steps.native.outcome }}' :
+      "${{ runner.os == 'Linux' && steps.proof.outcome || steps.native.outcome }}");
     assertEquals(jobs[job]?.steps.find(s => s.id === 'native')?.run, 'scripts/gates/' + job + '.sh');
     assert(stop.if?.includes('needs.' + job + ".outputs.tested != 'success'"));
+  }
+});
+
+Deno.test('the Mac supplies a signed result only, with hosted gates for missing or stale proofs', () => {
+  const jobs = read('ci');
+  const mac = jobs.mac;
+  assert(mac);
+  assertEquals(mac.needs, 'changes');
+  assertEquals(mac.if, "needs.changes.outputs.native == 'true'");
+  assertEquals(mac['runs-on'], 'ubuntu-24.04');
+  assertEquals(mac.permissions, { contents: 'read', statuses: 'read' });
+  assertEquals(mac.outputs, { proof: '${{ steps.offer.outputs.proof }}', attempt: '${{ steps.offer.outputs.attempt }}' });
+  assertEquals(mac.steps.length, 2);
+  assertEquals(mac.steps[0]?.id, 'source');
+  assertEquals(mac.steps[0]?.if?.trim().replace(/\s+/g, ' '),
+    "vars.SNACKLIST_MAC_CI_KEY != '' && (github.run_attempt == 1 || (github.run_attempt == 2 && " +
+    "github.event_name == 'pull_request' && (github.triggering_actor == 'github-actions[bot]' || " +
+    "github.triggering_actor == 'peter-trost')))");
+  assertEquals(mac.steps[0]?.with?.['persist-credentials'], false);
+  const offer = mac.steps[1];
+  assertEquals(offer?.id, 'offer');
+  assertEquals(offer?.name, 'Offer native CI ${{ github.sha }}');
+  assert(offer?.if?.includes("steps.source.outcome == 'success'"));
+  assert(offer?.if?.includes('github.event.pull_request.head.repo.id == 1429864759'));
+  assert(offer?.if?.includes('github.event.pull_request.user.id == 49699333'));
+  assert(offer?.if?.includes("github.event.pull_request.user.login == 'dependabot[bot]'"));
+  assert(offer?.if?.includes("startsWith(github.event.pull_request.head.ref, 'dependabot/')"));
+  assertEquals(offer?.run, 'node scripts/ci/mac/receipt.mjs offer');
+  assertEquals(offer?.env, { GH_TOKEN: '${{ github.token }}', MAC_CI_KEY: '${{ vars.SNACKLIST_MAC_CI_KEY }}' });
+  assert(jobs['ci-ok']?.needs?.includes('mac'));
+  for (const name of ['ios', 'ios-storekit']) {
+    const job = jobs[name];
+    assert(job);
+    assertEquals(job.needs, ['changes', 'mac']);
+    assertEquals(job.if, "needs.changes.outputs.native == 'true'");
+    assertEquals(job['runs-on'],
+      "${{ needs.mac.outputs.attempt == github.run_attempt && needs.mac.outputs.proof != '' && 'ubuntu-24.04' || 'xcode-27' }}");
+    assertEquals(job.steps[0]?.with, {
+      'persist-credentials': false, 'sparse-checkout-cone-mode': false,
+      'sparse-checkout': "${{ runner.os == 'Linux' && 'scripts/ci/mac/receipt.mjs' || '' }}",
+    });
+    assertEquals(job.steps[1], {
+      id: 'proof', if: "runner.os == 'Linux'", run: 'node scripts/ci/mac/receipt.mjs verify',
+      env: { MAC_CI_KEY: '${{ vars.SNACKLIST_MAC_CI_KEY }}', MAC_CI_PROOF: '${{ needs.mac.outputs.proof }}' },
+    });
+    for (const step of job.steps.slice(2)) assertEquals(step.if, "runner.os == 'macOS'");
   }
 });
 

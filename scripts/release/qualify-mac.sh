@@ -20,10 +20,23 @@ run_ios() (
   read -r runtime model < <(jq -r '[.runtimes[]|select(.platform=="iOS" and .isAvailable)]|
     sort_by(.version|split(".")|map(tonumber))|last|
     [.identifier, (.supportedDeviceTypes|map(select(.name|startswith("iPhone")))|first.identifier)]|@tsv' <<<"$info")
-  simulator=$(xcrun simctl create "Snacklist verification" "$model" "$runtime")
-  trap 'xcrun simctl delete "$simulator" >/dev/null' EXIT
-  export SNACKLIST_SIMULATOR_UDID="$simulator"
-  scripts/gates/ios.sh
+  # Workers can compile in parallel. Hold a single simulator slot from
+  # the end of each build until its device is deleted. Explicitly unlock
+  # even if a background Xcode process inherited the descriptor.
+  if [[ ${SNACKLIST_MAC_CI:-} == 1 ]]; then
+    exec 8</private/var/snacklist-ci/simulator.lock
+    release_simulator() { /usr/bin/python3 -I -S -c 'import fcntl; fcntl.flock(8, fcntl.LOCK_UN)'; }
+    trap release_simulator EXIT
+  fi
+  # StoreKit boots its own runtime. Release this gate's device first, even
+  # on a test failure, so parallel workers need at most one device each.
+  (
+    simulator=$(xcrun simctl create "Snacklist verification" "$model" "$runtime")
+    trap 'xcrun simctl delete "$simulator" >/dev/null' EXIT
+    export SNACKLIST_SIMULATOR_UDID="$simulator"
+    scripts/gates/ios.sh
+  )
+  if [[ ${SNACKLIST_MAC_CI:-} == 1 ]]; then release_simulator; fi
   scripts/gates/ios-storekit.sh
 )
 

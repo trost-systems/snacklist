@@ -74,6 +74,18 @@ export async function confirmedMissingMacs(run, page, read) {
   return missing;
 }
 
+// Re-running the offer also re-runs BOTH of its dependents. It is safe
+// only if neither of them started. Keep individual retries targeted.
+export function retryOffer(run, page, missing, expected) {
+  if (run.event !== 'pull_request' || run.run_attempt !== 1 || missing.length !== 2) return;
+  const broker = page.jobs.find(j => j.name === 'mac');
+  if (broker?.conclusion !== 'success' || broker.labels?.length !== 1 || broker.labels[0] !== 'ubuntu-24.04') return;
+  const offers = broker.steps?.filter(s => s.name.startsWith('Offer native CI '));
+  const tip = offers?.[0]?.name.slice('Offer native CI '.length);
+  if (offers?.length === 1 && offers[0].conclusion === 'success' && sha(tip) &&
+      (expected === undefined || expected === tip)) return broker.id;
+}
+
 export async function recovery(id, read, now) {
   if (!validId(id)) return;
   const path = '/actions/runs/' + id;
@@ -89,6 +101,8 @@ export async function recovery(id, read, now) {
   if (!eligible(currentRun, id, now) || currentRun.head_sha !== run.head_sha ||
       currentRun.event !== run.event || currentRun.workflow_id !== run.workflow_id) return;
   if (run.workflow_id === release) return path + '/rerun';
+  const offer = retryOffer(run, page, missing);
+  if (offer) return '/actions/jobs/' + offer + '/rerun';
   return missing.length === 1 ? '/actions/jobs/' + missing[0] + '/rerun' : path + '/rerun-failed-jobs';
 }
 
