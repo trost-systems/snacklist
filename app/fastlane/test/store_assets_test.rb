@@ -127,6 +127,22 @@ class StoreAssetsTest < Minitest::Test
     end
   end
 
+  def test_a_newer_internal_bundle_cannot_replace_the_market_build
+    package do |p|
+      c = Google.new
+      later = API::Bundle.new(version_code: 1779, sha256: "2" * 64)
+      c.stub(:list_edit_bundles, Struct.new(:bundles).new([later])) do
+        assert_equal "missing-current-bundle", submit(c, p, action: "inspect")[:reason]
+        assert_raises(PlayUpload::Unavailable) { submit(c, p) }
+        assert_equal [:abort, :abort], c.calls
+      end
+      c.calls.clear
+      assert_equal "review", submit(c, p)[:state]
+      assert_equal 40, c.calls.count([:upload, "one"])
+      assert_equal 1, c.calls.count(:track)
+    end
+  end
+
   def test_play_uses_one_protected_edit_and_skips_identical_art
     package do |p|
       c = Google.new

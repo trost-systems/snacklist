@@ -214,11 +214,25 @@ public promotion and links to the affected run.
 A red CI on `main` starts no release and opens no issue here: CI itself is
 the signal, and the next green commit ships.
 
+For a paired build, Android compilation, iOS signing and web staging run
+in parallel. Play internal waits for the matching TestFlight job to
+succeed before acquiring the Play edit lock. If the hosted Mac never
+starts or TestFlight fails, the previous Play build stays in place. A
+manual Android-only run can still upload independently.
+
+Release also [checks with Guard](RELEASE_AUTOMATION.md#build-and-publication)
+before replacing a Play internal bundle selected for store review. A hold
+at planning leaves the build for a later green main run or the weekly
+catch-up. If the selection changed while building, the upload stops under
+the Play edit lock. Wait for the protected check to confirm Play has the
+selected release, then use a fresh run. The same check applies to manual
+Android uploads.
+
 If GitHub could not assign an Apple runner on the first automatic build
 from a green push, [runner recovery](CI.md#runner-images) can request one
 complete rerun. It checks that the build still targets the current main
-tip, the iOS job ran zero steps, the other jobs passed and the candidate
-job was skipped. Play internal may already have the first build. The new
+tip, the iOS job ran zero steps, the Android build and web staging passed,
+and the Play upload and candidate jobs were skipped. The new
 plan checks both stores again and allocates a fresh number. Only a
 matched set from one attempt can reach review. Never retry just the
 signing job or carry an earlier artifact into a new attempt.
@@ -334,8 +348,10 @@ API stops offering an internal bundle once newer ones replace it. Its edit
 listed build 1414 at 07:59 UTC on 2026-11-19; by 08:53 UTC, after Release run
 411 had uploaded 1421, Play refused it with "The following APK version codes
 could not be found", and 1415 too. When Play gives that answer, add the build
-by hand in Play Console: Closed testing, alpha, Create release, Add from
-library, and save it as a draft without rolling it out.
+by hand in Play Console only if Alpha has no existing draft or pending
+change. Choose Closed testing, Alpha, Create release, then
+[Add from library](https://support.google.com/googleplay/android-developer/answer/9859348?hl=en).
+Select only the exact build and save it as a draft without rolling it out.
 
 It never uploads a bundle, never touches production and creates only a draft,
 which the commit neither sends for review nor rolls out. The commit sets

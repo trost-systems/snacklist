@@ -1,6 +1,6 @@
-import { currentWork, liveMode, queue } from '../lib/publication.mjs';
+import { canReplaceInternal, currentWork, liveMode, queue } from '../lib/publication.mjs';
 import process from 'node:process';
-import { change, Refusal } from '../lib/github.mjs';
+import { change, github, readState, Refusal } from '../lib/github.mjs';
 import { restrict, requireWorkflow } from '../lib/http.mjs';
 import { receive } from '../lib/signals.mjs';
 import { notify } from '../lib/notify.mjs';
@@ -8,6 +8,17 @@ import { enabled } from '../lib/pulls.mjs';
 import { startWatch, finishWatch, watching } from '../lib/review-watch.mjs';
 import { prepareReview, reserveSubmission, reviewLane } from '../lib/submission.mjs';
 import { reserveOwner, reserveRecovery, stopOwner } from '../lib/owner-rollout.mjs';
+
+// An internal job can only ask whether Play internal may advance. It
+// cannot submit a health report, reserve a publisher or read a candidate.
+export const GET = restrict(async request => {
+  const who = await requireWorkflow(request, 'release.yml', 'internal');
+  if (!['workflow_run', 'workflow_dispatch', 'schedule'].includes(who.event_name) ||
+      !/^[1-9]\d*$/.test(who.run_attempt)) throw new Refusal(403, 'Unexpected internal run');
+  const { data, sha } = await readState(await github('readState'));
+  if (!sha || !data.releases) throw new Refusal(503, 'Release state unavailable');
+  return { run: who.run_id, attempt: who.run_attempt, sha: who.sha, allowed: canReplaceInternal(data) };
+}, ['GET']);
 
 export const POST = restrict(async request => {
   const who = await requireWorkflow(request, 'production.yml', 'ops');

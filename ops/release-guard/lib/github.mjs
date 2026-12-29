@@ -65,7 +65,7 @@ export function resetGithubTokens() { tokens.clear(); }
 // Never give the installation token to a runner. Limit each token to one
 // repository and to the rights of its specific operation.
 export async function github(purpose) {
-  const state = purpose === 'state';
+  const state = purpose === 'state' || purpose === 'readState';
   const permissions = {
     inspect: { actions: 'read', contents: 'read', pull_requests: 'read', checks: 'read' },
     // Requested only for merge-group membership. GitHub's installation token
@@ -77,6 +77,7 @@ export async function github(purpose) {
     enqueue: { contents: 'write', pull_requests: 'write', merge_queues: 'write' },
     check: { checks: 'write' },
     publish: { contents: 'write', pull_requests: 'write' },
+    readState: { contents: 'read' },
     state: { contents: 'write' },
     dispatch: { contents: 'write' },
     deployment: { deployments: 'write' },
@@ -99,6 +100,7 @@ export async function github(purpose) {
   }
   const call = async (path, method, body) => {
     if (!path.startsWith('/') || path.split('/').includes('..')) throw new Error('Invalid API path');
+    if (purpose === 'readState' && method && method !== 'GET') throw new Refusal(403, 'Read-only release state');
     const base = '/repos/' + (state ? stateRepo : repo);
     if (state && method && method !== 'GET') {
       const current = await api(base, saved.token);

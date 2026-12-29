@@ -599,10 +599,18 @@ test('signed preflight, deployment webhook and OIDC isolate both jobs and issue 
     assert.equal(url.origin, 'https://api.github.com');
     const body = options.body && JSON.parse(options.body);
     const p = url.pathname;
-    if (p === '/app/installations/' + installation + '/access_tokens') return mockToken(body, true);
+    if (p === '/app/installations/' + installation + '/access_tokens') {
+      if (body.repository_ids[0] === 1503200288 && body.permissions.contents === 'read') {
+        assert.deepEqual(body.repository_ids, [1503200288]);
+        assert.deepEqual(body.permissions, { contents: 'read' });
+        return Response.json({ token: 'private-read', 'expires_at': new Date(Date.now() + 3600000).toISOString() });
+      }
+      return mockToken(body, true);
+    }
     if (p === base) return Response.json({ id: 1503200288, private: true, 'default_branch': 'main' });
     if (p === base + '/contents/guard.json') {
-      assert.equal(options.headers.Authorization, 'Bearer 1503200288');
+      if (options.headers.Authorization === 'Bearer private-read') assert.equal(options.method, 'GET');
+      else assert.equal(options.headers.Authorization, 'Bearer 1503200288');
       if (options.method === 'PUT') {
         assert.equal(body.sha, String(rev++));
         data = JSON.parse(Buffer.from(body.content, 'base64'));
@@ -629,8 +637,10 @@ test('signed preflight, deployment webhook and OIDC isolate both jobs and issue 
   const submission = await import('../api/submission.js');
   const webhook = await import('../api/webhook.js');
   const invoke = async (api, body, headers, status) => {
-    const request = new Request(origin + '/api/test', { method: 'POST', headers, body: JSON.stringify(body) });
-    const res = await api.POST(request);
+    const method = body === undefined ? 'GET' : 'POST';
+    const request = new Request(origin + '/api/test', { method, headers, body: JSON.stringify(body) });
+    const res = await api[method](request);
+    if (method === 'GET') assert.match(res.headers.get('Cache-Control'), /no-store/);
     const payload = await res.json();
     assert.equal(res.status, status, JSON.stringify(payload));
     return payload;
@@ -647,6 +657,14 @@ test('signed preflight, deployment webhook and OIDC isolate both jobs and issue 
   };
   const review = 'store-review';
   const open = { action: 'open' };
+  const internal = { 'workflow_ref': repo + '/.github/workflows/release.yml@refs/heads/main',
+    'event_name': 'workflow_run' };
+  const readInternal = () => send(signals, 'internal', undefined, 200, internal);
+  assert.deepEqual(await readInternal(), { run: who.run_id, attempt: '1', sha: head, allowed: true });
+  await send(signals, 'internal', { rows: [] }, 403, internal);
+  await send(signals, 'ops', undefined, 403);
+  await send(signals, 'internal', undefined, 403, { ...internal, 'event_name': 'repository_dispatch' });
+  assert.equal(rev, 0);
   const health = await send(signals, 'ops', { rows: [] });
   assert.equal(health.submission, true);
   assert.equal(health.requestReview, false);
@@ -675,6 +693,9 @@ test('signed preflight, deployment webhook and OIDC isolate both jobs and issue 
   const granted = await send(submission, review, report());
   assert.equal(granted.step, 'submit-apple');
   assert.equal(data.releases[data.active].identity, granted.identity);
+  const beforeRead = rev;
+  assert.deepEqual(await readInternal(), { run: who.run_id, attempt: '1', sha: head, allowed: false });
+  assert.equal(rev, beforeRead);
   await send(submission, review, report(), 409);
   assert.equal(admissions, 1);
   assert.equal(data.web, undefined);
@@ -711,6 +732,29 @@ test('signed preflight, deployment webhook and OIDC isolate both jobs and issue 
   await send(approved, publisher, { action: 'record', identity: row.identity }, 409);
   assert.equal(data.web, undefined);
   assert.equal(admissions, 2);
+});
+
+test('a missing current bundle blocks both initial qualification and the Play step after Apple', async () => {
+  const s = state();
+  await opened(s);
+  const unavailable = report('draft', 'blocked');
+  unavailable.snapshot.play.reason = 'missing-current-bundle';
+  assert.throws(() => submitOnly(s, who, unavailable, now + 6), /Unexpected submission/);
+  assert.equal(s.active, undefined);
+  operatorCheck(s, now);
+  const granted = submitOnly(s, who, report(), now + 6);
+  assert.equal(granted.step, 'submit-apple');
+  const row = s.releases[s.active];
+  const next = { ...who, 'run_id': '12122' };
+  await opened(s, next);
+  const missing = report('review', 'blocked');
+  missing.snapshot.play.reason = 'missing-current-bundle';
+  const result = submitOnly(s, next, missing, now + 20);
+  assert.deepEqual(result, { step: 'wait' });
+  assert.equal(row.status, 'pending');
+  assert.equal(row.phase, 'submit-apple');
+  assert.equal(row.playUsedAt, undefined);
+  assert.match(row.attention[0], /Play cannot use build 1717/);
 });
 
 test('no store receives a submission until the current pair passes the Play check', async () => {

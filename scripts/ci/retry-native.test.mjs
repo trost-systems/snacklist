@@ -21,6 +21,7 @@ function setup(event = 'pull_request') {
   const jobs = names.map((name, i) => ({ id: i + 10, 'run_id': 123, 'run_attempt': 1, status: 'completed',
     name, 'head_sha': sha, conclusion: name.startsWith('Uploaded') ? 'skipped' : name === 'ci-ok' ? 'failure' : 'success' }));
   Object.assign(jobs[0], missed);
+  if (internal) Object.assign(jobs[5], { conclusion: 'skipped', runner_id: null, steps: [] });
   const rows = [{ 'annotation_level': 'failure',
     message: 'The job was not acquired by Runner of type hosted even after multiple attempts' }];
   const page = { 'total_count': jobs.length, jobs };
@@ -94,6 +95,10 @@ test('only an automatic matched internal run can start over, never a partial rer
   for (const change of [
     f => { f.jobs.at(-1).conclusion = 'success'; }, f => { f.jobs[3].name = 'Internal ' + sha + ' ios true'; },
     f => { f.jobs[0].steps = [{ name: 'Upload' }]; }, f => { f.jobs[5].conclusion = 'failure'; },
+    f => { f.jobs[4].conclusion = 'skipped'; }, f => { f.jobs[5].conclusion = 'success'; },
+    f => { f.jobs[5].runner_id = 7; }, f => { f.jobs[5].steps = [{ name: 'Authenticate' }]; },
+    f => { delete f.jobs[5].runner_id; }, f => { delete f.jobs[5].steps; },
+    f => { f.jobs[5].name = 'unknown'; }, f => { f.jobs[5].conclusion = 'cancelled'; },
     f => { f.run.event = 'workflow_dispatch'; }, f => { f.main.object.sha = 'b'.repeat(40); },
     f => { f.run.run_attempt = 2; }, f => { f.jobs[4].head_sha = 'other'; },
   ]) {

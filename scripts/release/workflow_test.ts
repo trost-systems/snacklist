@@ -115,7 +115,7 @@ Deno.test('all internal jobs depend on one green selection and use only testing 
     const env = job.environment;
     assertEquals(typeof env === 'string' ? env : env?.name, 'internal');
     if (id === 'plan') continue;
-    assertEquals(job.needs, id === 'android' ? ['select', 'plan', 'android-build'] : ['select', 'plan', 'notes']);
+    assertEquals(job.needs, id === 'android' ? ['select', 'plan', 'android-build', 'ios'] : ['select', 'plan', 'notes']);
     assert(job.if?.includes("needs.plan.outputs.ship == 'true'"));
     assert(job.if?.includes('needs.plan.outputs.attempt == github.run_attempt'));
     assert(job.if?.includes('needs.plan.outputs.sha == needs.select.outputs.sha'));
@@ -225,6 +225,37 @@ Deno.test('the internal signer cannot use publisher credentials or configure the
   assert(check?.IOS_READY?.includes("secrets.MATCH_PASSWORD != ''"));
   assert(check?.ANDROID_READY?.includes("secrets.ANDROID_KEYSTORE_BASE64 != ''"));
   assert(!/\bsecrets\.(?:MATCH_PASSWORD|ANDROID_KEYSTORE_BASE64|INTERNAL_MATCH_DEPLOY_KEY)\s*}}/.test(JSON.stringify(jobs.plan)));
+});
+
+Deno.test('Play availability is checked before allocation and inside the edit lock before Google authentication', () => {
+  const { plan, android } = read('release');
+  assert(plan && android);
+  const decide = plan.steps.find(s => s.id === 'decide');
+  assertEquals(decide?.env?.ANDROID, '${{ steps.credentials.outputs.android }}');
+  assertEquals(decide?.env?.UPLOAD, '${{ needs.select.outputs.upload }}');
+  assert(decide?.run);
+  assert(decide.run.includes('if [[ $UPLOAD == true && $ANDROID == true ]]; then'));
+  assert(decide.run.includes('availability="$(node scripts/release/play-availability.mjs)" || exit 1'));
+  assert(decide.run.includes('ship=false') && decide.run.includes('[[ $availability == available ]] ||'));
+  assert(decide.run.endsWith('scripts/release/plan.sh confirm\n'));
+  assertEquals(android.concurrency, { group: 'play-edits', 'cancel-in-progress': false });
+  const check = android.steps.findIndex(s => s.run?.includes('node ../scripts/release/play-availability.mjs'));
+  const auth = android.steps.findIndex(s => s.uses?.startsWith('google-github-actions/auth@'));
+  assert(check > 0 && check < auth);
+  assertEquals(android.steps[check]?.if, "needs.select.outputs.upload == 'true'");
+  assert(android.steps[check]?.run?.includes('[[ $availability == available ]] ||'));
+});
+
+Deno.test('only an explicit Android-only build can upload without a successful TestFlight job', () => {
+  const jobs = read('release');
+  assertEquals(jobs['android-build']?.needs, ['select', 'plan', 'notes']);
+  assertEquals(jobs.android?.if?.replace(/\s+/g, ' '), [
+    "needs.select.result == 'success' && needs.plan.result == 'success' && !cancelled()",
+    "&& needs.plan.outputs.ship == 'true' && needs.plan.outputs.attempt == github.run_attempt",
+    "&& needs.plan.outputs.sha == needs.select.outputs.sha && needs.android-build.result == 'success'",
+    "&& ((needs.select.outputs.platform == 'both' && needs.ios.result == 'success')",
+    "|| (needs.select.outputs.platform == 'android' && needs.ios.result == 'skipped'))",
+  ].join(' '));
 });
 
 Deno.test('only the uploader holds the Play edit lock and it verifies this signed artifact before authentication', () => {
