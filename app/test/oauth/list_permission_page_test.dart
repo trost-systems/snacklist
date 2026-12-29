@@ -121,10 +121,18 @@ Future<List<ListGrant>> _page(
 }
 
 Future<void> _captureApproval(WidgetTester tester, String sample) async {
+  // Longer reviews scroll the disclosures and actions together.
+  final allow = _key('allow');
   final view = tester.view;
   final safeBottom =
       (view.physicalSize.height - view.padding.bottom) / view.devicePixelRatio;
-  expect(tester.getBottomLeft(_key('allow')).dy, lessThanOrEqualTo(safeBottom));
+  if (tester.getBottomLeft(allow).dy > safeBottom) {
+    await shoot('review-$sample-top');
+    await tester.ensureVisible(allow);
+    await tester.pumpAndSettle();
+  }
+  expect(allow.hitTestable(), findsOneWidget);
+  expect(tester.getBottomLeft(allow).dy, lessThanOrEqualTo(safeBottom));
   await shoot('review-$sample');
 }
 
@@ -170,8 +178,6 @@ void main() {
 
   for (final german in [false, true]) {
     final language = german ? 'de' : 'en';
-    // Keep the entire review visible in both columns of the static gallery.
-    // The two longest German approvals scroll on the 780 px reference phone.
     Future<List<ListGrant>> example(WidgetTester tester) => _page(
       tester,
       size: const Size(358, 800),
@@ -278,6 +284,37 @@ void main() {
         await _touch(tester, 'review');
         await tester.pump(const Duration(milliseconds: 450));
         await _captureApproval(tester, 'future-$language');
+        for (final (de, en) in const [
+          (
+            'Artikel lesen, hinzufügen, ändern, abhaken und entfernen, auf '
+                'geteilten Listen auch Artikel anderer Mitglieder. Häufige '
+                'Einkäufe und Mengen sehen.',
+            'Read, add, edit, check off and remove items, including items '
+                'other members added to shared lists. See frequent '
+                'purchases and quantities.',
+          ),
+          (
+            'Läden anlegen und umbenennen und Laufwege verwalten. Listen '
+                'umbenennen, wenn du das darfst.',
+            'Add and rename stores and manage the order you shop in. '
+                'Rename lists where you have permission.',
+          ),
+          (
+            'Example AI und sein Anbieter erhalten die Inhalte der '
+                'freigegebenen Listen. Der Anbieter verarbeitet sie nach '
+                'seinen eigenen Datenschutzbestimmungen.',
+            'Example AI and its provider receive the contents of the lists '
+                'you allow. The provider processes them under its own '
+                'privacy terms.',
+          ),
+        ]) {
+          final text = find.text(german ? de : en);
+          expect(text.hitTestable(), findsOneWidget);
+          expect(
+            tester.getBottomLeft(text).dy,
+            lessThan(tester.getTopLeft(_key('allow')).dy),
+          );
+        }
         expect(grants, isEmpty);
         await _touch(tester, 'allow');
         expect(grants.single.ids, ['home', 'trip', 'gifts']);
@@ -305,10 +342,7 @@ void main() {
     await shoot('access-future');
     await _touch(tester, 'review');
     await tester.pump(const Duration(milliseconds: 450));
-    // All four requested identity scopes, three lists and the full button
-    // fit above the home indicator at normal text size.
-    expect(tester.getBottomLeft(_key('allow')).dy, lessThanOrEqualTo(746));
-    await shoot('review-future');
+    await _captureApproval(tester, 'future');
     expect(find.textContaining('Gifts'), findsOneWidget);
     expect(grants, isEmpty);
     await tester.tap(find.byType(BackButton));

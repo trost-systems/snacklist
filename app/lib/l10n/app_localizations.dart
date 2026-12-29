@@ -5867,19 +5867,19 @@ abstract class AppLocalizations {
   /// Assistant setup and list access
   ///
   /// In de, this message translates to:
-  /// **'Artikel lesen, hinzufügen, ändern, abhaken und entfernen. Häufige Einkäufe und Mengen sehen.'**
+  /// **'Artikel lesen, hinzufügen, ändern, abhaken und entfernen, auf geteilten Listen auch Artikel anderer Mitglieder. Häufige Einkäufe und Mengen sehen.'**
   String get agentItems;
 
   /// Assistant setup and list access
   ///
   /// In de, this message translates to:
-  /// **'Läden und Laufwege verwalten. Listen umbenennen, wenn du das darfst.'**
+  /// **'Läden anlegen und umbenennen und Laufwege verwalten. Listen umbenennen, wenn du das darfst.'**
   String get agentManage;
 
   /// Assistant setup and list access
   ///
   /// In de, this message translates to:
-  /// **'{client} und sein Anbieter erhalten die Inhalte der freigegebenen Listen.'**
+  /// **'{client} und sein Anbieter erhalten die Inhalte der freigegebenen Listen. Der Anbieter verarbeitet sie nach seinen eigenen Datenschutzbestimmungen.'**
   String agentRecipient(String client);
 
   /// Assistant setup and list access
