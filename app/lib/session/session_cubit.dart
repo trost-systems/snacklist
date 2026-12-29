@@ -385,6 +385,16 @@ class SessionCubit(
   /// The newest [refresh]'s number while it is still out.
   int? _reading;
 
+  /// A create whose membership read was superseded waits for the newest
+  /// read to finish, even if another access notification replaces it again.
+  Completer<void>? _createWaiting;
+
+  void _finishRead() {
+    _reading = null;
+    _createWaiting?.complete();
+    _createWaiting = null;
+  }
+
   /// The last household order sent: the next waits for it, so the server
   /// ends with the order shown.
   Future<void> _reorderSent = Future.value();
@@ -453,6 +463,7 @@ class SessionCubit(
     if (userId == null) {
       // A reload still out for the old user must not show their household.
       _reloads++;
+      _finishRead();
       _loadedFor = null;
       _toShow = null;
       _retry?.cancel();
@@ -556,7 +567,7 @@ class SessionCubit(
       await _refresh(userId, reload, show);
     } finally {
       if (_reading == reload) {
-        _reading = null;
+        _finishRead();
       }
     }
   }
@@ -1061,6 +1072,11 @@ class SessionCubit(
       // Kept until the household shows: a retry after a failed reload must
       // not make a second one.
       await householdCall(() => refresh(show: id));
+      // Only the newest read can apply the membership. Starting another
+      // read from setup now would discard its answer too.
+      if (_toShow == id && _reading == _reloads) {
+        await (_createWaiting ??= Completer<void>()).future;
+      }
       if (_create?.requestId == requestId) {
         _create = null;
       }
@@ -1230,6 +1246,7 @@ class SessionCubit(
   /// this device only and drops everything cached.
   Future<void> accountDeleted(AccountDeletedNotice notice) async {
     _reloads++;
+    _finishRead();
     _loadedFor = null;
     // The start's wait ends with its asking.
     _passedFor = null;
@@ -1420,6 +1437,7 @@ class SessionCubit(
   @override
   Future<void> close() async {
     _retry?.cancel();
+    _finishRead();
     await _analyticsWatch?.cancel();
     await _accessWatch?.stop();
     await _auth.cancel();
