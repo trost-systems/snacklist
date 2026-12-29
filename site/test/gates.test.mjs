@@ -248,10 +248,10 @@ test('job 397: the privacy text follows unified-keys, the guides follow unified-
   assert.doesNotMatch(main(before, '/datenschutz'), /Ein Zugriffsschlüssel gilt nur/);
   assert.doesNotMatch(main(before, '/en/privacy'), /An access key works/);
   for (const site of [text, all]) {
-    assert.match(main(site, '/datenschutz'), /Ein Zugriffsschlüssel gilt nur für den Haushalt/);
+    assert.match(main(site, '/datenschutz'), /Nach der Umstellung auf eigene Listen gilt ein Zugriffsschlüssel nur für die Liste/);
     // Section 9's analytics event keeps its name „API-Schlüssel genutzt“ (consent text, unchanged).
     assert.doesNotMatch(main(site, '/datenschutz'), /mit einem API-Schlüssel|Rechtsgrundlage für API-Schlüssel|Ein Zugriffstoken gilt/);
-    assert.match(main(site, '/en/privacy'), /An access key works only for the household/);
+    assert.match(main(site, '/en/privacy'), /After the change to separate lists, an access key works only for the list/);
     assert.doesNotMatch(main(site, '/en/privacy'), /with an API key|Legal basis for API keys|An access token works/);
   }
 
@@ -269,7 +269,7 @@ test('job 397: the privacy text follows unified-keys, the guides follow unified-
 });
 
 test('privacy section 7 names list creation, stores and future lists only after mcp-lists-stores', () => {
-  assert.equal(JSON.parse(REAL_FLAGS).holds['mcp-lists-stores'].released, false);
+  assert.equal(JSON.parse(REAL_FLAGS).holds['mcp-lists-stores'].released, true);
   const hold = (released) => {
     const data = JSON.parse(REAL_FLAGS);
     data.holds['mcp-lists-stores'].released = released;
