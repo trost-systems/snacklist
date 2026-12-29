@@ -105,6 +105,42 @@ test('one reviewed listing binds both store submissions, even for an already qua
   }
 });
 
+test('a later tester upload cannot replace a pending listing, even with a late offer', () => {
+  const { sha256, ...target } = listing;
+  const data = state();
+  const row = offer(data, { ...build, ...target }, { ...evidence, commits: [target.sha] }, clock);
+  row.attention = []; // Already pending before the listing plan was deployed.
+  const next = { ...build, version: target.version, build: target.build + 1 };
+  data.queued = next;
+  assert.equal(planWork(data), null);
+  assert.equal(nextDispatch(data, clock), false);
+  assert.equal(offer(data, next, evidence, clock + 1), row);
+  assert.equal(data.releases[next.run], undefined);
+  assert.equal(row.status, 'pending');
+  const rejected = structuredClone(data);
+  releaseDecision(rejected, { action: 'reject', identity: row.identity }, clock + 2);
+  assert.equal(planWork(rejected).run, next.run);
+  assert.equal(offer(rejected, next, evidence, clock + 3).listing, undefined);
+  releaseDecision(data, { action: 'approve', identity: row.identity, listing: sha256 }, clock + 2,
+    { context: playContext(row), at: clock });
+  assert.equal(planWork(data).run, row.run);
+  assert.equal(planWork(data, next.run), null);
+  assert.equal(data.queued, next);
+});
+
+test('regular pending builds remain replaceable, but a live version cannot be offered again', () => {
+  const data = state();
+  const old = offer(data, build, { ...evidence, exception: true }, clock);
+  assert.equal(old.status, 'pending');
+  data.queued = { ...build, run: '23457', build: build.build + 1 };
+  assert.equal(planWork(data).run, data.queued.run);
+  assert.equal(offer(data, data.queued, evidence, clock + 1).run, data.queued.run);
+  assert.equal(old.status, 'superseded');
+  const finished = state();
+  finished.last = build;
+  assert.throws(() => offer(finished, data.queued, evidence, clock + 2), /Stale release/);
+});
+
 test('a successful Release job, exact attempt, repository and matching web artifact are mandatory', () => {
   assert.deepEqual(validateManifest(build, run, archive), { ...build, archive: checksum });
   for (const changes of [{ 'workflow_id': 123 }, { 'run_attempt': 2 }, { 'head_branch': 'test' },

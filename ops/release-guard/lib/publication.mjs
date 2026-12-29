@@ -119,8 +119,14 @@ export function gateFor(data, c, evidence) {
   return reasons;
 }
 
+// An exact listing plan can arrive after qualification. A newer internal
+// upload has no right to drop it while the owner is reviewing the artwork.
+function replaceable(row) {
+  return row.phase === 'qualified' && row.status !== 'approved' && !row.pausedAt && !listingFor(row);
+}
+
 export function offer(data, c, evidence, now) {
-  if (data.last && c.build <= data.last.build) throw new Refusal(409, 'Stale release');
+  if (data.last && (c.build <= data.last.build || c.version === data.last.version)) throw new Refusal(409, 'Stale release');
   const existing = data.releases[c.run];
   if (existing) {
     insist(existing.notes === evidence.notes && existing.purchases === c.purchases &&
@@ -136,7 +142,7 @@ export function offer(data, c, evidence, now) {
   if (data.active) {
     const current = data.releases[data.active];
     if (c.build <= current.build) throw new Refusal(409, 'A newer build is already in flight');
-    if (current.phase !== 'qualified' || current.status === 'approved' || current.pausedAt) {
+    if (!replaceable(current)) {
       if (!data.queued || data.queued.build < c.build) data.queued = c;
       return current;
     }
@@ -432,6 +438,10 @@ export async function queue(runId) {
   return change('Queue qualified store builds', s => {
     const previous = s.releases[s.active];
     if (s.last?.build >= c.build || previous?.build >= c.build || s.releases[c.run]) return null;
+    if (s.last?.version === c.version) {
+      s.releases[c.run] = { ...c, status: 'superseded' };
+      return null;
+    }
     if (!s.queued || s.queued.build < c.build) s.queued = c;
     return c.run;
   });
@@ -453,7 +463,7 @@ export function planWork(data, onlyRun) {
 }
 export function currentWork(data) {
   const row = data.releases[data.active];
-  if (data.queued && (!row || (row.phase === 'qualified' && row.status !== 'approved' && !row.pausedAt))) return data.queued;
+  if (data.queued && (!row || replaceable(row))) return data.queued;
   if (row && ['approved', 'authorized'].includes(row.status)) return row;
   return null;
 }

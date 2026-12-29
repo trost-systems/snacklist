@@ -6,6 +6,7 @@ import { owner, repoId } from './github.mjs';
 import { sha, validNumber } from './policy.mjs';
 import { environment as protectedEnvironment } from './protection.mjs';
 import { rolloutAllowed, scope } from './rollout.mjs';
+import { listingFor } from './listing.mjs';
 
 const release = 393725273;
 const production = 461050580;
@@ -173,6 +174,10 @@ export const githubOnly = row => row?.rolloutRequest?.github === true ||
 
 export function visibleReview(state, entry) {
   const active = state.releases?.[state.active];
+  // Keep the queued failure in history, but an upload waiting behind
+  // a listing decision has no check to retry until the owner declines it.
+  if (entry.kind === 'failure' && !entry.check && entry.run && entry.run === state.queued?.run &&
+      active && active.run !== entry.run && listingFor(active)) return false;
   if (entry.stage === 'production' && active?.rollout?.github && active.status === 'approved') {
     const check = active.recoveryReview;
     return Boolean(check && !check.consumed && check.controller === process.env.GITHUB_ROLLOUT_CONTROLLER &&

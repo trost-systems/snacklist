@@ -247,6 +247,16 @@ async function rehearse(payload, client, clock) {
   return true;
 }
 
+// The early check avoids dispatching work that cannot be admitted. The
+// signed callback repeats it against the immutable run head before access.
+export async function reviewWorkflowMatches(read, ref, pin) {
+  const file = sha => read('/contents/' + path + '?ref=' + sha);
+  const [workflow, trusted] = await Promise.all([file(ref), file(pin.sha)]);
+  return workflow?.type === 'file' && trusted?.type === 'file' &&
+    workflow.path === path && trusted.path === path && /^[a-f0-9]{40}$/.test(workflow.sha) &&
+    workflow.sha === trusted.sha;
+}
+
 // Called only after validating the GitHub App webhook signature. Never
 // follow a URL from the event or accept a run identity on its authority.
 export async function reviewDeployment(payload, client = github, update = change, clock = Date.now) {
@@ -262,17 +272,14 @@ export async function reviewDeployment(payload, client = github, update = change
   const early = ['requested', 'queued', 'pending'];
   insist(expected(run, id, payload.sha) && run.head_sha === payload.deployment.sha &&
     (active.includes(run.status) || early.includes(run.status)), 'Unexpected deployment run');
-  const file = sha => read('/contents/' + path + '?ref=' + sha);
   const attempt = root + '/attempts/1/jobs?per_page=100';
-  const [main, workflow, trusted, initial, ancestry] = await Promise.all([
-    read('/commits/main'), file(run.head_sha), file(pin.sha),
+  const [main, matches, initial, ancestry] = await Promise.all([
+    read('/commits/main'), reviewWorkflowMatches(read, run.head_sha, pin),
     read(attempt), read('/compare/' + pin.sha + '...' + run.head_sha + '?per_page=1'),
     requireReviewProtection(read, pin), green(read, run.head_sha),
   ]);
-  insist(['ahead', 'identical'].includes(ancestry.status) && main.sha === run.head_sha &&
-    workflow.type === 'file' && trusted.type === 'file' &&
-    workflow.path === path && trusted.path === path && /^[a-f0-9]{40}$/.test(workflow.sha) &&
-    workflow.sha === trusted.sha, 'Review workflow differs from the trusted controller');
+  insist(['ahead', 'identical'].includes(ancestry.status) && main.sha === run.head_sha && matches,
+    'Review workflow differs from the trusted controller');
   // The signed request can arrive before Actions lists the waiting job
   // or its finished dependencies. Refresh reads once, never a decision.
   const checks = ['health', 'review-quality'];

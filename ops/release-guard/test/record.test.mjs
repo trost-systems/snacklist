@@ -80,6 +80,24 @@ test('live origin, identical tree, recent both-live observation and protected me
   assert.equal(await confirm(), false);
 });
 
+test('recording a release retires queued tester builds of that version only', async t => {
+  const { s, confirm } = fixture(t);
+  s.queued = { run: '132', version, build: build + 1 };
+  s.incidents['blocked-132'] = { status: 'pending' };
+  assert.equal(await confirm(), true);
+  assert.equal(s.queued, undefined);
+  assert.equal(s.releases[132].status, 'superseded');
+  assert.equal(s.incidents['blocked-132'].status, 'superseded');
+});
+
+test('recording an earlier version preserves the next version in the queue', async t => {
+  const { s, confirm } = fixture(t);
+  s.queued = { run: '132', version: '1.0.7', build: build + 1 };
+  assert.equal(await confirm(), true);
+  assert.equal(s.queued.run, '132');
+  assert.equal(s.releases[132], undefined);
+});
+
 test('CI on the generated record needs no publisher, and a moved base requires fresh checks', async t => {
   const { s, row, request, routes, reads, confirm } = fixture(t);
   Object.assign(request, { status: 'authorized', source: 'release-record', base });

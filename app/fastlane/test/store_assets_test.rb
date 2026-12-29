@@ -101,10 +101,30 @@ class StoreAssetsTest < Minitest::Test
     def abort_current_edit = calls << :abort
   end
 
-  def submit(client, p)
+  def submit(client, p, action: "submit")
     release = Struct.new(:state, :version_codes).new("PUBLISHED", ["1748"])
-    PublicStore.play(client, releases: [release], build: 1756, version: "1.0.8", action: "submit",
+    PublicStore.play(client, releases: [release], build: 1756, version: "1.0.8", action: action,
                      notes: { "play" => { "de" => "Neu", "en" => "New" } }, digest: "1" * 64, package: p)
+  end
+
+  def test_play_preflight_reads_listing_before_grant_and_always_aborts
+    package do |p|
+      c = Google.new
+      assert_equal "absent", submit(c, p, action: "inspect")[:state]
+      assert_equal [:abort], c.calls
+      c.calls.clear
+      c.images[["de-DE", "tvScreenshots"]] << API::Image.new(sha256: "a" * 64)
+      assert_raises(RuntimeError) { submit(c, p, action: "inspect") }
+      assert_equal [:abort], c.calls
+      c.calls.clear
+      c.stub(:list_edit_listings, ->(*) { raise "Listing access denied" }) do
+        error = assert_raises(RuntimeError) { submit(c, p, action: "inspect") }
+        assert_equal "Listing access denied", error.message
+        assert_equal [:abort], c.calls
+        assert_equal "absent", submit(c, nil, action: "inspect")[:state]
+        assert_equal [:abort, :abort], c.calls
+      end
+    end
   end
 
   def test_play_uses_one_protected_edit_and_skips_identical_art

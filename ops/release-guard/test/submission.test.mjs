@@ -809,6 +809,37 @@ test('a missed environment webhook can retire only the expired waiting review jo
   }
 });
 
+test('workflow drift stops dispatch, alerts once and still needs an independent check at admission', async () => {
+  const s = state();
+  const g = github(s);
+  const file = '/contents/.github/workflows/production.yml?ref=';
+  g.routes[file + 'main'] = { ...g.file, sha: head };
+  g.routes['/actions/workflows/production.yml/runs?branch=main&per_page=10'] = { 'workflow_runs': [] };
+  const sent = [];
+  const client = name => name === 'dispatch' ? (...args) => sent.push(args) : g.client(name);
+  const dispatch = () => dispatchWork(structuredClone(s), client, (_, update) => update(s));
+  s.incidents.protection = { status: 'pending', area: 'main' };
+  assert.equal(await dispatch(), false);
+  assert.equal(s.incidents.controller.area, 'controller');
+  assert.equal(s.incidents.controller.status, 'pending');
+  s.incidents.controller.seen = now;
+  assert.equal(await dispatch(), false);
+  assert.equal(s.incidents.controller.seen, now);
+  assert.equal(s.dispatched, undefined);
+  assert.equal(sent.length, 0);
+  g.routes[file + 'main'] = { ...g.file };
+  assert.equal(await dispatch(), true);
+  assert.equal(s.incidents.controller.status, 'resolved');
+  assert.equal(s.incidents.protection.status, 'pending');
+  assert.equal(sent.length, 1);
+  assert.equal(s.submission, undefined);
+  assert(reserveSubmission(s, who, now));
+  prepareReview(s, who, preflight, now + 1);
+  g.file.sha = head;
+  await assert.rejects(g.admit(), /differs from the trusted controller/);
+  assert.equal(g.writes.length, 0);
+});
+
 test('a deferred preflight cannot admit a store job, even when the completion webhook is late', async t => {
   t.mock.method(Date, 'now', () => now + 3 * 60000);
   for (const kind of ['backend', 'nightly']) {
@@ -828,6 +859,7 @@ test('a deferred preflight cannot admit a store job, even when the completion we
     const sends = [];
     const client = name => name === 'dispatch' ? (...args) => sends.push(args) : path => {
       if (path.includes('/production.yml/')) return { 'workflow_runs': [] };
+      if (path.startsWith('/contents/')) return { type: 'file', path: '.github/workflows/production.yml', sha: head };
       assert.equal(path, '/actions/workflows/' + id + '/runs?branch=main&event=' + event + '&status=completed&per_page=1');
       return { 'workflow_runs': [result] };
     };
