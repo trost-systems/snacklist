@@ -831,7 +831,6 @@ void main() {
                     },
             ),
             'consent' => reply(redirect),
-            'mcp_lists_stores' => reply(!independentTools),
             'mcp_lists' => reply(independentTools),
             'my_list_grants' => reply([list]),
             'agent_creation_available' => reply(available),
@@ -853,7 +852,7 @@ void main() {
       );
     });
 
-    test('the legacy switch cannot enable independent list tools', () async {
+    test('list tools stay disabled when mcp_lists is off or missing', () async {
       independentTools = false;
       for (final absent in [false, true]) {
         if (absent) {

@@ -106,13 +106,9 @@ select is(public.export_my_data() #>> '{list_access,connected_apps,0,list}', 'Ca
 select is((select list_access from public.my_agent_permissions()),'selected','old approval stays limited');
 select throws_ok($$ select public.grant_agent_lists('00000000-0000-0000-0000-0000000000cc',
   array[(select id from cabin)],'all') $$,'42501','lists_unavailable','wider consent is held');
-reset role;
-update public.app_switches set enabled=true where key='mcp_lists_stores';
-select pg_temp.login(pg_temp.alice());
 select is(public.agent_creation_available('00000000-0000-0000-0000-0000000000cc'),false,
-  'the compatibility management switch does not unlock list creation');
+  'list creation is unavailable while mcp_lists is off');
 reset role;
-update public.app_switches set enabled=false where key='mcp_lists_stores';
 update public.app_switches set enabled=true where key='mcp_lists';
 select pg_temp.login(pg_temp.alice());
 select ok(public.agent_creation_available('00000000-0000-0000-0000-0000000000cc'),'eligible connection can ask to create');

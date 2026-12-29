@@ -522,7 +522,7 @@ test('list-only MCP: atomic create, add and edit 100, replay, walk order and iso
     assertEquals((await readSwitches(auth)).canCreate, false);
     await grant('create');
     const switches = await readSwitches(auth);
-    assertEquals(switches, { listOnly: true, listsStores: false, mcpLists: true, canCreate: true });
+    assertEquals(switches, { listOnly: true, mcpLists: true, canCreate: true });
     const run = async (name: string, args: Record<string, unknown> = {}) => {
       const r = await call(auth, open, name, args, switches);
       assert(!r.isError, r.content[0]?.text);

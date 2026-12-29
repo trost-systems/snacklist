@@ -391,8 +391,7 @@ const sendEvent = userEvents(telemetry);
 export async function readSwitches(auth: Auth): Promise<Switches> {
   const client = auth.via === 'oauth' ? auth.clientId : null;
   const [row] = await serviceDb()<Switches[]>`
-    select public.app_switch(${switchKeys.listsStores}) as "listsStores",
-      public.app_switch(${switchKeys.mcpLists}) as "mcpLists",
+    select public.app_switch(${switchKeys.mcpLists}) as "mcpLists",
       public.app_switch(${switchKeys.mcpLists}) and (
         exists(select from public.list_access_changes a where a.user_id=${auth.userId})
         or exists(select from public.household_members m where m.user_id=${auth.userId} and m.list_id is not null)

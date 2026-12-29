@@ -83,9 +83,8 @@ exchanged for specific list grants during adoption. An invitation or
 new group never expands those approvals. Leaving removes the grant.
 
 An OAuth approval names one list by default. With `mcp_lists` enabled,
-an assistant approval can select several lists. `mcp_lists` is separate from
-`mcp_lists_stores`, so enabling the list-only catalog does not expose
-list and store tools to legacy connections. The default grants only the
+an assistant approval can select several lists. The compatibility catalog
+never offers list or store management. The default grants only the
 checked lists. The shopper can also permit private lists created through
 that connection, or explicitly grant all current and future lists,
 including later invitations. Only this last option follows future

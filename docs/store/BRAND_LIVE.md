@@ -42,7 +42,7 @@ The app shows the line when the read returns true and ChatGPT's build constant `
 
 While this row says Live `no`, `access_screen_test.dart` fails if `claudeBrandLive` is true, and it fails if the migration seeds `claude_listing` on. A database that was flipped by hand can still show the line; do not flip it until this row says yes. Leave `claudeBrandLive` false after that too, so a failed read keeps hiding the line.
 
-The page reads the switch each time it is opened. No store release. A device that cannot read it keeps the line hidden. PostHog flags are not this switch: without an analytics yes they are one shared evaluation, and the read is a request to the analytics host. This one is a Postgres boolean, the same path as `unified_keys` and `mcp_lists_stores`, and it adds no tracking.
+The page reads the switch each time it is opened. No store release. A device that cannot read it keeps the line hidden. PostHog flags are not this switch: without an analytics yes they are one shared evaluation, and the read is a request to the analytics host. This one is a Postgres boolean, the same path as `unified_keys` and `mcp_lists`, and it adds no tracking.
 
 ### Turn the line on
 

@@ -77,7 +77,6 @@ export const mcpTools = [
   'rename_list',
   'add_store',
   'rename_store',
-  'set_store_layout',
 ] as const;
 
 export type McpTool = typeof mcpTools[number];

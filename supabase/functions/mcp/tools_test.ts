@@ -111,8 +111,8 @@ const calls: [string, Record<string, unknown>][] = [
   ['suggest_items', { prefix: 'Mi' }],
 ];
 
-/** The tools behind app_switches.mcp_lists_stores (job 345), served only while it is on. */
-const switched: [string, Record<string, unknown>][] = [
+/** List and store management calls must be unknown in the compatibility catalog. */
+const managementCalls: [string, Record<string, unknown>][] = [
   ['create_list', { name: 'Baumarkt' }],
   ['rename_list', { list: 'Einkaufsliste', name: 'Wocheneinkauf' }],
   ['add_store', { name: 'Rewe' }],
@@ -120,7 +120,8 @@ const switched: [string, Record<string, unknown>][] = [
   ['set_store_layout', { store: 'dm', categories: ['Drogerie'] }],
 ];
 
-const ON: Switches = { listsStores: true };
+const listOnly = { listOnly: true, mcpLists: true, canCreate: true };
+const agent: Auth = { via: 'oauth', userId: 'u', householdId: 'h', clientId: 'c', sessionId: 's' };
 
 Deno.test('locked: initialize and tools/list answer without asking the gate', async () => {
   const s = serve(locked);
@@ -143,8 +144,8 @@ Deno.test('locked: initialize and tools/list answer without asking the gate', as
 });
 
 Deno.test('locked: every tool call is an isError result with HTTP 200, data untouched', async () => {
-  for (const [name, args] of [...calls, ...switched]) {
-    const s = serve(locked, undefined, ON);
+  for (const [name, args] of calls) {
+    const s = serve(locked);
     // The database is never reached: asUser would fail here without SUPABASE_DB_URL.
     const res = await s.handle(rpc('tools/call', { name, arguments: args }));
     assertEquals(res.status, 200, name);
@@ -162,17 +163,8 @@ Deno.test('locked: every tool call is an isError result with HTTP 200, data unto
   }
 });
 
-Deno.test('job 345: with mcp_lists_stores on, the list and store tools are listed too', async () => {
-  const s = serve(locked, undefined, ON);
-  const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
-  assertEquals(
-    tools.map((t) => t.name).sort(),
-    ['list_households', ...calls.map(([name]) => name), ...switched.map(([name]) => name)].sort(),
-  );
-});
-
-Deno.test('job 345: with mcp_lists_stores off, a list or store write is no tool and runs nothing', async () => {
-  for (const [name, args] of switched) {
+Deno.test('compatibility catalog rejects list and store management without running a tool', async () => {
+  for (const [name, args] of managementCalls) {
     const s = serve(locked);
     const { result, error } = await message(
       await s.handle(rpc('tools/call', { name, arguments: args })),
@@ -184,14 +176,14 @@ Deno.test('job 345: with mcp_lists_stores off, a list or store write is no tool 
   }
 });
 
-Deno.test('job 195: mcp_tool_call can name every tool the server lists, no other', async () => {
-  const s = serve(locked, undefined, ON);
-  const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
-  assertEquals(
-    tools.map((t) => t.name).sort(),
-    mcpTools.filter((t) => t !== 'update_items').sort(),
-  );
-  assertEquals(s.reports, [], 'tools/list is no tool call');
+Deno.test('job 195: mcp_tool_call covers exactly the tools in both catalogs', async () => {
+  const names = new Set<string>();
+  for (const s of [serve(locked), serve(locked, 'en', listOnly, agent)]) {
+    const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
+    for (const tool of tools) names.add(tool.name);
+    assertEquals(s.reports, [], 'tools/list is no tool call');
+  }
+  assertEquals([...names].sort(), [...mcpTools].sort());
 });
 
 Deno.test('N-147: a tool call sends no mcp_tool_call while capture is off', async () => {
@@ -298,24 +290,20 @@ const expected = {
   'list_recent': expectedHints('read'),
   'suggest_items': expectedHints('read'),
   'add_items': expectedHints('add'),
-  'create_list': expectedHints('add'),
   'tick_items': expectedHints('safe'),
   'untick_items': expectedHints('safe'),
   'move_item': expectedHints('overwrite'),
   'place_item': expectedHints('overwrite'),
-  'add_store': expectedHints('safe'),
   'update_item': expectedHints('overwrite'),
   'remove_items': expectedHints('overwrite'),
-  'rename_list': expectedHints('overwrite'),
-  'rename_store': expectedHints('overwrite'),
   'set_store_order': expectedHints('overwrite'),
-  'set_store_layout': expectedHints('overwrite'),
   'merge_items': expectedHints('merge'),
 };
 
-Deno.test('job 415: each of the 22 tools declares exactly the hints it should, and a title', async () => {
-  const s = serve(locked, undefined, ON);
+Deno.test('each of the 17 compatibility tools declares its hints and matching titles', async () => {
+  const s = serve(locked);
   const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
+  assertEquals(tools.length, 17);
   assertEquals(tools.map((t) => t.name).sort(), Object.keys(expected).sort());
   for (const tool of tools) {
     const { title: annotationTitle, ...hints } = tool.annotations ?? {};
@@ -466,9 +454,9 @@ const legalWriteScopeText = {
 
 Deno.test('job 397: a read-only key gets a tool error saying it can only read, data untouched', async () => {
   for (const lang of ['de', 'en'] as const) {
-    for (const [name, args] of [...calls, ...switched]) {
+    for (const [name, args] of calls) {
       if (toolScopes[name as keyof typeof toolScopes] !== 'write') continue;
-      const s = serve(locked, lang, ON, readOnly);
+      const s = serve(locked, lang, SWITCHED_OFF, readOnly);
       const res = await s.handle(rpc('tools/call', { name, arguments: args }, lang));
       assertEquals(res.status, 200, name);
       const { result, error } = await message(res);
@@ -489,7 +477,7 @@ Deno.test('job 397: a read-only key gets a tool error saying it can only read, d
 Deno.test('job 397: a read-only key reaches every read tool', async () => {
   for (const [name, args] of calls) {
     if (toolScopes[name as keyof typeof toolScopes] !== 'read') continue;
-    const s = serve(locked, undefined, ON, readOnly);
+    const s = serve(locked, undefined, SWITCHED_OFF, readOnly);
     const { result } = await message(await s.handle(rpc('tools/call', { name, arguments: args })));
     assertEquals(result.structuredContent, {
       error: 'plan_required',
@@ -499,7 +487,7 @@ Deno.test('job 397: a read-only key reaches every read tool', async () => {
 });
 
 Deno.test('job 397: a tool needs read exactly when it is marked read-only', async () => {
-  const s = serve(locked, undefined, ON);
+  const s = serve(locked);
   const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
   for (const tool of tools) {
     assertEquals(
@@ -510,30 +498,8 @@ Deno.test('job 397: a tool needs read exactly when it is marked read-only', asyn
   }
 });
 
-Deno.test('job 421: with the switch off, the 17 live tools each have the same title in both places', async () => {
-  const s = serve(locked);
-  const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
-  const hidden = ['create_list', 'rename_list', 'add_store', 'rename_store', 'set_store_layout'];
-  assertEquals(
-    tools.map((t) => t.name).sort(),
-    Object.keys(expected).filter((n) => !hidden.includes(n)).sort(),
-  );
-  assertEquals(tools.length, 17);
-  for (const tool of tools) {
-    assert(tool.title && tool.title.length > 0, `${tool.name}: Tool.title`);
-    assertEquals(tool.annotations?.title, tool.title, tool.name);
-  }
-});
-
-const listOnly = { listOnly: true, listsStores: false, mcpLists: true, canCreate: true };
-const agent: Auth = { via: 'oauth', userId: 'u', householdId: 'h', clientId: 'c', sessionId: 's' };
-Deno.test('mcp_lists_stores on does not add list-only management tools', async () => {
-  const s = serve(locked, 'en', {
-    listOnly: true,
-    listsStores: true,
-    mcpLists: false,
-    canCreate: true,
-  }, agent);
+Deno.test('list-only management tools require mcp_lists', async () => {
+  const s = serve(locked, 'en', { ...listOnly, mcpLists: false }, agent);
   const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
   assertEquals(
     tools.some((t) => ['create_list', 'rename_list', 'add_store', 'rename_store'].includes(t.name)),
