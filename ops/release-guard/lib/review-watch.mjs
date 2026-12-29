@@ -2,6 +2,7 @@ import process from 'node:process';
 import { owner, Refusal } from './github.mjs';
 import { observeStores } from './progress.mjs';
 import { requestRollout, renewRollout, rolloutAllowed, scope } from './rollout.mjs';
+import { appleFirstAllowed, deliveryDue, pauseAppleFirst } from './approval.mjs';
 
 // A read-only probe can suppress a publisher prompt or stop a release. It
 // cannot return a grant, advance a phase, retry a store write or move web.
@@ -15,6 +16,10 @@ function eligible(row) {
   if (process.env.GUARD_MODE !== 'ship' || !selected || row?.rolloutRequest ||
       !row || !['approved', 'authorized'].includes(row.status) ||
       !Number.isSafeInteger(row.attemptedAt) || row.pausedAt || row.retryAllowed || row.retryRequired) return null;
+  if (row.appleFirst) {
+    return appleFirstAllowed(row) && !deliveryDue(row) &&
+      (['submit-apple', 'submit-play'].includes(row.phase) || row.phase === 'release-apple' && rolloutAllowed(row)) ? row : null;
+  }
   if (row.phase === 'release-apple') {
     const confirmed = Number.isSafeInteger(row.approvedAt) &&
       (row.approvedAt <= row.attemptedAt || row.watchApproval === row.approvedAt);
@@ -82,10 +87,15 @@ export function startWatch(s, who, protocol, now) {
   row.probe = { job: who.run_id, sequence: who.run_attempt, sha: who.sha, at: now, attempt: row.attemptedAt,
     approvedAt: row.approvedAt, rolloutAt: row.rollout?.at, phase: row.phase, scope: scope(row), by: row.approvedBy };
   return { identity: row.identity, version: row.version, build: row.build, notes: row.store.app_store,
-    ...(row.rollout && { awaitingPlay: true }), ...(row.phase === 'release-apple' && { awaitingApple: true }) };
+    ...((row.rollout || row.appleFirst && row.phase === 'submit-play') && { awaitingPlay: true }),
+    ...(row.phase === 'release-apple' && { awaitingApple: true }) };
 }
 
 function pause(row, reason, now) {
+  if (row.appleFirst) {
+    pauseAppleFirst(row, reason, now);
+    return { received: true, paused: true };
+  }
   row.status = 'pending';
   if (row.rollout?.github) row.pausedAt = now;
   renewRollout(row);
@@ -136,7 +146,7 @@ export function legacyReadPause(row) {
 
 export function readTicket(s) {
   const row = s.releases[s.active];
-  if (row?.status !== 'pending' || !row.reviewOnly || row.phase !== 'submit-play' ||
+  if (row?.status !== 'pending' || row.appleFirst || !row.reviewOnly || row.phase !== 'submit-play' ||
       row.pausedAt || row.rollout || row.rolloutRequest || row.resume || row.retryAllowed || row.retryRequired ||
       !row.probe?.done || !matchesProbe(row) || !['review', 'ready'].includes(row.observed?.apple) ||
       !['review', 'managed'].includes(row.observed.play)) return;
@@ -172,10 +182,11 @@ export function finishWatch(s, who, input, now) {
   }
   const { apple, play } = input;
   const distributing = row.phase === 'release-apple';
+  const awaitingPlay = row.rollout || row.appleFirst && row.phase === 'submit-play';
   const appleState = ['ready', 'review', 'blocked'].includes(apple) ||
     (distributing && ['processing', 'reported'].includes(apple));
   if (input.unavailable !== true && (!appleState ||
-      !['managed', 'review', 'absent', 'blocked'].includes(play) && !(row.rollout && play === 'reported'))) {
+      !['managed', 'review', 'absent', 'blocked'].includes(play) && !(awaitingPlay && play === 'reported'))) {
     throw new Refusal(400, 'Invalid review observation');
   }
   if (input.failure !== undefined && (input.unavailable !== true || apple !== undefined || play !== undefined ||
@@ -196,13 +207,33 @@ export function finishWatch(s, who, input, now) {
     if (play !== 'reported' || !['ready', 'processing', 'reported'].includes(apple)) {
       return pause(row, 'The store status changed during distribution. Check both versions before continuing.', now);
     }
-    if (apple === 'reported') row.appleReportedAt = now;
+    if (apple === 'reported') {
+      row.appleReportedAt = now;
+      if (row.appleFirst && s.dispatched?.run === row.run) delete s.dispatched;
+    }
     observeStores(row, { apple, play }, now);
     // A monitor observation invalidates a delayed response from the old job.
     delete row.publicCheck;
     if (apple === 'ready' && now - row.attemptedAt >= 30 * minute) {
       return pause(row, 'Apple has not confirmed the release request. Inspect it before requesting a protected check.', now);
     }
+    return { received: true, paused: false };
+  }
+  if (row.appleFirst) {
+    // Nothing may be submitted to Play while Apple is still reviewing.
+    // After Play submission a reported release only wakes a full track read.
+    const first = row.phase === 'submit-apple';
+    const expected = first ? ['review', 'ready'].includes(apple) && play === 'absent' :
+      apple === 'ready' && ['absent', 'review', 'reported'].includes(play) &&
+      !(row.observed?.play === 'review' && play === 'absent');
+    if (!expected) return pause(row, 'Unexpected store status. Check the exact builds and publishing settings.', now);
+    observeStores(row, { apple, play }, now);
+    if (!first && play === 'absent' && now - row.attemptedAt >= 30 * minute) {
+      return pause(row, 'Play has not confirmed submission. Inspect it before resuming checks.', now);
+    }
+    if (first && apple === 'ready') row.appleReadyAt = now;
+    if (!first && play === 'reported') row.playReportedAt = now;
+    if (deliveryDue(row) && s.dispatched?.run === row.run) delete s.dispatched;
     return { received: true, paused: false };
   }
   if (row.rollout) {

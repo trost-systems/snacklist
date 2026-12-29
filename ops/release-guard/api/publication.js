@@ -1,4 +1,5 @@
 import { change, github, readState, Refusal } from '../lib/github.mjs';
+import process from 'node:process';
 import { restrict, requireWorkflow } from '../lib/http.mjs';
 import { advance, offer, queue, work, liveMode, pushWeb, verifyObservation } from '../lib/publication.mjs';
 import { blocked, clearBlocked, retryCheckout } from '../lib/attention.mjs';
@@ -55,10 +56,11 @@ export const POST = restrict(async request => {
   }
   await requireProtection(await github('inspect'));
   if (input.action === 'offer') {
+    if (process.env.APPLE_FIRST_CONTROLLER) throw new Refusal(409, 'Use the automatic review job');
     const row = await change('Qualify the queued release', s => {
       const queued = s.queued;
       const c = queued?.run === input.run ? queued : s.releases[s.active];
-      if (!c || c.run !== input.run) throw new Refusal(409, 'Different release selected');
+      if (!c || c.appleFirst || c.run !== input.run) throw new Refusal(409, 'Different release selected');
       if (!s.releases[input.run]) {
         verifyObservation(s, c, input, true);
         if (!healthy(s, c, Date.now())) throw new Refusal(409, 'Require a fresh health report for this build');

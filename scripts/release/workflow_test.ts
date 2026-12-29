@@ -382,6 +382,7 @@ Deno.test('only a protected dispatch can reach the pinned submission controller 
     ]) assert(job.if?.includes(expected), expected);
   }
   assertEquals(review.needs, ['health', 'review-quality']);
+  assert(review.if?.includes("needs.health.outputs.delivery != 'true'"));
   assertEquals(review.environment, 'store-review');
   assertEquals(review.permissions, { contents: 'read', 'id-token': 'write' });
   assertEquals(review.concurrency, { group: 'play-edits', 'cancel-in-progress': false });
@@ -419,6 +420,49 @@ Deno.test('only a protected dispatch can reach the pinned submission controller 
     "assertion.workflow_ref == 'trost-systems/snacklist/.github/workflows/production.yml@refs/heads/main'",
   ]) assert(policy.includes(clause), clause);
   assert(!/workflow_dispatch|pull_request|:environment:release|:environment:internal|schedule/.test(policy));
+});
+
+Deno.test('only a distinct pinned, custom-gated job can deliver a pre-approved Apple-first release', () => {
+  const jobs = read('production');
+  const publisher = jobs['approved-rollout'];
+  const review = jobs['submit-review'];
+  assert(publisher && review);
+  assertEquals(jobs.health?.outputs?.delivery, '${{ steps.signals.outputs.delivery }}');
+  assertEquals(publisher.environment, 'approved-rollout');
+  assertEquals(publisher.if, review.if?.replace("delivery != 'true'", "delivery == 'true'"));
+  assertEquals(publisher.needs, ['health', 'review-quality']);
+  assertEquals(publisher['runs-on'], 'ubuntu-24.04');
+  assertEquals(publisher.permissions, { contents: 'read', 'id-token': 'write' });
+  assertEquals(publisher.concurrency, { group: 'play-edits', 'cancel-in-progress': false });
+  const [authenticate, checkout] = publisher.steps;
+  assertEquals(authenticate?.id, 'open');
+  assert(authenticate?.run?.includes("origin + '/api/approved'"));
+  assert(authenticate?.run?.includes('controller !== env.APPROVED_CONTROLLER_SHA'));
+  assertEquals(authenticate?.env?.APPROVED_CONTROLLER_SHA, '${{ vars.APPROVED_CONTROLLER_SHA }}');
+  assert(checkout?.uses?.startsWith('actions/checkout@'));
+  assertEquals(checkout?.with?.ref, '${{ steps.open.outputs.controller }}');
+  assertEquals(checkout?.with?.['persist-credentials'], false);
+  const definitions = JSON.stringify(publisher);
+  assert(!/submit-apple|play-review@|play-release@|secrets\.(APP_STORE_CONNECT|TESTFLIGHT|REVIEW)|download-artifact/.test(definitions));
+  assert(definitions.includes('play-approved@family-groceries-ci.iam.gserviceaccount.com'));
+  assert(definitions.includes('workloadIdentityPools/snacklist-approved/providers/github-actions'));
+  const grant = publisher.steps.findIndex((s) => s.id === 'grant');
+  assert(grant > 0);
+  assertEquals(publisher.steps[grant]?.run, 'node scripts/release/production.mjs deliver');
+  const writes = publisher.steps.filter((step) => step.env?.STORE_ACTION);
+  assertEquals(writes, publisher.steps.slice(grant + 1, -1));
+  assertEquals(writes.map((step) => step.env?.STORE_ACTION), ['release', 'submit']);
+  assertEquals(writes.map((step) => step.if), [
+    "steps.grant.outputs.operation == 'release-apple'",
+    "steps.grant.outputs.operation == 'submit-play'",
+  ]);
+  assertEquals(writes.map((step) => step.run), ['bundle exec fastlane ios publication', 'bundle exec fastlane android publication']);
+  for (const step of writes) assertEquals(step.env?.PUBLICATION_GRANT, '${{ steps.grant.outputs.grant }}');
+  assertEquals(publisher.steps.at(-1)?.run, 'node scripts/release/production.mjs finish');
+  assertEquals(publisher.steps.at(-1)?.if, "steps.grant.outputs.operation == 'web' || steps.grant.outputs.operation == 'record'");
+  const policy = Deno.readTextFileSync(new URL('./play-approved-identity.cel', import.meta.url));
+  const protectedReview = Deno.readTextFileSync(new URL('./play-review-identity.cel', import.meta.url));
+  assertEquals(policy, protectedReview.replaceAll('store-review', 'approved-rollout'));
 });
 
 Deno.test('review monitoring runs only on request, with no release environment, edits or privileged shell', () => {

@@ -32,12 +32,16 @@ an installation token, an approval link with a token, or a store credential.
    is limited to one commit, 50 files and 2,000 added plus deleted lines.
    A changed revision needs a fresh decision. PR decisions expire after
    72 hours. Use `do-not-merge` to hold a PR.
-5. The first publication, missing commit approvals, sensitive release
+5. Check the decision on the release card. **Approve review and release**
+   uses the optional [Apple-first process](#one-approval-before-apple-review).
+   It authorizes public distribution of that exact build across all three
+   platforms. For the default managed process, continue with steps 6 and 7.
+6. The first publication, missing commit approvals, sensitive release
    ranges and unexpected store conditions also require a decision before
    submission. Read the build log, range and English and German wording for
    each store. [Check Play Console](#submit-to-both-stores-for-review)
    before either submission. **Approve for review** permits held submissions only.
-6. Every public build needs **Approve rollout** after both stores accept it.
+7. Managed publication needs **Approve rollout** after both stores accept it.
    PR approval, GitHub environment access and submission retries grant no
    rollout permission. See [the rollout checklist](#approve-a-rollout).
 
@@ -173,6 +177,83 @@ Use the normal guard dispatch and keep the reviewer rule in place.
 An older candidate's failed preflight stays in the private history when
 superseded. Failures for an active release, including a paused release,
 and unresolved crash reports stay visible.
+
+### One approval before Apple review
+
+This option is **off by default**. Merging this code does not change
+Google's publishing setting, add a credential, convert a pending approval
+or authorize a build. Complete any active managed release and its ledger
+before switching. A queue of tester builds is separate from the owner's
+decision.
+
+1. In the private inbox, review the version, build, source diff, bilingual
+   release notes and any **Store listing changes**. Choose **Approve review
+   and release** only to authorize all three platforms. Every candidate
+   requires its own decision, even if all its PRs were pre-authorized.
+   The decision binds the run, attempt, artifacts, source, prior release,
+   notes, listing digest and the two controller pins.
+2. The protected submission job verifies both stores on the known baseline.
+   It submits Apple for **manual release**. Guard observes the exact build
+   with the read-only accounts until Apple approves.
+3. A separate protected job checks Apple's held version again, the previous
+   public Play build and the internal bundle digest. It submits a complete
+   production release, its notes and any approved listing in one Play edit.
+   Google publishes when review finishes. **No Play Console click is expected.**
+4. A Play report wakes a fresh check. Only a single matching, completed,
+   fully published production track with the approved notes and listing
+   allows release of the matching Apple version. A partial rollout, a halt,
+   an unexpected hold or another build stops the process. Once both stores
+   are verified live, Guard advances web, checks the public origin and
+   proposes the protected release record.
+
+This trades sequential review time for a shorter gap between the stores.
+Availability can still differ during propagation. The reader cannot issue
+a grant. Every write has fresh health, security, backend and store checks
+and its own first-attempt, pinned deployment. **Pause release** stops future
+actions. It cannot recall a request already sent or stop Google publishing
+an accepted submission. Inspect both platforms before resuming. A renewed
+decision resumes checks and never resends an ambiguous store write.
+
+#### Commission automatic publication
+
+1. Between releases, freeze publication in `gate` mode, hold new uploads
+   and verify there are no outstanding jobs, submissions or queued console
+   changes. Keep the owner reviewer on `release`. Leave `APPLE_FIRST_CONTROLLER`
+   unset. Disable the separate `play-listing.yml` workflow. Use reviewed
+   repository changes for the listing, including graphics. Schedule console
+   maintenance outside releases and restrict direct editing to operators.
+   The Play API cannot certify that the Console queue is empty or that the
+   publishing switch is in the expected position.
+2. Create an empty `approved-rollout` environment limited to the main
+   branch, with no administrator bypass and only the Release Guard custom
+   deployment rule. Follow the [empty gate test](#test-the-empty-review-environment)
+   using **`APPLE_FIRST_PROBE`**, **`rollout-gate.yml`**, and that environment's
+   own ID and rule ID. This test permits the existing review pins to stay
+   configured. Leave `STORE_REVIEW_PROBE` and `GITHUB_ROLLOUT_CONTROLLER`
+   unset. Verify rejection with zero steps and successful admission of the
+   inert positive test. Remove the probe and redeploy in `gate` mode.
+3. Only after the rehearsal passes, provision a dedicated App Store Connect
+   key for the publisher. Keep `APPROVED_API_KEY_ID`, `APPROVED_ISSUER_ID`
+   and `APPROVED_API_KEY_P8` in `approved-rollout` alone. Set
+   `APPROVED_CONTROLLER_SHA` to the same reviewed main commit as
+   `REVIEW_CONTROLLER_SHA`. Bind the separate `play-approved` service
+   account to [this exact workload identity](../scripts/release/play-approved-identity.cel)
+   in the `snacklist-approved` pool. Limit access to Snacklist production
+   and any required listing permissions. Check inherited grants. Retain
+   read access for the initial Play inspection in `store-review`.
+4. Verify read-only monitoring, Apple's manual hold and an empty Play
+   Publishing overview. **Get owner approval before switching off
+   [Managed publishing](https://support.google.com/googleplay/android-developer/answer/9859654)**.
+   Existing ready changes can go live when the hold is lifted. Clear
+   `MANAGED_PLAY_REVIEW` and both probes. Keep `STORE_REVIEW_WATCH=enabled`
+   and the verified `STORE_REVIEW_CONTROLLER`. Configure the standalone
+   Guard with `APPLE_FIRST_CONTROLLER=<same full SHA>:<approved-rollout environment ID>:<its rule ID>`.
+   Verify both pins and rules, then resume only when authorized.
+5. To revert, freeze before the next write, inspect the actual stores and
+   resolve any active release first. Restore Managed publishing, remove
+   `APPLE_FIRST_CONTROLLER` and verify the held path before resuming.
+   A changed pin or mode cannot inherit a prior decision. Never edit the
+   private state to convert an authorization.
 
 ### Held submissions from main
 
@@ -437,13 +518,18 @@ decision cancels the existing consent.
   releases every two minutes. It backs off to four minutes for a long
   review or an idle repository. The guard checks for missed PR events
   and requests a fresh observation once the previous run ends. Failed
-  checks back off to 15 minutes. A newer candidate may replace one awaiting
-  initial review. Once committed to a store, the active one finishes first.
+  checks back off to 15 minutes. A newer candidate can replace an unapproved
+  managed candidate without listing changes. A listing decision, Apple-first
+  approval request or active store submission keeps its exact build.
 - Every publisher run rechecks the protected workflow's identity, candidate, deployed
   Supabase revision, read-only smoke tests, security findings, open blockers,
   last full CI and recent crash report. It reads both stores before each
   write. A job can perform one store transition. Never resubmit the same
   write blindly when an API times out.
+
+The following table covers the managed process. The optional
+[Apple-first process](#one-approval-before-apple-review) uses a separate
+publisher and a single decision before submission.
 
 | Evidence | Next permitted action |
 | --- | --- |

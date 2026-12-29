@@ -7,11 +7,15 @@ import { createHmac, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { SignJWT } from 'jose';
 import { appId, installation, origin, repo, repoId, stateRepo } from '../lib/github.mjs';
 import { settings } from './github-settings.mjs';
-import { alertMissingHold, expireSubmission, failedSubmission, openSubmission,
+import { alertMissingHold, approvedFiles, approvedStep, expireSubmission, failedSubmission, openSubmission,
   prepareReview, reserveSubmission, reviewDeployment, reviewLane, submitOnly, waitingForHold } from '../lib/submission.mjs';
 import { dispatchWork, reserve } from '../lib/dispatch.mjs';
 import { advance, offer, releaseDecision } from '../lib/publication.mjs';
-import { watching } from '../lib/review-watch.mjs';
+import { finishWatch, startWatch, watching } from '../lib/review-watch.mjs';
+import { appleFirstAllowed, appleFirstController } from '../lib/approval.mjs';
+import { planSignals } from '../api/signals.js';
+import { progress } from '../lib/progress.mjs';
+import listing from '../lib/store-listing.json' with { type: 'json' };
 import { heldByPlay, playContext } from '../lib/rollout.mjs';
 import { inboxReleases } from '../api/inbox.js';
 import { readPlayForm } from '../lib/http.mjs';
@@ -39,7 +43,8 @@ const report = (a = 'draft', p = 'absent') => ({
 
 afterEach(() => {
   for (const key of ['GUARD_GITHUB', 'GUARD_MODE', 'STORE_REVIEW_CONTROLLER', 'STORE_REVIEW_WATCH',
-    'MANAGED_PLAY_REVIEW', 'STORE_REVIEW_PROBE', 'GITHUB_ROLLOUT_CONTROLLER', 'GUARD_KEYS']) delete process.env[key];
+    'APPLE_FIRST_CONTROLLER', 'APPLE_FIRST_PROBE', 'MANAGED_PLAY_REVIEW', 'STORE_REVIEW_PROBE',
+    'GITHUB_ROLLOUT_CONTROLLER', 'GUARD_KEYS']) delete process.env[key];
 });
 
 function state() {
@@ -71,6 +76,12 @@ function github(s, w = who) {
   routes[home + '/deployment-branch-policies'] = structuredClone(routes['/environments/internal/deployment-branch-policies']);
   const rule = { id: 5678, app: { id: appId }, enabled: true };
   routes[home + '/deployment_protection_rules'] = { 'total_count': 1, 'custom_deployment_protection_rules': [rule] };
+  const rollout = '/environments/approved-rollout';
+  routes[rollout] = { ...routes[home], id: 7001, name: 'approved-rollout' };
+  routes[rollout + '/deployment-branch-policies'] = structuredClone(routes[home + '/deployment-branch-policies']);
+  routes[rollout + '/deployment_protection_rules'] = { 'total_count': 1,
+    'custom_deployment_protection_rules': [{ ...rule, id: 8001 }] };
+  routes['/actions/workflows/play-listing.yml'] = { path: '.github/workflows/play-listing.yml', state: 'disabled_manually' };
   const path = '.github/workflows/production.yml';
   const file = { type: 'file', path, sha: '8'.repeat(40) };
   routes['/commits/main'] = { sha: head };
@@ -105,17 +116,20 @@ function github(s, w = who) {
 }
 
 const rehearsal = '.github/workflows/review-gate.yml';
-function rehearsalJob(outcome = 'approve', runId = who.run_id) {
+function rehearsalJob(outcome = 'approve', runId = who.run_id, automatic = false) {
   process.env.GUARD_MODE = 'gate';
-  process.env.STORE_REVIEW_PROBE = head + ':4123:5678:' + now;
+  if (automatic) process.env.APPLE_FIRST_PROBE = head + ':7001:8001:' + now;
+  else process.env.STORE_REVIEW_PROBE = head + ':4123:5678:' + now;
   const g = github({}, { ...who, 'run_id': runId });
+  if (automatic) g.payload.environment = g.payload.deployment.environment = 'approved-rollout';
   g.payload.event = 'workflow_dispatch';
-  const file = { type: 'file', path: rehearsal, encoding: 'base64',
-    content: readFileSync(new URL('../../../' + rehearsal, import.meta.url)).toString('base64') };
-  g.routes['/contents/' + rehearsal + '?ref=' + head] = file;
-  g.routes['/actions/workflows/review-gate.yml'] = { id: 511, path: rehearsal, state: 'active' };
+  const path = automatic ? '.github/workflows/rollout-gate.yml' : rehearsal;
+  const file = { type: 'file', path, encoding: 'base64',
+    content: readFileSync(new URL('../../../' + path, import.meta.url)).toString('base64') };
+  g.routes['/contents/' + path + '?ref=' + head] = file;
+  g.routes['/actions/workflows/' + path.split('/').at(-1)] = { id: 511, path, state: 'active' };
   Object.assign(g.run, { event: 'workflow_dispatch', actor: { id: 17020705 }, 'triggering_actor': { id: 17020705 },
-    path: rehearsal, 'workflow_id': 511, 'created_at': new Date(now).toISOString() });
+    path, 'workflow_id': 511, 'created_at': new Date(now).toISOString() });
   const job = { name: 'probe-' + outcome, status: 'waiting', conclusion: null,
     'run_id': g.run.id, 'head_sha': head, 'run_attempt': 1 };
   const page = { 'total_count': 1, jobs: [job] };
@@ -531,13 +545,13 @@ test('signed rehearsal callbacks can only answer the empty environment with a de
   assert.deepEqual(writes, ['rejected', 'approved']);
 });
 
-test('signed ops preflight → GitHub App webhook → separate OIDC job → one held submission', async t => {
+test('signed preflight, deployment webhook and OIDC isolate both jobs and issue one grant each', async t => {
   const { privateKey, publicKey, headers: signedHeaders } = mockApp();
   let data = { ...state(), schema: 1, devices: [], grants: {} };
-  const g = github(data);
+  let actor = who;
+  let g = github(data);
   const issuer = 'https://token.actions.githubusercontent.com';
   const base = '/repos/' + stateRepo;
-  const callback = '/repos/' + repo + root + who.run_id + action;
   let rev = 0;
   let admissions = 0;
   t.mock.method(globalThis, 'fetch', (input, options = {}) => Promise.resolve(handle(input, options)));
@@ -560,10 +574,10 @@ test('signed ops preflight → GitHub App webhook → separate OIDC job → one 
       }
       return Response.json({ encoding: 'base64', sha: String(rev), content: Buffer.from(JSON.stringify(data)).toString('base64') });
     }
-    if (p === callback) {
+    if (p === '/repos/' + repo + root + actor.run_id + action) {
       assert.equal(options.method, 'POST');
       assert.equal(options.headers.Authorization, 'Bearer approval');
-      assert.equal(body.environment_name, 'store-review');
+      assert.equal(body.environment_name, g.payload.environment);
       assert.equal(body.state, 'approved');
       admissions++;
       return new Response(null, { status: 204 });
@@ -587,7 +601,7 @@ test('signed ops preflight → GitHub App webhook → separate OIDC job → one 
   };
   const send = async (api, env, body, status = 200, claims = {}) => {
     const token = await new SignJWT({
-      ...who, 'workflow_sha': head, repository: repo, 'repository_id': String(repoId), 'repository_owner_id': '267752722',
+      ...actor, 'workflow_sha': head, repository: repo, 'repository_id': String(repoId), 'repository_owner_id': '267752722',
       ref: 'refs/heads/main', 'ref_protected': 'true', 'runner_environment': 'github-hosted', environment: env,
       'workflow_ref': repo + '/.github/workflows/production.yml@refs/heads/main', ...claims,
     }).setProtectedHeader({ alg: 'RS256', kid: 'test' }).setIssuer(issuer).setAudience(origin)
@@ -628,6 +642,39 @@ test('signed ops preflight → GitHub App webhook → separate OIDC job → one 
   await send(submission, review, report(), 409);
   assert.equal(admissions, 1);
   assert.equal(data.web, undefined);
+
+  // Start independently with an owner-approved Apple submission and a
+  // matching reader observation. Keep the same mock GitHub signing key.
+  delete process.env.MANAGED_PLAY_REVIEW;
+  const { s, row } = await submitApple();
+  observe(s, 12124, 'ready', 'absent');
+  data = { ...s, schema: 1, devices: [], grants: {} };
+  actor = job(12125);
+  const approved = await import('../api/approved.js');
+  const publisher = 'approved-rollout';
+  g = github(data, actor);
+  g.jobs.at(-1).name = g.payload.environment = g.payload.deployment.environment = publisher;
+  const ready = await send(signals, 'ops', { rows: [], protocol: 'watch-v1' });
+  assert(ready.delivery && ready.submission && !ready.requestReview);
+  await send(signals, 'ops', preflight);
+  await send(approved, publisher, open, 409);
+  await invoke(webhook, g.payload, signedHeaders(g.payload), 200);
+  assert.equal(admissions, 2);
+  for (const other of [review, 'ops', 'release', 'internal']) await send(approved, other, open, 403);
+  await send(submission, review, open, 409);
+  await send(approved, publisher, open, 403, { 'runner_environment': 'self-hosted' });
+  await send(approved, publisher, open, 409, { 'run_attempt': '2' });
+  assert.equal((await send(approved, publisher, open)).candidate.identity, row.identity);
+  await send(approved, publisher, report(), 400);
+  const input = { ...report('ready'), action: 'deliver', identity: row.identity };
+  g.rule.enabled = false;
+  await send(approved, publisher, input, 409);
+  g.rule.enabled = true;
+  assert.deepEqual(await send(approved, publisher, input), { step: 'submit-play', identity: row.identity });
+  await send(approved, publisher, input, 409);
+  await send(approved, publisher, { action: 'record', identity: row.identity }, 409);
+  assert.equal(data.web, undefined);
+  assert.equal(admissions, 2);
 });
 
 test('no store receives a submission until the current pair passes the Play check', async () => {
@@ -879,4 +926,293 @@ test('a deferred preflight cannot admit a store job, even when the completion we
     assert.equal(s.incidents['blocked-617'].status, 'pending');
     assert.equal(s.active, undefined);
   }
+});
+
+const automaticPin = source + ':7001:8001';
+const job = id => ({ ...who, 'run_id': String(id) });
+const approve = row => ({ action: 'approve', identity: row.identity, appleFirst: row.appleFirst.challenge });
+
+test('a second listing writer, rule drift or changed policy stops dispatch before a job can wait', async () => {
+  const { s, row } = await pendingAutomatic();
+  releaseDecision(s, approve(row), now + 7);
+  const g = github(s);
+  g.routes['/contents/.github/workflows/production.yml?ref=main'] = g.file;
+  g.routes['/actions/workflows/production.yml/runs?branch=main&per_page=10'] = { 'workflow_runs': [] };
+  const sends = [];
+  const client = name => name === 'dispatch' ? (...args) => sends.push(args) : g.client(name);
+  const dispatch = () => dispatchWork(structuredClone(s), client, (_, update) => update(s));
+  const standalone = g.routes['/actions/workflows/play-listing.yml'];
+  standalone.state = 'active';
+  assert.equal(await dispatch(), false);
+  assert.equal(s.incidents.controller.area, 'automatic');
+  s.incidents.controller.seen = now;
+  standalone.state = 'disabled_manually';
+  g.routes['/environments/approved-rollout'].can_admins_bypass = true;
+  assert.equal(await dispatch(), false);
+  g.routes['/environments/approved-rollout'].can_admins_bypass = false;
+  for (const drift of ['', 'invalid', source + ':7001:8002']) {
+    process.env.APPLE_FIRST_CONTROLLER = drift;
+    assert.equal(await dispatch(), false);
+  }
+  assert.equal(s.incidents.controller.seen, now);
+  assert.equal(s.incidents.controller.status, 'pending');
+  assert.equal(s.dispatched, undefined);
+  assert.equal(sends.length, 0);
+  process.env.APPLE_FIRST_CONTROLLER = automaticPin;
+  assert.equal(await dispatch(), true);
+  assert.equal(s.incidents.controller.status, 'resolved');
+  assert.equal(sends.length, 1);
+});
+
+test('only a frozen, empty, separately pinned automatic gate can rehearse approve and reject', async () => {
+  for (const decision of ['approve', 'reject']) {
+    const g = rehearsalJob(decision, who.run_id, true);
+    assert(await g.check());
+    assert.equal(g.writes[0][2].environment_name, 'approved-rollout');
+    assert.equal(g.writes[0][2].state, decision === 'approve' ? 'approved' : 'rejected');
+    g.file.content = readFileSync(new URL('../../../' + rehearsal, import.meta.url)).toString('base64');
+    await assert.rejects(g.check(), /workflow changed/);
+    g.payload.environment = g.payload.deployment.environment = 'store-review';
+    assert.equal(await g.check(), false);
+    assert.equal(g.writes.length, 1);
+  }
+  const g = rehearsalJob('approve', who.run_id, true);
+  process.env.GUARD_MODE = 'ship';
+  assert.equal(await g.check(), false);
+  process.env.GUARD_MODE = 'gate';
+  process.env.APPLE_FIRST_CONTROLLER = automaticPin;
+  assert.equal(await g.check(), false);
+  assert.equal(g.writes.length, 0);
+});
+
+test('both controllers require distinct gates on the same revision and no conflicting mode', () => {
+  state();
+  assert.equal(appleFirstController(), null);
+  for (const value of ['true', pin, source + ':4123:8001', source + ':7001:5678', head + ':7001:8001']) {
+    process.env.APPLE_FIRST_CONTROLLER = value;
+    assert.throws(appleFirstController);
+  }
+  process.env.APPLE_FIRST_CONTROLLER = automaticPin;
+  assert.equal(appleFirstController().sha, source);
+  for (const env of ['GITHUB_ROLLOUT_CONTROLLER', 'STORE_REVIEW_PROBE', 'APPLE_FIRST_PROBE', 'MANAGED_PLAY_REVIEW']) {
+    process.env[env] = 'set';
+    assert.throws(appleFirstController);
+    delete process.env[env];
+  }
+});
+
+async function pendingAutomatic() {
+  const s = state();
+  process.env.APPLE_FIRST_CONTROLLER = automaticPin;
+  await opened(s);
+  assert.deepEqual(submitOnly(s, who, report(), now + 6), { step: 'wait' });
+  assert.equal(reviewLane(s), null);
+  const row = s.releases[s.active];
+  assert.equal(row.status, 'pending');
+  assert.equal(row.phase, 'qualified');
+  assert.equal(appleFirstAllowed(row), false);
+  return { s, row };
+}
+
+async function submitApple() {
+  const { s, row } = await pendingAutomatic();
+  const consent = approve(row);
+  releaseDecision(s, consent, now + 7);
+  assert.throws(() => releaseDecision(s, consent, now + 7));
+  assert(appleFirstAllowed(row));
+  const w = job(12122);
+  await opened(s, w);
+  const result = submitOnly(s, w, report(), now + 8);
+  assert.equal(result.step, 'submit-apple');
+  assert.equal(result.identity, row.identity);
+  assert.throws(() => submitOnly(s, w, report(), now + 8));
+  assert.equal(reviewLane(s), null);
+  return { s, row, consent };
+}
+
+function observe(s, id, apple, play, at = now + 9) {
+  const w = job(id);
+  const { watch, submission, requestReview } = planSignals(s, w, { protocol: 'watch-v1', rows: [] }, at);
+  assert(watch && !submission && !requestReview);
+  assert.equal(Boolean(watch.awaitingPlay), s.releases[s.active].phase !== 'submit-apple');
+  const input = { identity: watch.identity, apple, play };
+  const result = finishWatch(s, w, input, at);
+  assert.throws(() => finishWatch(s, w, input, at));
+  return result;
+}
+
+const files = { 'releases/releases.json': '{}' };
+async function authorizeDelivery(s, id) {
+  const w = job(id);
+  const flags = planSignals(s, w, { rows: [], protocol: 'watch-v1' }, now);
+  assert(flags.submission && flags.delivery && !flags.watch && !flags.requestReview);
+  assert.throws(() => prepareReview(s, w, { ...preflight, evidence: { ...evidence, notes: 'different' } }, now + 1));
+  assert.deepEqual(prepareReview(s, w, { ...preflight, files }, now + 2), { prepared: true });
+  const g = github(s, w);
+  await assert.rejects(g.admit(), /environment/);
+  g.payload.environment = g.payload.deployment.environment = 'approved-rollout';
+  await assert.rejects(g.admit(), /recipient/);
+  g.jobs.at(-1).name = 'approved-rollout';
+  const listingWorkflow = g.routes['/actions/workflows/play-listing.yml'];
+  listingWorkflow.state = 'active';
+  await assert.rejects(g.admit(), /separate Play/);
+  listingWorkflow.state = 'disabled_manually';
+  const recipient = g.routes['/environments/approved-rollout'];
+  recipient.can_admins_bypass = true;
+  await assert.rejects(g.admit(), /deployment rule/);
+  recipient.can_admins_bypass = false;
+  assert.equal(g.writes.length, 0);
+  assert(await g.admit());
+  assert.equal(g.writes[0][2].environment_name, 'approved-rollout');
+  assert.throws(() => openSubmission(s, w, now + 5));
+  const { candidate } = openSubmission(s, w, now + 5, true);
+  assert.throws(() => openSubmission(s, w, now + 6, true));
+  assert.throws(() => submitOnly(s, w, report('ready'), now + 6));
+  const input = { ...report('ready'), action: 'deliver', identity: candidate.identity };
+  if (candidate.phase !== 'submit-apple') Object.assign(input.snapshot.play, { state: 'live', 'live_build': candidate.build });
+  if (candidate.rollout) Object.assign(input.snapshot.apple, { state: 'live', live: candidate.version, 'live_build': candidate.build });
+  assert.throws(() => approvedStep(s, w, { ...input, identity: 'other' }, now + 6));
+  assert.throws(() => approvedStep(s, w, { ...input, listing: hash }, now + 6));
+  assert.throws(() => approvedStep(s, { ...w, 'run_attempt': '2' }, input, now + 6));
+  assert.throws(() => approvedStep(s, w, input, now + 15 * 60000));
+  return { w, input, take: () => approvedStep(s, w, input, now + 10) };
+}
+
+test('one owner approval gives one ordered action per protected job and no managed Play step', async () => {
+  const { s, row } = await submitApple();
+  const approvedAt = row.approvedAt;
+  assert.equal(observe(s, 12123, 'review', 'absent').paused, false);
+  assert.equal(reviewLane(s), null);
+  assert.equal(observe(s, 12124, 'ready', 'absent', now + 120009).paused, false);
+  assert.equal(row.reviewMs, 120000);
+  assert.equal(watching(s), null);
+  assert.throws(() => advance(s, { identity: row.identity }, now + 10));
+  const play = await authorizeDelivery(s, 12125);
+  assert.deepEqual(play.take(), { step: 'submit-play', identity: row.identity });
+  assert.throws(play.take);
+  assert.equal(reviewLane(s), null);
+  assert(!s.web && !row.rollout);
+  observe(s, 12126, 'ready', 'review');
+  assert.equal(reviewLane(s), null);
+  observe(s, 12127, 'ready', 'reported');
+  assert(!s.web && !row.rollout && !row.rolloutRequest);
+  const apple = await authorizeDelivery(s, 12128);
+  assert.deepEqual(apple.take(), { step: 'release-apple', identity: row.identity });
+  assert.throws(apple.take);
+  assert.equal(row.rollout.at, approvedAt);
+  observe(s, 12129, 'processing', 'reported');
+  assert(!s.web && !reviewLane(s));
+  observe(s, 12130, 'reported', 'reported');
+  assert(!s.web);
+  const web = await authorizeDelivery(s, 12131);
+  assert.deepEqual(web.take(), { step: 'web', identity: row.identity });
+  assert.throws(web.take);
+  assert.equal(row.approvedAt, approvedAt);
+  assert.equal(s.web, row.run);
+  assert.equal(row.reviewOnly, false);
+  const record = { action: 'record', identity: row.identity };
+  assert.throws(() => approvedFiles(s, apple.w, record, now + 11));
+  assert.deepEqual(approvedFiles(s, web.w, record, now + 11), files);
+  assert.throws(() => approvedFiles(s, web.w, record, now + 12));
+  row.phase = 'record';
+  const retry = await authorizeDelivery(s, 12132);
+  assert.equal(retry.take().step, 'record');
+  assert.equal(progress(s, now + 66)[0].publishOnPlay, undefined);
+});
+
+test('the automatic decision is explicit, rotates on pause and covers every build input', async () => {
+  const { s, row } = await pendingAutomatic();
+  const [card] = await inboxReleases(s, () => assert.fail('Unexpected GitHub request'), () => now);
+  assert.equal(card.playForm, undefined);
+  const consent = approve(row);
+  const alert = notices(reserveNotices(s, null, now + 7).batch);
+  assert(alert.some(item => item.title.includes('1717') && item.body.includes('both stores and web')));
+  for (const patch of [{ appleFirst: undefined }, { appleFirst: 'stale' }, { rollout: hash }, { listing: hash }, { play: {} }]) {
+    assert.throws(() => releaseDecision(s, { ...consent, ...patch }, now + 7));
+  }
+  releaseDecision(s, consent, now + 7);
+  for (const change of [r => r.build++, r => r.attempt++, r => r.approvedAt++, r => r.approvedBy++,
+    r => r.web = 'other', r => r.archive = 'other', r => r.startup = 'other', r => r.ipa = 'other',
+    r => r.aab = 'other', r => r.store.play.de += '!', r => r.store.app_store.en += '!', r => r.notes = 'changed']) {
+    const copy = structuredClone(row);
+    change(copy);
+    assert.equal(appleFirstAllowed(copy), false);
+  }
+  process.env.APPLE_FIRST_CONTROLLER = source + ':7001:8002';
+  assert.equal(reviewLane(s), null);
+  delete process.env.APPLE_FIRST_CONTROLLER;
+  assert.equal(reviewLane(s), null);
+  assert.throws(() => advance(s, { identity: row.identity }, now + 20));
+  process.env.APPLE_FIRST_CONTROLLER = automaticPin;
+  releaseDecision(s, { action: 'pause', identity: row.identity }, now + 21);
+  assert.throws(() => releaseDecision(s, consent, now + 22));
+  releaseDecision(s, approve(row), now + 23);
+  assert(appleFirstAllowed(row));
+});
+
+test('only the exact preview digest can be included and a held candidate can never opt in retroactively', () => {
+  const s = state();
+  const { sha256, ...c } = listing;
+  const target = { ...s.queued, ...c };
+  const proposal = { ...evidence, commits: [c.sha] };
+  const legacy = structuredClone(s);
+  const previous = offer(legacy, target, proposal, now);
+  process.env.APPLE_FIRST_CONTROLLER = automaticPin;
+  assert.throws(() => releaseDecision(legacy, { action: 'approve', identity: previous.identity, listing: sha256 }, now + 1));
+  const row = offer(s, target, proposal, now);
+  const body = approve(row);
+  assert.throws(() => releaseDecision(s, body, now + 1));
+  assert.throws(() => releaseDecision(s, { ...body, listing: hash }, now + 1));
+  releaseDecision(s, { ...body, listing: sha256 }, now + 2);
+  assert(appleFirstAllowed(row));
+  assert.equal(row.listing, sha256);
+});
+
+test('a late read, cancellation, crash or store drift cannot advance or repeat a store write', async () => {
+  const { s, row, consent } = await submitApple();
+  const probe = startWatch(s, job(12123), 'watch-v1', now + 10);
+  releaseDecision(s, { action: 'pause', identity: row.identity }, now + 11);
+  assert.throws(() => finishWatch(s, job(12123), { ...probe, apple: 'ready', play: 'absent' }, now + 12));
+  assert.throws(() => releaseDecision(s, consent, now + 12));
+  releaseDecision(s, approve(row), now + 13);
+  assert.equal(reviewLane(s), null);
+  assert(watching(s));
+  for (const [apple, play] of [['blocked', 'absent'], ['ready', 'review'], ['review', 'managed']]) {
+    const copy = structuredClone(s);
+    assert(observe(copy, 12124, apple, play).paused);
+    assert(!reviewLane(copy) && !watching(copy));
+  }
+  observe(s, 12124, 'ready', 'absent');
+  const g = await authorizeDelivery(s, 12125);
+  s.incidents.crash = { kind: 'error', status: 'pending', version: row.version, build: row.build };
+  assert.throws(g.take);
+  delete s.incidents.crash;
+  assert.equal(g.take().step, 'submit-play');
+  assert.equal(reviewLane(s), null);
+  const copy = structuredClone(s);
+  assert(observe(copy, 12126, 'ready', 'absent', now + 31 * 60000).paused);
+  releaseDecision(copy, approve(copy.releases[copy.active]), now + 32 * 60000);
+  assert(!reviewLane(copy) && watching(copy));
+  for (const [apple, play] of [['ready', 'managed'], ['ready', 'blocked'], ['review', 'reported']]) {
+    const interrupted = structuredClone(s);
+    assert(observe(interrupted, 12126, apple, play).paused);
+    assert(!reviewLane(interrupted) && !watching(interrupted));
+  }
+  observe(s, 12126, 'ready', 'reported');
+  const apple = await authorizeDelivery(s, 12127);
+  for (const mutation of [v => v.play.state = 'blocked', v => v.play.state = 'managed',
+    v => v.play.live_build--, v => v.apple.state = 'review', v => v.apple.live_build++]) {
+    const changed = structuredClone(s);
+    const input = structuredClone(apple.input);
+    mutation(input.snapshot);
+    assert.deepEqual(approvedStep(changed, apple.w, input, now + 10), { step: 'blocked' });
+    assert(!changed.web && !reviewLane(changed) && !watching(changed));
+    assert.equal(changed.releases[changed.active].phase, 'submit-play');
+  }
+  assert.equal(apple.take().step, 'release-apple');
+  observe(s, 12128, 'reported', 'reported');
+  const web = await authorizeDelivery(s, 12129);
+  web.input.snapshot.apple.live_build--;
+  assert.deepEqual(web.take(), { step: 'blocked' });
+  assert(!s.web);
 });

@@ -116,14 +116,14 @@ export async function liveReviews(data, numbers, client = github, cache = recent
 // and the production origin have been observed on the exact build.
 // A missing probe is not evidence that the store was still reviewing.
 const minute = 60000;
-// Our own time continues until both stores acknowledge the candidate.
-// One slow store can then hold the other, but a missing submission cannot.
-const reviewing = reading => reading?.apple === 'review' && ['review', 'managed'].includes(reading.play) ||
+// Waiting for Apple alone counts as review only when Google must wait.
+const reviewing = (reading, first) => reading?.apple === 'review' &&
+    (['review', 'managed'].includes(reading.play) || first && reading.play === 'absent') ||
   reading?.apple === 'ready' && reading.play === 'review';
 export function observeStores(row, input, now) {
   const previous = row.observed;
   const elapsed = now - (previous?.at || now);
-  if (reviewing(previous) && elapsed > 0 && elapsed <= 8 * minute) {
+  if (reviewing(previous, row.appleFirst) && elapsed > 0 && elapsed <= 8 * minute) {
     row.reviewMs = (row.reviewMs || 0) + elapsed;
   }
   row.observed = { apple: input.apple, play: input.play, at: now };
@@ -144,7 +144,8 @@ export function progress(data, now) {
     const canPause = ['approved', 'authorized', 'checking'].includes(row.status) &&
       !['record', 'complete'].includes(row.phase);
     rows.push({ version: row.version, build: row.build, sha: row.sha, run: row.run,
-      ...(row.phase === 'submit-play' && row.observed?.play === 'managed' && rolloutAllowed(row) &&
+      ...(row.appleFirst && { appleFirst: true }),
+      ...(!row.appleFirst && row.phase === 'submit-play' && row.observed?.play === 'managed' && rolloutAllowed(row) &&
         { publishOnPlay: true, ...(row.listing && { listing: row.listing }) }),
       phase: row.phase || 'queued', observed: row.observed, verified: Boolean(row.verifiedWebAt),
       ...(row.status === 'checking' && { nextRead: row.reader.due }),

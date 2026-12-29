@@ -1,4 +1,5 @@
 import { currentWork, liveMode, queue } from '../lib/publication.mjs';
+import process from 'node:process';
 import { change, Refusal } from '../lib/github.mjs';
 import { restrict, requireWorkflow } from '../lib/http.mjs';
 import { receive } from '../lib/signals.mjs';
@@ -59,6 +60,8 @@ export function planSignals(s, who, input, now) {
   const next = who.event_name === 'workflow_run' && Boolean(run) && s.queued?.run === run && currentWork(s)?.run === run;
   // A monitor never asks GitHub to unlock the publisher, including on failure.
   return { ...health, watch, ...(submission && { submission: true }),
-    requestReview: !reviewLane(s) && !watching(s) && liveMode() && (who.event_name === 'repository_dispatch' || next),
+    ...(submission && s.submission.delivery && { delivery: true }),
+    requestReview: !active?.appleFirst && !process.env.APPLE_FIRST_CONTROLLER &&
+      !reviewLane(s) && !watching(s) && liveMode() && (who.event_name === 'repository_dispatch' || next),
   };
 }

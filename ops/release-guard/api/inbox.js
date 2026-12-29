@@ -12,6 +12,7 @@ import { releaseDecision } from '../lib/publication.mjs';
 import { listingFor } from '../lib/listing.mjs';
 import { readTicket, retryRead } from '../lib/review-watch.mjs';
 import { requireProtection } from '../lib/protection.mjs';
+import { controller, requireReviewProtection } from '../lib/submission.mjs';
 import { freshGrant, liveSessions, revokeSession } from '../lib/policy.mjs';
 import { approveBatch, refresh, enabled } from '../lib/pulls.mjs';
 
@@ -181,6 +182,11 @@ export const POST = restrict(async request => {
       }
       const observation = body.play !== undefined ? await readPlayForm(body.play) : undefined;
       if (rollout) await requireProtection(await github('inspect'));
+      if (body.action === 'approve' && body.appleFirst !== undefined) {
+        const pin = controller();
+        if (!pin) throw new Refusal(409, 'Automatic publishing is disabled');
+        await requireReviewProtection(await github('inspect'), pin);
+      }
       const read = body.action === 'retry-read';
       const decision = await change(read ? 'Request one read-only store check' :
         rollout ? 'Owner reviewed the held build' : 'Owner reviewed the release', state => {

@@ -214,6 +214,7 @@ try {
     releases.push(build);
     incidents.push({ kind: 'protection', identity: 'config', area: 'environments', firstSeen: build.firstSeen });
     incidents.push({ kind: 'protection', identity: 'workflow', area: 'controller', firstSeen: build.firstSeen });
+    incidents.push({ kind: 'protection', identity: 'policy', area: 'automatic', firstSeen: build.firstSeen });
     incidents.push({ ...build, identity: 'down', kind: 'failure', job: '567', waitFor: 'backend' });
     await page.reload();
     await page.getByText('Release checks failed').waitFor();
@@ -225,6 +226,10 @@ try {
     assert.equal(await drift.locator('a').getAttribute('href'),
       'https://github.com/trost-systems/snacklist/commits/main/.github/workflows/production.yml');
     assert.deepEqual(await drift.locator('button').allTextContents(), ['Mark seen']);
+    const policy = page.locator('article').filter({ hasText: 'Automatic release paused' });
+    assert.match(await policy.textContent(), /separate Play listing workflow/);
+    assert.equal(await policy.locator('a').getAttribute('href'), 'https://github.com/trost-systems/snacklist/settings/environments');
+    assert.deepEqual(await policy.locator('button').allTextContents(), ['Mark seen']);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= globalThis.innerWidth));
     assert.equal(await page.locator('article script').count(), 0);
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/release-' + width + colorScheme + '.png' });
@@ -338,6 +343,15 @@ try {
     assert.match(await page.locator('#subject').textContent(), /Market icon/);
     await save(confirmChoice);
     assert.deepEqual(decisions.pop(), { action: 'approve', kind: 'release', identity: 'tested', listing: listing.sha256 });
+    market.appleFirst = { challenge: 'a'.repeat(32) };
+    await page.reload();
+    assert.equal(await page.getByText('Approve for review', { exact: true }).count(), 0);
+    await page.getByText('Approve review and release', { exact: true }).click();
+    assert.match(await page.locator('#subject').textContent(), /automatic publication.*after Play goes live.*Market icon/);
+    await save(confirmChoice);
+    assert.deepEqual(decisions.pop(), { action: 'approve', kind: 'release', identity: 'tested',
+      listing: listing.sha256, appleFirst: market.appleFirst.challenge });
+    delete market.appleFirst;
     market.listing = '0'.repeat(64);
     await page.reload();
     await page.getByText(/Listing preview unavailable/).waitFor();
@@ -427,6 +441,16 @@ try {
     assert.equal(await page.getByText(/Last checked.*successful store check/).count(), 1);
     assert.equal(await page.getByText(/Keep both stores on hold/).count(), 1);
     assert.equal(await page.getByText(/Waiting for Apple review/).count(), 0);
+    Object.assign(progress[0], { appleFirst: true, phase: 'submit-apple',
+      observed: { apple: 'review', play: 'absent', at: Date.now() } });
+    await page.reload();
+    await page.getByText(/Waiting for Apple review/).waitFor();
+    assert.equal(await page.getByText(/Keep both stores on hold|Open Play Console|Waiting for Play submission/).count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'Pause release' }).count(), 1);
+    Object.assign(progress[0], { phase: 'submit-play', observed: { apple: 'ready', play: 'reported', at: Date.now() } });
+    await page.reload();
+    await page.getByText(/Checking the full Play rollout/).waitFor();
+    assert.equal(await page.getByText(/Open Play Console/).count(), 0);
     progress.pop();
     releases.push(held);
     delete held.observed;

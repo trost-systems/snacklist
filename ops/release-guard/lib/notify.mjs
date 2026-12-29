@@ -156,6 +156,13 @@ export function notices(batch) {
       body: readerAction(release),
       tag: 'snacklist-publication',
     });
+  } else if (validBuild(release?.automatic)) {
+    messages.push({
+      title: 'Build ' + release.automatic + (release.paused ? ' · Publication paused' : ' · Review and release'),
+      body: release.paused ? 'Inspect both stores before resuming automatic publication.' :
+        'Review the exact build, notes and listing. One approval covers both stores and web.',
+      tag: 'snacklist-publication',
+    });
   } else if (validBuild(release?.playCheck)) {
     messages.push({
       title: 'Build ' + release.playCheck + (release.appleSent ? ' · Play review waiting' : ' · Check Play before review'),
@@ -202,6 +209,7 @@ export function reserveNotices(s, reviews, now) {
   const pending = rows.filter(row => nextNotice(row, now));
   const batch = pending.map(row => ({
     id: row.identity, type: nextNotice(row, now), publication: publications.has(row),
+    ...(publications.has(row) && row.appleFirst && { automatic: row.build, paused: Boolean(row.pausedAt) }),
     ...(publications.has(row) && row === s.releases[s.active] && (row.readFailure || legacyReadPause(row)) && {
       reader: row.build, denied: row.readFailure?.kind === 'access', quota: row.readFailure?.kind === 'quota',
       retryRead: Boolean(readTicket(s)),

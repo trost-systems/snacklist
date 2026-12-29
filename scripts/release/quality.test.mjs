@@ -11,6 +11,17 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+test('automated rollout selection cannot overlap owner approval, monitoring or a different job', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'automatic-release-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const env = { RUNNER_TEMP: dir, GITHUB_OUTPUT: join(dir, 'output') };
+  const offer = { received: true, requestReview: false, submission: true, delivery: true };
+  for (const patch of [{ received: 1 }, { requestReview: true }, { submission: false }, { watch: {} },
+    { rollout: 'test' }, { delivery: 'true' }]) assert.throws(() => watchPlan({ ...offer, ...patch }, env));
+  watchPlan(offer, env);
+  assert.equal(readFileSync(env.GITHUB_OUTPUT, 'utf8'), 'review=false\nobserve=false\nsubmission=true\ndelivery=true\n');
+});
+
 test('store watches cannot request release access or send untrusted details to the guard', t => {
   const dir = mkdtempSync(join(tmpdir(), 'review-check-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

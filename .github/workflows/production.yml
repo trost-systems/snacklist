@@ -20,6 +20,7 @@ jobs:
       digest: ${{ steps.functions.outputs.digest }}
       review: ${{ steps.signals.outputs.review }}
       submission: ${{ steps.signals.outputs.submission }}
+      delivery: ${{ steps.signals.outputs.delivery }}
       rollout: ${{ steps.signals.outputs.rollout }}
     if: >-
       github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
@@ -144,6 +145,7 @@ jobs:
   submit-review:
     needs: [health, review-quality]
     if: >-
+      needs.health.outputs.delivery != 'true' &&
       needs.health.outputs.submission == 'true' && needs.health.outputs.review == 'false' &&
       github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
       github.event_name == 'repository_dispatch' && github.actor_id == '371076044' && github.run_attempt == '1'
@@ -239,6 +241,112 @@ jobs:
           PUBLICATION_GRANT: ${{ steps.grant.outputs.grant }}
           STORE_ACTION: submit
         run: bundle exec fastlane android publication
+
+  # Disabled unless the independent Guard has a pinned, rehearsed publisher
+  # and an explicit all-platform decision. This environment has its own
+  # deployment rule, controller pin, Apple key and Play identity.
+  approved-rollout:
+    needs: [health, review-quality]
+    if: >-
+      needs.health.outputs.delivery == 'true' &&
+      needs.health.outputs.submission == 'true' && needs.health.outputs.review == 'false' &&
+      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'repository_dispatch' && github.actor_id == '371076044' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: play-edits
+      cancel-in-progress: false
+    environment: approved-rollout
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Authenticate the admitted job before any checkout
+        id: open
+        env:
+          APPROVED_CONTROLLER_SHA: ${{ vars.APPROVED_CONTROLLER_SHA }}
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const origin = 'https://snacklist-release-guard.vercel.app';
+          const env = process.env;
+          const url = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          url.searchParams.set('audience', origin);
+          const read = async (target, options) => {
+            const response = await fetch(target, { ...options, redirect: 'error', signal: AbortSignal.timeout(30000) });
+            if (!response.ok) throw new Error('Automatic release access refused (' + response.status + ')');
+            return response.json();
+          };
+          const { value } = await read(url, { headers: { authorization: 'Bearer ' + env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
+          const { controller, candidate } = await read(origin + '/api/approved', {
+            method: 'POST', headers: { authorization: 'Bearer ' + value, 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'open' }),
+          });
+          if (typeof controller !== 'string' || !/^[a-f0-9]{40}$/.test(controller) ||
+              controller !== env.APPROVED_CONTROLLER_SHA) throw new Error('Invalid controller');
+          writeFileSync(join(env.RUNNER_TEMP, 'candidate.json'), JSON.stringify(candidate), { flag: 'wx', mode: 0o600 });
+          appendFileSync(env.GITHUB_OUTPUT, 'controller=' + controller + '\n');
+          JS
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.open.outputs.controller }}
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          working-directory: app
+      - name: Install only locked dependencies
+        working-directory: app
+        run: |
+          bundle config set --local deployment true
+          bundle install --jobs 4
+      - name: Read the exact App Store version
+        working-directory: app
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APPROVED_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APPROVED_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APPROVED_API_KEY_P8 }}
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/apple.json
+        run: bundle exec fastlane ios publication
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/1023711338330/locations/global/workloadIdentityPools/snacklist-approved/providers/github-actions
+          service_account: play-approved@family-groceries-ci.iam.gserviceaccount.com
+      - name: Verify Play production and the exact internal bundle
+        working-directory: app
+        env:
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/play.json
+        run: bundle exec fastlane android publication
+      - name: Verify both stores and request one pre-approved step
+        id: grant
+        run: node scripts/release/production.mjs deliver
+      - name: Release the approved Apple build after full Play publication
+        if: steps.grant.outputs.operation == 'release-apple'
+        working-directory: app
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APPROVED_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APPROVED_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APPROVED_API_KEY_P8 }}
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/apple-action.json
+          PUBLICATION_GRANT: ${{ steps.grant.outputs.grant }}
+          STORE_ACTION: release
+        run: bundle exec fastlane ios publication
+      - name: Submit to standard Play publishing while Apple is holding the build
+        if: steps.grant.outputs.operation == 'submit-play'
+        working-directory: app
+        env:
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/play-action.json
+          PUBLICATION_GRANT: ${{ steps.grant.outputs.grant }}
+          STORE_ACTION: submit
+        run: bundle exec fastlane android publication
+      - name: Confirm the public web build and reconcile the approved record
+        if: steps.grant.outputs.operation == 'web' || steps.grant.outputs.operation == 'record'
+        run: node scripts/release/production.mjs finish
 
   reconcile:
     name: ${{ needs.health.outputs.rollout || 'reconcile' }}

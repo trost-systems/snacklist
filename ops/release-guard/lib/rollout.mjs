@@ -1,17 +1,8 @@
 import process from 'node:process';
 import { createHash, randomBytes } from 'node:crypto';
 import { owner, Refusal } from './github.mjs';
-import { listingFor } from './listing.mjs';
-
-// Review and publication have different authority even on the same build.
-// Include both sets of localized notes and all three artifacts in the
-// decision. Never accept scope or an approver ID supplied by the caller.
-export const scope = row => createHash('sha256').update(JSON.stringify([
-  row.identity, row.run, row.attempt, row.sha, row.from, row.version, row.build,
-  row.purchases, row.ipa, row.aab, row.artifact, row.archive, row.web, row.startup,
-  row.notes, row.store.app_store.de, row.store.app_store.en, row.store.play.de, row.store.play.en,
-  ...(listingFor(row) ? [listingFor(row)] : []),
-])).digest('hex');
+import { appleFirstAllowed, scope } from './approval.mjs';
+export { scope };
 
 // A track reports release state, not the publishing switch or the whole
 // batch. Accept only the operator's private observation or the owner's
@@ -30,6 +21,7 @@ export function heldByPlay(row, now, beforeApple = false) {
 }
 
 export function playCheckNeeded(row, now) {
+  if (row.appleFirst) return false;
   if (row.status !== 'pending' || !row.reviewOnly || row.rollout || row.rolloutRequest || row.resume) return false;
   const starting = row.phase === 'qualified' || row.phase === 'submit-apple' && row.retryRequired;
   return (starting || row.phase === 'submit-apple' || row.phase === 'submit-play' && row.retryRequired === true) &&
@@ -96,6 +88,7 @@ export function requestAfterPlay(row, job, now) {
 }
 
 export function rolloutAllowed(row) {
+  if (row.appleFirst && row.status !== 'complete' && !appleFirstAllowed(row)) return false;
   return row.rollout?.by === owner && Number.isSafeInteger(row.rollout.at) &&
     row.rollout.scope === scope(row) && !row.rolloutRequest && !row.pausedAt &&
     ['approved', 'complete'].includes(row.status);
