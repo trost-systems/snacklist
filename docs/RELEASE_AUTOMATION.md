@@ -354,6 +354,15 @@ edits against the live version and verifies the uploaded media, order,
 poster and text before submission. An interruption can leave a partial
 draft. Inspect it before using the protected retry. The job can complete
 an accepted prefix of a set. An unfamiliar or shared asset stops it.
+In **Read the exact App Store version**, look for **App Store draft listing**
+on an existing manual draft. The read compares both languages, file order
+and checksums, and reports pending screenshot numbers, video processing
+and poster status separately. It never uploads files or sets a poster.
+Apple can take [up to 24 hours to process the poster](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-preview-poster-frame/).
+Wait for processing to finish. A missing poster timecode on a completed
+video can be set by the protected retry. Investigate any rejected file or
+unexpected edit before retrying. A matching draft is still unsubmitted.
+
 On Play the job stages the reviewed listing in the production track edit.
 It reads back the text and ordered image digests before committing. A
 failure before commit abandons that edit. If a response was lost, inspect

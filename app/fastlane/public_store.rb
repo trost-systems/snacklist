@@ -120,6 +120,7 @@ module PublicStore
       # Validate even before the initial approval request. The owner should
       # never be asked to approve a missing or unprocessed TestFlight build.
       apple_build(app, version, build)
+      AppleAssets.new(app, v, package).report_draft if package && state == "PREPARE_FOR_SUBMISSION" && v.release_type == "MANUAL"
       return current.merge(state: "draft")
     end
     raise "Apple has not approved this build" if action != "submit"

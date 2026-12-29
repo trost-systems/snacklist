@@ -9,6 +9,7 @@ class AppleAssets
   PREVIEW = "IPHONE_67"
   POSTER = ListingPackage::POSTER
   INFO = %i[name subtitle].freeze
+  STATES = %w[AWAITING_UPLOAD UPLOAD_COMPLETE PROCESSING COMPLETE FAILED].freeze
 
   def initialize(app, version, package)
     raise "Wrong App Store app" unless app.id.to_s == "6832756448" && app.bundle_id == "com.snacklist.app"
@@ -25,6 +26,7 @@ class AppleAssets
 
     current = inventory(@version, @app.fetch_edit_app_info)
     baseline = inventory(live, @app.fetch_live_app_info)
+    live_previews = baseline.values.flat_map { |row| assets(row[:sets][PREVIEW], PREVIEW).map(&:id) }
     changes = []
     ListingPackage::LOCALES.each do |locale|
       row = current.fetch(locale)
@@ -68,15 +70,26 @@ class AppleAssets
     end
     changes.each(&:call)
     # Start all uploads before polling. Never re-send a write after a timeout.
+    pending = []
     [0, 4, 8, 12, 20, 30, 30, 30].each do |delay|
       pause.call(delay) if delay.positive?
-      return if ready?(set_poster: true)
+      pending = check_listing(live_previews: live_previews)
+      return if pending.empty?
     end
-    raise "Apple is still processing the listing. Inspect the draft before retrying"
+    raise "Apple is still processing the listing (#{pending.join(', ')}). Inspect the draft before retrying"
+  end
+
+  # A draft can still contain the old listing, or only an uploaded prefix.
+  # Report differences without modifying or certifying it. stage! separately
+  # checks every inherited asset against the live version before any writes.
+  def report_draft
+    pending = check_listing(report: true)
+    puts "App Store draft listing: #{pending.empty? ? 'all approved text and media match' : pending.join(', ')}"
   end
 
   def verify!
-    raise "App Store listing or processing state changed" unless ready?(set_poster: false)
+    pending = check_listing
+    raise "App Store listing or processing state changed: #{pending.join(', ')}" unless pending.empty?
   end
 
   private
@@ -151,36 +164,96 @@ class AppleAssets
   # and archive validation use SHA-256 independently of this transport receipt.
   def checksums(files) = files.map { |path| Digest::MD5.file(path).hexdigest }
 
-  def ready?(set_poster:)
+  # Fastlane's included preview model only exposes deprecated assetDeliveryState.
+  # Fetch the individual resource to distinguish the video from its poster.
+  # Never log a store response, signed media URL, asset ID or untrusted error.
+  def preview_attributes(item)
+    raise "Missing App Store preview identity" unless item.id.is_a?(String) && !item.id.empty?
+
+    response = Spaceship::ConnectAPI.get_app_preview(app_preview_id: item.id)
+    body = response&.body
+    data = body["data"] if body.is_a?(Hash)
+    unless response&.status == 200 && data.is_a?(Hash) && !body.key?("errors") && !body.key?("error") &&
+           data["type"] == "appPreviews" && data["id"] == item.id && data["attributes"].is_a?(Hash)
+      raise "Cannot verify the App Store preview"
+    end
+    data.fetch("attributes")
+  end
+
+  def delivery(state)
+    value = state["state"] if state.is_a?(Hash)
+    STATES.include?(value) ? value : "UNKNOWN"
+  end
+
+  def preview_pending(item, label, live_previews)
+    attrs = preview_attributes(item)
+    legacy = delivery(attrs["assetDeliveryState"])
+    video = attrs.key?("videoDeliveryState") ? delivery(attrs["videoDeliveryState"]) : legacy
+    image = attrs["previewFrameImage"]
+    poster = delivery(image["state"]) if image.is_a?(Hash)
+    raise "App Store video rejected for #{label}" if [legacy, video].include?("FAILED")
+    raise "App Store poster rejected for #{label}" if poster == "FAILED"
+    return "video #{video}" unless video == "COMPLETE"
+    return "video URL pending" if !attrs.key?("videoDeliveryState") && attrs["videoUrl"].to_s.empty?
+    raise "App Store preview changed for #{label}" unless attrs["sourceFileChecksum"] == item.source_file_checksum
+
+    timecode = attrs["previewFrameTimeCode"]
+    if timecode != POSTER
+      if live_previews && !@poster_requested[item.id]
+        raise "Cannot change a shared App Store poster for #{label}" if live_previews.include?(item.id)
+
+        item.update(attributes: { previewFrameTimeCode: POSTER })
+        @poster_requested[item.id] = true
+      end
+      return "poster timecode #{timecode} differs" if timecode.to_s.match?(/\A\d\d:\d\d:\d\d[:.]\d{2,3}\z/)
+
+      return "poster timecode pending"
+    end
+    if (attrs.key?("previewFrameImage") || attrs.key?("videoDeliveryState")) && poster != "COMPLETE"
+      return "poster #{poster || 'UNKNOWN'}"
+    end
+
+    nil
+  end
+
+  def check_listing(live_previews: nil, report: false)
     rows = inventory(@version, matching_info)
-    complete = true
+    pending = []
     rows.each do |locale, row|
       @package.text("Apple", locale).each do |key, value|
         target = row.fetch(INFO.include?(key) ? :info : :version)
-        raise "App Store copy mismatch for #{locale} #{key}" unless target.public_send(key) == value
+        next if target.public_send(key) == value
+
+        raise "App Store copy mismatch for #{locale} #{key}" unless report
+
+        pending << "#{locale} #{key} differs"
       end
       @package.media("Apple", locale).each do |slot, files|
+        label = "#{locale} #{slot}"
         items = assets(row[:sets][slot], slot)
-        raise "App Store asset rejected" if items.any? { |item| item.asset_delivery_state&.fetch("state", nil) == "FAILED" }
-        if items.size != files.size || !items.all?(&:complete?)
-          complete = false
+        states = items.map { |item| delivery(item.asset_delivery_state) }
+        failed = states.index("FAILED")
+        raise "App Store asset rejected for #{label} ##{failed + 1}" if failed
+        if items.size != files.size
+          pending << "#{label} #{items.size}/#{files.size} files"
           next
         end
-        raise "App Store file or order mismatch for #{locale} #{slot}" unless items.map(&:source_file_checksum) == checksums(files)
+        if slot != PREVIEW && states.any? { |s| s != "COMPLETE" }
+          states.each_with_index { |s, i| pending << "#{label} ##{i + 1} #{s}" unless s == "COMPLETE" }
+          next
+        end
+        if items.map(&:source_file_checksum) != checksums(files)
+          raise "App Store file or order mismatch for #{label}" unless report
+
+          pending << "#{label} bytes or order differ"
+          next
+        end
         next unless slot == PREVIEW
 
-        preview = items.fetch(0)
-        if preview.video_url.to_s.empty?
-          complete = false
-        elsif preview.preview_frame_time_code != POSTER
-          if set_poster && !@poster_requested[preview.id]
-            preview.update(attributes: { previewFrameTimeCode: POSTER })
-            @poster_requested[preview.id] = true
-          end
-          complete = false
-        end
+        reason = preview_pending(items.fetch(0), label, live_previews)
+        pending << "#{label} #{reason}" if reason
       end
     end
-    complete
+    pending
   end
 end

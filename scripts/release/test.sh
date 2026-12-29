@@ -358,8 +358,11 @@ expect_match "gather + decide: 60-day refresh names the age" "$(field reason "$(
 meta="$(hcommit "Change Play copy" app/fastlane/metadata/en-US/description.txt)"
 ci_fixture "$meta" '{"workflow_runs": [{"status": "completed", "conclusion": "success"}]}'
 expect_eq "metadata does not rebuild mobile binaries" "$(gather MAIN_SHA="$meta" TRIGGER_SHA="$meta" | jq .candidates[0].app_changed)" false
+receipts="$(hcommit "Check Play publication receipts" app/fastlane/play_upload.rb)"
+ci_fixture "$receipts" '{"workflow_runs": [{"status": "completed", "conclusion": "success"}]}'
+expect_eq "publication receipts do not rebuild mobile binaries" "$(gather MAIN_SHA="$receipts" TRIGGER_SHA="$receipts" | jq .candidates[0].app_changed)" false
 expect_eq "publication only keeps the existing candidate" \
-  "$(printf '%s\n' app/fastlane/{public_store,apple_assets,play_assets,listing_package}.rb marketing/store-listings/a.png | "$here/plan.sh" ships-app)" false
+  "$(printf '%s\n' app/fastlane/{public_store,apple_assets,play_assets,play_upload,listing_package}.rb marketing/store-listings/a.png | "$here/plan.sh" ships-app)" false
 for protected in Fastfile Matchfile store_release.rb; do
   expect_eq "$protected still triggers a build" "$(printf '%s\n' app/fastlane/{public_store.rb,"$protected"} | "$here/plan.sh" ships-app)" true
 done

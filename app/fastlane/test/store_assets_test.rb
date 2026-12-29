@@ -178,12 +178,19 @@ class StoreAssetsTest < Minitest::Test
     end
   end
 
-  Media = Struct.new(:id, :source_file_checksum, :owner, :status, :preview_frame_time_code) do
+  Media = Struct.new(:id, :source_file_checksum, :owner, :status, :preview_frame_time_code, :attributes, :updates, :reply) do
     def complete? = status == "COMPLETE"
     def asset_delivery_state = { "state" => status }
     def delete! = owner.delete(self)
-    def video_url = "ready"
-    def update(attributes:) = self.preview_frame_time_code = attributes.fetch(:previewFrameTimeCode)
+    def update(attributes:)
+      self.updates = updates.to_i + 1
+      self.preview_frame_time_code = attributes.fetch(:previewFrameTimeCode)
+    end
+
+    def receipt
+      { "sourceFileChecksum" => source_file_checksum, "assetDeliveryState" => asset_delivery_state,
+        "videoUrl" => "ready", "previewFrameTimeCode" => preview_frame_time_code }.merge(attributes || {})
+    end
   end
 
   Group = Struct.new(:slot, :items, :log) do
@@ -248,7 +255,104 @@ class StoreAssetsTest < Minitest::Test
     log = []
     draft = version("draft", log, "PREPARE_FOR_SUBMISSION")
     live = version("live", log, "READY_FOR_DISTRIBUTION")
-    package { |p| yield AppleAssets.new(App.new(draft, live), draft, p), draft, live, log }
+    read = lambda do |app_preview_id:|
+      media = draft.rows.flat_map(&:get_app_preview_sets).flat_map(&:items).find { |m| m.id == app_preview_id }
+      data = { "type" => "appPreviews", "id" => media.id, "attributes" => media.receipt }
+      media.reply || Spaceship::ConnectAPI::Response.new(status: 200, body: { "data" => data })
+    end
+    Spaceship::ConnectAPI.stub(:get_app_preview, read) do
+      package { |p| yield AppleAssets.new(App.new(draft, live), draft, p), draft, live, log }
+    end
+  end
+
+  def test_draft_report_is_read_only_even_when_the_approved_poster_is_missing
+    apple do |assets, draft, live, log|
+      assert_includes capture_io { assets.report_draft }.first, "en-US IPHONE_67 0/1 files"
+      assert_empty log
+      assets.stage!(live, pause: ->(_) {})
+      log.clear
+      preview = draft.rows.first.get_app_preview_sets.first.items.first
+      preview.preview_frame_time_code = nil
+      draft.rows.last.sets.first.items[2].status = "PROCESSING"
+      output = capture_io { assets.report_draft }.first
+      assert_includes output, "de-DE APP_IPHONE_67 #3 PROCESSING"
+      assert_includes output, "en-US IPHONE_67 poster timecode pending"
+      assert_nil preview.preview_frame_time_code
+      assert_equal 1, preview.updates
+      assert_empty log
+    end
+  end
+
+  def test_modern_video_and_poster_processing_are_independent_and_never_repeat_uploads
+    apple do |assets, draft, live, log|
+      assets.stage!(live, pause: ->(_) {})
+      log.clear
+      # A separate protected job resumes after the prior upload.
+      assets = AppleAssets.new(App.new(draft, live), draft, ListingPackage.new.verify!)
+      preview = draft.rows.first.get_app_preview_sets.first.items.first
+      preview.status = nil
+      preview.preview_frame_time_code = nil
+      video = { "state" => "PROCESSING" }
+      poster = { "state" => "PROCESSING" }
+      preview.attributes = { "videoUrl" => nil, "videoDeliveryState" => video, "previewFrameImage" => { "state" => poster } }
+      assert_includes assert_raises(RuntimeError) { assets.verify! }.message, "video PROCESSING"
+      video["state"] = "COMPLETE"
+      error = assert_raises(RuntimeError) { assets.stage!(live, pause: ->(_) {}) }
+      assert_includes error.message, "en-US IPHONE_67 poster PROCESSING"
+      assert_equal 2, preview.updates
+      poster["state"] = "COMPLETE"
+      assets.stage!(live, pause: ->(_) { flunk })
+      assets.verify!
+      assert_includes capture_io { assets.report_draft }.first, "all approved text and media match"
+      assert_equal 2, preview.updates
+      assert_empty log
+      poster["state"] = "FAILED"
+      assert_raises(RuntimeError) { assets.verify! }
+      poster["state"] = "COMPLETE"
+      video["state"] = "FAILED"
+      assert_raises(RuntimeError) { assets.verify! }
+    end
+  end
+
+  def test_a_matching_video_shared_with_the_live_version_cannot_have_its_poster_changed
+    apple do |assets, draft, live, log|
+      assets.stage!(live, pause: ->(_) {})
+      log.clear
+      group = draft.rows.first.get_app_preview_sets.first
+      live.rows.first.sets << group
+      preview = group.items.first
+      preview.preview_frame_time_code = nil
+      retry_job = AppleAssets.new(App.new(draft, live), draft, ListingPackage.new.verify!)
+      error = assert_raises(RuntimeError) { retry_job.stage!(live, pause: ->(_) { flunk }) }
+      assert_includes error.message, "shared App Store poster"
+      assert_nil preview.preview_frame_time_code
+      assert_empty log
+    end
+  end
+
+  def test_preview_fails_closed_on_a_changed_or_unreadable_direct_receipt
+    apple do |assets, draft, live, log|
+      assets.stage!(live, pause: ->(_) {})
+      log.clear
+      preview = draft.rows.first.get_app_preview_sets.first.items.first
+      [{ "sourceFileChecksum" => "b" * 32 }, { "videoDeliveryState" => nil }, { "videoUrl" => nil },
+       { "previewFrameImage" => {} }, { "previewFrameTimeCode" => "00:00:02:21" },
+       { "videoDeliveryState" => { "state" => "COMPLETE" } },
+       { "videoDeliveryState" => { "state" => "untrusted-string" } }].each do |attrs|
+        preview.attributes = attrs
+        error = assert_raises(RuntimeError) { assets.verify! }
+        refute_includes error.message, "untrusted-string"
+      end
+      preview.attributes = {}
+      data = { "id" => preview.id, "type" => "appPreviews", "attributes" => preview.receipt }
+      [[403, { "data" => data }], [200, { "data" => data, "errors" => [] }],
+       [200, { "data" => data.merge("id" => "another") }], [200, {}]].each do |status, body|
+        preview.reply = Spaceship::ConnectAPI::Response.new(status: status, body: body)
+        assert_raises(RuntimeError) { assets.verify! }
+      end
+      assert_equal 1, preview.updates
+      assert_empty log
+    end
   end
 
   def test_apple_replaces_only_the_draft_and_reads_back_copy_video_poster_and_order
