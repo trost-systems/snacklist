@@ -352,8 +352,8 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   `scripts/app-shortcuts-bundle.py`), or the Android gate's Maven Central mirror
   (`scripts/ci/gradle-maven-mirror.sh`, `scripts/ci/maven-central-mirror.init.gradle`). They compile the app's Swift and Kotlin
   and the plugin registrant generated from pubspec. Changes to the update gate,
-  update policy, test entry point, device scripts or Mac qualification
-  script also run native checks. The Android job boots a disposable API 34 x86_64
+  update policy, test entry point, device scripts, Mac qualification
+  script or `scripts/ci/mac/` also run native checks. The Android job boots a disposable API 34 x86_64
   emulator on the ordinary [GitHub-hosted Linux runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
   It must see the required update, recover on retry and reach sign-in in one
   process with no crash. After RunnerTests, the iOS job uses the same debug
@@ -937,8 +937,9 @@ When native tests are selected, `ci-ok` requires a successful step result
 from Android, iOS and StoreKit. A Mac that never starts cannot provide one.
 If GitHub explicitly reports that no hosted Mac acquired a job, the
 [recovery workflow](../.github/workflows/native-recovery.yml) can retry
-that job and its dependents once. When both Macs are missing it retries
-failed jobs together. It checks the current same-repository PR or the
+that job and its dependents once. When neither Mac starts on a PR with
+a successful local offer, it retries the offer with both dependent
+jobs. Otherwise it retries the missing hosted jobs. It checks the current same-repository PR or the
 current main push or nightly, the first attempt and every job result.
 It reads only GitHub metadata and the recovery script from protected main.
 It skips stale revisions, forks, holds, manual runs, merge groups,
@@ -952,7 +953,7 @@ no intervening diagnostic, the gate repeats only that setup command once
 on the same runner. A second failure stops the job. This recovery never
 repeats compilation, tests or a signing step.
 
-Every Linux job runs on `ubuntu-24.04`, the iOS jobs on `xcode-27`, never on
+Every Linux job runs on `ubuntu-24.04`, the hosted iOS builds on `xcode-27`, never on
 a `-latest` label (lint rule `runner-pinned`). GitHub's Xcode images carry one
 major Xcode each (`xcode-27` runs macOS 27); `macos-26` never got Xcode 27.
 Each macOS job selects one Xcode by path with `.github/actions/xcode`
@@ -964,6 +965,69 @@ ubuntu-26.04, and a rerun of main's green commit failed three jobs: lint (the
 image's newer shellcheck reports SC2329), flutter (8 goldens 2 to 13 px off)
 and WebKit in e2e (4) (job 302). Move to a new image in its own PR, with the
 gates green on it and any golden update explained there.
+
+### Isolated Mac CI
+
+The optional [Mac workers](../scripts/ci/mac/) handle up to three
+PRs concurrently. Each worker takes the two simulator gates for one run
+together. The public repository has no way to schedule a shell on
+the workstation. Keep it off [GitHub's self-hosted runner list](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners).
+Signing, release uploads, certificate management and other workflows stay
+on GitHub. No new environment, runner group or public webhook is needed.
+
+On a native change, `mac` runs alongside the other jobs. When
+`SNACKLIST_MAC_CI_KEY` is set, eligible PRs have up to ten minutes
+for approval and pickup. Queue and main runs have two minutes. A PR
+can get one more two-minute offer on attempt two if GitHub Actions or
+Peter retries the offer. The Mac independently verifies the same tree,
+both original runner shortage annotations and the current approval.
+One missing job goes straight to hosted CI. An earlier attempt's proof
+never counts. A signed claim starts a separate 57-minute window for
+both simulator gates.
+An asleep, busy, unplugged, metered or resource-constrained Mac leaves both gates on
+`xcode-27`. So does any change the Mac cannot authorize. An unavailable
+toolchain before testing sends the job back to hosted CI. Once tests
+start, failed tests and missing final evidence fail CI. Use GitHub's
+**Re-run failed jobs** to run on hosted Macs. This preserves the first
+failure in the run history.
+
+The installed service checks the repository and workflow IDs, live job,
+protected main and required check providers. It reads the private Guard
+record with the signed-in owner's GitHub CLI. Only an owner-approved,
+single-commit change from this repository can run. The author must be
+Peter, the development bot, or GitHub's official Dependabot account on a
+`dependabot/` branch. A branch name, bot identity or automatic Guard
+decision alone never grants access. The parent must be current main and the entire tree must match
+the reviewed revision. The controller checks the signed private Guard
+commit that recorded the owner's decision and the preceding pending
+revision. A merge approval carried across a rebase alone cannot authorize
+local execution. A queue candidate also needs the live queue ref and the
+Guard app's successful group check. A main run requires the exact merged
+approval record. Forks, stack layers, mixed groups, holds and automatic
+session decisions stay on hosted CI. Rechecks during the run catch
+cancellation, approval withdrawal and changes to the revision.
+
+The controller exports the approved public tree from local Git objects
+when possible, otherwise it fetches the exact commit archive from GitHub.
+It sends only the archive to a free worker over its local socket.
+Each worker has a separate login-disabled account, simulator
+data and private dependency caches. All three can compile at the same
+time. On this 24 GB Mac only one worker boots and uses a simulator at a
+time. A file lock is released after each device is deleted. For every
+job the helper verifies the Git tree and installed test driver checksums in a fresh directory. Builds
+use normal macOS networking and Apple's standard Swift protections.
+Dependencies can reach network services and files readable by that
+account. The worker runs the same
+`scripts/release/qualify-mac.sh ios` gates with the local Xcode 27.3 pin
+and iOS 26.2 for StoreKit. Hosted Macs keep the Xcode 27.2 image pin.
+Only the controller holds the status signing key. It signs both results
+together for the repository, workflow, event, run, attempt and exact SHA.
+Each Linux verification step checks that signature independently. The
+protocol has no approval or publication action. Test logs stay local.
+
+Follow [Mac worker setup and recovery](MAC_CI.md) to install, rehearse,
+pause or replace a worker. Merging code never updates the installed
+controller or grants a PR direct access to the Mac.
 
 ## Dependencies
 

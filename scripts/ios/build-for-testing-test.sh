@@ -14,7 +14,7 @@ flutter() {
   [[ $* == 'build ios --config-only --simulator --debug' ]] || return 23
   printf C >>"$CALLS"
   case "$SCENARIO" in
-    success|build-error) return 0 ;;
+    success|worker|build-error) return 0 ;;
     pub-error) echo 'Package resolution failed' >&2; return 1 ;;
     transient) if [[ $(cat "$CALLS") == CC ]]; then return 0; fi ;;
   esac
@@ -27,11 +27,36 @@ flutter() {
 }
 xcodebuild() {
   [[ $1 == build-for-testing ]] || return 24
+  if [[ $SCENARIO == worker ]]; then
+    [[ $2 == -jobs && $3 == 2 && $4 == -workspace ]] || return 25
+  else
+    [[ $2 == -workspace ]] || return 26
+  fi
   printf B >>"$CALLS"
   if [[ $SCENARIO == build-error ]]; then return 65; fi
 }
 SNACKLIST_SIMULATOR_UDID=test
+unset SNACKLIST_MAC_CI
+if [[ $SCENARIO == worker ]]; then
+  SNACKLIST_MAC_CI=1
+  exec 8<"$CALLS"
+fi
 source scripts/ios/build-for-testing.sh
+if [[ $SCENARIO == worker ]]; then
+  # The lock must stay held across processes after the helper returns.
+  /usr/bin/python3 -I -S - "$CALLS" <<'PY'
+import fcntl, sys
+with open(sys.argv[1]) as other:
+    try:
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        pass
+    else:
+        raise SystemExit("Another simulator could start during the gate")
+    fcntl.flock(8, fcntl.LOCK_UN)
+    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+PY
+fi
 SH
   if [[ $result != "$expected" || $(cat "$tmp/calls") != "$calls" ]]; then
     echo "$scenario: exit $result, calls $(cat "$tmp/calls"), expected $expected and $calls" >&2
@@ -42,6 +67,7 @@ SH
 
 # C is config only. B is the actual build, which must never repeat.
 check success 0 CB
+check worker 0 CB
 check transient 0 CCB
 check persistent 1 CC
 check project-error 1 C

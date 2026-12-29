@@ -35,5 +35,17 @@ ios = sorted((r for r in devices if re.search(r"\.SimRuntime\.iOS-[0-9-]+$", r))
 print(next(d["udid"] for r in ios for d in devices[r] if d["name"].startswith("iPhone")))')}"
 log "phase build"
 derived=build/ios/derived
-xcodebuild build-for-testing -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug \
+# Three independent simulator jobs can share the operator's Mac. Limit
+# parallel compiler work there without replacing Xcode or SwiftPM.
+build_options=(build-for-testing)
+if [[ ${SNACKLIST_MAC_CI:-} == 1 ]]; then build_options+=(-jobs 2); fi
+xcodebuild "${build_options[@]}" -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug \
   -destination "id=$udid" -derivedDataPath "$derived" COMPILER_INDEX_STORE_ENABLE=NO
+
+# Three booted runtimes put the operator's 24 GB Mac under memory pressure.
+# The parent owns descriptor 8 until cleanup. Hosted jobs have their own VM.
+if [[ ${SNACKLIST_MAC_CI:-} == 1 ]]; then
+  log "phase wait for simulator"
+  /usr/bin/python3 -I -S -c 'import fcntl; fcntl.flock(8, fcntl.LOCK_EX)'
+  log "phase simulator acquired"
+fi

@@ -217,6 +217,8 @@ for proof in scripts/release/{android-emulator.sh,android-smoke.py,ios-simulator
 done
 expect "heavy stack app native" app/pubspec.yaml
 expect "heavy stack app native" app/pubspec.lock
+expect "heavy stack app native" scripts/ci/mac/receipt.mjs
+expect "heavy stack app native" scripts/ci/mac/trust.mjs
 expect "heavy stack app native" scripts/siri-vocabulary.py
 expect "heavy stack app native" scripts/app-shortcuts-bundle.py
 expect "heavy stack app fastlane" app/fastlane/Fastfile
@@ -269,6 +271,12 @@ asks_of() {
     $0 == job { on = 1; next }
     on && /^ {0,2}[^ #]/ { exit }
     on && job == "  flutter:" && /^        part: / { next }
+    # Only the two Mac jobs have a second dependency. Their routing
+    # expression and proof input are pinned in release/workflow_test.ts.
+    on && (job == "  ios:" || job == "  ios-storekit:") {
+      if ($0 == "    needs: [changes, mac]") { print "    needs: changes"; next }
+      if (/^    runs-on: / || /^          MAC_CI_PROOF: /) next
+    }
     on
   ' "$ci" \
     | grep -vE '^ *#' | grep -iE 'needs|<<:|^ *(- )?if:[[:space:]]*([|>*&].*)?$' || true

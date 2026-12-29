@@ -49,6 +49,23 @@ test('retries only the missing CI job and its dependents, or both unassigned Mac
   }
 });
 
+test('only two confirmed PR shortages re-open a completed offer and both dependent gates', async () => {
+  for (const event of ['pull_request', 'push', 'schedule']) {
+    const f = setup(event);
+    const offer = { name: 'Offer native CI ' + sha, conclusion: 'success' };
+    f.jobs.push({ ...f.jobs[2], id: 44, name: 'mac', labels: ['ubuntu-24.04'], steps: [offer] });
+    f.page.total_count++;
+    assert.equal(await f.check(), '/actions/jobs/10/rerun');
+    Object.assign(f.jobs[1], missed);
+    const hosted = '/actions/runs/123/rerun-failed-jobs';
+    assert.equal(await f.check(), event === 'pull_request' ? '/actions/jobs/44/rerun' : hosted);
+    offer.conclusion = 'skipped';
+    assert.equal(await f.check(), hosted);
+    f.jobs[0].steps = [{ name: 'test' }];
+    assert.equal(await f.check(), undefined);
+  }
+});
+
 test('skip cancellations, runner or test failures, incomplete and stale results, forks and holds', async () => {
   for (const change of [
     f => { f.run.conclusion = 'cancelled'; }, f => { f.run.run_attempt++; },

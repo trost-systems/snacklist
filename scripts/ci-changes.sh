@@ -118,7 +118,7 @@ if [[ -n $code ]]; then
   grep -qvE "$off_app|$stack_only" <<<"$code" && stack=true app=true
   grep -qE "$app_reads" <<<"$code" && app=true
 fi
-grep -qE '^app/(ios|android)/|^app/pubspec\.(yaml|lock)$|^scripts/gates/(android|ios|ios-storekit)\.sh$|^scripts/ios/build-for-testing\.sh$|^scripts/(siri-vocabulary|app-shortcuts-bundle)\.py$|^scripts/release/(android-emulator\.sh|android-smoke\.py|ios-simulator\.sh|ios-smoke\.(rb|swift)|qualify-mac\.sh)$|^app/test_driver/update_gate_probe\.dart$|^app/lib/(more/store_updates|shell/update_gate)\.dart$|^scripts/ci/gradle-maven-mirror\.sh$|^scripts/ci/maven-central-mirror\.(init|test)\.gradle$' <<<"$files" && native=true
+grep -qE '^app/(ios|android)/|^app/pubspec\.(yaml|lock)$|^scripts/gates/(android|ios|ios-storekit)\.sh$|^scripts/ios/build-for-testing\.sh$|^scripts/(siri-vocabulary|app-shortcuts-bundle)\.py$|^scripts/release/(android-emulator\.sh|android-smoke\.py|ios-simulator\.sh|ios-smoke\.(rb|swift)|qualify-mac\.sh)$|^app/test_driver/update_gate_probe\.dart$|^app/lib/(more/store_updates|shell/update_gate)\.dart$|^scripts/ci/mac/|^scripts/ci/gradle-maven-mirror\.sh$|^scripts/ci/maven-central-mirror\.(init|test)\.gradle$' <<<"$files" && native=true
 grep -qE '^app/(fastlane/|Gemfile)|^scripts/gates/fastlane\.sh$|^\.github/workflows/play-listing\.yml$' <<<"$files" && fastlane=true
 grep -qE '^marketing/store-listings/|^design/brand/market/lettering/symbol/avatar-512\.png$|^ops/release-guard/lib/store-listing\.json$' <<<"$files" && fastlane=true
 grep -qE '^(emails/|supabase/templates/|supabase/config\.toml$|design/tokens/|design/brand/market/foundations/|site/public/email/|scripts/gates/emails\.sh$)' <<<"$files" && emails=true
