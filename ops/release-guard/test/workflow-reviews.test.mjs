@@ -7,6 +7,7 @@ import { fallbackNotice, notices, reserveNotices, recordNotices } from '../lib/n
 import { inboxReleases, reviewTarget, GET } from '../api/inbox.js';
 import { reviewSignal } from '../lib/attention.mjs';
 import { scope } from '../lib/rollout.mjs';
+import listing from '../lib/store-listing.json' with { type: 'json' };
 
 const guard = { id: 371076044 };
 const release = { id: 50001, 'run_number': 707, 'run_attempt': 1, 'workflow_id': 393725273,
@@ -128,6 +129,18 @@ test('ignore empty queues, untrusted identities and jobs outside the release env
   }
   assert.deepEqual(await pendingReviews(fixture({ jobs: ['other'] })), []);
   await assert.rejects(() => pendingReviews(() => ({ 'workflow_runs': [], 'total_count': 101 })));
+});
+
+test('only the queued preflight failure waits behind the selected listing review', () => {
+  const state = { active: listing.run, releases: { [listing.run]: { ...listing, status: 'pending', phase: 'qualified' } },
+    queued: { run: '13', build: listing.build + 1 } };
+  const failure = { kind: 'failure', run: '13' };
+  assert.equal(visibleReview(state, failure), false);
+  assert.equal(visibleReview(state, { ...failure, run: listing.run }), true);
+  assert.equal(visibleReview(state, { ...failure, kind: 'error' }), true);
+  assert.equal(visibleReview(state, { ...failure, check: 'incident' }), true);
+  delete state.active;
+  assert.equal(visibleReview(state, failure), true);
 });
 
 test('a replaced preflight alert retires without clearing a live failure, CI alert or crash', () => {

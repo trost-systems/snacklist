@@ -3,7 +3,8 @@ import { change, github, Refusal, repoId } from './github.mjs';
 import { liveMode, planWork } from './publication.mjs';
 import { hasCrash, healthy } from './signals.mjs';
 import { deferred, dispatchTarget, nextDispatch, markDispatch } from './attention.mjs';
-import { waitingForHold } from './submission.mjs';
+import { controller, reviewLane, reviewWorkflowMatches, waitingForHold } from './submission.mjs';
+import { protectionIncident } from './protection.mjs';
 
 // Environment approval can take longer than the 20-minute crash window.
 // Leave the full 18-minute publisher timeout available after planning.
@@ -74,6 +75,19 @@ export async function dispatchWork(data, client = github, update = change) {
   if (!await retryReady(task, read, Date.now())) return false;
   const runs = await read('/actions/workflows/production.yml/runs?branch=main&per_page=10');
   if (runs.workflow_runs.some(r => r.status !== 'completed')) return false;
+  if (reviewLane(data)) {
+    const matches = await reviewWorkflowMatches(read, 'main', controller());
+    // Keep PR merges and read-only store monitoring independent of the
+    // submission controller. Only the reviewed pin or the workflow can fix it.
+    if (!matches || data.incidents.controller?.status === 'pending') {
+      await update('Check the store review workflow', s => {
+        if (reviewLane(s)?.run === candidate.run) {
+          protectionIncident(s, matches ? null : 'controller', Date.now(), 'controller');
+        }
+      });
+    }
+    if (!matches) return false;
+  }
   const reserved = await update('Reserve a release check', s => reserve(s, candidate, Date.now(), task?.job));
   if (!reserved) return false;
   const send = await client('dispatch');

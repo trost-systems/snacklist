@@ -52,13 +52,13 @@ export async function requireProtection(read) {
   if (await protection(read)) throw new Refusal(409, 'Restore GitHub release protections');
 }
 
-export function protectionIncident(state, area, now) {
-  const previous = state.incidents.protection;
+export function protectionIncident(state, area, now, key = 'protection') {
+  const previous = state.incidents[key];
   if (!area) {
     if (previous?.status === 'pending') previous.status = 'resolved';
     return;
   }
   if (previous?.status === 'pending' && previous.area === area) return;
   const identity = createHash('sha256').update('protection:' + area + ':' + now).digest('hex');
-  state.incidents.protection = { kind: 'protection', identity, area, status: 'pending', firstSeen: now };
+  state.incidents[key] = { kind: 'protection', identity, area, status: 'pending', firstSeen: now };
 }

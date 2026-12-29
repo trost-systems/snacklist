@@ -74,6 +74,14 @@ function complete(s, identity, verifiedAt) {
   current.completedAt = Date.now();
   s.firstRelease ||= current.completedAt;
   s.last = { sha: current.sha, version: current.version, build: current.build, run: current.run, purchases: current.purchases };
+  // Later tester uploads may still carry the version that just went live.
+  // Remember their receipts so recovery cannot reopen that store version.
+  if (s.queued?.version === current.version) {
+    s.releases[s.queued.run] = { ...s.queued, status: 'superseded' };
+    const failure = s.incidents?.['blocked-' + s.queued.run];
+    if (failure?.status === 'pending') failure.status = 'superseded';
+    delete s.queued;
+  }
   delete s.active;
   return { step: 'complete' };
 }

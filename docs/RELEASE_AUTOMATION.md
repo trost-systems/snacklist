@@ -210,7 +210,12 @@ internal build until the entire path has been tested.
    Set private guard values `STORE_REVIEW_WATCH=enabled` and
    `STORE_REVIEW_CONTROLLER=<40-hex commit>:<environment ID>:<rule ID>`.
    Deploy the reviewed guard. Use `ship` only when authorized to resume.
-   Re-pin both sides after reviewing any workflow change.
+   Re-pin both sides after reviewing any workflow change. Before dispatch,
+   Guard checks the production workflow on main against the pinned file.
+   **Store submissions paused** indicates a mismatch. Review the workflow
+   history and publisher, update both pins to the same reviewed commit and
+   redeploy Guard. This pause leaves PRs and read-only monitoring available.
+   The signed deployment callback still checks the exact run independently.
 
 The guard dispatches a first-attempt job on protected main. The health
 and quality jobs check the candidate, security findings, deployed backend,
@@ -233,12 +238,22 @@ store and check the text, preview, ordered sets, graphics and icon. The
 separate release notes describe what changed in this version. Opening
 the preview grants no authority.
 
+An active listing review keeps its exact build even if a newer internal
+upload finishes. Reject the unsubmitted candidate to let the queue move
+on. Its listing and approval never transfer to a different build. Once
+a version is public, later tester builds of that version retire from the
+publication queue. Upload the next version to start another review.
+
 Deploy Guard from the reviewed checkout with ffmpeg available. Its static
 preview uses the public media and text in that checkout. A pinned
 `store-review` controller must also contain the exact reviewed plan and
 publisher. Verify the controller, main CI, app-specific store permissions
 and Play publishing mode before authorizing a submission. Do not mix in
 manual console edits or run the standalone Play text uploader.
+For listing changes, verify **Manage store presence** for the `play-review`
+account on Snacklist. Before the first submission the job reads the Play
+listing and image inventory, then abandons the edit. A successful read
+can identify conflicting content but cannot prove permission to write.
 
 On Apple the job works on a manual-release draft, checks for conflicting
 edits against the live version and verifies the uploaded media, order,

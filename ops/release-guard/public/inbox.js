@@ -514,14 +514,18 @@ function actionCard(row, kind) {
     return article;
   }
   if (row.kind === 'protection') {
-    const link = text('a', 'Review GitHub settings ↗');
+    const controller = row.area === 'controller';
+    const link = text('a', controller ? 'Review workflow changes ↗' : 'Review GitHub settings ↗');
     const page = row.area === 'environments' ? 'environments' : 'rules';
-    link.href = 'https://github.com/trost-systems/snacklist/settings/' + page;
+    link.href = 'https://github.com/trost-systems/snacklist/' +
+      (controller ? 'commits/main/.github/workflows/production.yml' : 'settings/' + page);
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     article.append(text('span', new Date(row.firstSeen).toLocaleString(), 'muted'),
-      text('h2', 'Release protection changed'),
-      text('p', 'Automatic merges and publication are paused. Check the ' + row.area +
+      text('h2', controller ? 'Store submissions paused' : 'Release protection changed'),
+      text('p', controller ?
+        'The production workflow changed. Review it and update the approved revision in both GitHub and Release Guard. PRs can still merge.' :
+        'Automatic merges and publication are paused. Check the ' + row.area +
         ' settings in GitHub. This alert clears when the required protections return.'), link);
     if (!row.seen) article.append(button('Mark seen', () => submit({ action: 'acknowledge', kind, identity: row.identity })));
     return article;

@@ -309,7 +309,10 @@ module PublicStore
     unless match.length == 1 && digest.to_s.match?(/\A[0-9a-f]{64}\z/) && match.first.sha256.to_s.downcase == digest
       raise "Play bundle digest or build does not match the candidate"
     end
-    return current.merge(state: "absent") unless action == "submit"
+    if action == "inspect"
+      PlayAssets.new(client, package).preflight! if package
+      return current.merge(state: "absent")
+    end
 
     api = Google::Apis::AndroidpublisherV3
     texts = LOCALES.map { |locale, lang| api::LocalizedText.new(language: locale, text: text(notes, "play", lang)) }

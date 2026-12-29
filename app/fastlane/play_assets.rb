@@ -13,6 +13,13 @@ class PlayAssets
     @package = package
   end
 
+  # The first inspection precedes Apple's submission. Check access and
+  # unexpected listing slots now. The later Play edit reads them again.
+  def preflight!
+    inventory
+    true
+  end
+
   def stage!
     current = inventory
     current.each do |locale, row|
