@@ -290,7 +290,7 @@ test('privacy section 7 names list creation, stores and future lists only after 
 
   assert.match(main(after, '/datenschutz'), /Ein Zugriffsschlüssel kann keine Listen anlegen/);
   assert.match(main(after, '/datenschutz'), /alle aktuellen und künftigen Listen/);
-  assert.match(main(after, '/datenschutz'), /Auf jeder freigegebenen Liste kann eine Verbindung auch Läden anlegen und umbenennen/);
+  assert.match(main(after, '/datenschutz'), /Auf jeder freigegebenen Liste kann eine Verbindung auch Läden anlegen und umbenennen, Laufwege verwalten/);
   assert.match(main(after, '/datenschutz'), /Eine bestehende Verbindung behält die Berechtigung/);
   assert.match(main(after, '/datenschutz'), /Eine erlaubte Verbindung arbeitet nur auf den Listen, die du auswählst/);
   assert.match(main(after, '/datenschutz'), /Auf einer geteilten Liste erhält der Assistent auch Einträge, die andere Mitglieder eingetragen haben/);
@@ -299,7 +299,7 @@ test('privacy section 7 names list creation, stores and future lists only after 
   assert.doesNotMatch(main(after, '/datenschutz'), /sobald das Anlegen von Listen für Haushalte eingeschaltet ist/);
   assert.match(main(after, '/en/privacy'), /An access key cannot create lists/);
   assert.match(main(after, '/en/privacy'), /all current and future lists/);
-  assert.match(main(after, '/en/privacy'), /On every list you approve, a connection can also add and rename stores/);
+  assert.match(main(after, '/en/privacy'), /On every list you approve, a connection can also add and rename stores, manage the order you shop in/);
   assert.match(main(after, '/en/privacy'), /An existing connection keeps the permission you already gave/);
   assert.match(main(after, '/en/privacy'), /An approved connection works only on the lists you choose/);
   assert.match(main(after, '/en/privacy'), /On a shared list, the assistant also receives items that other members added/);
