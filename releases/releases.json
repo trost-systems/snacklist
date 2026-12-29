@@ -921,6 +921,159 @@
           }
         }
       }
+    },
+    {
+      "version": "1.0.8",
+      "channel": "public",
+      "date": "2026-12-29",
+      "day": 68,
+      "build": 1756,
+      "sha": "3315cf6c8abc3f346296e028d38ffb54d09406b0",
+      "previous_sha": "33d0999db5e16b80f81051f34867c90c185a91d0",
+      "stores": {
+        "app_store": true,
+        "play": true,
+        "web": true
+      },
+      "stats": {
+        "commits": 7,
+        "additions": 11240,
+        "deletions": 62944,
+        "files_changed": 952,
+        "contributors": [
+          {
+            "name": "Peter Trost",
+            "github": null,
+            "commits": 7,
+            "additions": 11192,
+            "deletions": 62896,
+            "bot": false
+          },
+          {
+            "name": "Peter Trost",
+            "github": "peter-trost",
+            "commits": 7,
+            "additions": 11192,
+            "deletions": 62896,
+            "bot": false
+          },
+          {
+            "name": "petertrost-bot",
+            "github": "petertrost-bot",
+            "commits": 7,
+            "additions": 11192,
+            "deletions": 62896,
+            "bot": true
+          }
+        ],
+        "automated_commits": 7,
+        "loc": {
+          "total": 461796,
+          "languages": [
+            {
+              "language": "Dart",
+              "files": 676,
+              "lines": 171741
+            },
+            {
+              "language": "JavaScript",
+              "files": 564,
+              "lines": 94222
+            },
+            {
+              "language": "TypeScript",
+              "files": 409,
+              "lines": 85018
+            },
+            {
+              "language": "SQL",
+              "files": 257,
+              "lines": 52180
+            },
+            {
+              "language": "CSS",
+              "files": 47,
+              "lines": 17662
+            },
+            {
+              "language": "Shell",
+              "files": 171,
+              "lines": 14624
+            },
+            {
+              "language": "Python",
+              "files": 63,
+              "lines": 10974
+            },
+            {
+              "language": "HTML",
+              "files": 57,
+              "lines": 9818
+            },
+            {
+              "language": "Swift",
+              "files": 21,
+              "lines": 3028
+            },
+            {
+              "language": "Ruby",
+              "files": 8,
+              "lines": 1455
+            },
+            {
+              "language": "Kotlin",
+              "files": 10,
+              "lines": 931
+            },
+            {
+              "language": "C/C++",
+              "files": 4,
+              "lines": 143
+            }
+          ]
+        }
+      },
+      "notes": {
+        "de": "",
+        "en": ""
+      },
+      "changelog": {
+        "title": {
+          "de": "",
+          "en": ""
+        },
+        "items": {
+          "new": [
+            {
+              "de": "Teile eine einzelne Einkaufsliste und behalte deine anderen Listen für dich.",
+              "en": "Share one shopping list and keep your other lists private.",
+              "pr": 883,
+              "sha": "b4d3ebaf34b8cf407f7a7fcdae608fd564742be1",
+              "flag": "independent-lists"
+            }
+          ],
+          "improved": [],
+          "fixed": [
+            {
+              "de": "Wenn deine erste private Liste beim Einrichten zweimal kurz hintereinander aktualisiert wird, bleibt dein erster Artikel erhalten.",
+              "en": "Your first item is saved even if your new private list updates twice during setup.",
+              "pr": 885,
+              "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70",
+              "flag": "independent-lists"
+            }
+          ]
+        },
+        "store": {
+          "app_store": {
+            "de": "Neu:\n• Teile eine einzelne Einkaufsliste und behalte deine anderen Listen für dich.\n\nBehoben:\n• Wenn deine erste private Liste beim Einrichten zweimal kurz hintereinander aktualisiert wird, bleibt dein erster Artikel erhalten.",
+            "en": "New:\n• Share one shopping list and keep your other lists private.\n\nFixed:\n• Your first item is saved even if your new private list updates twice during setup."
+          },
+          "play": {
+            "de": "Neu:\n• Teile eine einzelne Einkaufsliste und behalte deine anderen Listen für dich.\n\nBehoben:\n• Wenn deine erste private Liste beim Einrichten zweimal kurz hintereinander aktualisiert wird, bleibt dein erster Artikel erhalten.",
+            "en": "New:\n• Share one shopping list and keep your other lists private.\n\nFixed:\n• Your first item is saved even if your new private list updates twice during setup."
+          }
+        }
+      }
     }
   ]
 }
