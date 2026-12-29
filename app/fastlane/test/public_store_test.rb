@@ -70,34 +70,28 @@ class PublicStoreTest < Minitest::Test
                      notes: { "app_store" => { "de" => "Ein Fix", "en" => "A fix" } })
   end
 
-  def play(state = nil, action = "inspect", extras: [], upload: nil)
+  def play(state = nil, action = "inspect", extras: [], upload: nil, package: nil)
     releases = [Release.new("PUBLISHED", ["1701"])]
     releases << Release.new(state, ["1702"]) if state
     releases.concat(extras)
     notes = { "play" => { "de" => "Ein Fix", "en" => "A fix" } }
     PublicStore.play(@client, releases: releases, action: action, build: 1702, version: "1.0.5", notes: notes,
-                     digest: "a" * 64, upload: upload)
+                     digest: "a" * 64, upload: upload, package: package)
   end
 
   class LaterInternal < GoogleClient
     API = Google::Apis::AndroidpublisherV3
-    attr_accessor :bundles, :keys
+    attr_accessor :bundles
 
     def initialize
       super
       @bundles = [API::Bundle.new(version_code: 1773, sha256: "b" * 64)]
-      split = API::GeneratedSplitApk.new(download_id: "available")
-      @keys = [API::GeneratedApksPerSigningKey.new(certificate_sha256_hash: PlayUpload::SIGNING,
-                                                   generated_split_apks: [split])]
     end
 
     def current_package_name = "com.snacklist.app"
     def list_edit_bundles(*) = Struct.new(:bundles).new(bundles)
 
-    def list_generatedapks(package, build)
-      calls << [:generated, package, build]
-      API::GeneratedApksListResponse.new(generated_apks: keys)
-    end
+    def list_generatedapks(*) = raise "Historical APKs cannot prove eligibility for a track update"
   end
 
   def upload_receipt
@@ -110,13 +104,16 @@ class PublicStoreTest < Minitest::Test
     original = upload_receipt
     row = original.except("newer").merge("status" => "approved", "phase" => "qualified", "playUpload" => original)
     proof = PlayUpload.receipt(row)
+    assert_equal({ state: "blocked", reason: "missing-current-bundle", live_build: 1701 }, play(upload: proof))
+    assert_raises(PlayUpload::Unavailable) { play(nil, "submit", upload: proof, package: Object.new) }
+    assert_equal [:abort, :abort], @client.calls
+    # A library draft can make the original bundle visible in a later edit.
+    # Keep the newer internal build and promote only the exact restored one.
+    @client.bundles << LaterInternal::API::Bundle.new(version_code: 1702, sha256: "a" * 64)
     assert_equal "absent", play(upload: proof)[:state]
-    read = [:generated, "com.snacklist.app", 1702]
-    assert_equal [read, :abort], @client.calls
     @client.calls.clear
-    @client.keys.first.certificate_sha256_hash = Base64.urlsafe_encode64([PlayUpload::SIGNING].pack("H*"), padding: false)
     assert_equal "review", play(nil, "submit", upload: proof)[:state]
-    assert_equal [read, ["production", "completed", [1702], %w[de-DE en-US]], :validate,
+    assert_equal [["production", "completed", [1702], %w[de-DE en-US]], :validate,
                   { changes_in_review_behavior: "ERROR_IF_IN_REVIEW" }], @client.calls
     PlayUpload::FIELDS.each do |key|
       assert_raises(RuntimeError) { PlayUpload.receipt(row.merge(key => "changed")) }
@@ -143,18 +140,21 @@ class PublicStoreTest < Minitest::Test
     assert_equal [:abort] * 8, @client.calls
   end
 
-  def test_rejects_missing_or_foreign_generated_apks_and_never_reuses_a_prior_inspection
+  def test_play_rechecks_the_current_bundle_inside_the_edit_before_staging_assets
     @client = LaterInternal.new
+    @client.bundles << LaterInternal::API::Bundle.new(version_code: 1702, sha256: "a" * 64)
     assert_equal "absent", play(upload: upload_receipt)[:state]
-    key = @client.keys.first
-    foreign = key.dup
-    foreign.certificate_sha256_hash = "0" * 64
-    [nil, [], [key, foreign], [foreign],
-     [LaterInternal::API::GeneratedApksPerSigningKey.new(certificate_sha256_hash: PlayUpload::SIGNING)]].each do |keys|
-      @client.keys = keys
-      assert_raises(RuntimeError) { play(nil, "submit", upload: upload_receipt) }
+    @client.bundles.pop
+    assert_raises(PlayUpload::Unavailable) { play(nil, "submit", upload: upload_receipt, package: Object.new) }
+    assert_equal [:abort, :abort], @client.calls
+  end
+
+  def test_a_rejected_track_update_abandons_the_entire_edit
+    @client.stub(:update_track, ->(*) { raise "version code not found" }) do
+      error = assert_raises(RuntimeError) { play(nil, "submit") }
+      assert_equal "version code not found", error.message
     end
-    assert_equal [[:generated, "com.snacklist.app", 1702], :abort] * 6, @client.calls
+    assert_equal [:abort], @client.calls
   end
 
   def test_play_wait_reads_only_summaries_and_never_treats_reported_as_live

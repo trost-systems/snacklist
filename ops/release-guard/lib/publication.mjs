@@ -126,6 +126,22 @@ function replaceable(row) {
   return row.phase === 'qualified' && row.status !== 'approved' && !row.pausedAt && !row.appleFirst && !listingFor(row);
 }
 
+// Replacing the internal track can remove an older bundle from Play's
+// editable inventory. Protect the selected build through the first
+// positive production-track observation, including pauses and retries.
+export function canReplaceInternal(data) {
+  if (data.queued && listingFor(data.queued)) return false;
+  if (data.active === undefined) return true;
+  const row = data.releases[data.active];
+  insist(id(data.active) && row?.run === data.active, 'Missing active release');
+  if (row.status === 'pending' && !row.approvedAt && replaceable(row)) return true;
+  if (['release-apple', 'web', 'record', 'complete'].includes(row.phase)) return true;
+  return row.phase === 'submit-play' && !row.pausedAt && !row.retryRequired && !row.retryAllowed &&
+    Number.isSafeInteger(row.attemptedAt) &&
+    Number.isSafeInteger(row.observed?.at) && row.observed.at >= row.attemptedAt &&
+    ['review', 'managed', 'live'].includes(row.observed.play);
+}
+
 export function offer(data, c, evidence, now) {
   if (data.last && (c.build <= data.last.build || c.version === data.last.version)) throw new Refusal(409, 'Stale release');
   const existing = data.releases[c.run];
@@ -345,6 +361,10 @@ export function advance(data, input, now, submitOnly = false, publisherJob = nul
     renewRollout(row);
     row.attention = [step === 'managed' ? 'Play Console requires manual publication' :
       'Unexpected store state. Check both stores before resuming.'];
+    if (input.play === 'blocked' && input.snapshot?.play?.reason === 'missing-current-bundle') {
+      row.attention = ['Play cannot use build ' + row.build +
+        ' in a release. Restore that exact bundle from the library before rechecking.'];
+    }
     if (missingApproval) row.attention = ['No rollout approval for this build. Inspect both stores before resuming.'];
     delete row.pushed;
     delete row.seen;

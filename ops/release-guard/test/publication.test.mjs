@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import process from 'node:process';
-import { advance, gateFor, nextStep, offer, planWork, recoverRelease, releaseDecision, validateManifest } from '../lib/publication.mjs';
+import { advance, canReplaceInternal, gateFor, nextStep, offer, planWork, recoverRelease, releaseDecision, validateManifest } from '../lib/publication.mjs';
 import { blocked, clearBlocked, markDispatch, nextDispatch, retryCheckout, reviewSignal } from '../lib/attention.mjs';
 import { tickAuth } from '../api/tick.js';
 import { validateRecord } from '../lib/record.mjs';
@@ -19,6 +19,41 @@ const run = { id: 23456, 'workflow_id': 393725273, path: '.github/workflows/rele
   repository: { id: repoId }, 'head_repository': { id: repoId }, 'head_branch': 'main', event: 'workflow_run',
   conclusion: 'success', status: 'completed', 'run_attempt': 1 };
 const archive = { id: 6789, expired: false, name: 'web-1', digest: 'sha256:' + checksum };
+test('protect the selected Play bundle until Play acknowledges that exact submission', () => {
+  const row = { ...build, status: 'pending', phase: 'qualified' };
+  const state = { releases: { [row.run]: row }, active: row.run };
+  assert(canReplaceInternal({ releases: {} }));
+  assert(canReplaceInternal(state)); // An ordinary unapproved, replaceable offer.
+  assert.throws(() => canReplaceInternal({ ...state, active: '9999' }), /active release/);
+  assert.throws(() => canReplaceInternal({ ...state, releases: { [row.run]: { ...row, run: '1' } } }));
+  assert(!canReplaceInternal({ releases: {}, queued: listing }));
+  assert(!canReplaceInternal({ active: listing.run, releases: {
+    [listing.run]: { ...listing, phase: 'qualified', status: 'pending' },
+  } }));
+  for (const change of [{ appleFirst: {} }, { pausedAt: 1 }, { status: 'approved' }, { approvedAt: 1 }]) {
+    assert(!canReplaceInternal({ ...state, releases: { [row.run]: { ...row, ...change } } }));
+  }
+  Object.assign(row, { status: 'approved', approvedAt: 10, phase: 'submit-apple', attemptedAt: 11 });
+  assert(!canReplaceInternal(state));
+  row.phase = 'submit-play';
+  assert(!canReplaceInternal(state));
+  for (const play of ['absent', 'blocked', 'unknown', undefined]) {
+    row.observed = { play, at: 12 };
+    assert(!canReplaceInternal(state));
+  }
+  for (const play of ['review', 'managed', 'live']) {
+    row.observed = { play, at: 12 };
+    assert(canReplaceInternal(state));
+    for (const change of [{ pausedAt: 13 }, { retryRequired: true }, { retryAllowed: 'submit-play' }]) {
+      assert(!canReplaceInternal({ ...state, releases: { [row.run]: { ...row, ...change } } }));
+    }
+    row.observed.at = 10;
+    assert(!canReplaceInternal(state));
+  }
+  row.phase = 'web';
+  assert(canReplaceInternal(state));
+});
+
 test('recover a missed Release receipt once without trusting a listing or reopening an older decision', async () => {
   const now = Date.now();
   const fresh = { ...run, 'updated_at': new Date(now).toISOString() };

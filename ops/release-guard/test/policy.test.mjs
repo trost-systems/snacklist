@@ -193,6 +193,14 @@ test('a job from a fork, unprotected reference, wrong workflow or runner cannot 
     environment: 'release', sub: 'repo:trost-systems@267752722/snacklist@1429864759:environment:release', 'runner_environment': 'github-hosted',
     'ref_protected': 'true', sha: snap.head, 'workflow_sha': snap.head, 'run_id': '567', 'event_name': 'workflow_run' };
   assert(workflowClaims(p, 'production.yml', 'release'));
+  const internal = { ...p, environment: 'internal', sub: p.sub.replace(/:release$/, ':internal'),
+    'workflow_ref': repo + '/.github/workflows/release.yml@refs/heads/main', 'event_name': 'schedule' };
+  assert(workflowClaims(internal, 'release.yml', 'internal'));
+  assert.throws(() => workflowClaims(internal, 'production.yml', 'ops'));
+  assert.throws(() => workflowClaims({ ...internal, 'workflow_ref': p.workflow_ref }, 'production.yml', 'internal'));
+  assert.throws(() => workflowClaims({ ...internal, 'event_name': 'pull_request' }, 'release.yml', 'internal'));
+  assert.throws(() => workflowClaims({ ...internal, 'ref_protected': 'false' }, 'release.yml', 'internal'));
+  assert.throws(() => workflowClaims({ ...p, 'event_name': 'schedule' }, 'production.yml', 'release'));
   for (const change of [{ 'repository_id': '1' }, { 'ref_protected': 'false' }, { ref: 'refs/tags/main' },
     { 'workflow_ref': 'other' }, { 'runner_environment': 'self-hosted' }, { 'event_name': 'pull_request_target' },
     { environment: 'ops' }, { 'workflow_sha': snap.base }, { 'job_workflow_ref': 'untrusted' }]) {

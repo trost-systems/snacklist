@@ -33,10 +33,11 @@ export async function guard(body, target = 'publication', deadline = null) {
   assert(auth.ok, 'Cannot authenticate this job');
   const { value } = await auth.json();
   assert(['signals', 'publication', 'submission', 'approved', 'health'].includes(target), 'Unknown guard service');
+  const internal = target === 'signals' && body.action === 'internal-play';
   const response = await fetch(origin + '/api/' + target, {
-    method: 'POST', redirect: 'error', signal: timeout(55000),
+    method: internal ? 'GET' : 'POST', redirect: 'error', signal: timeout(55000),
     headers: { Authorization: 'Bearer ' + value, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: internal ? undefined : JSON.stringify(body),
   });
   assert(response.ok, 'Release Guard declined ' + body.action + ' (' + response.status + ')');
   return response.json();

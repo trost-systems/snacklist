@@ -325,18 +325,28 @@ on. Its listing and approval never transfer to a different build. Once
 a version is public, later tester builds of that version retire from the
 publication queue. Upload the next version to start another review.
 
-Google's [bundle inventory](https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/list)
-can omit the original upload after internal testing moves ahead. A visible
-bundle must always match the approved SHA-256. For an omitted build already
-approved by the owner, Guard verifies the original release manifest, upload
-job and attempt again. The protected job must then find the queued newer
-bundle with its own exact digest and verify the original version's
-[generated APKs](https://developers.google.com/android-publisher/api-ref/rest/v3/generatedapks/list)
-under Snacklist's Play signing certificate. This check is read-only and
-repeats inside the submission edit. The original upload verified the AAB
-digest against Google's response. The signing certificate independently
-identifies the app. A missing receipt, a conflicting row or a failed lookup
-stops submission. Never promote the newer version under the earlier approval.
+Google's [current bundle inventory](https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/list)
+can lose an older bundle after internal testing moves ahead. The publisher
+requires the exact version code and approved SHA-256 in the current edit
+both before Apple submission and in the Play submission edit. In
+[run 424](https://github.com/trost-systems/snacklist/actions/runs/52530405496),
+Google still served generated APKs for 1756 and refused to put that build
+on the production track. A historical receipt alone cannot establish
+eligibility. Missing bundles stop the job before listing uploads. The
+publisher verifies the staged assets before changing the track and
+commits both in the same edit.
+
+If the bundle is missing, leave Apple on manual release and Play on
+Managed publishing. Check both stores for an existing submission first.
+For an already selected build, follow the
+[closed testing recovery](RELEASE.md#promote-a-build-to-closed-testing)
+only if Alpha has no conflicting draft or pending change. Use **Add from
+library** for the exact version and **Save as draft**. Do not send the
+draft for review or roll it out. A draft is only a recovery attempt.
+Resume through Guard only if a fresh protected inspection can verify the
+original bundle and the Play batch is clear. Stop if the version is
+unavailable, another edit exists or the digest differs. Never substitute
+the latest internal version for the approved one.
 
 Deploy Guard from the reviewed checkout with ffmpeg available. Its static
 preview uses the public media and text in that checkout. A pinned
@@ -499,12 +509,28 @@ decision cancels the existing consent.
   optional freeze pin, confirms credentials are configured, rechecks the
   selected push CI and allocates one build and marketing version from the
   live stores and ledger. Tester notes run alongside the plan.
+- Before allocating a build that will update Play, Release asks Guard
+  whether it can replace the internal bundle. It checks again under the
+  `play-edits` lock before authenticating to Google. A selected listing,
+  owner-approved release or Apple-first release keeps its bundle until
+  Play confirms the production submission. A hold during planning defers
+  the pair to the next eligible green main run or weekly catch-up.
+  A new hold during the build stops the upload. A missing or invalid
+  answer fails closed. Validation and iOS-only runs can still proceed.
+  The read-only `GET /api/signals` verifies the protected Release job's
+  GitHub identity and returns only the decision and that job's own
+  run, attempt and workflow SHA. Deploy the reviewed Guard before relying
+  on this check. No GitHub App permissions or store credentials change.
 - Successful notes and a successful plan start the platform jobs together.
   Each must match the selected commit and the current attempt. The Android
   builder signs without a Google identity and encrypts the bundle for the
   [internal recipient](RELEASE.md#android-signing) on every run, including
-  validation. The upload job acquires `play-edits`, downloads that exact
-  artifact ID, decrypts it and checks the original bundle's SHA-256 and
+  validation. For paired builds, the Play upload job waits until the
+  TestFlight job completes processing. If GitHub cannot assign a signing
+  Mac, the encrypted Android bundle stays in Actions and testers keep
+  their previous build. An explicit Android-only run skips this wait.
+  The upload job acquires `play-edits`, downloads that exact artifact ID,
+  decrypts it and checks the original bundle's SHA-256 and
   upload certificate before authenticating with Play.
   It also checks the upload receipt from Google before committing the edit.
   No runner waits for an allocation or holds the lock for another runner.

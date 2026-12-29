@@ -323,6 +323,11 @@ module PublicStore
     StoreRelease.commit(client)
     committed = true
     current.merge(state: "review")
+  rescue PlayUpload::Unavailable => e
+    raise unless action == "inspect"
+
+    puts e.message
+    current.merge(state: "blocked", reason: "missing-current-bundle")
   ensure
     client.abort_current_edit unless committed
   end

@@ -262,11 +262,23 @@ jobs:
           EVENT: ${{ github.event_name }}
           FORCE: ${{ needs.select.outputs.force }}
           UPLOAD: ${{ needs.select.outputs.upload }}
+          ANDROID: ${{ steps.credentials.outputs.android }}
           TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
           BUILD_NUMBER: ${{ needs.select.outputs.build_number }}
           TESTFLIGHT_JSON: ${{ runner.temp }}/testflight.json
           TARGET: ${{ needs.select.outputs.sha }}
-        run: scripts/release/plan.sh confirm
+        run: |
+          if [[ $UPLOAD == true && $ANDROID == true ]]; then
+            availability="$(node scripts/release/play-availability.mjs)" || exit 1
+            if [[ $availability == held ]]; then
+              reason="Release Guard is keeping the selected Play bundle available for review. A later green main run will pick up these changes."
+              printf 'ship=false\nreason=%s\n' "$reason" >> "$GITHUB_OUTPUT"
+              echo "$reason" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            [[ $availability == available ]] || { echo "::error::Missing verified Play availability."; exit 1; }
+          fi
+          scripts/release/plan.sh confirm
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         if: steps.decide.outputs.ship == 'true' && steps.credentials.outputs.android == 'true'
         with:
@@ -294,6 +306,7 @@ jobs:
           done
           if [[ $ANDROID == true ]]; then
             git cat-file -e "$SHA:scripts/release/private-aab.sh" || { echo "::error::This revision predates encrypted Android transfers."; exit 1; }
+            git cat-file -e "$SHA:scripts/release/play-availability.mjs" || { echo "::error::This revision predates Play bundle protection."; exit 1; }
           fi
           node scripts/release/allocation.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
@@ -495,13 +508,17 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # Acquire the shared Play edit lock only once the signed bundle exists.
-  # The test-only identity is never available to the build job.
+  # Build in parallel, but keep Play internal on its previous build until
+  # TestFlight accepts this one. Do not hold the Play edit lock while waiting.
+  # An explicit Android-only run skips ios, so check every dependency here.
   android:
-    needs: [select, plan, android-build]
+    needs: [select, plan, android-build, ios]
     if: >-
-      needs.plan.outputs.ship == 'true' && needs.plan.outputs.attempt == github.run_attempt
-      && needs.plan.outputs.sha == needs.select.outputs.sha && needs.select.outputs.platform != 'ios' && needs.android-build.result == 'success'
+      needs.select.result == 'success' && needs.plan.result == 'success' && !cancelled()
+      && needs.plan.outputs.ship == 'true' && needs.plan.outputs.attempt == github.run_attempt
+      && needs.plan.outputs.sha == needs.select.outputs.sha && needs.android-build.result == 'success'
+      && ((needs.select.outputs.platform == 'both' && needs.ios.result == 'success')
+          || (needs.select.outputs.platform == 'android' && needs.ios.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     concurrency:
@@ -563,6 +580,12 @@ jobs:
         run: |
           bundle config set --local deployment true
           bundle install --jobs 4
+      # The selected release can change while compiling or waiting on TestFlight.
+      - name: Recheck the selected Play bundle under the edit lock
+        if: needs.select.outputs.upload == 'true'
+        run: |
+          availability="$(node ../scripts/release/play-availability.mjs)" || exit 1
+          [[ $availability == available ]] || { echo "::error::Release Guard reserved the current Play bundle during this build. Start a fresh run after submission."; exit 1; }
       # Use the internal environment and the isolated testing pool.
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         timeout-minutes: 1

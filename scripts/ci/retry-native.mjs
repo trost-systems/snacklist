@@ -44,9 +44,11 @@ function isolated(run, jobs) {
   const automatic = run.workflow_id === release;
   const passed = name => jobs.some(j => j.name === name && j.conclusion === 'success');
   if (automatic) {
-    // All non-Apple work must be accounted for. A full rerun re-reads both
-    // stores and allocates a fresh build. Never retry a signing job alone.
-    if (!['select', 'Internal ' + run.head_sha + ' both true', 'plan', 'android-build', 'android', 'web', 'report'].every(passed) ||
+    // The Android build must pass, but its upload depends on TestFlight.
+    // If Play started at all, this is not an isolated runner shortage.
+    const play = jobs.find(j => j.name === 'android');
+    if (!['select', 'Internal ' + run.head_sha + ' both true', 'plan', 'android-build', 'web', 'report'].every(passed) ||
+        play?.conclusion !== 'skipped' || play.runner_id !== null || !Array.isArray(play.steps) || play.steps.length ||
         jobs.length !== 9 || !jobs.some(j => j.name.startsWith('Uploaded ') && j.conclusion === 'skipped')) return [];
   } else if (!passed('changes') || !passed('lint') || !passed('android')) return [];
   const missing = [];

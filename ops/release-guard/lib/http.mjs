@@ -128,7 +128,8 @@ export function workflowClaims(p, file, environment) {
       p.workflow_sha !== p.sha || !/^[1-9]\d+$/.test(p.run_id || '') ||
       !(p.event_name === 'repository_dispatch' && p.actor_id === '371076044' ||
         p.event_name === 'workflow_dispatch' && p.actor_id === String(owner) ||
-        p.event_name === 'workflow_run' || p.event_name === 'schedule' && environment === 'ops')) {
+        p.event_name === 'workflow_run' || p.event_name === 'schedule' &&
+          (environment === 'ops' || file === 'release.yml' && environment === 'internal'))) {
     throw new Refusal(403, 'Unexpected workflow identity');
   }
   return p;
