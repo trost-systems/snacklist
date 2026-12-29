@@ -174,10 +174,15 @@ test('AC5 and AC12: a typed code joins; events once, without names, emails, code
   await expect(inviteCodeLabel(owner).first()).toBeVisible();
   const code = firstOf(await shownInviteCodes(owner), 'invite code');
   await owner.getByRole('button', { name: 'Code kopieren' }).click();
+  // Each invite is tracked after its clipboard write succeeds. Wait for each
+  // event in turn so a reload cannot interrupt the last write or request.
+  const ownerActions = ['first_open', 'household_created', 'invite_sent'];
+  await received(ownerEvents, ownerActions);
   await owner.getByRole('button', { name: 'Link kopieren' }).click();
+  const bothCopies = [...ownerActions, 'invite_sent'];
+  await received(ownerEvents, bothCopies);
 
   await owner.reload();
-  await received(ownerEvents, ['first_open', 'household_created', 'invite_sent', 'invite_sent']);
   const created = must(ownerEvents.events.find((e) => e.event === 'household_created'), 'household_created event');
   expect(created.properties.store_count).toBe(3);
   expect(ownerEvents.events.filter((e) => e.event === 'invite_sent').map((e) => [e.properties.channel, e.properties.context]))
@@ -196,6 +201,7 @@ test('AC5 and AC12: a typed code joins; events once, without names, emails, code
   await expect(itemRow(member, 'Kaffee')).toBeVisible();
   await member.reload();
   await expect(addField(member)).toBeVisible();
+  await received(ownerEvents, bothCopies);
   await received(memberEvents, ['first_open', 'invite_accepted']);
 
   const sent = JSON.stringify([...ownerEvents.events, ...memberEvents.events]);
