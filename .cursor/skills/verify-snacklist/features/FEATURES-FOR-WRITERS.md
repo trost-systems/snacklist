@@ -154,11 +154,11 @@ stores if useful. Share later from the list menu. When joining, review the
 list and confirm. If approval is required, you can start a private list
 while waiting.
 
-Check that a nonempty signed-out draft stays private even when the account
-already shares a list. Interrupt setup and retry. Each saved item should
-appear once on the intended list.
+Items you enter before signing in go on a new private list, even if your
+account already shares a list. If several updates arrive during sign-up,
+setup waits for the latest one and opens your list. Each item appears once.
 
-Last verified on 27 December 2026 in local Flutter tests based on `33d0999d` with the list-only changes.
+Last verified on 29 December 2026 at local commit `edd81fbf` in Flutter tests and Chromium with a local test account.
 
 ## Sharing a list
 

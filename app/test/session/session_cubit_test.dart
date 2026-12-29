@@ -98,6 +98,31 @@ void main() {
       );
     });
 
+    test('sign-out ends a create waiting for a newer access read', () async {
+      await cubit.refresh();
+      final created = server.holdReads = Completer<void>();
+      var finished = false;
+      final create = cubit.createShoppingList('Trip').whenComplete(() {
+        finished = true;
+      });
+      await pumpEventQueue();
+      final newer = server.holdReads = Completer<void>();
+      watches['peter']!();
+      await pumpEventQueue();
+      created.complete();
+      await pumpEventQueue();
+      expect(finished, isFalse);
+
+      await auth.signOut();
+      await pumpEventQueue();
+      expect(finished, isTrue);
+      await create;
+      newer.complete();
+      await pumpEventQueue();
+      expect(cubit.state, isA<SignedOut>());
+      expect(cache.households, isEmpty);
+    });
+
     test('a pin uses the list id and reverts on refusal', () async {
       await cubit.refresh();
       final trip = current().households.last;

@@ -11,7 +11,11 @@ Check that a nonempty signed-out draft stays private even when the account
 already shares a list. Interrupt setup and retry. Each saved item should
 appear once on the intended list.
 
-Last verified on 27 December 2026 in local Flutter tests based on `33d0999d` with the list-only changes.
+Resume the app twice while setup is checking membership. Confirm that the
+private list opens once the latest check succeeds. Sign out during setup
+in a separate run and check that a late response leaves you signed out.
+
+Last verified on 29 December 2026 at local commit `edd81fbf` in Flutter tests and the local web build.
 
 ## Driving it with Playwright
 

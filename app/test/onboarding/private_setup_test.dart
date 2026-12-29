@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/session/new_store.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show User;
 
 import '../household/harness.dart';
+import '../session/fake_auth.dart';
+import '../session/fake_households.dart';
 
 const _home = Household(
   id: 'home',
@@ -73,6 +78,57 @@ void main() {
     defaultName: 'Shopping',
     firstTrip: preview,
   );
+
+  testWidgets('overlapping access updates do not interrupt the first list', (
+    tester,
+  ) async {
+    final auth = FakeAuth()
+      ..user = const User(
+        id: 'peter',
+        appMetadata: {},
+        userMetadata: {},
+        aud: 'authenticated',
+        createdAt: '2026-12-29T00:00:00Z',
+      );
+    addTearDown(auth.close);
+    final server = FakeHouseholds(auth)..nextIds.add('home');
+    late void Function() accessChanged;
+    final live = SessionCubit(
+      server,
+      MemorySessionCache(),
+      watchListAccess: (_, refresh) {
+        accessChanged = refresh;
+        return () async {};
+      },
+    );
+    addTearDown(live.close);
+    await live.refresh();
+    expect(live.state, isA<NeedsHousehold>());
+
+    final created = server.holdReads = Completer<void>();
+    final setup = onboarding.setUp(live, backend, defaultName: 'Shopping');
+    await tester.pump();
+    // Both the subscription and the access change can supersede a read.
+    final subscribed = server.holdReads = Completer<void>();
+    accessChanged();
+    await tester.pump();
+    created.complete();
+    await tester.pump();
+    final newest = server.holdReads = Completer<void>();
+    accessChanged();
+    await tester.pump();
+    subscribed.complete();
+    await tester.pump();
+    expect(backend.items, isEmpty);
+    newest.complete();
+    await tester.pump();
+    await setup;
+    expect(server.memberships['peter'], ['home']);
+    expect(backend.items, {
+      'home': [item],
+    });
+    expect(onboarding.state, isNull);
+  });
 
   for (final preview in [true, false]) {
     test(
