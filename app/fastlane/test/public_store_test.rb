@@ -70,12 +70,91 @@ class PublicStoreTest < Minitest::Test
                      notes: { "app_store" => { "de" => "Ein Fix", "en" => "A fix" } })
   end
 
-  def play(state = nil, action = "inspect", extras: [])
+  def play(state = nil, action = "inspect", extras: [], upload: nil)
     releases = [Release.new("PUBLISHED", ["1701"])]
     releases << Release.new(state, ["1702"]) if state
     releases.concat(extras)
     notes = { "play" => { "de" => "Ein Fix", "en" => "A fix" } }
-    PublicStore.play(@client, releases: releases, action: action, build: 1702, version: "1.0.5", notes: notes, digest: "a" * 64)
+    PublicStore.play(@client, releases: releases, action: action, build: 1702, version: "1.0.5", notes: notes,
+                     digest: "a" * 64, upload: upload)
+  end
+
+  class LaterInternal < GoogleClient
+    API = Google::Apis::AndroidpublisherV3
+    attr_accessor :bundles, :keys
+
+    def initialize
+      super
+      @bundles = [API::Bundle.new(version_code: 1773, sha256: "b" * 64)]
+      split = API::GeneratedSplitApk.new(download_id: "available")
+      @keys = [API::GeneratedApksPerSigningKey.new(certificate_sha256_hash: PlayUpload::SIGNING,
+                                                   generated_split_apks: [split])]
+    end
+
+    def current_package_name = "com.snacklist.app"
+    def list_edit_bundles(*) = Struct.new(:bundles).new(bundles)
+
+    def list_generatedapks(package, build)
+      calls << [:generated, package, build]
+      API::GeneratedApksListResponse.new(generated_apks: keys)
+    end
+  end
+
+  def upload_receipt
+    { "run" => "617", "attempt" => "2", "build" => 1702, "aab" => "a" * 64, "sha" => "1" * 40,
+      "identity" => "e" * 64, "newer" => { "build" => 1773, "aab" => "b" * 64 } }
+  end
+
+  def test_a_later_internal_build_never_changes_the_approved_version_code
+    @client = LaterInternal.new
+    original = upload_receipt
+    row = original.except("newer").merge("status" => "approved", "phase" => "qualified", "playUpload" => original)
+    proof = PlayUpload.receipt(row)
+    assert_equal "absent", play(upload: proof)[:state]
+    read = [:generated, "com.snacklist.app", 1702]
+    assert_equal [read, :abort], @client.calls
+    @client.calls.clear
+    @client.keys.first.certificate_sha256_hash = Base64.urlsafe_encode64([PlayUpload::SIGNING].pack("H*"), padding: false)
+    assert_equal "review", play(nil, "submit", upload: proof)[:state]
+    assert_equal [read, ["production", "completed", [1702], %w[de-DE en-US]], :validate,
+                  { changes_in_review_behavior: "ERROR_IF_IN_REVIEW" }], @client.calls
+    PlayUpload::FIELDS.each do |key|
+      assert_raises(RuntimeError) { PlayUpload.receipt(row.merge(key => "changed")) }
+    end
+    retry_row = row.merge("phase" => "submit-play", "retryAllowed" => "submit-play")
+    assert_equal proof, PlayUpload.receipt(retry_row)
+    [{ "status" => "pending" }, { "pausedAt" => 1 }, { "phase" => "release-apple" },
+     { "phase" => "submit-play" }, { "retryRequired" => true }].each do |change|
+      assert_raises(RuntimeError) { PlayUpload.receipt(row.merge(change)) }
+    end
+  end
+
+  def test_missing_duplicate_or_mismatched_uploads_never_fall_back_to_another_build
+    @client = LaterInternal.new
+    later = @client.bundles.first
+    wrong = LaterInternal::API::Bundle.new(version_code: 1702, sha256: "c" * 64)
+    assert_raises(RuntimeError) { play(nil, "submit") }
+    [nil, [], [later, later], [later, wrong], [wrong, wrong],
+     [LaterInternal::API::Bundle.new(version_code: 1773, sha256: "c" * 64)],
+     [LaterInternal::API::Bundle.new(version_code: 1774, sha256: "b" * 64)]].each do |list|
+      @client.bundles = list
+      assert_raises(RuntimeError) { play(nil, "submit", upload: upload_receipt) }
+    end
+    assert_equal [:abort] * 8, @client.calls
+  end
+
+  def test_rejects_missing_or_foreign_generated_apks_and_never_reuses_a_prior_inspection
+    @client = LaterInternal.new
+    assert_equal "absent", play(upload: upload_receipt)[:state]
+    key = @client.keys.first
+    foreign = key.dup
+    foreign.certificate_sha256_hash = "0" * 64
+    [nil, [], [key, foreign], [foreign],
+     [LaterInternal::API::GeneratedApksPerSigningKey.new(certificate_sha256_hash: PlayUpload::SIGNING)]].each do |keys|
+      @client.keys = keys
+      assert_raises(RuntimeError) { play(nil, "submit", upload: upload_receipt) }
+    end
+    assert_equal [[:generated, "com.snacklist.app", 1702], :abort] * 6, @client.calls
   end
 
   def test_play_wait_reads_only_summaries_and_never_treats_reported_as_live

@@ -325,6 +325,19 @@ on. Its listing and approval never transfer to a different build. Once
 a version is public, later tester builds of that version retire from the
 publication queue. Upload the next version to start another review.
 
+Google's [bundle inventory](https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/list)
+can omit the original upload after internal testing moves ahead. A visible
+bundle must always match the approved SHA-256. For an omitted build already
+approved by the owner, Guard verifies the original release manifest, upload
+job and attempt again. The protected job must then find the queued newer
+bundle with its own exact digest and verify the original version's
+[generated APKs](https://developers.google.com/android-publisher/api-ref/rest/v3/generatedapks/list)
+under Snacklist's Play signing certificate. This check is read-only and
+repeats inside the submission edit. The original upload verified the AAB
+digest against Google's response. The signing certificate independently
+identifies the app. A missing receipt, a conflicting row or a failed lookup
+stops submission. Never promote the newer version under the earlier approval.
+
 Deploy Guard from the reviewed checkout with ffmpeg available. Its static
 preview uses the public media and text in that checkout. A pinned
 `store-review` controller must also contain the exact reviewed plan and

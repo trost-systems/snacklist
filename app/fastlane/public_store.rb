@@ -3,6 +3,7 @@
 require_relative "store_release"
 require_relative "apple_assets"
 require_relative "play_assets"
+require_relative "play_upload"
 
 # No build, upload, automatic selection of the latest build, or cancellation
 # of a submission here. A fresh read before each action makes a retry safe
@@ -16,7 +17,7 @@ module PublicStore
   DRAFT = %w[PREPARE_FOR_SUBMISSION READY_FOR_REVIEW].freeze
   LOCALES = { "de-DE" => "de", "en-US" => "en" }.freeze
 
-  def inputs
+  def inputs(play: false)
     candidate = JSON.parse(File.read(ENV.fetch("CANDIDATE_FILE")))
     action = ENV.fetch("STORE_ACTION", "inspect")
     version = candidate.fetch("version")
@@ -28,7 +29,9 @@ module PublicStore
       raise "Invalid grant" unless candidate.fetch("identity").match?(/\A[0-9a-f]{64}\z/)
     end
     package = ListingPackage.for_submission(candidate) if action == "submit" || candidate.key?("listing")
-    { version: version, build: build, action: action, notes: candidate["store"], digest: candidate["aab"], package: package }
+    options = { version: version, build: build, action: action, notes: candidate["store"], digest: candidate["aab"], package: package }
+    options[:upload] = PlayUpload.receipt(candidate) if play
+    options
   end
 
   def text(notes, store, lang)
@@ -251,7 +254,7 @@ module PublicStore
     { state: "managed" }
   end
 
-  def play(client, releases:, build:, version:, action:, notes:, digest: nil, package: nil)
+  def play(client, releases:, build:, version:, action:, notes:, digest: nil, package: nil, upload: nil)
     raise "Unknown Play operation" unless %w[inspect submit].include?(action)
     tracks = client.tracks("production")
     unless tracks.length == 1 && matching_releases?(releases, build)
@@ -304,11 +307,7 @@ module PublicStore
     end
     # Verify the internal AAB before showing a release in the inbox and
     # repeat the check inside the same edit used for the Play promotion.
-    bundles = client.client.list_edit_bundles(client.current_package_name, client.current_edit.id).bundles
-    match = Array(bundles).select { |b| b.version_code.to_s == build.to_s }
-    unless match.length == 1 && digest.to_s.match?(/\A[0-9a-f]{64}\z/) && match.first.sha256.to_s.downcase == digest
-      raise "Play bundle digest or build does not match the candidate"
-    end
+    PlayUpload.verify!(client, build, digest, upload)
     if action == "inspect"
       PlayAssets.new(client, package).preflight! if package
       return current.merge(state: "absent")

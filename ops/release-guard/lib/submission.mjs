@@ -10,7 +10,7 @@ import { requireProtection, environment } from './protection.mjs';
 import { healthy } from './signals.mjs';
 import { blocked, clearBlocked } from './attention.mjs';
 import { heldByPlay, requestPlayCheck, rolloutAllowed } from './rollout.mjs';
-import { advance, liveMode, offer, planWork, verifyObservation } from './publication.mjs';
+import { advance, candidate, liveMode, offer, planWork, verifyObservation } from './publication.mjs';
 import { appleFirstAllowed, appleFirstController, deliveryDue, matchesPolicy, pauseAppleFirst } from './approval.mjs';
 import { observeStores } from './progress.mjs';
 import { verifyListing } from './listing.mjs';
@@ -366,6 +366,37 @@ export function openSubmission(s, who, now, publish = false) {
   insist(Boolean(t.delivery) === publish, 'Different protected environment');
   t.stage = 'opened';
   return { controller: t.controller.sha, candidate: c };
+}
+
+// Google's edit lists current bundles. A newer internal upload can displace
+// the approved one before Apple review finishes. Only the authenticated
+// controller gets this extra evidence, never an input from the dispatch.
+export async function openController(who, read, publish = false) {
+  const { opened, newer } = await change(publish ? 'Open the pinned automatic publisher' :
+    'Open the pinned store review controller', s => ({
+    opened: openSubmission(s, who, Date.now(), publish), newer: s.queued,
+  }));
+  return withPlayUpload(opened, newer, run => candidate(run, read));
+}
+
+export async function withPlayUpload(opened, newer, load) {
+  const c = opened.candidate;
+  insist(!Object.hasOwn(c, 'playUpload'), 'Unexpected stored upload proof');
+  const resuming = c.phase === 'submit-play' && c.retryAllowed === 'submit-play';
+  if (!newer || !Number.isSafeInteger(newer.build) || newer.build <= c.build ||
+      c.status !== 'approved' || c.approvedBy !== owner || !Number.isSafeInteger(c.approvedAt) ||
+      c.pausedAt || c.retryRequired || !(resuming || ['qualified', 'submit-apple'].includes(c.phase))) return opened;
+  // Re-download the original manifest and verify the completed upload job
+  // from that same attempt. The upload checked Play's returned version and
+  // SHA-256 against the encrypted transfer before committing to internal.
+  const original = await load(c.run);
+  const fields = ['run', 'attempt', 'version', 'build', 'sha', 'purchases', 'ipa', 'aab', 'web', 'startup', 'artifact', 'archive'];
+  insist(original && fields.every(key => original[key] === c[key]) &&
+    /^[a-f0-9]{64}$/.test(newer.aab) && newer.aab !== c.aab && newer.run !== c.run,
+  'Play upload evidence differs from the approved release');
+  const playUpload = { run: original.run, attempt: original.attempt, sha: original.sha, build: original.build,
+    aab: original.aab, identity: c.identity, newer: { build: newer.build, aab: newer.aab } };
+  return { ...opened, candidate: { ...c, playUpload } };
 }
 
 export function submitOnly(s, who, input, now) {
