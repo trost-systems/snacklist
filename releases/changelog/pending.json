@@ -127,15 +127,6 @@
       "sha": "85376e2f6feb462f1c62eec49aea2e6cbed12520"
     },
     {
-      "category": "new",
-      "de": "Teile eine einzelne Einkaufsliste und behalte deine anderen Listen für dich.",
-      "en": "Share one shopping list and keep your other lists private.",
-      "flag": "independent-lists",
-      "hold": null,
-      "pr": 883,
-      "sha": "b4d3ebaf34b8cf407f7a7fcdae608fd564742be1"
-    },
-    {
       "category": "improved",
       "de": "Auf der Premium-Seite siehst du, wie dein KI-Assistent fehlende Zutaten auf die Liste setzt. Du kannst vor dem Kauf prüfen, ob er sich mit Snacklist verbinden lässt.",
       "en": "The Premium page shows how your AI assistant can add missing ingredients to your list. You can check whether it can connect to Snacklist before you buy.",
@@ -203,15 +194,6 @@
       "de": "Probier auf deiner ersten Liste ein Beispiel fürs Abendessen aus und füge nur die Zutaten hinzu, die dir noch fehlen.",
       "en": "Try a dinner example on your first list and add just the ingredients you’re missing.",
       "flag": "market-first-trip",
-      "hold": null,
-      "pr": 885,
-      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
-    },
-    {
-      "category": "fixed",
-      "de": "Wenn deine erste private Liste beim Einrichten zweimal kurz hintereinander aktualisiert wird, bleibt dein erster Artikel erhalten.",
-      "en": "Your first item is saved even if your new private list updates twice during setup.",
-      "flag": "independent-lists",
       "hold": null,
       "pr": 885,
       "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
