@@ -20,7 +20,8 @@ app_paths=(app .fvmrc .github/workflows/release.yml vercel.json scripts/vercel.s
 # Tests, storefront copy and the post-build publisher never enter the
 # app. Fastfile, signing and internal upload changes still need a build.
 non_binary=(app/test app/test_driver app/widgetbook app/fastlane/metadata app/fastlane/test
-  app/fastlane/public_store.rb app/fastlane/listing_package.rb app/fastlane/apple_assets.rb app/fastlane/play_assets.rb)
+  app/fastlane/public_store.rb app/fastlane/listing_package.rb app/fastlane/apple_assets.rb app/fastlane/play_assets.rb
+  app/fastlane/play_upload.rb)
 # How far back from main's tip a run looks for the newest green commit.
 max_candidates=30
 

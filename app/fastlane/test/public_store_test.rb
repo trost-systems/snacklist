@@ -241,6 +241,23 @@ class PublicStoreTest < Minitest::Test
     assert_equal "missing-build", apple[:reason]
   end
 
+  def test_inspection_reports_an_existing_manual_listing_without_submitting_or_attaching_a_build
+    @version.app_version_state = "PREPARE_FOR_SUBMISSION"
+    assets = Minitest::Mock.new
+    assets.expect(:report_draft, nil)
+    with_draft_response({ "data" => nil }) do
+      PublicStore.stub(:apple_build, :valid) do
+        AppleAssets.stub(:new, ->(*) { assets }) do
+          result = PublicStore.apple(Apple.new([@version, @live]), version: "1.0.5", build: 1702,
+                                     action: "inspect", notes: nil, package: :reviewed)
+          assert_equal "draft", result[:state]
+        end
+      end
+    end
+    assets.verify
+    assert_equal 0, @version.requests
+  end
+
   def test_submit_selects_one_exact_processed_build_manual_release_and_verified_bilingual_text
     texts = { "app_store" => { "en" => "Fixed offline edits.", "de" => "Offline wieder da." } }
     locales = [LocalText.new("en-US"), LocalText.new("de-DE")]
