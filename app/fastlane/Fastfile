@@ -432,7 +432,7 @@ platform :android do
 
   desc "Check a full production rollout or promote one verified Play bundle"
   lane :publication do
-    options = PublicStore.inputs
+    options = PublicStore.inputs(play: true)
     releases = production_releases
     result = PublicStore.play(play_client, releases: releases, **options)
     PublicStore.check_result("play", options.fetch(:action), result)

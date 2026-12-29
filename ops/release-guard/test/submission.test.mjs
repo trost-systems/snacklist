@@ -8,7 +8,7 @@ import { SignJWT } from 'jose';
 import { appId, installation, origin, repo, repoId, stateRepo } from '../lib/github.mjs';
 import { settings } from './github-settings.mjs';
 import { alertMissingHold, approvedFiles, approvedStep, expireSubmission, failedSubmission, openSubmission,
-  prepareReview, reserveSubmission, reviewDeployment, reviewLane, submitOnly, waitingForHold } from '../lib/submission.mjs';
+  prepareReview, reserveSubmission, reviewDeployment, reviewLane, submitOnly, waitingForHold, withPlayUpload } from '../lib/submission.mjs';
 import { dispatchWork, reserve } from '../lib/dispatch.mjs';
 import { advance, offer, releaseDecision } from '../lib/publication.mjs';
 import { finishWatch, startWatch, watching } from '../lib/review-watch.mjs';
@@ -400,6 +400,42 @@ test('a different workflow blob, stale main, altered protections, failed checks 
     mutate(g);
     await assert.rejects(g.admit());
     assert.equal(g.writes.length, 0);
+  }
+});
+
+test('only a displaced, owner-approved upload gets fresh matching evidence in the controller response', async () => {
+  const s = state();
+  delete s.requests[3];
+  const original = s.queued;
+  await opened(s);
+  submitOnly(s, who, report(), now + 6);
+  const row = s.releases[s.active];
+  const later = { ...original, build: 1773, run: '619', aab: 'b'.repeat(64) };
+  const never = () => assert.fail('Do not fetch another receipt');
+  const pending = { candidate: row };
+  assert.equal(await withPlayUpload(pending, later, never), pending);
+  const check = await ownerCheck(s, now + 7);
+  releaseDecision(s, { action: 'approve', identity: row.identity }, now + 8, await readPlayForm(check));
+  const openedJob = { candidate: reviewLane(s), controller: source };
+  for (const newer of [null, original, { ...later, build: 1700 }]) {
+    assert.equal(await withPlayUpload(openedJob, newer, never), openedJob);
+  }
+  const read = run => { assert.equal(run, original.run); return original; };
+  const result = await withPlayUpload(openedJob, later, read);
+  assert.deepEqual(result.candidate.playUpload, { run: original.run, attempt: original.attempt, sha,
+    build: original.build, aab: hash, identity: row.identity, newer: { build: 1773, aab: later.aab } });
+  assert(!row.playUpload && !openedJob.candidate.playUpload);
+  await assert.rejects(withPlayUpload(result, later, never), /stored upload/);
+  await assert.rejects(withPlayUpload(openedJob, later, () => null), /upload evidence/);
+  for (const key of ['sha', 'attempt', 'run', 'version', 'build', 'purchases', 'ipa', 'aab', 'web', 'startup', 'artifact', 'archive']) {
+    await assert.rejects(withPlayUpload(openedJob, later, () => ({ ...original, [key]: 'changed' })), /upload evidence/);
+  }
+  const retry = { candidate: { ...openedJob.candidate, phase: 'submit-play', retryAllowed: 'submit-play' } };
+  assert.deepEqual((await withPlayUpload(retry, later, read)).candidate.playUpload, result.candidate.playUpload);
+  for (const patch of [{ pausedAt: now }, { approvedBy: 1 }, { phase: 'release-apple' },
+    { phase: 'submit-play' }, { phase: 'submit-play', retryAllowed: 'submit-apple' }, { retryRequired: true }]) {
+    const invalid = { candidate: { ...openedJob.candidate, ...patch } };
+    assert.equal(await withPlayUpload(invalid, later, never), invalid);
   }
 });
 

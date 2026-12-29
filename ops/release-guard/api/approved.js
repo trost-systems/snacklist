@@ -2,7 +2,7 @@ import { change, github, readState, Refusal } from '../lib/github.mjs';
 import { restrict, requireWorkflow } from '../lib/http.mjs';
 import { notify } from '../lib/notify.mjs';
 import { appleFirstController } from '../lib/approval.mjs';
-import { approvedFiles, approvedStep, controller, openSubmission, requireReviewProtection } from '../lib/submission.mjs';
+import { approvedFiles, approvedStep, controller, openController, requireReviewProtection } from '../lib/submission.mjs';
 import { pushWeb } from '../lib/publication.mjs';
 import { record } from '../lib/record.mjs';
 import { refresh } from '../lib/pulls.mjs';
@@ -14,9 +14,7 @@ export const POST = restrict(async request => {
   const read = await github('inspect');
   await requireReviewProtection(read, controller());
   if ((await read('/commits/main')).sha !== who.sha) throw new Refusal(409, 'Publishing main has moved');
-  if (input.action === 'open') {
-    return change('Open the pinned automatic publisher', s => openSubmission(s, who, Date.now(), true));
-  }
+  if (input.action === 'open') return openController(who, read, true);
   if (input.action === 'record') {
     const files = await change('Consume the verified record', s => approvedFiles(s, who, input, Date.now()));
     const result = await record(input.identity, files, true);
