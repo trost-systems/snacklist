@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 import { requireReceipt } from './edge-inventory.mjs';
@@ -49,14 +50,37 @@ const code = {
   python: /\.pyi?$/i,
   ruby: /(?:\.rb|\/(?:Gemfile|Fastfile)|\.gemspec)$/i,
 };
-export function securityGate({ analyses, alerts, dependabot, issues, nightly, deploy, backend }, now, changes = () => []) {
+function pendingCodeQL(analyses, now, changes) {
+  let pending;
   for (const language of categories) {
     const latest = analyses.find(a => a.tool.name === 'CodeQL' && a.category === '/language:' + language);
     required(latest && !latest.error && /^[a-f0-9]{40}$/.test(latest.commit_sha) &&
-      Date.parse(latest.created_at) > now - 8 * 86400000 &&
-      !changes(latest.commit_sha).some(path => code[language].test(path)),
+      Date.parse(latest.created_at) > now - 8 * 86400000,
       'Missing, stale or failed CodeQL analysis for ' + language);
+    if (changes(latest.commit_sha).some(path => code[language].test(path))) pending ||= language;
   }
+  return pending;
+}
+
+// Main CI can finish before all the CodeQL categories do. Wait only for
+// changed files since a valid ancestor analysis. A failed scan, bad response
+// or newer checkout still stops this attempt immediately.
+export async function awaitCodeQL(changes, read = github, sleep = delay, clock = Date.now) {
+  const waits = [10000, 20000, 30000, 30000];
+  for (let attempt = 0; ; attempt++) {
+    const analyses = await read('code-scanning/analyses?ref=refs/heads/main&per_page=100');
+    const pending = pendingCodeQL(analyses, clock(), changes);
+    if (!pending) return analyses;
+    const ms = waits[attempt];
+    required(ms, 'Timed out waiting for CodeQL coverage for ' + pending);
+    console.log('Waiting ' + ms / 1000 + 's for CodeQL coverage for ' + pending);
+    await sleep(ms);
+  }
+}
+
+export function securityGate({ analyses, alerts, dependabot, issues, nightly, deploy, backend }, now, changes = () => []) {
+  const pending = pendingCodeQL(analyses, now, changes);
+  required(!pending, 'Missing, stale or failed CodeQL analysis for ' + pending);
   required(alerts.every(x => !['critical', 'high'].includes(x.rule.security_severity_level)),
     'Resolve high or critical CodeQL findings before publishing');
   required(Array.isArray(dependabot) && dependabot.every(alert =>
@@ -213,18 +237,19 @@ export const deployPaths = Object.freeze([
 async function preflight() {
   const paths = deployPaths.map(path => path.startsWith('!') ? ':(exclude,glob)' + path.slice(1) : ':(glob)' + path);
   const backend = execFileSync('git', ['log', '-1', '--format=%H', 'HEAD', '--', ...paths], { encoding: 'utf8' }).trim();
-  const [analyses, alerts, dependabot, issues, nightly, deployed] = await Promise.all([
-    github('code-scanning/analyses?ref=refs/heads/main&per_page=100'),
-    pages('code-scanning/alerts?state=open&ref=refs/heads/main'),
-    dependabotAlerts(),
-    pages('issues?state=open'), github('actions/workflows/393139098/runs?event=schedule&branch=main&status=completed&per_page=1'),
-    github('actions/workflows/393205042/runs?branch=main&event=push&head_sha=' + backend + '&per_page=1'),
-  ]);
   const since = new Map();
   const changed = sha => {
     if (!since.has(sha)) since.set(sha, evidenceChanges(sha));
     return since.get(sha);
   };
+  // Read open findings after the scans finish, including any new alerts.
+  const analyses = await awaitCodeQL(changed);
+  const [alerts, dependabot, issues, nightly, deployed] = await Promise.all([
+    pages('code-scanning/alerts?state=open&ref=refs/heads/main'),
+    dependabotAlerts(),
+    pages('issues?state=open'), github('actions/workflows/393139098/runs?event=schedule&branch=main&status=completed&per_page=1'),
+    github('actions/workflows/393205042/runs?branch=main&event=push&head_sha=' + backend + '&per_page=1'),
+  ]);
   securityGate({ analyses, alerts, dependabot, issues, nightly: nightly.workflow_runs[0], backend,
     deploy: deployed.workflow_runs[0] }, Date.now(), changed);
   if (process.env.GITHUB_ACTIONS || process.env.LAUNCH_PRICES) {

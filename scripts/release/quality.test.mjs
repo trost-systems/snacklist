@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import process from 'node:process';
 import { strict as assert } from 'node:assert';
-import { advisorGate, advisors, dependabotAlerts, dependencyGate, evidenceChanges, launchPricing, priceInputs, reportWait, securityGate } from './quality.mjs';
+import { advisorGate, advisors, awaitCodeQL, dependabotAlerts, dependencyGate, evidenceChanges, launchPricing, priceInputs, reportWait, securityGate } from './quality.mjs';
 import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
 import { healthRows, watchMessage, watchPlan, watchResult } from './health.mjs';
 import { budgets, checkTransfer } from './performance.mjs';
@@ -331,6 +331,42 @@ test('missing, old or unrelated analyses, backend and nightly results block rele
     assert.throws(() => securityGate(evidence, now, () => [path]));
   }
   securityGate(evidence, now, () => ['app/lib/hello.dart']);
+});
+test('a late CodeQL category can catch up in the same check, with fresh findings still enforced', async () => {
+  const prior = 'b'.repeat(40);
+  const lagging = evidence.analyses.map(a => a.category === '/language:javascript-typescript' ?
+    { ...a, 'commit_sha': prior } : a);
+  const changes = commit => commit === prior ? ['scripts/release/quality.mjs'] : [];
+  const waits = [];
+  const response = [lagging, lagging, evidence.analyses];
+  const analyses = await awaitCodeQL(changes, path => {
+    assert.equal(path, 'code-scanning/analyses?ref=refs/heads/main&per_page=100');
+    return response.shift();
+  }, ms => waits.push(ms), () => now);
+  assert.deepEqual(waits, [10000, 20000]);
+  assert.equal(analyses, evidence.analyses);
+  assert.throws(() => securityGate({ ...evidence, analyses: lagging }, now, changes), /javascript-typescript/);
+  securityGate({ ...evidence, analyses }, now, changes);
+  const alerts = [{ rule: { 'security_severity_level': 'high' } }];
+  assert.throws(() => securityGate({ ...evidence, analyses, alerts }, now, changes), /CodeQL findings/);
+  await awaitCodeQL(() => ['app/lib/hello.dart'], () => lagging, () => assert.fail('unrelated change'), () => now);
+});
+test('CodeQL lag is bounded and a broken scan or different checkout never gets retried', async () => {
+  const changes = () => ['.github/workflows/release.yml'];
+  const waits = [];
+  await assert.rejects(awaitCodeQL(changes, () => evidence.analyses, ms => waits.push(ms), () => now),
+    /Timed out.*actions/);
+  assert.deepEqual(waits, [10000, 20000, 30000, 30000]);
+  const noWait = () => assert.fail('must stop immediately');
+  // The pending Actions result cannot hide a later missing or failed category.
+  for (const patch of [{ error: 'failed' }, { 'commit_sha': 'incorrect' }, { 'created_at': 'invalid' },
+    { 'created_at': new Date(now - 9 * 86400000).toISOString() }, { category: 'unrelated' }]) {
+    const invalid = evidence.analyses.map(a => a.category === '/language:ruby' ? { ...a, ...patch } : a);
+    await assert.rejects(awaitCodeQL(changes, () => invalid, noWait, () => now), /failed CodeQL analysis for ruby/);
+  }
+  await assert.rejects(awaitCodeQL(changes, () => { throw new Error('unavailable'); }, noWait, () => now), /unavailable/);
+  await assert.rejects(awaitCodeQL(() => { throw new Error('outside this checkout'); },
+    () => evidence.analyses, noWait, () => now), /outside this checkout/);
 });
 test('Dependabot uses cursor pages and never follows a link with the workflow credential', async () => {
   const pages = [];
