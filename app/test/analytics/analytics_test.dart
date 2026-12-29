@@ -412,7 +412,8 @@ void main() {
     });
 
     test('only the EU host or a stand-in, a person only after identify', () {
-      expect(setup['apiKey'], 'phc_unit_test');
+      expect(setup['projectToken'], 'phc_unit_test');
+      expect(setup['disableGeoIp'], isTrue);
       expect(setup['host'], 'https://posthog.invalid');
       expect(setup['personProfiles'], 'identifiedOnly');
     });
@@ -428,6 +429,10 @@ void main() {
     });
 
     test('native crashes on, its Dart error hooks off', () {
+      expect(
+        setup['errorTrackingConfig'],
+        containsPair('exceptionSteps', containsPair('enabled', false)),
+      );
       expect(setup['errorTrackingConfig'], {
         ...setup['errorTrackingConfig']! as Map,
         'captureNativeExceptions': true,
@@ -593,7 +598,12 @@ void main() {
       properties = propsOf(native.events.last);
     });
 
-    test('carries the context and nothing else', () {
+    test('keeps only the app context and event fields', () {
+      final sent = native.calls.lastWhere((c) => c.method == 'sendBuiltEvent');
+      expect(
+        (sent.arguments as Map)['options'],
+        containsPair('process_person_profile', false),
+      );
       expect(properties.keys.toSet(), {
         'actor_role',
         'household_size',
@@ -674,6 +684,10 @@ void main() {
       await Posthog().screen(screenName: '/join/ABCD-1234');
       await Posthog().captureException(error: StateError('Hafermilch'));
       await analytics.flush();
+      expect(
+        native.methods.where((m) => m == 'discardBuiltEvent'),
+        hasLength(3),
+      );
       expect(native.names, ['first_open']);
     });
   });

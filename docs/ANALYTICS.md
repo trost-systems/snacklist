@@ -43,8 +43,8 @@ decisions in [DECISIONS.md](DECISIONS.md), "Job 19" and "Job 44"; open steps in
 
 ## How it is built
 
-Since job 44 the app runs PostHog's official SDK, **posthog_flutter 5.58.3** (pinned), with
-posthog-ios and posthog-android under it, and on the web **posthog-js 1.444.0**, served from the
+Since job 44 the app runs PostHog's official SDK, **posthog_flutter 6.7.0** (pinned), with
+posthog-ios 4.8.0 and posthog-android 4.7.0 under it, and on the web **posthog-js 1.444.0**, served from the
 app's own origin (`app/web/posthog/array.js`, `scripts/posthog-js.sh <version>` updates it).
 Our guarantees sit on top of it (DECISIONS Job 44):
 
@@ -101,7 +101,7 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   before a yes is ever sent later; an event handed to the SDK just before the off is sent if
   `close()` gets it out at once, else deleted. Nothing captured after the off is taken. At
   sign-out the SDK keeps running: what it holds is sent, nothing new is taken.
-  The web handler's `close()` does nothing. The browser sends permitted
+  On web, `close()` removes the flag listener but leaves posthog-js running. The browser sends permitted
   events individually (`request_batching: false`) so a pending batch
   cannot fire on a timer after consent is withdrawn. This costs more
   requests for consenting web users. An in-flight request can still finish.
@@ -240,7 +240,13 @@ key. Server events: `serverEventCatalog` in `telemetry.ts`.
 
 ## What the SDKs add (job 44)
 
-The SDK adds properties after our `beforeSend`, so the allow-list does not cover them:
+For events captured in Dart, the native SDKs now add their system properties
+before `beforeSend`. The app strips SDK metadata such as device and session
+fields, validates the remaining properties and keeps the event's person
+processing option. The SDK's exception steps are disabled. The web SDK
+adds its properties later. Events built entirely by native code, including
+native crash reports, bypass the Dart callback and can carry the native
+properties below.
 
 - **Web (posthog-js)**: only what `webEventKeys` admits: `$os`, `$os_version`, `$browser`,
   `$browser_version`, `$browser_language`, `$device_type`, `$screen_height`, `$screen_width`,
@@ -258,8 +264,7 @@ The SDK adds properties after our `beforeSend`, so the allow-list does not cover
   `$user_agent`/`$raw_user_agent` (the system HTTP agent: Android version and device model).
 - **Linux desktop** (fg only): app name and version, OS, screen, time zone, session id.
 
-Neither native SDK lets Dart strip these (the plugin passes no native `beforeSend`), which is
-the upstream issue drafted in NEEDS_LEAD "Job 44". The flag request (`/flags`) carries the install
+The flag request (`/flags`) carries the install
 id, the SDK's device id (the same id), the time zone and the SDK's name and version.
 `privacy_scan.sql` lists all of them, so anything else that shows up is a finding. The context
 is also registered as super properties, so what the native SDKs build themselves (crash
@@ -527,6 +532,9 @@ Runtime toggles are PostHog feature flags, read in one place: `Analytics.flags.i
     distinct id the install id, as before. After the first answer it serves what it received
     last, also offline and at the next start (native SDKs keep it on disk; posthog-js asks again
     at every page load). Until the SDK has an answer the shared values stay.
+    The client subscribes before setup and reads the full snapshot on each
+    notification, since the callback only lists enabled flags. It unsubscribes
+    on opt-out and disposal.
   - *Without one* (not asked yet, a no, a yes under an older text): one plain HTTP POST from
     Dart, the same on iOS, Android and web, to `<host>/flags/?v=2` (`PostHogClient.sharedFlags`)
     with exactly `{"token": <project key>, "distinct_id": "no-consent", "person_properties":
