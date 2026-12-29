@@ -480,7 +480,7 @@ try {
     assert.equal(await page.locator('#question').textContent(), 'Approve this rollout?');
     assert(!await primary.isVisible());
     assert.equal(await page.locator('#subject code').textContent(), '070d924abd7c');
-    assert.match(await page.locator('#subject').textContent(), /1\.0\.6\+1717.*Play Console/);
+    assert.match(await page.locator('#subject').textContent(), /1\.0\.6\+1717.*Play Console.*GitHub.*publisher access/);
     assert.equal(await confirmChoice.textContent(), 'Approve rollout');
     assert(await page.locator('#decision').evaluate(el => el.scrollWidth <= el.clientWidth));
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/rollout-confirm-' + width + colorScheme + '.png' });
@@ -490,8 +490,9 @@ try {
     releases.length = 0;
     Object.assign(progress[0], { status: 'approved', publishOnPlay: true });
     await save(confirmChoice);
-    await page.getByText('Rollout approved for 1.0.6+1717.', { exact: true }).waitFor();
-    assert.equal(await page.locator('#summary').textContent(), 'Ready for Play');
+    await page.getByText('Rollout approved for 1.0.6+1717. Next, check the batch in Play Console.', { exact: true }).waitFor();
+    assert.equal(await page.locator('#summary').textContent(), 'Play Console action needed');
+    await page.getByText(/Waiting for Play publication/).waitFor();
     assert.equal(await page.getByRole('link', { name: /Open Play Console/ }).getAttribute('href'), 'https://play.google.com/console/');
     await page.getByText(/Publish only build 1717 in Play Console/).waitFor();
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/rollout-approved-' + width + colorScheme + '.png' });
@@ -513,6 +514,7 @@ try {
     await save(confirmChoice);
     assert.deepEqual(decisions.pop(), { action: 'approve', kind: 'release', identity: 'tested', rollout, afterPlay: true });
     await page.getByText(/Verifying Apple and Play/).waitFor();
+    assert.equal(await page.getByText(/Play Console/).count(), 0);
     progress[0].observed = { apple: 'ready', play: 'managed' };
     held.rolloutRequest = { github: true };
     releases.push(held);
