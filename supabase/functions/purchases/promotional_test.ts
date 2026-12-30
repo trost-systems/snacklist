@@ -1,7 +1,12 @@
 // Reading a household's promotional premium from RevenueCat's API v2 (promotional.ts), against
 // recorded answer shapes (GET /v2/projects/{project}/customers/{id}/subscriptions).
 import { assertEquals, assertRejects } from '@std/assert';
-import { fetchPromotional, promotionalOf, RevenueCatUnavailable } from './promotional.ts';
+import {
+  fetchPromotional,
+  fetchSubscriptionAccess,
+  promotionalOf,
+  RevenueCatUnavailable,
+} from './promotional.ts';
 
 const HOME = '00000000-0000-4000-8000-00000000a0e1';
 const NOW = new Date('2026-11-01T10:00:00Z');
@@ -97,7 +102,7 @@ Deno.test('next_page never leads off RevenueCat', async () => {
   const { fetch, seen } = api({
     [first]: { status: 200, body: { items: [], next_page: 'https://evil.example/v2/x' } },
   });
-  assertEquals(await fetchPromotional(key, HOME, fetch, NOW), { active: false });
+  await assertRejects(() => fetchPromotional(key, HOME, fetch, NOW), RevenueCatUnavailable);
   assertEquals(seen.length, 1);
 });
 
@@ -116,4 +121,55 @@ Deno.test('any other answer throws RevenueCatUnavailable, so nothing is stored',
 Deno.test('a RevenueCat read that never answers times out as RevenueCatUnavailable', async () => {
   const hang = () => new Promise<Response>(() => {});
   await assertRejects(() => fetchPromotional(key, HOME, hang, NOW, 20), RevenueCatUnavailable);
+});
+
+const search =
+  'https://api.revenuecat.com/v2/projects/proj1234/subscriptions?store_subscription_identifier=GPA.123%26order%3D2';
+const play = sub({ store: 'play_store', environment: 'production', ownership: 'purchased' });
+
+Deno.test('v2 checks the exact store subscription, environment and ownership with the existing key', async () => {
+  for (const active of [true, false]) {
+    const { fetch, seen } = api({
+      [search]: {
+        status: 200,
+        body: {
+          items: [
+            sub(),
+            { ...play, store: 'app_store' },
+            { ...play, environment: 'sandbox' },
+            { ...play, ownership: 'family_shared' },
+            { ...play, gives_access: active },
+          ],
+        },
+      },
+    });
+    assertEquals(
+      await fetchSubscriptionAccess(key, 'google', 'Production', 'GPA.123&order=2', fetch),
+      active,
+    );
+    assertEquals(seen, [{ url: search, auth: 'Bearer sk_test_for_tests' }]);
+  }
+});
+
+Deno.test('a missing or ambiguous v2 subscription, malformed state or API error is retried', async () => {
+  for (
+    const page of [
+      { status: 404 },
+      { status: 429 },
+      { status: 500 },
+      { status: 200, body: {} },
+      ...[[], [play, play], [{ ...play, environment: 'sandbox' }], [{
+        ...play,
+        gives_access: null,
+      }], [{ ...play, entitlements: { items: [{ lookup_key: 'something_else' }] } }]].map(
+        (items) => ({ status: 200, body: { items } }),
+      ),
+    ]
+  ) {
+    const { fetch } = api({ [search]: page });
+    await assertRejects(
+      () => fetchSubscriptionAccess(key, 'google', 'Production', 'GPA.123&order=2', fetch),
+      RevenueCatUnavailable,
+    );
+  }
 });

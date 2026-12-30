@@ -1,5 +1,5 @@
 // The purchases function (docs/PURCHASES.md): RevenueCat tells it about Snacklist Premium purchases
-// (yearly and Lifetime), a yearly plan's renewals, cancellations and expiry, and refunds; it
+// (subscriptions and Lifetime), subscription renewals, cancellations and expiry, and refunds; it
 // unlocks premium for RevenueCat's App User ID (the buyer's user id, job 185; a household id from
 // older builds), keeps the plan's state, or takes the unlock away. It never talks to Apple or
 // Google itself.
@@ -26,7 +26,7 @@ import type { Subject } from '../_shared/telemetry.ts';
 import { parseWebhook, sameSecret, signedBy, testEvent, type WebhookEvent } from './revenuecat.ts';
 import type { Lifecycle } from './revenuecat.ts';
 import type { Claim, LifecycleOutcome, PromotionalOutcome, Recorded, Revoked } from './store.ts';
-import { RevenueCatUnavailable } from './promotional.ts';
+import { RevenueCatNotConfigured, RevenueCatUnavailable } from './promotional.ts';
 import { type Refund, type Sale, type StorePurchase, webhookPath } from './types.ts';
 import type { DeletionOutcome } from './deletions.ts';
 
@@ -35,7 +35,7 @@ export interface Ledger {
   record(p: StorePurchase): Promise<Recorded>;
   lifecycle(c: Lifecycle): Promise<LifecycleOutcome>;
   revoke(r: Refund): Promise<Revoked | null>;
-  reinstate(store: AppStore, transactionId: string): Promise<boolean>;
+  reinstate(refund: Refund): Promise<boolean>;
   /** Reads the customer's promotional premium from RevenueCat and stores it. */
   promotional(appUserId: string): Promise<PromotionalOutcome>;
 }
@@ -159,8 +159,9 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
     try {
       done = await apply(e);
     } catch (err) {
+      if (err instanceof RevenueCatNotConfigured) return notConfigured();
       if (err instanceof RevenueCatUnavailable) {
-        log({ event: e.type, promotional: 'revenuecat_unavailable' });
+        log({ event: e.type, error: 'revenuecat_unavailable' });
         return unavailable();
       }
       if (err instanceof NotRecordedYet) {
@@ -229,7 +230,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
             const due = outcome === 'updated' && action.notify && action.appUserId
               ? {
                 name: action.notify,
-                sale: { ...action.sale, householdId: null },
+                sale: action.change,
                 userId: action.appUserId,
                 internal: false,
                 identifyUser: true,
@@ -251,9 +252,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
           }
           case 'reinstate':
             return {
-              status: await ledger.reinstate(action.store, action.transactionId)
-                ? 'reinstated'
-                : 'unchanged',
+              status: await ledger.reinstate(action.refund) ? 'reinstated' : 'unchanged',
               due: null,
               also: null,
             };

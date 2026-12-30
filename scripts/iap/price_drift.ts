@@ -1,4 +1,4 @@
-// Read-only monitor of Premium yearly and Lifetime. Check fixed prices only where agreed.
+// Read-only monitor of Premium subscriptions and Lifetime. Check fixed prices only where agreed.
 // Other selected markets have availability and currency checks. Differences between stores
 // there are informational. No target prices are inferred from newly discovered markets.
 //
@@ -14,6 +14,7 @@ import {
   type ExpectedPrice,
   expectedPrices,
   lifetime,
+  monthly,
   type Plan,
   type Storefront,
   yearly,
@@ -29,12 +30,17 @@ export interface Offer {
   amount: string;
 }
 
+interface StoreOffers {
+  offers: Offer[];
+  monthlyOnSale: boolean;
+}
+
 export interface Result {
   failures: string[];
   notes: string[];
 }
 
-const plans: readonly Plan[] = ['yearly', 'lifetime'];
+const plans: readonly Plan[] = ['yearly', 'monthly', 'lifetime'];
 
 const shown = (e: ExpectedPrice, currency: string) =>
   e === 'not sold' ? e : e === null ? `sold (${currency})` : `${e} ${currency}`;
@@ -50,12 +56,17 @@ const priced = (o: Offer) =>
 export function compare(
   expected: Readonly<Record<string, Storefront>>,
   found: Partial<Record<Store, Offer[]>>,
+  monthlyPending: ReadonlySet<Store> = new Set(),
 ): Result {
   const failures: string[] = [];
   const notes: string[] = [];
   const local = new Map<string, { store: Store; amount: string }>();
   for (const [store, offers] of Object.entries(found) as [Store, Offer[]][]) {
     for (const plan of plans) {
+      if (plan === 'monthly' && monthlyPending.has(store)) {
+        notes.push(`monthly (${store}): pending sale, no offers checked`);
+        continue;
+      }
       const byStorefront = new Map<string, Offer | null>();
       for (const offer of offers) {
         if (offer.plan !== plan) continue;
@@ -73,6 +84,7 @@ export function compare(
       }
       for (const [storefront, want] of Object.entries(expected)) {
         const e = want[plan];
+        if (e === undefined) continue;
         const offer = byStorefront.get(storefront);
         byStorefront.delete(storefront);
         if (offer === null) continue; // Already reported as invalid or ambiguous.
@@ -140,7 +152,7 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
  * inAppPurchasePrices with their included price points and territories): the latest row that
  * started and hasn't ended.
  */
-async function applePrices(get: Get, path: string, pointType: string, today: string) {
+async function applePrices(get: Get, path: string, pointType: string, today: string, plan: Plan) {
   const pointKey = pointType.slice(0, -1);
   const current = new Map<string, { start: string; currency: string; amount: string }>();
   for await (const page of pages(get, path)) {
@@ -149,7 +161,9 @@ async function applePrices(get: Get, path: string, pointType: string, today: str
       const a = row.attributes ?? {};
       const start = (a.startDate as string | null) ?? '';
       const end = a.endDate as string | null | undefined;
-      if (start > today || (end && end <= today) || a.planType === 'MONTHLY') continue;
+      if (
+        start > today || (end && end <= today) || (plan !== 'monthly' && a.planType === 'MONTHLY')
+      ) continue;
       const territory = row.relationships?.territory?.data?.id;
       const pointId = row.relationships?.[pointKey]?.data?.id;
       if (!territory || !pointId) continue;
@@ -169,14 +183,10 @@ async function appleTerritories(get: Get, path: string) {
   return ids;
 }
 
-async function appleProductId(get: Get, path: string) {
-  const page = await get(path);
-  return (page?.data as Resource | undefined)?.attributes?.productId;
-}
-
-/** Both plans as App Store Connect sells them today, by their Apple IDs in product.ts. */
-export async function appleOffers(get: Get, now: Date): Promise<Offer[]> {
+/** Premium products available in App Store Connect today. */
+export async function appleOffers(get: Get, now: Date): Promise<StoreOffers> {
   const today = day(now);
+  let monthlyOnSale = false;
   const alpha2 = new Map(Object.entries(expectedPrices).map(([a2, s]) => [s.apple, a2]));
   const offers: Offer[] = [];
   const add = (
@@ -195,35 +205,45 @@ export async function appleOffers(get: Get, now: Date): Promise<Offer[]> {
     }
   };
 
-  const subscription = `/v1/subscriptions/${yearly.appleId}`;
-  const yearlyId = await appleProductId(get, subscription);
-  if (yearlyId !== yearly.id) {
-    throw new Error(
-      `App Store: subscription ${yearly.appleId} is ${yearlyId ?? 'missing'}, not ${yearly.id}`,
-    );
-  }
-  const subAvailability = await get(`${subscription}/subscriptionAvailability`);
-  const subSold = subAvailability
-    ? await appleTerritories(
+  for (const product of [yearly, monthly]) {
+    const subscription = `/v1/subscriptions/${product.appleId}`;
+    const page = await get(subscription);
+    const attributes = (page?.data as Resource | undefined)?.attributes;
+    if (page && attributes?.productId !== product.id) {
+      throw new Error(
+        `App Store: subscription ${product.appleId} does not match ${product.id}`,
+      );
+    }
+    // Apple can return prices and territories before the subscription is approved.
+    if (product === monthly) {
+      monthlyOnSale = attributes?.state === 'APPROVED';
+      if (!monthlyOnSale) continue;
+    }
+    if (!page) throw new Error(`App Store: subscription ${product.appleId} is missing`);
+    const availability = await get(`${subscription}/subscriptionAvailability`);
+    if (!availability) continue;
+    const sold = await appleTerritories(
       get,
       `/v1/subscriptionAvailabilities/${
-        (subAvailability.data as Resource).id
+        (availability.data as Resource).id
       }/availableTerritories?limit=200`,
-    )
-    : new Set<string>();
-  add(
-    'yearly',
-    await applePrices(
-      get,
-      `${subscription}/prices?include=subscriptionPricePoint,territory&limit=200`,
-      'subscriptionPricePoints',
-      today,
-    ),
-    subSold,
-  );
+    );
+    const plan = product.playBasePlanId;
+    add(
+      plan,
+      await applePrices(
+        get,
+        `${subscription}/prices?include=subscriptionPricePoint,territory&limit=200`,
+        'subscriptionPricePoints',
+        today,
+        plan,
+      ),
+      sold,
+    );
+  }
 
   const iap = `/v2/inAppPurchases/${lifetime.appleId}`;
-  const lifetimeId = await appleProductId(get, iap);
+  const lifetimeId = ((await get(iap))?.data as Resource | undefined)?.attributes?.productId;
   if (lifetimeId !== lifetime.id) {
     throw new Error(
       `App Store: in-app purchase ${lifetime.appleId} is ${
@@ -250,12 +270,13 @@ export async function appleOffers(get: Get, now: Date): Promise<Offer[]> {
         `/v1/inAppPurchasePriceSchedules/${id}/${kind}?include=inAppPurchasePricePoint,territory&limit=200`,
         'inAppPurchasePricePoints',
         today,
+        'lifetime',
       );
       for (const [t, p] of rows) prices.set(t, p);
     }
     add('lifetime', prices, iapSold);
   }
-  return offers;
+  return { offers, monthlyOnSale };
 }
 
 interface Money {
@@ -266,26 +287,39 @@ interface Money {
 const amountOf = (m: Money) =>
   `${m.units ?? '0'}.${String(m.nanos ?? 0).padStart(9, '0')}`.replace(/\.?0+$/, '');
 
-/** Both plans as Google Play sells them: the yearly base plan and Lifetime's buy option. */
+/** Google Play subscriptions by base plan and Lifetime's buy option. */
 export async function googleOffers(
   get: (path: string) => Promise<Json | null>,
   diagnostic?: (line: string) => void,
-): Promise<Offer[]> {
+): Promise<StoreOffers> {
   const offers: Offer[] = [];
+  let monthlyOnSale = false;
   const app = `/applications/${packageName}`;
-  const sub = await get(`${app}/subscriptions/${yearly.id}`) as {
-    basePlans?: {
-      basePlanId: string;
-      state?: string;
-      regionalConfigs?: { regionCode: string; newSubscriberAvailability?: boolean; price: Money }[];
-    }[];
-  } | null;
-  const plan = sub?.basePlans?.find((p) => p.basePlanId === yearly.playBasePlanId);
-  if (plan?.state === 'ACTIVE') {
+  for (const product of [yearly, monthly]) {
+    const sub = await get(`${app}/subscriptions/${product.id}`) as {
+      basePlans?: {
+        basePlanId: string;
+        state?: string;
+        autoRenewingBasePlanType?: { billingPeriodDuration?: string };
+        regionalConfigs?: {
+          regionCode: string;
+          newSubscriberAvailability?: boolean;
+          price: Money;
+        }[];
+      }[];
+    } | null;
+    const plan = sub?.basePlans?.find((p) => p.basePlanId === product.playBasePlanId);
+    if (plan?.state !== 'ACTIVE') continue;
+    if (product === monthly) {
+      monthlyOnSale = true;
+      if (plan.autoRenewingBasePlanType?.billingPeriodDuration !== monthly.period) {
+        throw new Error('Google Play: monthly must be an auto-renewing P1M base plan');
+      }
+    }
     for (const c of plan.regionalConfigs ?? []) {
       if (c.newSubscriberAvailability === false) continue;
       offers.push({
-        plan: 'yearly',
+        plan: product.playBasePlanId,
         storefront: c.regionCode,
         currency: c.price.currencyCode,
         amount: amountOf(c.price),
@@ -341,7 +375,7 @@ export async function googleOffers(
       diagnostic?.('Google Play Lifetime is active without any available, priced regions.');
     }
   }
-  return offers;
+  return { offers, monthlyOnSale };
 }
 
 export interface Io {
@@ -380,7 +414,7 @@ function getter(io: Io, base: string, token: () => Promise<string>) {
   };
 }
 
-async function apple(io: Io): Promise<Offer[]> {
+async function apple(io: Io): Promise<StoreOffers> {
   const [keyId, issuer, keyPath] = appleEnv.map((k) => io.env(k)!);
   let token: () => Promise<string>;
   try {
@@ -391,7 +425,7 @@ async function apple(io: Io): Promise<Offer[]> {
   return await appleOffers(getter(io, 'https://api.appstoreconnect.apple.com', token), io.now);
 }
 
-async function google(io: Io): Promise<Offer[]> {
+async function google(io: Io): Promise<StoreOffers> {
   let sa: ServiceAccount;
   try {
     sa = JSON.parse(io.env(googleEnv)!);
@@ -412,12 +446,16 @@ async function google(io: Io): Promise<Offer[]> {
 }
 
 /** Runs the check; the exit code: 0 green, 1 drift or a store error, 2 a store skipped under --require. */
-export async function run(io: Io): Promise<number> {
-  const stores: { store: Store; missing: string[]; offers: (io: Io) => Promise<Offer[]> }[] = [
+export async function run(
+  io: Io,
+  pending: Readonly<Record<Store, boolean>> = monthly.pending,
+): Promise<number> {
+  const stores: { store: Store; missing: string[]; offers: (io: Io) => Promise<StoreOffers> }[] = [
     { store: 'App Store', missing: appleEnv.filter((k) => !io.env(k)), offers: apple },
     { store: 'Google Play', missing: io.env(googleEnv) ? [] : [googleEnv], offers: google },
   ];
   const found: Partial<Record<Store, Offer[]>> = {};
+  const monthlyPending = new Set<Store>();
   const errors: string[] = [];
   let skipped = false;
   for (const { store, missing, offers } of stores) {
@@ -429,12 +467,14 @@ export async function run(io: Io): Promise<number> {
       continue;
     }
     try {
-      found[store] = await offers(io);
+      const catalog = await offers(io);
+      found[store] = catalog.offers;
+      if (pending[store] && !catalog.monthlyOnSale) monthlyPending.add(store);
     } catch (e) {
       errors.push(`${store}: ${(e as Error).message}`);
     }
   }
-  const { failures, notes } = compare(expectedPrices, found);
+  const { failures, notes } = compare(expectedPrices, found, monthlyPending);
   for (const n of notes) io.log(`note: ${n}`);
   for (const f of [...errors, ...failures]) io.log(`FAIL: ${f}`);
   for (const store of Object.keys(found)) io.log(`checked: ${store}`);

@@ -34,6 +34,7 @@ const uuid = matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const intIn = (min: number, max: number): Rule => (v) =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 
+const premiumPlan = oneOf('yearly', 'monthly', 'lifetime');
 const revenue = {
   product_id: matches(/^[a-z0-9_.]{1,64}$/),
   price: amount,
@@ -43,12 +44,12 @@ const revenue = {
   net_amount: amount,
   transaction_ref: matches(/^[0-9a-f]{32}$/),
   // Job 49: which Snacklist Premium product the event is about. Promotional grants send no events.
-  premium_source: oneOf('yearly', 'lifetime'),
+  premium_source: premiumPlan,
 } satisfies Record<string, Rule>;
 
 /** product, store and price. Price is omitted when RevenueCat did not send one. */
 const purchaseLifecycle = {
-  product: oneOf('yearly', 'lifetime'),
+  product: premiumPlan,
   store: oneOf('apple', 'google'),
   price: amount,
 } satisfies Record<string, Rule>;

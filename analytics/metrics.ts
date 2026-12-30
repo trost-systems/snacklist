@@ -167,23 +167,30 @@ export function retention(
 /** Snacklist's yearly id and Hummlist's (job 174). */
 const yearlyProductIds = new Set(['com.snacklist.app.yearly', 'com.hummlist.app.yearly']);
 
-/**
- * How long a Yearly purchase counts as paying: a year and 14 days' grace. Renewals send no event,
- * so this is the approximation docs/ANALYTICS.md describes.
- */
-const yearlyDays = 365 + 14;
+// Like the HogQL, approximate only the initial term. Lifecycle events have
+// no transaction_ref with which to match a renewal or a refund.
+function subscriptionEnd(e: Event, at: number): number | null {
+  const product = str(e.properties.product_id);
+  const source = e.properties.premium_source;
+  if (source === 'monthly' || product === 'com.snacklist.app.monthly') {
+    // INTERVAL 1 MONTH clamps Jan 31 to the last day of February.
+    const end = new Date(at);
+    const day = end.getUTCDate();
+    end.setUTCMonth(end.getUTCMonth() + 2, 0);
+    return end.setUTCDate(Math.min(day, end.getUTCDate()));
+  }
+  if (source === 'yearly' || yearlyProductIds.has(product ?? '')) return at + (365 + 14) * DAY;
+  return null; // Lifetime, including purchases from before premium_source.
+}
 
 interface Purchase {
   household: string;
   /** ms */
   at: number;
-  yearly: boolean;
+  until: number | null;
 }
 
-/**
- * Every purchase_completed the store has not refunded (same transaction_ref, any time), of either
- * product. A refund takes back only its own purchase.
- */
+/** Unrefunded purchase_completed events. A refund takes back only its own transaction_ref. */
 function purchases(kept: Event[]): Purchase[] {
   const refunded = new Set(
     kept.filter((e) => e.event === 'purchase_refunded').map((e) =>
@@ -194,9 +201,8 @@ function purchases(kept: Event[]): Purchase[] {
     const household = str(e.properties.household_id);
     if (!household || e.event !== 'purchase_completed') return [];
     if (refunded.has(str(e.properties.transaction_ref))) return [];
-    const yearly = e.properties.premium_source === 'yearly' ||
-      yearlyProductIds.has(str(e.properties.product_id) ?? '');
-    return [{ household, at: Date.parse(e.timestamp), yearly }];
+    const at = Date.parse(e.timestamp);
+    return [{ household, at, until: subscriptionEnd(e, at) }];
   });
 }
 
@@ -209,7 +215,7 @@ export interface PayingCohort {
 
 /**
  * queries/paying_households_d35.sql: households by the Berlin week of their first event (as in
- * retention()); paying when an unrefunded purchase_completed of either product arrived within
+ * retention()); paying when an unrefunded purchase_completed arrived within
  * 35 × 24 h of it.
  */
 export function payingHouseholdsByDay35(events: Event[]): Map<string, PayingCohort> {
@@ -248,15 +254,14 @@ export interface PayingWeek {
 /**
  * queries/paying_share_wah.sql, the kill gate: per Berlin week, the weekly active households
  * (weeklyActiveHouseholds()) and how many of them have Premium that week: an unrefunded Lifetime
- * purchase in that week or before, or a Yearly one from its week through the week that contains
- * the purchase + 379 days.
+ * purchase in that week or before, or a subscription through the week of its estimated end.
  */
 export function payingShareOfWah(events: Event[]): Map<string, PayingWeek> {
   const kept = external(events);
   const covers = new Map<string, { from: string; until: string | null }[]>();
   for (const p of purchases(kept)) {
     const from = berlinWeek(new Date(p.at).toISOString());
-    const until = p.yearly ? berlinWeek(new Date(p.at + yearlyDays * DAY).toISOString()) : null;
+    const until = p.until === null ? null : berlinWeek(new Date(p.until).toISOString());
     covers.set(p.household, [...(covers.get(p.household) ?? []), { from, until }]);
   }
   const weeks = new Map<string, Set<string>>();

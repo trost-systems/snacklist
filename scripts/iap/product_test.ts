@@ -1,6 +1,7 @@
 import { assertEquals } from 'jsr:@std/assert@^1';
 import {
   lifetimeProductId,
+  monthlyProductId,
   playBasePlanId,
   productOf,
   yearlyProductId,
@@ -12,9 +13,9 @@ import {
   priceScheduleBody,
 } from './apple_product.ts';
 import { oneTimeProductBody } from './google_product.ts';
-import { lifetime, money, product, subscriptionGroup, yearly } from './product.ts';
+import { lifetime, money, monthly, product, subscriptionGroup, yearly } from './product.ts';
 
-Deno.test('the products are the ones the purchases function sells, both as premium', () => {
+Deno.test('the products are the ones the purchases function sells as premium', () => {
   assertEquals([yearly.id, lifetime.id, yearly.playBasePlanId], [
     yearlyProductId,
     lifetimeProductId,
@@ -24,10 +25,43 @@ Deno.test('the products are the ones the purchases function sells, both as premi
   const premium = (id: string, plan: string) => ({ id, kind: 'premium', plan });
   assertEquals(productOf(yearly.id), premium(yearly.id, 'yearly'));
   assertEquals(productOf(`${yearly.id}:${yearly.playBasePlanId}`), premium(yearly.id, 'yearly'));
+  assertEquals([monthly.id, monthly.playBasePlanId, monthly.period, monthly.familySharable], [
+    monthlyProductId,
+    'monthly',
+    'P1M',
+    false,
+  ]);
+  assertEquals(monthly.basePrice, {
+    territory: 'DEU',
+    region: 'DE',
+    currency: 'EUR',
+    amount: '3.99',
+  });
+  assertEquals(productOf(monthly.id), premium('com.snacklist.app.monthly', 'monthly'));
+  assertEquals(
+    productOf(`${monthly.id}:${monthly.playBasePlanId}`),
+    premium(monthly.id, 'monthly'),
+  );
+  assertEquals(productOf(`${monthly.id}:yearly`), null);
   assertEquals(productOf(lifetime.id), premium(lifetime.id, 'lifetime'));
   assertEquals(productOf(`${yearly.id}:monthly`), null);
   assertEquals(productOf('com.snacklist.app.plus'), null);
   assertEquals(productOf('toString'), null);
+});
+
+Deno.test('Monthly uses the confirmed App Store and RevenueCat catalog entries', () => {
+  assertEquals(subscriptionGroup.appleId, '22562774');
+  assertEquals(monthly.appleId, '6854010581');
+  assertEquals(monthly.revenueCat, {
+    projectId: 'proj9cb4a72e',
+    iosProductId: 'proded68c04135',
+    androidProductId: 'prod5a6b3e8d87',
+    entitlement: 'premium',
+    offering: 'default',
+    packageId: '$rc_monthly',
+  });
+  assertEquals(productOf(monthly.revenueCat.iosProductId), null);
+  assertEquals(productOf(monthly.revenueCat.androidProductId), null);
 });
 
 interface Localization {
@@ -37,10 +71,10 @@ interface Localization {
 }
 const storekitListings = (ls: Localization[]) =>
   ls.map((l) => [l.locale, l.displayName, l.description]);
-const listings = (p: typeof yearly | typeof lifetime) =>
+const listings = (p: typeof yearly | typeof monthly | typeof lifetime) =>
   p.listings.map((l) => [l.apple === 'de-DE' ? 'de' : 'en_US', l.name, l.description]);
 
-Deno.test('the StoreKit configuration file mirrors both products', async () => {
+Deno.test('the StoreKit configuration file mirrors all three products', async () => {
   const storekit = JSON.parse(
     await Deno.readTextFile(new URL('../../app/ios/Snacklist.storekit', import.meta.url)),
   );
@@ -67,36 +101,42 @@ Deno.test('the StoreKit configuration file mirrors both products', async () => {
   assertEquals([group.id, group.name, group.subscriptions.length], [
     subscriptionGroup.appleId,
     subscriptionGroup.name,
-    1,
+    2,
   ]);
-  const [s] = group.subscriptions;
-  assertEquals(
-    [
-      s.productID,
-      s.internalID,
-      s.type,
-      s.displayPrice,
-      s.familyShareable,
-      s.referenceName,
-      s.recurringSubscriptionPeriod,
-      s.subscriptionGroupID,
-      s.groupNumber,
-      s.introductoryOffer,
-    ],
-    [
-      yearly.id,
-      yearly.appleId,
-      'RecurringSubscription',
-      yearly.basePrice.amount,
-      false,
-      yearly.referenceName,
-      yearly.period,
-      subscriptionGroup.appleId,
-      1,
+  for (const [index, product] of [yearly, monthly].entries()) {
+    const s = group.subscriptions[index];
+    assertEquals(
+      [
+        s.productID,
+        s.internalID,
+        s.type,
+        s.displayPrice,
+        s.familyShareable,
+        s.referenceName,
+        s.recurringSubscriptionPeriod,
+        s.subscriptionGroupID,
+        s.groupNumber,
+      ],
+      [
+        product.id,
+        product.appleId,
+        'RecurringSubscription',
+        product.basePrice.amount,
+        false,
+        product.referenceName,
+        product.period,
+        subscriptionGroup.appleId,
+        1,
+      ],
+    );
+    assertEquals([s.introductoryOffer, s.adHocOffers, s.codeOffers, s.winbackOffers], [
       null,
-    ],
-  );
-  assertEquals(storekitListings(s.localizations), listings(yearly));
+      [],
+      [],
+      [],
+    ]);
+    assertEquals(storekitListings(s.localizations), listings(product));
+  }
 });
 
 Deno.test('Apple: a non-consumable without Family Sharing, priced in Germany', () => {

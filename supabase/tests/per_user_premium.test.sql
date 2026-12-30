@@ -5,7 +5,7 @@
 -- account's deletion starts the 30 days. Only accounts whose id went to RevenueCat (Uma, Mo, Eve) are
 -- ever queued for deletion there; Cy's is not.
 begin;
-select plan(73);
+select plan(81);
 
 create function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
@@ -141,8 +141,12 @@ select is(public.my_yearly_plan((select id from hb)) - 'until',
   'and in household B');
 select ok((public.my_yearly_plan((select id from hb))->>'until')::timestamptz > now() + interval '364 days',
   'until the plan''s end');
-select throws_ok($$ select product_id from public.user_entitlements $$, '42501', null,
-  'the store details stay with the server');
+select is((select product_id from public.user_entitlements), 'com.snacklist.app.yearly',
+  'the subscriber can read the product id');
+select throws_ok($$ select store from public.user_entitlements $$, '42501', null,
+  'the store stays with the server');
+select throws_ok($$ select purchase_id from public.user_entitlements $$, '42501', null,
+  'the purchase reference stays with the server');
 select throws_ok($$ select * from public.user_premium('00000000-0000-0000-0000-0000000185a1') $$, '42501', null,
   'the rule is the server''s');
 select pg_temp.login('00000000-0000-0000-0000-0000000185b1');
@@ -278,6 +282,26 @@ select is((select count(*)::int from public.purchases where bound_user = '000000
   '30 days later they are purged');
 select ok(exists (select from public.purchase_tombstones where transaction_hmac = pg_temp.hmac('185-y1')),
   'and the transaction is tombstoned');
+
+-- Monthly uses the same renewing source, with the bare product id on both owner paths.
+select is(public.purchase_record_user('google', 'monthly-u', 'monthly-u', pg_temp.hmac('monthly-u'),
+  'com.snacklist.app.monthly', 'premium', 'yearly', 'Production', now(), 3.99, 'EUR', 'DE',
+  '00000000-0000-0000-0000-0000000185b1', now(), now() + interval '1 month', true, false)->>'outcome',
+  'granted', 'monthly is recorded for the buyer');
+select is(public.purchase_record('apple', 'monthly-h', 'monthly-h', pg_temp.hmac('monthly-h'),
+  'com.snacklist.app.monthly', 'premium', 'yearly', 'Production', now(), 3.99, 'EUR', 'DE',
+  (select id from hb), now(), now() + interval '1 month', true, false)->>'outcome',
+  'granted', 'the household path also accepts monthly');
+select pg_temp.login('00000000-0000-0000-0000-0000000185b1');
+select ok((select kind = 'premium' and premium_source = 'yearly' and auto_renew
+           and expires_at = now() + interval '1 month' and product_id = 'com.snacklist.app.monthly'
+           from public.user_entitlements), 'old and new builds can read the monthly unlock');
+select is(public.my_yearly_plan()->'renewing', 'true'::jsonb, 'the existing subscriber RPC includes monthly');
+select pg_temp.login('00000000-0000-0000-0000-0000000185c1');
+select is((select array_agg(product_id) from public.user_entitlements), array['com.snacklist.app.yearly'],
+  'another user cannot read the buyer''s product');
+select is((select array_agg(product_id order by product_id) from public.entitlements where premium_source = 'yearly'),
+  array['com.snacklist.app.monthly', 'com.snacklist.app.yearly'], 'a member can distinguish household subscriptions');
 
 select * from finish();
 rollback;
