@@ -82,6 +82,25 @@ void _confirm(FakeEntitlementsSource source, {bool lifetime = false}) {
 void main() {
   setUpAll(loadListFonts);
   setUpAll(fakeSupabase);
+  testWidgets('confirmed monthly purchase opens the same optional setup', (
+    tester,
+  ) async {
+    final source = FakeEntitlementsSource();
+    final run = await _plans(tester, source);
+    await _expose(tester, 'premium-card-monthly');
+    await tapFirst(tester, 'premium-card-monthly');
+    await _expose(tester, 'premium-buy-monthly');
+    await tester.tap(firstKey('premium-buy-monthly'));
+    await tester.pump();
+    expect(run.store.calls, ['buy peter monthly']);
+    expect(find.byType(AssistantSetupPage), findsNothing);
+    source
+      ..userRows['peter'] = [monthlyRow(from: DateTime.now())]
+      ..change();
+    await tester.pumpAndSettle();
+    expect(find.byType(AssistantSetupPage), findsOneWidget);
+  });
+
   for (final (name, size, palette, brightness, german, scale) in [
     (
       'pickle',

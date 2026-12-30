@@ -3,6 +3,7 @@
 //   flutter test --update-goldens test/design/premium_golden_test.dart
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
+import 'package:family_groceries/purchases/store_prices.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,6 +44,20 @@ void main() {
       size: size,
       theme: ThemeMode.values.byName(mode),
       language: AppLanguage.byCode(language),
+      prices: language == 'en'
+          ? FakeStorePrices(
+              const PricesRead({
+                PremiumPlan.yearly: StorePrice(
+                  r'$24.99',
+                  'USD',
+                  amountMicros: 24990000,
+                  locale: 'en_US',
+                ),
+                PremiumPlan.monthly: StorePrice(r'$3.99', 'USD'),
+                PremiumPlan.lifetime: StorePrice(r'$149.99', 'USD'),
+              }),
+            )
+          : null,
       store: store,
       premium: premium,
       entitlements: entitlements,
@@ -121,6 +136,19 @@ void main() {
   });
 
   for (final language in ['de', 'en']) {
+    testWidgets('premium-monthly-$language-light', (tester) async {
+      await golden(
+        tester,
+        'premium-monthly-$language-light',
+        mode: 'light',
+        language: language,
+        act: () async {
+          await tester.tap(find.byKey(const ValueKey('premium-card-monthly')));
+          await tester.pumpAndSettle();
+        },
+      );
+    });
+
     testWidgets('premium-lifetime-$language-light', (tester) async {
       await golden(
         tester,
@@ -136,6 +164,32 @@ void main() {
       );
     });
   }
+
+  testWidgets('premium-compact-monthly-de-light', (tester) async {
+    await golden(
+      tester,
+      'premium-compact-monthly-de-light',
+      mode: 'light',
+      size: _compact,
+      act: () async {
+        await tester.tap(find.byKey(const ValueKey('premium-card-monthly')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('premium-privacy')),
+        );
+        await tester.pumpAndSettle();
+        for (final key in [
+          'premium-card-yearly',
+          'premium-card-monthly',
+          'premium-card-lifetime',
+          'premium-terms-monthly',
+          'premium-buy-monthly',
+        ]) {
+          expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget);
+        }
+      },
+    );
+  });
 
   testWidgets('premium-compact-de-light', (tester) async {
     await golden(

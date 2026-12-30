@@ -203,7 +203,7 @@ test('account deletion: an account with its own Premium confirms that it ends an
     .insert({ user_id: user.id, source: 'promotional', premium_source: 'promotional' });
   expect(grant).toBeNull();
   await deleteAccount.click();
-  await expect(page.getByText(/Du hast Snacklist Premium\. Es gehört zu deinem Konto und endet, wenn du es löschst\. Hast du ein Jahresabo/)).toBeVisible();
+  await expect(page.getByText(/Du hast Snacklist Premium\. Es gehört zu deinem Konto und endet, wenn du es löschst\. Hast du ein Monats- oder Jahresabo/)).toBeVisible();
   await expect(ack).toBeVisible();
   await expect(page.getByRole('button', { name: 'Abo verwalten' }), 'no yearly plan to manage').toHaveCount(0);
   // Scroll the dialog in Flutter first: a click on the field below the fold would land on the

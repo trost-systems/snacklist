@@ -437,23 +437,15 @@ class const MarketPremiumDemo({super.key}) extends StatelessWidget {
                 l10n.premiumDemoDone,
                 style: MarketType.action.copyWith(color: c.text),
               ),
-              for (final (product, label) in items)
-                Padding(
-                  padding: const EdgeInsets.only(top: HlSpace.s2),
-                  child: Row(
+              const SizedBox(height: HlSpace.s2),
+              // Keep the offer within reach on phones. Larger text gets
+              // a full row per item, with room for the name to wrap.
+              if (MediaQuery.textScalerOf(context).scale(14) > 16 ||
+                  MediaQuery.sizeOf(context).width < 350)
+                for (final (product, label) in items)
+                  Row(
                     children: [
-                      Icon(
-                        Icons.check_box_outline_blank,
-                        color: c.text,
-                        size: 22,
-                      ),
-                      const SizedBox(width: HlSpace.s2),
-                      Image.asset(
-                        'assets/market/$product.png',
-                        width: 32,
-                        height: 32,
-                        excludeFromSemantics: true,
-                      ),
+                      ..._icons(product, c),
                       const SizedBox(width: HlSpace.s2),
                       Expanded(
                         child: Text(
@@ -462,7 +454,28 @@ class const MarketPremiumDemo({super.key}) extends StatelessWidget {
                         ),
                       ),
                     ],
-                  ),
+                  )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (product, label) in items)
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: _icons(product, c),
+                            ),
+                            Text(
+                              label,
+                              style: MarketType.detail.copyWith(color: c.text),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
             ],
           ),
@@ -470,4 +483,15 @@ class const MarketPremiumDemo({super.key}) extends StatelessWidget {
       ),
     );
   }
+
+  List<Widget> _icons(String product, MarketColors colors) => [
+    Icon(Icons.check_box_outline_blank, color: colors.text, size: 20),
+    const SizedBox(width: HlSpace.s1),
+    Image.asset(
+      'assets/market/$product.png',
+      width: 28,
+      height: 28,
+      excludeFromSemantics: true,
+    ),
+  ];
 }

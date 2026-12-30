@@ -611,7 +611,7 @@
   },
   "accountDeleteNoneList": "Du bist auf keiner Liste, geteilte Daten gibt es nicht.",
   "accountDeleteExportHint": "Mit „Meine Daten exportieren“ unter Konto kannst du vorher eine Kopie sichern.",
-  "accountDeletePremium": "Du hast Snacklist Premium. Es gehört zu deinem Konto und endet, wenn du es löschst. Hast du ein Jahresabo, rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play.",
+  "accountDeletePremium": "Du hast Snacklist Premium. Es gehört zu deinem Konto und endet, wenn du es löschst. Hast du ein Monats- oder Jahresabo, rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play.",
   "@accountDeletePremium": {
     "description": "Account deletion: the deleting account has Snacklist Premium itself (Legal N-362)"
   },
@@ -1852,7 +1852,7 @@
   "@lifetimePending": {
     "description": "Snacklist Lifetime: Ask to Buy or a Play payment that completes later"
   },
-  "lifetimePendingBody": "Snacklist Lifetime wird freigeschaltet, sobald der Kauf bestätigt ist. Das kann etwas dauern.",
+  "lifetimePendingBody": "Snacklist Premium wird freigeschaltet, sobald der Kauf bestätigt ist. Das kann etwas dauern.",
   "lifetimeUnlocking": "Wird freigeschaltet …",
   "lifetimeUnlockDelayed": "Dein Kauf ist angekommen, die Freischaltung dauert nur länger als sonst. Sie erscheint hier von selbst; bitte nicht noch einmal kaufen.",
   "@lifetimeUnlockDelayed": {
@@ -1915,7 +1915,7 @@
   "premiumBenefitApi": "Auch eigene Automationen können eure Listen lesen und bearbeiten. Mit der Snacklist API kannst du zum Beispiel ein eigenes Skript einrichten, das jeden Montag Milch auf die Liste setzt.",
   "premiumRequires": "KI-Assistent nicht enthalten.",
   "premiumContinueFree": "Kostenlos weiter",
-  "premiumBillingTitle": "Jahresabo",
+  "premiumBillingTitle": "Abo",
   "premiumDemoReplay": "Beispiel wiederholen",
   "premiumAccount": "Premium für dein Konto. Teilen bleibt kostenlos.",
   "premiumLearn": "Passt mein Assistent?",
@@ -1951,7 +1951,52 @@
   "premiumShortPrivacy": "Datenschutz",
   "premiumShortRestore": "Wiederherstellen",
   "premiumDetails": "Details",
-  "premiumRenewal": "Verlängert sich jedes Jahr automatisch. Kündige im Store mindestens 24 Stunden vor Ablauf.",
+  "premiumMonthlyTitle": "Monatlich",
+  "premiumPerMonth": "pro Monat",
+  "premiumBuyMonthly": "Monatlich abonnieren · {price}",
+  "@premiumBuyMonthly": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "premiumMonthlyRenewal": "{price} pro Monat. Verlängert sich jeden Monat automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Monats aktiv.",
+  "@premiumMonthlyRenewal": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "premiumMonthlyTerms": "Snacklist Premium monatlich, zuerst für 1 Monat. Danach verlängert sich das Abo automatisch, bis du kündigst. Bezahlt wird über dein Apple- bzw. Google-Konto, bei der Bestätigung des Kaufs und bei jeder Verlängerung. Du kannst jederzeit kündigen; Premium bleibt dann bis zum Ende des bezahlten Monats aktiv. Verwalten und kündigen kannst du das Abo in den Abo-Einstellungen des App Store bzw. von Google Play.",
+  "premiumYearlyMonthlyCost": "Rechnerisch rund {price} pro Monat, abgerechnet jährlich.",
+  "@premiumYearlyMonthlyCost": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "premiumMonthlyStatusRenews": "Snacklist Premium aktiv (monatlich, verlängert sich am {date})",
+  "@premiumMonthlyStatusRenews": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMMd"
+      }
+    }
+  },
+  "premiumMonthlyStatusEnds": "Snacklist Premium aktiv (monatlich, läuft am {date} aus)",
+  "@premiumMonthlyStatusEnds": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMMd"
+      }
+    }
+  },
+  "premiumRenewal": "Verlängert sich jedes Jahr automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Jahres aktiv.",
   "premiumStatusRenews": "Snacklist Premium aktiv (jährlich, verlängert sich am {date})",
   "@premiumStatusRenews": {
     "placeholders": {
@@ -2037,21 +2082,13 @@
   "@premiumLifetimeValue": {
     "description": "Wording from Legal N-302 (2026-11-19, job 317): no \"für immer\", Lifetime belongs to the account (privacy §14). Premium page: the line under the Lifetime tile. No amount and no ratio to the yearly price: the store sets both prices (Peter, t788u, 11 Nov 2026, supersedes Spec #4 AC9's three-years framing)"
   },
-  "premiumYearlyTerms": "Snacklist Premium jährlich, Laufzeit 1 Jahr. Das Abo verlängert sich automatisch um ein Jahr, wenn du es nicht mindestens 24 Stunden vor Ende der Laufzeit kündigst. Bezahlt wird über dein Apple- bzw. Google-Konto, bei der Bestätigung des Kaufs und bei jeder Verlängerung. Verwalten und kündigen kannst du das Abo in den Abo-Einstellungen des App Store bzw. von Google Play.",
+  "premiumYearlyTerms": "Snacklist Premium jährlich, zuerst für 1 Jahr. Danach verlängert sich das Abo automatisch, bis du kündigst. Bezahlt wird über dein Apple- bzw. Google-Konto, bei der Bestätigung des Kaufs und bei jeder Verlängerung. Du kannst jederzeit kündigen; Premium bleibt dann bis zum Ende des bezahlten Jahres aktiv. Verwalten und kündigen kannst du das Abo in den Abo-Einstellungen des App Store bzw. von Google Play.",
   "@premiumYearlyTerms": {
     "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the full subscription disclosures in Details for the yearly plan (App Store Review Guidelines 3.1.2, Google Play)"
   },
   "premiumHousehold": "Premium gilt für dein Konto auf allen deinen Listen. Andere können die Liste weiterhin kostenlos nutzen.",
   "@premiumHousehold": {
     "description": "Premium details before purchase: Premium belongs to the buyer’s account"
-  },
-  "premiumBuyYearlyShort": "Jährlich abschließen",
-  "@premiumBuyYearlyShort": {
-    "description": "Yearly purchase action beside the visible store price. The screen reader also announces the amount."
-  },
-  "premiumBuyLifetimeShort": "Lifetime kaufen",
-  "@premiumBuyLifetimeShort": {
-    "description": "Lifetime purchase action beside the visible store price. The screen reader also announces the amount."
   },
   "premiumBuyYearly": "Jährlich abschließen · {price}",
   "@premiumBuyYearly": {
@@ -2085,11 +2122,11 @@
   "@premiumPrivacyLink": {
     "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: link to the privacy policy"
   },
-  "premiumUsedElsewhereYearly": "Dein Apple- bzw. Google-Konto zahlt schon ein Jahresabo über ein anderes Konto. Dieses Jahresabo gilt für dieses andere Konto, nicht für das, mit dem du hier angemeldet bist.",
+  "premiumUsedElsewhereYearly": "Dein Apple- bzw. Google-Konto zahlt schon ein Abo über ein anderes Konto. Dieses Abo gilt für dieses andere Konto, nicht für das, mit dem du hier angemeldet bist.",
   "@premiumUsedElsewhereYearly": {
     "description": "Premium page: shown after a refused yearly buy when the store account already pays a yearly plan bound to another Snacklist account"
   },
-  "premiumTwoYearly": "Es laufen zwei Jahresabos. Kündigen kann jedes nur, wer es abgeschlossen hat.",
+  "premiumTwoYearly": "Es laufen zwei Abos. Kündigen kann jedes nur, wer es abgeschlossen hat.",
   "@premiumTwoYearly": {
     "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: two yearly plans run at once (H-84); followed by the manage link"
   },
@@ -2097,7 +2134,7 @@
   "@premiumWeb": {
     "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page on the web: no sales on the web"
   },
-  "premiumRefundYearly": "Für das Jahresabo gilt dasselbe. Eine Kündigung beendet nur die Verlängerung; das laufende Jahr wird nicht automatisch erstattet.",
+  "premiumRefundYearly": "Für ein Monats- oder Jahresabo gilt dasselbe. Eine Kündigung beendet nur die Verlängerung; der laufende Zeitraum wird nicht automatisch erstattet.",
   "@premiumRefundYearly": {
     "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Refund help: a short note for the yearly plan below the H-76 texts, which name only Lifetime (NEEDS_LEAD Job 49)"
   },
@@ -2105,7 +2142,7 @@
   "@premiumManage": {
     "description": "Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Premium page: opens the store's subscription management (H-83)"
   },
-  "premiumManageWeb": "Dein Jahresabo verwaltest du im App Store oder bei Google Play.",
+  "premiumManageWeb": "Dein Monats- oder Jahresabo verwaltest du im App Store oder bei Google Play.",
   "@premiumManageWeb": {
     "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page on the web: before the two store links"
   },
@@ -2117,7 +2154,7 @@
   "@premiumManageGoogle": {
     "description": "Premium page on the web: link to Google Play's subscriptions"
   },
-  "premiumBillingIssue": "Apple bzw. Google konnten dein Jahresabo nicht abbuchen. Premium läuft noch bis {date}. Prüfe deine Zahlungsmethode im Store.",
+  "premiumBillingIssue": "Apple bzw. Google konnten dein Abo nicht abbuchen. Premium läuft noch bis {date}. Prüfe deine Zahlungsmethode im Store.",
   "@premiumBillingIssue": {
     "placeholders": {
       "date": {
@@ -2127,11 +2164,11 @@
     },
     "description": "Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Premium page: shown only to the subscriber while a renewal failed (H-83, H-87)"
   },
-  "premiumLifetimeWhileYearly": "Es läuft schon ein Jahresabo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; das restliche Abojahr wird nicht automatisch erstattet. Kündigen kann nur, wer das Abo abgeschlossen hat, unter [Abos verwalten]. Snacklist kann das Abo nicht kündigen.",
+  "premiumLifetimeWhileYearly": "Es läuft schon ein Abo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; der restliche bezahlte Zeitraum wird nicht automatisch erstattet. Kündigen kann nur, wer das Abo abgeschlossen hat, unter [Abos verwalten]. Snacklist kann das Abo nicht kündigen.",
   "@premiumLifetimeWhileYearly": {
     "description": "Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Before buying Lifetime while a yearly plan runs, and after (H-84). The part in [brackets] is the link to the store's subscription page; the app shows it without the brackets"
   },
-  "premiumLifetimeWhileYearlySubscriber": "Du hast schon ein Jahresabo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; das restliche Abojahr wird nicht automatisch erstattet. Du kannst es unter [Abo verwalten] kündigen. Snacklist kann das Abo nicht kündigen.",
+  "premiumLifetimeWhileYearlySubscriber": "Du hast schon ein Abo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; der restliche bezahlte Zeitraum wird nicht automatisch erstattet. Du kannst es unter [Abo verwalten] kündigen. Snacklist kann das Abo nicht kündigen.",
   "@premiumLifetimeWhileYearlySubscriber": {
     "description": "Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. premiumLifetimeWhileYearly for the subscriber (H-84). [brackets]: the store link"
   },
@@ -2139,11 +2176,11 @@
   "@premiumBuyAnyway": {
     "description": "Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Lifetime-while-yearly warning: opens the store sheet (RevenueCat starts only here, H-67). EN: Lead wording, PLACEHOLDER"
   },
-  "premiumBillingContinues": "Dein Jahresabo für Snacklist Premium läuft weiter und wird über dein Apple- bzw. Google-Konto abgerechnet, bis du es kündigst. Löschen oder Verlassen kündigt es nicht.",
+  "premiumBillingContinues": "Dein Abo für Snacklist Premium läuft weiter und wird über dein Apple- bzw. Google-Konto abgerechnet, bis du es kündigst. Löschen oder Verlassen kündigt es nicht.",
   "@premiumBillingContinues": {
     "description": "Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Before deleting the account, leaving, deleting or archiving a household, to the subscriber of a renewing yearly plan (H-85)"
   },
-  "premiumBillingContinuesOther": "Ein Jahresabo für diese Liste läuft weiter, bis es gekündigt wird.",
+  "premiumBillingContinuesOther": "Ein Abo für diese Liste läuft weiter, bis es gekündigt wird.",
   "@premiumBillingContinuesOther": {
     "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Lead wording for Legal Review: the same moment, to members who are not the subscriber (H-85, NEEDS_LEAD Job 49)"
   },

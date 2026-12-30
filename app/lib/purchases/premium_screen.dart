@@ -129,10 +129,10 @@ class const _PremiumView({
           FlowUnlocking() || FlowUnlockDelayed() || FlowUsedElsewhere() => true,
           _ => false,
         };
-    final yearlyRuns =
+    final subscriptionRuns =
         premium is ActivePremium && premium.source == PremiumSource.yearly ||
         entitlements.yearlyBilled;
-    final manage = !kIsWeb && yearlyRuns;
+    final manage = !kIsWeb && subscriptionRuns;
     void buy(PremiumPlan plan) => unawaited(() async {
       if (plan == PremiumPlan.lifetime &&
           entitlements.yearlyBilled &&
@@ -169,9 +169,14 @@ class const _PremiumView({
               :final source,
               :final expiresAt,
               :final renews,
+              :final monthly,
               :final free,
             ))
               _Unlocked(free: free, switch (source) {
+                PremiumSource.yearly when monthly && renews =>
+                  l10n.premiumMonthlyStatusRenews(expiresAt!.toLocal()),
+                PremiumSource.yearly when monthly =>
+                  l10n.premiumMonthlyStatusEnds(expiresAt!.toLocal()),
                 PremiumSource.yearly when renews => l10n.premiumStatusRenews(
                   expiresAt!.toLocal(),
                 ),
@@ -234,7 +239,7 @@ class const _PremiumView({
                   onTap: () => unawaited(openManageSubscriptions(context)),
                 ),
               ),
-            if (kIsWeb && yearlyRuns) _ManageOnWeb(language: language),
+            if (kIsWeb && subscriptionRuns) _ManageOnWeb(language: language),
             if (entitlements.boughtLifetimeTwice)
               _Note(
                 'lifetime-bought-twice',
@@ -321,7 +326,7 @@ class const _PremiumView({
           key: const ValueKey('lifetime-used-elsewhere'),
           leading: const Icon(Icons.home_outlined),
           title: Text(l10n.lifetimeUsedElsewhere),
-          subtitle: plan == PremiumPlan.yearly
+          subtitle: plan?.subscription ?? false
               ? Text(l10n.premiumUsedElsewhereYearly)
               : null,
         ),
@@ -533,14 +538,14 @@ class const _Hero({
     final api = context.select<Flags?, bool>(
       (flags) => flags?.isOn(publicApiFlag) ?? false,
     );
-    final compact = MediaQuery.sizeOf(context).height < 760;
+    final compact = demo || MediaQuery.sizeOf(context).height < 760;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
       child: Column(
         children: [
           if (demo) ...[
             example ?? (const MarketPremiumDemo()),
-            SizedBox(height: compact ? 6 : 14),
+            const SizedBox(height: 8),
           ],
           if (selling)
             Semantics(
@@ -548,7 +553,7 @@ class const _Hero({
               container: true,
               child: ConstrainedBox(
                 // Keep "shopping cart" together on a typical phone.
-                constraints: const BoxConstraints(maxWidth: 310),
+                constraints: BoxConstraints(maxWidth: compact ? 270 : 310),
                 child: HlWordWrapText(
                   l10n.premiumHeroTitle,
                   key: const ValueKey('premium-hero-title'),
@@ -623,37 +628,26 @@ class const _Plans({
     final wanted = context.select<PremiumPageCubit, PremiumPlan>(
       (c) => c.state.picked,
     );
-    final picked = cards.contains(wanted) ? wanted : cards.first;
+    // If Yearly is unavailable, Monthly still requires an explicit tap.
+    // A subscriber with only the Lifetime upgrade keeps its single action.
+    final picked = cards.contains(wanted)
+        ? wanted
+        : cards.where((plan) => plan != PremiumPlan.monthly).firstOrNull;
     Widget tile(PremiumPlan plan) => _PlanTile(
       plan: plan,
       price: prices[plan]!,
       picked: plan == picked,
       onTap: state.busy ? null : () => page.pick(plan),
     );
-    final large = MediaQuery.textScalerOf(context).scale(14) > 18.5;
-    final yearly = picked == PremiumPlan.yearly;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (cards.length == 1 || large)
-            for (final plan in cards) ...[
-              if (plan != cards.first) const SizedBox(height: 8),
-              tile(plan),
-            ]
-          else
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final plan in cards) ...[
-                    if (plan != cards.first) const SizedBox(width: 10),
-                    Expanded(child: tile(plan)),
-                  ],
-                ],
-              ),
-            ),
+          for (final plan in cards) ...[
+            if (plan != cards.first) const SizedBox(height: 8),
+            tile(plan),
+          ],
           // Say whose account the purchase unlocks before either Buy action
           // (N-350). The connection dialog is optional.
           const SizedBox(height: 8),
@@ -664,29 +658,41 @@ class const _Plans({
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
-          _BuyButton(
-            plan: picked,
-            price: prices[picked]!.formatted,
-            buying: state.flow is FlowBuying,
-            onPressed: state.busy ? null : () => onBuy(picked),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            yearly ? l10n.premiumRenewal : l10n.premiumLifetimeValue,
-            key: ValueKey('premium-terms-${picked.name}'),
-            style: theme.textTheme.bodySmall,
-            textAlign: TextAlign.center,
-          ),
+          if (picked != null) ...[
+            Text(
+              switch (picked) {
+                PremiumPlan.yearly => l10n.premiumRenewal,
+                PremiumPlan.monthly => l10n.premiumMonthlyRenewal(
+                  prices[picked]!.formatted,
+                ),
+                PremiumPlan.lifetime => l10n.premiumLifetimeValue,
+              },
+              key: ValueKey('premium-terms-${picked.name}'),
+              style: theme.textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            _BuyButton(
+              plan: picked,
+              price: prices[picked]!.formatted,
+              buying: state.flow is FlowBuying,
+              onPressed: state.busy ? null : () => onBuy(picked),
+            ),
+          ],
           Wrap(
             alignment: WrapAlignment.spaceEvenly,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (yearly)
+              if (picked != null && picked.subscription)
                 TextButton(
                   key: const ValueKey('premium-details'),
                   style: _smallLink(context),
                   onPressed: () => unawaited(
-                    showYearlyDetails(context, prices[picked]!.formatted),
+                    showSubscriptionDetails(
+                      context,
+                      prices[picked]!.formatted,
+                      monthly: picked == PremiumPlan.monthly,
+                    ),
                   ),
                   child: Text(l10n.premiumDetails),
                 ),
@@ -705,6 +711,7 @@ class const _Plans({
               // Keep the legal links together when the footer wraps.
               Wrap(
                 alignment: WrapAlignment.center,
+                spacing: HlSpace.s2,
                 children: [
                   _Link(
                     'premium-terms',
@@ -757,39 +764,66 @@ class const _PlanTile({
     final ink = picked ? market.onSelection : market.text;
     final period = switch (plan) {
       PremiumPlan.yearly => l10n.premiumPerYear,
+      PremiumPlan.monthly => l10n.premiumPerMonth,
       PremiumPlan.lifetime => l10n.premiumOneTime,
     };
+    final title = switch (plan) {
+      PremiumPlan.yearly => l10n.premiumYearlyTitle,
+      PremiumPlan.monthly => l10n.premiumMonthlyTitle,
+      PremiumPlan.lifetime => l10n.premiumLifetimeTitle,
+    };
+    final small = theme.textTheme.bodySmall?.copyWith(color: ink);
     final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
           children: [
-            Expanded(
-              child: Text(switch (plan) {
-                PremiumPlan.yearly => l10n.premiumYearlyTitle,
-                PremiumPlan.lifetime => l10n.premiumLifetimeTitle,
-              }, style: theme.textTheme.titleSmall?.copyWith(color: ink)),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(color: ink),
+                ),
+                Text(
+                  price.euro ? l10n.premiumWithVat(period) : period,
+                  key: ValueKey('premium-period-${plan.name}'),
+                  style: small,
+                ),
+              ],
             ),
-            Icon(
-              picked ? Icons.check_circle : Icons.radio_button_unchecked,
-              size: 17,
-              color: ink,
+            Text(
+              price.formatted,
+              key: ValueKey('premium-price-${plan.name}'),
+              style: _display(
+                context,
+                plan == PremiumPlan.yearly ? 24 : 21,
+                color: ink,
+              ),
             ),
           ],
         ),
-        Text(
-          price.formatted,
-          key: ValueKey('premium-price-${plan.name}'),
-          style: _display(context, 24, color: ink),
-        ),
-        Text(
-          price.euro ? l10n.premiumWithVat(period) : period,
-          key: ValueKey('premium-period-${plan.name}'),
-          style: theme.textTheme.bodySmall?.copyWith(color: ink),
-        ),
+        if (plan == PremiumPlan.yearly)
+          if (price.monthlyEquivalent case final cost?)
+            Padding(
+              padding: const EdgeInsets.only(top: HlSpace.s1),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 260),
+                  child: Text(
+                    l10n.premiumYearlyMonthlyCost(cost),
+                    style: small,
+                  ),
+                ),
+              ),
+            ),
       ],
     );
-    const pad = EdgeInsets.symmetric(horizontal: 10, vertical: 7);
+    const pad = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
     return MergeSemantics(
       key: ValueKey('premium-card-${plan.name}'),
       child: Semantics(
@@ -803,7 +837,17 @@ class const _PlanTile({
             padding: const WidgetStatePropertyAll(pad),
           ),
           onPressed: onTap,
-          child: content,
+          child: Row(
+            children: [
+              Icon(
+                picked ? Icons.check_circle : Icons.radio_button_unchecked,
+                size: 18,
+                color: ink,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: content),
+            ],
+          ),
         ),
       ),
     );
@@ -822,6 +866,7 @@ class const _BuyButton({
     final l10n = AppLocalizations.of(context);
     final action = switch (plan) {
       PremiumPlan.yearly => l10n.premiumBuyYearly(price),
+      PremiumPlan.monthly => l10n.premiumBuyMonthly(price),
       PremiumPlan.lifetime => l10n.premiumBuyLifetime(price),
     };
     final key = ValueKey('premium-buy-${plan.name}');
@@ -830,11 +875,7 @@ class const _BuyButton({
     return MarketButton(
       key: key,
       colors: market,
-      label: switch (plan) {
-        PremiumPlan.yearly => l10n.premiumBuyYearlyShort,
-        PremiumPlan.lifetime => l10n.premiumBuyLifetimeShort,
-      },
-      semanticsLabel: action,
+      label: action,
       busyLabel: buying ? action : null,
       onPressed: onPressed,
     );
@@ -860,7 +901,7 @@ class const _Link(
 }
 
 /// The web sells nothing and can't open a store's sheet: the two pages
-/// where a yearly plan is managed.
+/// where subscriptions are managed.
 class const _ManageOnWeb({required final String language})
     extends StatelessWidget {
   @override

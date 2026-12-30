@@ -3,12 +3,12 @@ import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, immutable;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// What only the subscriber learns about the household's yearly plan
+/// What only the subscriber learns about the household's subscription
 /// (`my_yearly_plan()`, H-87): other members read its end date and nothing
 /// about who pays or whether a payment failed.
 @immutable
 class const MyYearlyPlan({
-  /// The caller took out an active yearly plan for their household.
+  /// The caller took out an active subscription for their household.
   final bool subscriber = false,
 
   /// That plan renews.
@@ -18,11 +18,11 @@ class const MyYearlyPlan({
   final bool billingIssue = false,
   final DateTime? until,
 
-  /// The caller pays a renewing yearly plan for another household (archived,
+  /// The caller pays a renewing subscription for another household (archived,
   /// left or deleted): deleting the account doesn't cancel it.
   final bool elsewhere = false,
 
-  /// The caller's household has a renewing yearly plan, whoever pays it.
+  /// The caller's household has a renewing subscription, whoever pays it.
   final bool householdBilled = false,
 }) {
   factory parse(Object? json) => switch (json) {
@@ -54,7 +54,7 @@ enum MyPremium() {
   none,
   active,
 
-  /// Active, and a yearly plan of the account still renews: the store keeps
+  /// Active, and a subscription of the account still renews: the store keeps
   /// billing it.
   billed,
 }
@@ -114,7 +114,7 @@ class const SupabasePremiumServer(final SupabaseClient _client)
     final user = _client.auth.currentUser ?? (throw StateError('signed out'));
     final rows = await _client.rest
         .from('user_entitlements')
-        .select('kind, source, premium_source, expires_at, auto_renew')
+        .select(SupabaseEntitlementsSource.columns)
         .eq('user_id', user.id);
     final unlocks = unlocksOf(rows, own: true);
     final now = DateTime.now();
@@ -130,18 +130,6 @@ class const SupabasePremiumServer(final SupabaseClient _client)
 /// available (the web, an error).
 final appleSubscriptionsUrl = Uri.parse(
   'https://apps.apple.com/account/subscriptions',
-);
-
-/// The app's Play package (applicationId on main).
-const playPackage = 'com.snacklist.app';
-
-/// Google Play's page for one subscription: `sku` is the subscription's
-/// product id, `package` the app's (Play Billing docs, "Deep link to the
-/// subscription management page", read 2026-11-01).
-final googleSubscriptionUrl = Uri.https(
-  'play.google.com',
-  '/store/account/subscriptions',
-  {'sku': 'com.snacklist.app.yearly', 'package': playPackage},
 );
 
 /// Google Play's list of all subscriptions.

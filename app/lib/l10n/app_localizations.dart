@@ -1289,7 +1289,7 @@ abstract class AppLocalizations {
   /// Account deletion: the deleting account has Snacklist Premium itself (Legal N-362)
   ///
   /// In de, this message translates to:
-  /// **'Du hast Snacklist Premium. Es gehört zu deinem Konto und endet, wenn du es löschst. Hast du ein Jahresabo, rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play.'**
+  /// **'Du hast Snacklist Premium. Es gehört zu deinem Konto und endet, wenn du es löschst. Hast du ein Monats- oder Jahresabo, rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play.'**
   String get accountDeletePremium;
 
   /// No description provided for @accountDeletePremiumAck.
@@ -2969,7 +2969,7 @@ abstract class AppLocalizations {
   /// No description provided for @lifetimePendingBody.
   ///
   /// In de, this message translates to:
-  /// **'Snacklist Lifetime wird freigeschaltet, sobald der Kauf bestätigt ist. Das kann etwas dauern.'**
+  /// **'Snacklist Premium wird freigeschaltet, sobald der Kauf bestätigt ist. Das kann etwas dauern.'**
   String get lifetimePendingBody;
 
   /// Snacklist Lifetime: bought or restored, waiting for the unlock from the server
@@ -3143,7 +3143,7 @@ abstract class AppLocalizations {
   /// No description provided for @premiumBillingTitle.
   ///
   /// In de, this message translates to:
-  /// **'Jahresabo'**
+  /// **'Abo'**
   String get premiumBillingTitle;
 
   /// No description provided for @premiumDemoReplay.
@@ -3314,10 +3314,58 @@ abstract class AppLocalizations {
   /// **'Details'**
   String get premiumDetails;
 
+  /// No description provided for @premiumMonthlyTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Monatlich'**
+  String get premiumMonthlyTitle;
+
+  /// No description provided for @premiumPerMonth.
+  ///
+  /// In de, this message translates to:
+  /// **'pro Monat'**
+  String get premiumPerMonth;
+
+  /// No description provided for @premiumBuyMonthly.
+  ///
+  /// In de, this message translates to:
+  /// **'Monatlich abonnieren · {price}'**
+  String premiumBuyMonthly(String price);
+
+  /// No description provided for @premiumMonthlyRenewal.
+  ///
+  /// In de, this message translates to:
+  /// **'{price} pro Monat. Verlängert sich jeden Monat automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Monats aktiv.'**
+  String premiumMonthlyRenewal(String price);
+
+  /// No description provided for @premiumMonthlyTerms.
+  ///
+  /// In de, this message translates to:
+  /// **'Snacklist Premium monatlich, zuerst für 1 Monat. Danach verlängert sich das Abo automatisch, bis du kündigst. Bezahlt wird über dein Apple- bzw. Google-Konto, bei der Bestätigung des Kaufs und bei jeder Verlängerung. Du kannst jederzeit kündigen; Premium bleibt dann bis zum Ende des bezahlten Monats aktiv. Verwalten und kündigen kannst du das Abo in den Abo-Einstellungen des App Store bzw. von Google Play.'**
+  String get premiumMonthlyTerms;
+
+  /// No description provided for @premiumYearlyMonthlyCost.
+  ///
+  /// In de, this message translates to:
+  /// **'Rechnerisch rund {price} pro Monat, abgerechnet jährlich.'**
+  String premiumYearlyMonthlyCost(String price);
+
+  /// No description provided for @premiumMonthlyStatusRenews.
+  ///
+  /// In de, this message translates to:
+  /// **'Snacklist Premium aktiv (monatlich, verlängert sich am {date})'**
+  String premiumMonthlyStatusRenews(DateTime date);
+
+  /// No description provided for @premiumMonthlyStatusEnds.
+  ///
+  /// In de, this message translates to:
+  /// **'Snacklist Premium aktiv (monatlich, läuft am {date} aus)'**
+  String premiumMonthlyStatusEnds(DateTime date);
+
   /// No description provided for @premiumRenewal.
   ///
   /// In de, this message translates to:
-  /// **'Verlängert sich jedes Jahr automatisch. Kündige im Store mindestens 24 Stunden vor Ablauf.'**
+  /// **'Verlängert sich jedes Jahr automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Jahres aktiv.'**
   String get premiumRenewal;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: an active yearly plan that renews
@@ -3425,7 +3473,7 @@ abstract class AppLocalizations {
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the full subscription disclosures in Details for the yearly plan (App Store Review Guidelines 3.1.2, Google Play)
   ///
   /// In de, this message translates to:
-  /// **'Snacklist Premium jährlich, Laufzeit 1 Jahr. Das Abo verlängert sich automatisch um ein Jahr, wenn du es nicht mindestens 24 Stunden vor Ende der Laufzeit kündigst. Bezahlt wird über dein Apple- bzw. Google-Konto, bei der Bestätigung des Kaufs und bei jeder Verlängerung. Verwalten und kündigen kannst du das Abo in den Abo-Einstellungen des App Store bzw. von Google Play.'**
+  /// **'Snacklist Premium jährlich, zuerst für 1 Jahr. Danach verlängert sich das Abo automatisch, bis du kündigst. Bezahlt wird über dein Apple- bzw. Google-Konto, bei der Bestätigung des Kaufs und bei jeder Verlängerung. Du kannst jederzeit kündigen; Premium bleibt dann bis zum Ende des bezahlten Jahres aktiv. Verwalten und kündigen kannst du das Abo in den Abo-Einstellungen des App Store bzw. von Google Play.'**
   String get premiumYearlyTerms;
 
   /// Premium details before purchase: Premium belongs to the buyer’s account
@@ -3433,18 +3481,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Premium gilt für dein Konto auf allen deinen Listen. Andere können die Liste weiterhin kostenlos nutzen.'**
   String get premiumHousehold;
-
-  /// Yearly purchase action beside the visible store price. The screen reader also announces the amount.
-  ///
-  /// In de, this message translates to:
-  /// **'Jährlich abschließen'**
-  String get premiumBuyYearlyShort;
-
-  /// Lifetime purchase action beside the visible store price. The screen reader also announces the amount.
-  ///
-  /// In de, this message translates to:
-  /// **'Lifetime kaufen'**
-  String get premiumBuyLifetimeShort;
 
   /// No description provided for @premiumBuyYearly.
   ///
@@ -3485,13 +3521,13 @@ abstract class AppLocalizations {
   /// Premium page: shown after a refused yearly buy when the store account already pays a yearly plan bound to another Snacklist account
   ///
   /// In de, this message translates to:
-  /// **'Dein Apple- bzw. Google-Konto zahlt schon ein Jahresabo über ein anderes Konto. Dieses Jahresabo gilt für dieses andere Konto, nicht für das, mit dem du hier angemeldet bist.'**
+  /// **'Dein Apple- bzw. Google-Konto zahlt schon ein Abo über ein anderes Konto. Dieses Abo gilt für dieses andere Konto, nicht für das, mit dem du hier angemeldet bist.'**
   String get premiumUsedElsewhereYearly;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: two yearly plans run at once (H-84); followed by the manage link
   ///
   /// In de, this message translates to:
-  /// **'Es laufen zwei Jahresabos. Kündigen kann jedes nur, wer es abgeschlossen hat.'**
+  /// **'Es laufen zwei Abos. Kündigen kann jedes nur, wer es abgeschlossen hat.'**
   String get premiumTwoYearly;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page on the web: no sales on the web
@@ -3503,7 +3539,7 @@ abstract class AppLocalizations {
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Refund help: a short note for the yearly plan below the H-76 texts, which name only Lifetime (NEEDS_LEAD Job 49)
   ///
   /// In de, this message translates to:
-  /// **'Für das Jahresabo gilt dasselbe. Eine Kündigung beendet nur die Verlängerung; das laufende Jahr wird nicht automatisch erstattet.'**
+  /// **'Für ein Monats- oder Jahresabo gilt dasselbe. Eine Kündigung beendet nur die Verlängerung; der laufende Zeitraum wird nicht automatisch erstattet.'**
   String get premiumRefundYearly;
 
   /// Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Premium page: opens the store's subscription management (H-83)
@@ -3515,7 +3551,7 @@ abstract class AppLocalizations {
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page on the web: before the two store links
   ///
   /// In de, this message translates to:
-  /// **'Dein Jahresabo verwaltest du im App Store oder bei Google Play.'**
+  /// **'Dein Monats- oder Jahresabo verwaltest du im App Store oder bei Google Play.'**
   String get premiumManageWeb;
 
   /// Premium page on the web: link to Apple's subscription settings
@@ -3533,19 +3569,19 @@ abstract class AppLocalizations {
   /// Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Premium page: shown only to the subscriber while a renewal failed (H-83, H-87)
   ///
   /// In de, this message translates to:
-  /// **'Apple bzw. Google konnten dein Jahresabo nicht abbuchen. Premium läuft noch bis {date}. Prüfe deine Zahlungsmethode im Store.'**
+  /// **'Apple bzw. Google konnten dein Abo nicht abbuchen. Premium läuft noch bis {date}. Prüfe deine Zahlungsmethode im Store.'**
   String premiumBillingIssue(DateTime date);
 
   /// Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Before buying Lifetime while a yearly plan runs, and after (H-84). The part in [brackets] is the link to the store's subscription page; the app shows it without the brackets
   ///
   /// In de, this message translates to:
-  /// **'Es läuft schon ein Jahresabo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; das restliche Abojahr wird nicht automatisch erstattet. Kündigen kann nur, wer das Abo abgeschlossen hat, unter [Abos verwalten]. Snacklist kann das Abo nicht kündigen.'**
+  /// **'Es läuft schon ein Abo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; der restliche bezahlte Zeitraum wird nicht automatisch erstattet. Kündigen kann nur, wer das Abo abgeschlossen hat, unter [Abos verwalten]. Snacklist kann das Abo nicht kündigen.'**
   String get premiumLifetimeWhileYearly;
 
   /// Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. premiumLifetimeWhileYearly for the subscriber (H-84). [brackets]: the store link
   ///
   /// In de, this message translates to:
-  /// **'Du hast schon ein Jahresabo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; das restliche Abojahr wird nicht automatisch erstattet. Du kannst es unter [Abo verwalten] kündigen. Snacklist kann das Abo nicht kündigen.'**
+  /// **'Du hast schon ein Abo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; der restliche bezahlte Zeitraum wird nicht automatisch erstattet. Du kannst es unter [Abo verwalten] kündigen. Snacklist kann das Abo nicht kündigen.'**
   String get premiumLifetimeWhileYearlySubscriber;
 
   /// Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Lifetime-while-yearly warning: opens the store sheet (RevenueCat starts only here, H-67). EN: Lead wording, PLACEHOLDER
@@ -3557,13 +3593,13 @@ abstract class AppLocalizations {
   /// Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Before deleting the account, leaving, deleting or archiving a household, to the subscriber of a renewing yearly plan (H-85)
   ///
   /// In de, this message translates to:
-  /// **'Dein Jahresabo für Snacklist Premium läuft weiter und wird über dein Apple- bzw. Google-Konto abgerechnet, bis du es kündigst. Löschen oder Verlassen kündigt es nicht.'**
+  /// **'Dein Abo für Snacklist Premium läuft weiter und wird über dein Apple- bzw. Google-Konto abgerechnet, bis du es kündigst. Löschen oder Verlassen kündigt es nicht.'**
   String get premiumBillingContinues;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Lead wording for Legal Review: the same moment, to members who are not the subscriber (H-85, NEEDS_LEAD Job 49)
   ///
   /// In de, this message translates to:
-  /// **'Ein Jahresabo für diese Liste läuft weiter, bis es gekündigt wird.'**
+  /// **'Ein Abo für diese Liste läuft weiter, bis es gekündigt wird.'**
   String get premiumBillingContinuesOther;
 
   /// Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Billing-continues dialog: opens the store's subscription page

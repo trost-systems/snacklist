@@ -70,6 +70,12 @@ void main() {
           MyPremium.active,
         ),
         ('a beta grant for good', const [lifetimeGrantRow], MyPremium.active),
+        ('a renewing monthly plan', [monthlyRow(from: now)], MyPremium.billed),
+        (
+          'a cancelled monthly plan',
+          [monthlyRow(from: now, renews: false)],
+          MyPremium.active,
+        ),
         ('a renewing yearly plan', [yearlyRow(from: now)], MyPremium.billed),
         (
           'a cancelled yearly plan still running',

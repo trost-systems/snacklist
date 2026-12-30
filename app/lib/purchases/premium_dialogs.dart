@@ -18,8 +18,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opens where the yearly plan is managed and cancelled (H-83): StoreKit's
-/// own sheet on iOS, else Apple's page; Google Play's page for the plan on
+/// Opens where the subscription is managed and cancelled (H-83): StoreKit's
+/// own sheet on iOS, else Apple's page; Google Play's subscription list on
 /// Android. Snacklist itself never cancels or refunds it.
 Future<void> openManageSubscriptions(BuildContext context) async {
   final reader = context.read<StorePriceReader>();
@@ -27,7 +27,7 @@ Future<void> openManageSubscriptions(BuildContext context) async {
     return;
   }
   await openLegalPage(switch (defaultTargetPlatform) {
-    TargetPlatform.android => googleSubscriptionUrl,
+    TargetPlatform.android => googleSubscriptionsUrl,
     _ => appleSubscriptionsUrl,
   });
 }
@@ -85,7 +85,7 @@ class _LinkedTextState() extends State<LinkedText> {
   }
 }
 
-/// Before Lifetime while a yearly plan is still billed (H-84): it keeps
+/// Before Lifetime while a subscription is still billed (H-84): it keeps
 /// running and being billed, and only its subscriber can cancel it. True
 /// when the user still wants to buy; RevenueCat starts only after that
 /// (H-67).
@@ -130,7 +130,7 @@ Future<bool> confirmLifetimeWhileYearly(
 }
 
 /// Before deleting the account ([account]) or leaving, deleting or
-/// archiving the household (H-85): a yearly plan keeps being billed, and
+/// archiving the household (H-85): a subscription keeps being billed, and
 /// none of these cancels it. The subscriber is told so, with the store's
 /// manage page; other members of a household with such a plan get the
 /// short line. True to go on. Nothing to say, or the server can't be asked:
@@ -202,7 +202,11 @@ Future<bool> confirmBillingContinues(
   return goOn ?? false;
 }
 
-Future<void> showYearlyDetails(BuildContext context, String price) {
+Future<void> showSubscriptionDetails(
+  BuildContext context,
+  String price, {
+  required bool monthly,
+}) {
   final l10n = AppLocalizations.of(context);
   return _details(
     context,
@@ -213,7 +217,7 @@ Future<void> showYearlyDetails(BuildContext context, String price) {
       children: [
         Text(price, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        Text(l10n.premiumYearlyTerms),
+        Text(monthly ? l10n.premiumMonthlyTerms : l10n.premiumYearlyTerms),
       ],
     ),
   );

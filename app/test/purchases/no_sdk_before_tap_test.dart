@@ -3,6 +3,7 @@ import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/purchases/revenuecat_repository.dart';
 import 'package:family_groceries/shell/router.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,6 +23,8 @@ void main() {
   setUp(() => native = FakeRevenueCat());
 
   Future<More> start(WidgetTester tester, {String location = morePath}) {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     mockRevenueCat(native);
     return pumpMore(
       tester,

@@ -17,6 +17,7 @@ function limit(file, what, n, max) {
 }
 
 const locales = ["de-DE", "en-US"];
+const products = ["yearly", "monthly", "lifetime"];
 const files = [];
 for (const l of locales) {
   files.push([`${l}/name.txt`, 30], [`${l}/subtitle.txt`, 30], [`${l}/keywords.txt`, 100],
@@ -30,7 +31,7 @@ for (const [f, max] of files) {
   if (t.includes("\n") && !f.includes("description")) errors.push(`${f}: must be one line`);
 }
 // IAP: line 1 name, line 2 description. App Store limits 30/45; Play 55/45/80 are looser or equal.
-for (const l of locales) for (const p of ["yearly", "lifetime"]) {
+for (const l of locales) for (const p of products) {
   const f = `iap/${l}/${p}.txt`;
   const lines = read(f).split("\n");
   if (lines.length !== 2) errors.push(`${f}: needs exactly 2 lines`);
@@ -42,7 +43,7 @@ const banned = /\b(kostenlos\w*|gratis|free|hexagon\w*|kategorie\w*|categor\w*|w
 // HP2 (Peter, 22 Nov 2026): prices, totals, trip mode and History are off for everyone at launch.
 const HP2 = /\b(preis\w*|price\w*|einkaufssumme|summe|total\w*|verlauf|history|einkaufsmodus|trip mode|trips?\b|stoppuhr|stopwatch|bezahlten beträge\w*|amounts? paid|log (a|one) by hand|von hand eintragbar)/i;
 const priceRe = /[€$£]|\b\d+[.,]\d{2}\b|\bEUR\b|\bUSD\b/;
-const all = files.map(([f]) => f).concat(locales.flatMap((l) => ["yearly", "lifetime"].map((p) => `iap/${l}/${p}.txt`)));
+const all = files.map(([f]) => f).concat(locales.flatMap((l) => products.map((p) => `iap/${l}/${p}.txt`)));
 for (const f of all) {
   const t = read(f);
   const m = t.match(banned);

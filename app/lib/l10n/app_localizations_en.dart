@@ -760,7 +760,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountDeletePremium =>
-      'You have Snacklist Premium. It belongs to your account and ends when you delete it. If you have a yearly subscription, Apple or Google keep billing you: cancel it first in the App Store or on Google Play.';
+      'You have Snacklist Premium. It belongs to your account and ends when you delete it. If you have a monthly or yearly subscription, Apple or Google keep billing you: cancel it first in the App Store or on Google Play.';
 
   @override
   String get accountDeletePremiumAck =>
@@ -1772,7 +1772,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lifetimePendingBody =>
-      'Snacklist Lifetime is unlocked as soon as the purchase is approved. This can take a while.';
+      'Snacklist Premium is unlocked as soon as the purchase is approved. This can take a while.';
 
   @override
   String get lifetimeUnlocking => 'Unlocking…';
@@ -1875,7 +1875,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get premiumContinueFree => 'Continue free';
 
   @override
-  String get premiumBillingTitle => 'Yearly plan';
+  String get premiumBillingTitle => 'Subscription';
 
   @override
   String get premiumDemoReplay => 'Replay example';
@@ -1968,8 +1968,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get premiumDetails => 'Details';
 
   @override
+  String get premiumMonthlyTitle => 'Monthly';
+
+  @override
+  String get premiumPerMonth => 'per month';
+
+  @override
+  String premiumBuyMonthly(String price) {
+    return 'Subscribe monthly · $price';
+  }
+
+  @override
+  String premiumMonthlyRenewal(String price) {
+    return '$price per month. Renews automatically every month until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid month.';
+  }
+
+  @override
+  String get premiumMonthlyTerms =>
+      'Snacklist Premium monthly, first for 1 month. After that the plan renews automatically until you cancel. Your Apple or Google account is charged when you confirm the purchase and at every renewal. You can cancel at any time; Premium then stays active until the end of the paid month. You can manage and cancel the plan in the App Store\'s or Google Play\'s subscription settings.';
+
+  @override
+  String premiumYearlyMonthlyCost(String price) {
+    return 'Equivalent to about $price per month, billed yearly.';
+  }
+
+  @override
+  String premiumMonthlyStatusRenews(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Snacklist Premium active (monthly, renews on $dateString)';
+  }
+
+  @override
+  String premiumMonthlyStatusEnds(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Snacklist Premium active (monthly, ends on $dateString)';
+  }
+
+  @override
   String get premiumRenewal =>
-      'Auto-renews yearly. Cancel in your app store at least 24 hours before the end of the term.';
+      'Renews automatically every year until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid year.';
 
   @override
   String premiumStatusRenews(DateTime date) {
@@ -2043,17 +2084,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get premiumYearlyTerms =>
-      'Snacklist Premium yearly, 1 year. The plan renews automatically for another year unless you cancel it at least 24 hours before the end of the period. Your Apple or Google account is charged when you confirm the purchase and at every renewal. You can manage and cancel the plan in the App Store\'s or Google Play\'s subscription settings.';
+      'Snacklist Premium yearly, first for 1 year. After that the plan renews automatically until you cancel. Your Apple or Google account is charged when you confirm the purchase and at every renewal. You can cancel at any time; Premium then stays active until the end of the paid year. You can manage and cancel the plan in the App Store\'s or Google Play\'s subscription settings.';
 
   @override
   String get premiumHousehold =>
       'Premium applies to your account across all your lists. Everyone else can keep using the list for free.';
-
-  @override
-  String get premiumBuyYearlyShort => 'Subscribe yearly';
-
-  @override
-  String get premiumBuyLifetimeShort => 'Buy Lifetime';
 
   @override
   String premiumBuyYearly(String price) {
@@ -2080,11 +2115,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get premiumUsedElsewhereYearly =>
-      'Your Apple or Google account already pays a yearly plan on another account. That yearly plan applies to that other account, not to the one you are signed in with here.';
+      'Your Apple or Google account already pays for a subscription on another account. That subscription applies to that other account, not to the one you are signed in with here.';
 
   @override
   String get premiumTwoYearly =>
-      'Two yearly plans are running. Each can only be cancelled by whoever took it out.';
+      'Two subscriptions are running. Each can only be cancelled by whoever took it out.';
 
   @override
   String get premiumWeb =>
@@ -2092,14 +2127,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get premiumRefundYearly =>
-      'The same goes for the yearly plan. Cancelling only stops the renewal; the current year is not refunded automatically.';
+      'The same goes for a monthly or yearly subscription. Cancelling only stops the renewal; the current period is not refunded automatically.';
 
   @override
   String get premiumManage => 'Manage or cancel subscription';
 
   @override
   String get premiumManageWeb =>
-      'You manage your yearly plan in the App Store or on Google Play.';
+      'You manage your monthly or yearly subscription in the App Store or on Google Play.';
 
   @override
   String get premiumManageApple => 'App Store';
@@ -2112,27 +2147,27 @@ class AppLocalizationsEn extends AppLocalizations {
     final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'Apple or Google couldn\'t charge your yearly plan. Premium keeps running until $dateString. Check your payment method in the store.';
+    return 'Apple or Google couldn\'t charge your subscription. Premium keeps running until $dateString. Check your payment method in the store.';
   }
 
   @override
   String get premiumLifetimeWhileYearly =>
-      'A yearly plan is already running. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn\'t refunded automatically. Only the person who took out the plan can cancel it, in [Manage subscriptions]. Snacklist can\'t cancel it.';
+      'A subscription is already running. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the paid period isn\'t refunded automatically. Only the person who took out the subscription can cancel it, in [Manage subscriptions]. Snacklist can\'t cancel it.';
 
   @override
   String get premiumLifetimeWhileYearlySubscriber =>
-      'You already have a yearly plan. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn\'t refunded automatically. You can cancel it in [Manage subscription]. Snacklist can\'t cancel it.';
+      'You already have a subscription. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the paid period isn\'t refunded automatically. You can cancel it in [Manage subscription]. Snacklist can\'t cancel it.';
 
   @override
   String get premiumBuyAnyway => 'Buy anyway';
 
   @override
   String get premiumBillingContinues =>
-      'Your Snacklist Premium yearly plan keeps running and is billed to your Apple or Google account until you cancel it. Deleting or leaving doesn\'t cancel it.';
+      'Your Snacklist Premium subscription keeps running and is billed to your Apple or Google account until you cancel it. Deleting or leaving doesn\'t cancel it.';
 
   @override
   String get premiumBillingContinuesOther =>
-      'A yearly plan for this list keeps running until it is cancelled.';
+      'A subscription for this list keeps running until it is cancelled.';
 
   @override
   String get premiumManageSubscription => 'Manage subscription';

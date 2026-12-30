@@ -54,8 +54,8 @@ void main() {
     expect(find.byType(DinnerRecap), findsOneWidget);
     expect(run.seen.seen, {'peter'});
     await shoot('plans');
-    expect(find.text('Subscribe yearly'), findsOneWidget);
-    expect(find.textContaining('24,99 €'), findsOneWidget);
+    expect(find.text('Subscribe yearly · 24,99 €'), findsOneWidget);
+    expect(find.text('24,99 €'), findsOneWidget);
     expect(
       tester
           .getSemantics(firstKey('premium-buy-yearly'))
@@ -504,7 +504,10 @@ void main() {
       await tester.pumpAndSettle();
       final buy = firstKey('premium-buy-lifetime');
       expect(
-        find.descendant(of: buy, matching: find.text('Lifetime kaufen')),
+        find.descendant(
+          of: buy,
+          matching: find.text('Lifetime kaufen · 149,99 €'),
+        ),
         findsOneWidget,
       );
       expect(

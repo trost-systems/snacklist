@@ -477,7 +477,24 @@ void main() {
     expect(p.purchases.state.flow, isA<FlowIdle>());
   });
 
-  group('the yearly plan and Lifetime (job 49)', () {
+  group('subscriptions and Lifetime', () {
+    test(
+      'monthly waits for the account row and blocks another subscription',
+      () async {
+        final p = await started();
+        await p.purchases.buy(PremiumPlan.monthly);
+        expect(p.purchases.state.flow, isA<FlowUnlocking>());
+        p.rows
+          ..userRows['peter'] = [monthlyRow(from: DateTime.now())]
+          ..change();
+        await pumpEventQueue();
+        expect(p.purchases.confirmedBuy, isTrue);
+        await p.purchases.buy(PremiumPlan.yearly);
+        await p.purchases.buy(PremiumPlan.monthly);
+        expect(p.repository.calls, ['buy peter monthly']);
+      },
+    );
+
     test('yearly: bought for the user, unlocked by its row', () async {
       final p = await started();
       await p.purchases.buy(PremiumPlan.yearly);
@@ -514,7 +531,7 @@ void main() {
       expect(p.purchases.state.flow, isA<FlowIdle>());
     });
 
-    test('a lapsed yearly plan: both plans may be bought again', () async {
+    test('a lapsed yearly plan: all plans may be bought again', () async {
       final rows = FakeEntitlementsSource()
         ..rowsNow = [yearlyRow(from: DateTime.now(), days: -1)];
       final p = await started(
@@ -522,8 +539,13 @@ void main() {
         store: FakePurchaseRepository(bought: const Canceled()),
       );
       await p.purchases.buy(PremiumPlan.yearly);
+      await p.purchases.buy(PremiumPlan.monthly);
       await p.purchases.buy(PremiumPlan.lifetime);
-      expect(p.repository.calls, ['buy peter yearly', 'buy peter lifetime']);
+      expect(p.repository.calls, [
+        'buy peter yearly',
+        'buy peter monthly',
+        'buy peter lifetime',
+      ]);
     });
 
     test(

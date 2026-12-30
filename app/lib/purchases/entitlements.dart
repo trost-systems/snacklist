@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
-/// What a household can have unlocked (`entitlements.kind`). Both products
+/// What a household can have unlocked (`entitlements.kind`). All products
 /// grant premium; a later running-cost entitlement adds its own kind, which
 /// never unlocks premium's features (docs/PURCHASES.md, "A second
 /// entitlement").
@@ -26,6 +26,7 @@ enum Entitlement(final String wire) {
 
 /// How a row grants premium (`entitlements.premium_source`).
 enum PremiumSource(final String wire) {
+  /// The server stores both monthly and yearly subscriptions as yearly.
   yearly('yearly'),
   lifetime('lifetime'),
 
@@ -48,11 +49,14 @@ enum PremiumSource(final String wire) {
 class const PremiumRow({
   required final PremiumSource source,
 
-  /// Yearly and promotional: premium from this row ends here (a promotional
-  /// grant without one never ends).
+  /// Both subscription periods use the server's yearly source for older apps.
+  final bool monthly = false,
+
+  /// A subscription or promotional grant ends here. A grant without a
+  /// date never ends.
   final DateTime? expiresAt,
 
-  /// Yearly only: the plan renews at [expiresAt].
+  /// Subscriptions only: the plan renews at [expiresAt].
   final bool? autoRenew,
 
   /// A row of the signed-in user's own `user_entitlements`.
@@ -97,7 +101,8 @@ final class const ActivePremium(
   /// Yearly or promotional: the latest end of the active rows that end.
   final DateTime? expiresAt,
 
-  /// Yearly: one of the active plans renews.
+  /// Period and renewal state come from the row that supplied the end date.
+  final bool monthly = false,
   final bool renews = false,
 
   /// Promotional: whose free unlock it is; null for any other source.
@@ -202,9 +207,8 @@ class const Unlocks({
     return ActivePremium(
       last.source,
       expiresAt: last.expiresAt,
-      renews:
-          last.source == PremiumSource.yearly &&
-          activeYearly(now).any((r) => r.autoRenew ?? false),
+      monthly: last.monthly,
+      renews: last.autoRenew ?? false,
       free: _freeAt(last.source, now),
     );
   }
@@ -358,12 +362,10 @@ class Entitlements(
     EntitlementsUnknown() => false,
   };
 
-  /// Whether to offer [plan] of [entitlement] for sale: only when neither the
-  /// household nor the user is known to have it. Without premium both plans;
-  /// with an active yearly plan only Lifetime (the upgrade; never a second
-  /// yearly plan, H-84); with Lifetime or a promotional grant (testers' too)
-  /// nothing. While unknown (loading, offline) the answer is no, so no member
-  /// pays twice. Every paywall entry point asks this, never [has].
+  /// Offer all plans to an account without Premium, only Lifetime to an
+  /// active subscriber (never a second subscription, H-84), and nothing to
+  /// an account with Lifetime or a promotional grant. While unknown, never
+  /// offer a purchase. Every paywall entry point asks this, never [has].
   bool canOffer(Entitlement entitlement, PremiumPlan plan) =>
       switch (ownPremium) {
         null => false,
@@ -473,6 +475,7 @@ Unlocks unlocksOf(List<Map<String, dynamic>> rows, {bool own = false}) {
         )) {
           final DateTime end => PremiumRow(
             source: PremiumSource.yearly,
+            monthly: row['product_id'] == monthlyProductId,
             expiresAt: end,
             autoRenew: row['auto_renew'] == true,
             own: own,
@@ -520,19 +523,19 @@ Unlocks unlocksOf(List<Map<String, dynamic>> rows, {bool own = false}) {
 
 class const SupabaseEntitlementsSource(final SupabaseClient _client)
     implements EntitlementsSource {
-  static const _columns =
-      'kind, source, premium_source, expires_at, auto_renew';
+  static const columns =
+      'kind, source, premium_source, product_id, expires_at, auto_renew';
 
   @override
   Future<Unlocks> unlocks(String householdId, String userId) async {
     final (household, own) = await (
       _client.rest
           .from('entitlements')
-          .select(_columns)
+          .select(columns)
           .eq('household_id', householdId),
       _client.rest
           .from('user_entitlements')
-          .select(_columns)
+          .select(columns)
           .eq('user_id', userId),
     ).wait;
     return unlocksOf(household).merge(unlocksOf(own, own: true));

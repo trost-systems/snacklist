@@ -42,15 +42,22 @@ void main() {
   });
 
   group('a yearly plan', () {
-    test('still renews when one of two running plans was cancelled', () {
+    test('billing checks every plan but status follows the latest end', () {
       final unlocks = of(
-        [yearlyRow(from: now, renews: false)],
-        [yearlyRow(from: now, days: 100)],
+        [monthlyRow(from: now, renews: false)],
+        [yearlyRow(from: now, days: 10)],
       );
       expect(unlocks.yearlyBilledAt(now), isTrue);
       expect(
         unlocks.premiumAt(now),
-        isA<ActivePremium>().having((p) => p.renews, 'renews', isTrue),
+        isA<ActivePremium>()
+            .having((p) => p.monthly, 'monthly', isTrue)
+            .having(
+              (p) => p.expiresAt,
+              'end',
+              now.add(const Duration(days: 30)),
+            )
+            .having((p) => p.renews, 'renews', isFalse),
       );
     });
 
