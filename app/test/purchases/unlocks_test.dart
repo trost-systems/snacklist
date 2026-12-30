@@ -42,7 +42,7 @@ void main() {
   });
 
   group('a yearly plan', () {
-    test('billing checks every plan but status follows the latest end', () {
+    test('billing checks every plan and coverage lasts to the latest end', () {
       final unlocks = of(
         [monthlyRow(from: now, renews: false)],
         [yearlyRow(from: now, days: 10)],

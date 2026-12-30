@@ -96,6 +96,23 @@ void main() {
       },
     );
 
+    test('invalid micros hide only the monthly equivalent', () async {
+      for (final amount in <Object>['24990000', 24990000.5, 0, -1]) {
+        answer(
+          (_) async => {
+            'yearly': {...price('24,99 €', 'EUR'), 'amountMicros': amount},
+          },
+        );
+        final yearly = (await readPrices())[PremiumPlan.yearly]!;
+        expect(yearly.formatted, '24,99 €');
+        expect(
+          yearly.monthlyEquivalent,
+          isNull,
+          reason: 'amountMicros=$amount',
+        );
+      }
+    });
+
     test("keeps the store's own formatting in any currency", () async {
       for (final (formatted, currency) in [
         (r'$9.99', 'USD'),

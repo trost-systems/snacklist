@@ -196,7 +196,8 @@ class const Unlocks({
     if (ending.isEmpty) {
       return const NoPremium();
     }
-    // The latest end names it; on a tie the yearly plan (it renews).
+    // The latest end determines coverage. On a tie prefer a subscription
+    // over a promotional grant. Keep its period, date and renewal together.
     final last = ending.reduce(
       (a, b) =>
           b.expiresAt!.isAfter(a.expiresAt!) ||
@@ -316,6 +317,13 @@ class Entitlements(
     EntitlementsKnown(:final unlocks) => unlocks.ownPremiumAt(now()),
     EntitlementsUnknown() => null,
   };
+
+  /// Show the account's plan even when a legacy household plan ends later.
+  /// Fall back to the household only while the account has no Premium.
+  Premium? get premiumStatus {
+    final own = ownPremium;
+    return own is NoPremium ? premium : own;
+  }
 
   /// The signed-in user's own Snacklist Lifetime, bought or the beta thanks,
   /// stands now. Household-Lifetime

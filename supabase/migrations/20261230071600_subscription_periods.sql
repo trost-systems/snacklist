@@ -1,20 +1,21 @@
 -- A subscription may keep its original transaction through renewals and product changes.
 -- purchased_at stays the original purchase date (purchase_claim checks membership then).
--- Only a purchase or renewal advances the paid period. A later cancellation, billing issue
--- or expiration can already have advanced state_at when the renewal reaches us.
+-- A refund can identify a charge before its renewal arrives. A later cancellation, billing
+-- issue or expiration can also have advanced state_at when the renewal reaches us.
 alter table public.purchases
   add column period_started_at timestamptz,
   add column period_event_at timestamptz;
 
 -- Older rows only have the original purchase date and the last applied event.
-update public.purchases set period_event_at = state_at where plan = 'yearly';
+update public.purchases
+set period_started_at = purchased_at, period_event_at = state_at
+where plan = 'yearly';
 
--- Both record paths below hold the purchase row lock. Keep the charge id and its sale
--- facts together, even across a TRANSFER. An earlier delivery cannot change which
--- transaction a refund or claim matches. A new charge can have a different price even
--- when the product stays the same.
+-- Both record paths below hold the purchase row lock. Return the revocation that still
+-- applies after recording this charge. Only the original owner can lift a refund.
 create function public.purchase_period_apply(
-  p_purchase uuid,
+  p_row public.purchases,
+  p_same_owner boolean,
   p_latest_transaction text,
   p_product text,
   p_purchased_at timestamptz,
@@ -25,27 +26,52 @@ create function public.purchase_period_apply(
   p_expires_at timestamptz,
   p_auto_renew boolean,
   p_billing_issue boolean
-) returns void
+) returns timestamptz
 language plpgsql security definer set search_path = '' as $$
+declare
+  v_revoked_at timestamptz := p_row.revoked_at;
+  v_period_start timestamptz := coalesce(p_row.period_started_at, p_row.purchased_at);
 begin
+  if p_event_at < p_row.period_event_at or p_purchased_at < v_period_start then
+    return v_revoked_at;
+  end if;
+  if v_revoked_at is not null then
+    if p_same_owner is not true then
+      return v_revoked_at;
+    end if;
+    -- A later charge can predate the refund of the previous one.
+    if p_purchased_at > v_period_start
+       and (p_latest_transaction is distinct from p_row.latest_transaction_id
+            or p_product <> p_row.product_id) then
+      v_revoked_at := null;
+    -- A reused original id can rely on event time unless this period's refund arrived first.
+    elsif p_event_at > v_revoked_at and p_row.latest_transaction_id = p_row.transaction_id
+          and (p_row.period_event_at is not null or p_purchased_at > v_period_start) then
+      v_revoked_at := null;
+    -- Only fill in a missing renewal for the refunded charge itself. Its sale
+    -- and expiry matter for REFUND_REVERSED, but sync must leave access off.
+    elsif p_row.period_event_at is not null or p_product <> p_row.product_id
+          or p_purchased_at is distinct from v_period_start
+          or (p_row.latest_transaction_id is not null
+              and p_latest_transaction is distinct from p_row.latest_transaction_id) then
+      return v_revoked_at;
+    end if;
+  end if;
+
   update public.purchases p
   set period_started_at = p_purchased_at, period_event_at = p_event_at,
       latest_transaction_id = p_latest_transaction, product_id = p_product,
-      price = p_price, currency = p_currency, country = p_country
-  where p.id = p_purchase and p.plan = 'yearly' and p.revoked_at is null
-    and (p.period_event_at is null or p_event_at >= p.period_event_at)
-    and (p.period_started_at is null or p_purchased_at >= p.period_started_at);
-  if not found then
-    return;
-  end if;
-  if not public.purchase_state_apply(p_purchase, p_event_at, p_expires_at,
+      price = p_price, currency = p_currency, country = p_country, revoked_at = v_revoked_at
+  where p.id = p_row.id;
+  if not public.purchase_state_apply(p_row.id, p_event_at, p_expires_at,
                                      coalesce(p_auto_renew, true), coalesce(p_billing_issue, false)) then
     -- The lifecycle event already set the end and renewal status. Sync just the new product.
-    perform public.purchase_entitlement_sync(p_purchase);
+    perform public.purchase_entitlement_sync(p_row.id);
   end if;
+  return v_revoked_at;
 end $$;
 
-revoke execute on function public.purchase_period_apply(uuid, text, text, timestamptz, numeric,
+revoke execute on function public.purchase_period_apply(public.purchases, boolean, text, text, timestamptz, numeric,
   text, text, timestamptz, timestamptz, boolean, boolean) from public, anon, authenticated;
 
 -- The two record functions from 20261113155327_revenuecat_known_customers.sql.
@@ -116,27 +142,18 @@ begin
   where p.store = p_store and p.transaction_id = p_transaction for update;
 
   v_internal := public.household_internal(p_household);
-  -- A refunded yearly plan whose next period is paid (RevenueCat: a subscription refund covers the
-  -- latest period only, and auto-renew may stay on) counts again from a renewal after the refund,
-  -- in its own household only.
-  if v_row.revoked_at is not null and v_row.plan = 'yearly' and not v_new
-     and v_row.bound_household = p_household and p_event_at > v_row.revoked_at
-     and (v_row.period_started_at is null or p_purchased_at >= v_row.period_started_at) then
-    update public.purchases set revoked_at = null where id = v_row.id;
-    v_row.revoked_at := null;
-  end if;
-  if v_row.revoked_at is not null then
-    return jsonb_build_object('outcome', 'revoked', 'internal', v_internal);
-  end if;
-  if v_row.bound_household is null and v_row.bound_user is null then
+  if v_row.revoked_at is null and v_row.bound_household is null and v_row.bound_user is null then
     -- Recorded as refunded before it was ever granted (purchase_revoke); the first grant binds it.
     update public.purchases set bound_household = p_household where id = v_row.id;
     v_row.bound_household := p_household;
   end if;
   if not v_new and v_row.plan = 'yearly' and p_plan = 'yearly' and public.purchase_owner_exists(v_row) then
-    perform public.purchase_period_apply(v_row.id, p_latest_transaction, p_product, p_purchased_at,
-                                         p_price, p_currency, p_country, p_event_at, p_expires_at,
-                                         p_auto_renew, p_billing_issue);
+    v_row.revoked_at := public.purchase_period_apply(v_row, v_row.bound_household = p_household,
+      p_latest_transaction, p_product, p_purchased_at, p_price, p_currency, p_country,
+      p_event_at, p_expires_at, p_auto_renew, p_billing_issue);
+  end if;
+  if v_row.revoked_at is not null then
+    return jsonb_build_object('outcome', 'revoked', 'internal', v_internal);
   end if;
   if v_row.bound_household is distinct from p_household then
     return jsonb_build_object('outcome', 'used_elsewhere', 'internal', v_internal, 'already_unlocked', false,
@@ -250,23 +267,17 @@ begin
   where p.store = p_store and p.transaction_id = p_transaction for update;
 
   v_internal := public.user_internal(p_user);
-  if v_row.revoked_at is not null and v_row.plan = 'yearly' and not v_new
-     and v_row.bound_user = p_user and p_event_at > v_row.revoked_at
-     and (v_row.period_started_at is null or p_purchased_at >= v_row.period_started_at) then
-    update public.purchases set revoked_at = null where id = v_row.id;
-    v_row.revoked_at := null;
-  end if;
-  if v_row.revoked_at is not null then
-    return jsonb_build_object('outcome', 'revoked', 'internal', v_internal);
-  end if;
-  if v_row.bound_household is null and v_row.bound_user is null then
+  if v_row.revoked_at is null and v_row.bound_household is null and v_row.bound_user is null then
     update public.purchases set bound_user = p_user where id = v_row.id;
     v_row.bound_user := p_user;
   end if;
   if not v_new and v_row.plan = 'yearly' and p_plan = 'yearly' and public.purchase_owner_exists(v_row) then
-    perform public.purchase_period_apply(v_row.id, p_latest_transaction, p_product, p_purchased_at,
-                                         p_price, p_currency, p_country, p_event_at, p_expires_at,
-                                         p_auto_renew, p_billing_issue);
+    v_row.revoked_at := public.purchase_period_apply(v_row, v_row.bound_user = p_user,
+      p_latest_transaction, p_product, p_purchased_at, p_price, p_currency, p_country,
+      p_event_at, p_expires_at, p_auto_renew, p_billing_issue);
+  end if;
+  if v_row.revoked_at is not null then
+    return jsonb_build_object('outcome', 'revoked', 'internal', v_internal);
   end if;
   if v_row.bound_user is distinct from p_user then
     return jsonb_build_object('outcome', 'used_elsewhere', 'internal', v_internal, 'already_unlocked', false,
@@ -321,19 +332,36 @@ begin
   insert into public.purchases (store, transaction_id, product_id, plan, environment, purchased_at, revoked_at)
   values (p_store, p_transaction, p_product, p_plan, p_environment, coalesce(p_purchased_at, v_at), v_at)
   on conflict (store, transaction_id) do nothing;
-  -- A refund can be issued today for an earlier charge. Match the product and
-  -- the period as part of the write, including after a concurrent renewal.
-  update public.purchases p set revoked_at = v_at
-  where p.store = p_store and p.transaction_id = p_transaction and p.revoked_at is null
-    and p.plan = p_plan and p.product_id = p_product
-    and (p.plan = 'lifetime' or (
-      (p.period_event_at is null or v_at >= p.period_event_at)
-      and (p_purchased_at is null or p_purchased_at >= coalesce(p.period_started_at, p.purchased_at))
-      and (p_period_transaction is null or p.latest_transaction_id is null
-           or p_period_transaction = p.latest_transaction_id)
-    ))
-  returning * into v_row;
-  if v_row.id is null then
+  if found then
+    return null;
+  end if;
+
+  -- Compare against the same locked period as a concurrent renewal. A refund
+  -- issued today can still be for a charge that has already been superseded.
+  select * into v_row from public.purchases p
+  where p.store = p_store and p.transaction_id = p_transaction for update;
+  if v_row.id is null or v_row.plan <> p_plan then
+    return null;
+  end if;
+  if p_plan = 'yearly' and (v_at < v_row.period_event_at
+      or p_purchased_at < coalesce(v_row.period_started_at, v_row.purchased_at)) then
+    return null;
+  end if;
+  if p_plan = 'yearly'
+     and p_purchased_at > coalesce(v_row.period_started_at, v_row.purchased_at)
+     and (p_period_transaction is distinct from v_row.latest_transaction_id
+          or p_product <> v_row.product_id) then
+    -- This charge's refund arrived first. Remember its identity, never the
+    -- previous charge's price. Its renewal will supply the remaining facts.
+    update public.purchases set revoked_at = v_at, period_started_at = p_purchased_at,
+      period_event_at = null, latest_transaction_id = p_period_transaction, product_id = p_product,
+      price = null, currency = null, country = null
+    where id = v_row.id returning * into v_row;
+  elsif v_row.revoked_at is null and v_row.product_id = p_product
+        and (p_plan = 'lifetime' or p_period_transaction is null or v_row.latest_transaction_id is null
+             or p_period_transaction = v_row.latest_transaction_id) then
+    update public.purchases set revoked_at = v_at where id = v_row.id returning * into v_row;
+  else
     return null;
   end if;
   delete from public.user_entitlements e where e.purchase_id = v_row.id;

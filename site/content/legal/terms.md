@@ -4,7 +4,7 @@ description: "Terms of Use of Snacklist: the app, the MCP connector, the REST AP
 locale: en
 path: /en/terms
 translation_key: terms
-updated: 2026-12-30
+updated: 2026-11-23
 ---
 
 # Terms of Use
@@ -53,23 +53,20 @@ Snacklist Premium gives you access through AI assistants (the MCP connector) and
 
 Premium belongs to your user account, not to a household. Other members of your household need their own Premium if they want to use MCP or the API. You buy Premium in the app while you are signed in to your Snacklist account. It then applies to that account.
 
-Depending on your app version and country, there are up to three options:
+There are two options:
 
-- **Yearly plan:** EUR 24.99 or USD 24.99 per year. You pay the full yearly amount upfront.
-- **Monthly plan:** EUR 3.99 or USD 3.99 per month. You pay every month.
+- **Yearly plan:** EUR 24.99 or USD 24.99 per year. It renews automatically every year until you cancel it (section 8).
 - **Lifetime:** EUR 149.99, one time. You pay only once. It does not renew.
 
-Neither subscription has a free trial. After the first year or the first month, the subscription continues automatically for an indefinite time until you cancel it. Billing stays yearly or monthly. Section 8 explains how to cancel.
-
-The store shows you the final price in your currency before you buy. A new subscription price applies only from the next billing, only as the store provides and, where the store requires it, with your consent.
+The store shows you the final price in your currency before you buy. A new price applies only from the next renewal, only as the store provides and, where the store requires it, with your consent.
 
 Lifetime lasts for your account for as long as we operate Snacklist. It does not last forever. What happens if Snacklist ends is in section 13.
 
-If you delete your account, Premium ends too. You must also cancel a monthly or yearly subscription in the store.
+If you delete your account, Premium ends too. You must also cancel a yearly plan in the store.
 
 ## 7. Usage limits for API and MCP
 
-These limits keep Snacklist fast for everyone.
+These limits keep Snacklist fast for everyone. They are also shown on the purchase screen before you buy.
 
 - **Per API key:** You can send up to 20 requests in quick succession. After that, 60 requests per minute refill.
 - **Per day:** 1,000 requests per user account. All API keys and all MCP connections of your account count together. The day follows UTC and starts at 00:00 UTC (in Germany at 01:00 or 02:00).
@@ -85,12 +82,12 @@ Premium is meant for you personally. Please don't create extra accounts just to 
 
 You buy Premium only through Apple's App Store or Google Play. We don't sell Premium on our website. Apple or Google handle the purchase, the payment and the invoice. Their terms apply: [Apple](https://www.apple.com/legal/internet-services/itunes/de/terms.html) and [Google Play](https://play.google.com/about/play-terms/). Their refund rules are there too. These terms govern how you use Premium.
 
-**How to cancel your monthly or yearly subscription:**
+**How to cancel the yearly plan:**
 
 - Open **"Manage or cancel subscription"** in the app. It opens the subscription page of Apple or Google.
 - Or go straight to the store: [Apple's instructions](https://support.apple.com/en-us/118428) or [Google Play's instructions](https://support.google.com/googleplay/answer/7018481).
 
-You can cancel at any time. There is no notice period. After you cancel, Premium stays active until the end of the period you have already paid for. After that you pay nothing more. You don't need to cancel Lifetime. If you buy Lifetime while a monthly or yearly subscription is running, the subscription keeps running until you cancel it in the store.
+You can cancel at any time. There is no notice period. After you cancel, Premium stays active until the end of the period you have already paid for. After that you pay nothing more. You don't need to cancel Lifetime.
 
 **Withdrawal:** You have your statutory withdrawal rights. How to use them and what applies is in the terms and notices of Apple or Google, who process the purchase. We have no withdrawal notice of our own.
 
@@ -121,7 +118,7 @@ Beyond that, we change Snacklist only for a valid reason. Valid reasons are:
 
 Such changes cost you nothing. We tell you about them clearly.
 
-If a change affects your access to Snacklist or its usability more than only slightly, we write to you reasonably in advance by e-mail to the address of your account. We tell you what changes and from when. You can then end the contract free of charge within 30 days. This doesn't apply if you can keep using the unchanged offer at no extra cost. The period starts when the e-mail reaches you. If the change happens only after that, it starts with the change. You must also cancel a monthly or yearly subscription in the store (section 8). Any further statutory rights, including refunds, are not affected.
+If a change affects your access to Snacklist or its usability more than only slightly, we write to you reasonably in advance by e-mail to the address of your account. We tell you what changes and from when. You can then end the contract free of charge within 30 days. This doesn't apply if you can keep using the unchanged offer at no extra cost. The period starts when the e-mail reaches you. If the change happens only after that, it starts with the change. You must also cancel a yearly plan in the store (section 8). Any further statutory rights, including refunds, are not affected.
 
 ## 12. MCP and the API
 
@@ -129,7 +126,7 @@ MCP and the API are part of Snacklist Premium (section 6). You need Premium to u
 
 ## 13. End of Snacklist
 
-If we ever shut Snacklist down, we will announce it at least three months in advance, by e-mail to the address of your account and in the app. From the announcement we stop selling Premium. We end monthly and yearly subscriptions so that they don't renew after the end, as far as the store allows. Until the end you can download your data under Account › Export my data.
+If we ever shut Snacklist down, we will announce it at least three months in advance, by e-mail to the address of your account and in the app. From the announcement we stop selling Premium. We end yearly plans so that they don't renew after the end, as far as the store allows. Until the end you can download your data under Account › Export my data.
 
 Lifetime ends with the service. We don't promise any further refunds. Your statutory rights are not affected.
 
@@ -147,7 +144,7 @@ Any further statutory rights are not affected. If you use Snacklist outside Germ
 
 ## 16. Ending your account
 
-You can stop using Snacklist at any time and delete your account in the app under More › Account › Delete account, or write to [support@snacklist.app](mailto:support@snacklist.app). You can also disable the Alexa skill in the Alexa app at any time. You must also cancel a monthly or yearly subscription in the store (section 8). Both sides keep the right to terminate for good cause.
+You can stop using Snacklist at any time and delete your account in the app under More › Account › Delete account, or write to [support@snacklist.app](mailto:support@snacklist.app). You can also disable the Alexa skill in the Alexa app at any time. You must also cancel a yearly plan in the store (section 8). Both sides keep the right to terminate for good cause.
 
 ## 17. Changes to these terms
 

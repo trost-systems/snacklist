@@ -4,6 +4,7 @@ import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/design/inline_link.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/onboarding_paywall.dart';
 import 'package:family_groceries/purchases/premium_page_cubit.dart';
@@ -1233,6 +1234,31 @@ void main() {
       await tester.pump();
       expect(more.purchases.storePrices.manageCalls, 1);
       expect(find.text('Abo verwalten oder kündigen'), findsOneWidget);
+    });
+
+    testWidgets('a cancelled household plan cannot hide the monthly renewal '
+        'on the account', (tester) async {
+      final now = DateTime.now();
+      final rows = FakeEntitlementsSource()
+        ..rowsNow = [yearlyRow(from: now, renews: false)]
+        ..userRows['peter'] = [monthlyRow(from: now)];
+      await openLifetime(tester, entitlements: rows);
+      final l10n = AppLocalizations.of(tester.element(key('lifetime-screen')));
+      final monthly = l10n.premiumMonthlyStatusRenews(
+        now.add(const Duration(days: 30)),
+      );
+      final yearly = l10n.premiumStatusEnds(now.add(const Duration(days: 200)));
+      expect(find.text(monthly), findsOneWidget);
+      expect(find.text(yearly), findsNothing);
+      expect(key('premium-household-only'), findsNothing);
+
+      rows
+        ..userRows['peter'] = [monthlyRow(from: now, days: -1)]
+        ..change();
+      await tester.pumpAndSettle();
+      expect(find.text(monthly), findsNothing);
+      expect(find.text(yearly), findsOneWidget);
+      expect(key('premium-household-only'), findsOneWidget);
     });
 
     for (final (language, renews, status) in [

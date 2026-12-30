@@ -308,7 +308,7 @@ test('privacy section 7 names list creation, stores and future lists only after 
   assert.doesNotMatch(main(after, '/en/privacy'), /once list creation for households is switched on/);
 });
 
-test('the help pages answer refund and subscription questions while premium-launch stays unreleased (PS-4)', () => {
+test('the help pages answer refund and yearly-plan questions while premium-launch stays unreleased (PS-4)', () => {
   assert.equal(JSON.parse(REAL_FLAGS).holds['premium-launch'].released, false);
   const launch = (released) => {
     const data = JSON.parse(REAL_FLAGS);
@@ -321,20 +321,20 @@ test('the help pages answer refund and subscription questions while premium-laun
       'support.html',
       'Kann ich Snacklist Premium zurückgeben?',
       'Was passiert mit Snacklist Premium, wenn ich eine Liste verlasse?',
-      ['Wie kündige ich mein Monats- oder Jahresabo?', 'Was passiert, wenn mein Premium endet?'],
+      ['Wie kündige ich das Jahresabo?', 'Was passiert, wenn mein Premium endet?'],
       /reportaproblem\.apple\.com/,
       /Zu Erstattungen siehe/,
-      /Ein Monats- oder Jahresabo rechnen/,
+      /Ein Jahresabo rechnen/,
     ],
     [
       '/en/support',
       'en/support.html',
       'Can I get a refund for Snacklist Premium?',
       'What happens to Snacklist Premium if I leave a list?',
-      ['How do I cancel my monthly or yearly subscription?', 'What happens when my Premium ends?'],
+      ['How do I cancel the yearly plan?', 'What happens when my Premium ends?'],
       /reportaproblem\.apple\.com/,
       /For refunds, see/,
-      /keep billing a monthly or yearly subscription/,
+      /keep billing a yearly subscription/,
     ],
   ];
   const questions = (site, route) => site.page(route).querySelectorAll('main h3').map((h) => h.text.trim());

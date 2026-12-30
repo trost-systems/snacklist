@@ -165,7 +165,7 @@ class const _PremiumView({
             // reader (and the web's DOM) instead of the page run together.
 
             _Hero(selling: selling, demo: cards.isNotEmpty, example: example),
-            if (premium case ActivePremium(
+            if (entitlements.premiumStatus case ActivePremium(
               :final source,
               :final expiresAt,
               :final renews,

@@ -34,7 +34,7 @@ const renews = (page: Page) => page.getByText(/^Snacklist Premium aktiv \(jährl
 const ends = (page: Page) => page.getByText(/^Snacklist Premium aktiv \(jährlich, läuft am /);
 /** The web's manage note: a group named by its text, with the two store links in it. */
 const manageOnWeb = (page: Page) =>
-  page.getByRole('group', { name: 'Dein Monats- oder Abo verwaltest du im App Store oder bei Google Play.' });
+  page.getByRole('group', { name: 'Dein Monats- oder Jahresabo verwaltest du im App Store oder bei Google Play.' });
 // The linked words can be separate text nodes. Check the sentence as
 // the browser reads it, including who is allowed to cancel.
 async function expectLifetimeWhileYearly(page: Page, note: RegExp): Promise<void> {

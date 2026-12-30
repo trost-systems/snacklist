@@ -4,7 +4,7 @@ description: "Help with Snacklist: how to reach us, and answers to common questi
 locale: en
 path: /en/support
 translation_key: support
-updated: 2026-12-30
+updated: 2026-12-28
 draft: false
 ---
 
@@ -46,7 +46,7 @@ Tap **More**, then **Account** and **Export my data**. You get everything stored
 
 Tap **More**, then **Account** and **Delete account**, and confirm by typing DELETE. Your account, your profile, your access keys and connected apps are deleted right away. Other members keep the shared list. Your items stay there without your name. Lists where you are the last member are deleted. If you have Snacklist Premium, it ends with your account.
 
-Apple or Google keep billing a monthly or yearly subscription: cancel it first in the App Store or on Google Play. Whether you can get your money back is under "Can I get a refund for Snacklist Premium?".
+Apple or Google keep billing a yearly subscription: cancel it first in the App Store or on Google Play. Whether you can get your money back is under "Can I get a refund for Snacklist Premium?".
 
 Deleted data stays in our encrypted backups for up to 90 more days, then it is gone there too.
 
@@ -58,20 +58,20 @@ Snacklist Premium belongs to your account and applies to all your lists. If you 
 
 For refunds, see "Can I get a refund for Snacklist Premium?".
 
-### How do I cancel my monthly or yearly subscription? {#cancel-plan}
+### How do I cancel the yearly plan? {#cancel-plan}
 
-You take out the Snacklist Premium monthly or yearly subscription with Apple or Google, and you cancel it there. Only the person who took it out can cancel it; Snacklist can't do it for you. In the app, the way is under **More** › **Snacklist Premium** › **Manage or cancel subscription**.
+You take out the Snacklist Premium yearly plan with Apple or Google, and you can only cancel it there. Only the person who took it out can cancel it; Snacklist can't do it for you. In the app, the way is under **More** › **Snacklist Premium** › **Manage or cancel subscription**.
 
 - **iPhone:** open [Subscriptions in your Apple Account](https://apps.apple.com/account/subscriptions), choose Snacklist, "Cancel Subscription" ([Apple's guide](https://support.apple.com/en-us/118428)).
 - **Android:** open [Subscriptions on Google Play](https://play.google.com/store/account/subscriptions), choose Snacklist, "Cancel subscription" ([Google's guide](https://support.google.com/googleplay/answer/7018481?hl=en)).
 
-You can cancel at any time. The subscription then doesn't renew, and Premium stays until the end of the paid month or year. Then Premium ends; your list and everything else stay (see "What happens when my Premium ends?"). If you live in Germany, you can also cancel early with immediate effect and get the rest refunded pro rata: with Apple at any time through Apple Support, and for the yearly plan with Google after the first year through "Cancel immediately", where offered. Google doesn't offer this for the monthly plan (details: [Apple](https://www.apple.com/legal/internet-services/itunes/de/terms.html), [Google](https://support.google.com/googleplay/answer/15576180?hl=en)). Deleting the app, leaving a list or deleting your Snacklist account does not cancel the subscription.
+If you cancel at least 24 hours before the end of the paid year, the plan doesn't renew, and Premium stays until the end of that year. Then Premium ends; your list and everything else stay (see "What happens when my Premium ends?"). If you live in Germany, you can also cancel early with immediate effect and get the rest refunded pro rata: with Apple at any time through Apple Support, with Google after the first year through "Cancel immediately", where offered (details: [Apple](https://www.apple.com/legal/internet-services/itunes/de/terms.html), [Google](https://support.google.com/googleplay/answer/15576180?hl=en)). Deleting the app, leaving a list or deleting your Snacklist account does not cancel the plan.
 
-If you buy the one-time purchase while your monthly or yearly subscription runs, the subscription keeps running until you cancel it; the rest of the paid period is not refunded automatically. How to get money back for it is under "Can I get a refund for Snacklist Premium?".
+If you buy the one-time purchase while your yearly plan runs, the plan keeps running until you cancel it; the rest of the plan year is not refunded automatically. How to get money back for it is under "Can I get a refund for Snacklist Premium?".
 
 ### What happens when my Premium ends? {#premium-ends}
 
-If your monthly or yearly subscription ends or your purchase is refunded, we don't delete anything. You can still use and share your lists. Siri, Alexa and all other free features keep working. Your AI assistant connections and access keys stay saved. If you get Premium again, your assistants and the Snacklist API work again without a new setup.
+If your yearly plan ends or your purchase is refunded, we don't delete anything. You can still use and share your lists. Siri, Alexa and all other free features keep working. Your AI assistant connections and access keys stay saved. If you get Premium again, your assistants and the Snacklist API work again without a new setup.
 
 ### Can I get a refund for Snacklist Premium?
 
