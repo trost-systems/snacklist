@@ -212,7 +212,7 @@ export function reserveNotices(s, reviews, now) {
   const publications = new Set(Object.values(s.releases).filter(r =>
     !githubOnly(r) || (r === s.releases[s.active] && (github ||
       r.pausedAt && r.resume && !r.ownerReview && r.attention?.length))));
-  const rows = [...pulls, ...Object.values(s.incidents).filter(r => visibleReview(s, r)), ...publications];
+  const rows = [...pulls, ...Object.values(s.incidents).filter(r => visibleReview(s, r, now)), ...publications];
   const pending = rows.filter(row => nextNotice(row, now));
   const batch = pending.map(row => ({
     id: row.identity, type: nextNotice(row, now), publication: publications.has(row),

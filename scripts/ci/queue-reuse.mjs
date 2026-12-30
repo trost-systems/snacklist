@@ -10,6 +10,7 @@ const repositoryId = 1429864759;
 const workflow = 393139098;
 const guard = 6298472;
 const basic = ['changes', 'lint', 'site', 'ci-ok'];
+const iosJobs = ['ios', 'ios-storekit'];
 const runs = '/actions/workflows/' + workflow + '/runs?event=';
 const sha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 const id = value => Number.isSafeInteger(value) && value > 0;
@@ -35,7 +36,7 @@ function required(selection) {
     const parts = selected('stack') || selected('native') ? ['full'] : ['checks', 'tests-1', 'tests-2', 'tests-3'];
     names.push('web-prod', ...parts.map(part => 'flutter (' + part + ')'));
   }
-  if (selected('native')) names.push('android', 'ios', 'ios-storekit');
+  if (selected('native')) names.push('android', ...iosJobs);
   return names.concat(['fastlane', 'emails', 'db'].filter(selected));
 }
 
@@ -93,6 +94,86 @@ function hasRange(jobs, marker) {
   return jobs.find(j => j.name === 'changes')?.steps?.some(s => s.name === marker && s.conclusion === 'success');
 }
 
+function tested(job) {
+  return id(job?.runner_id) && job.steps?.some(step =>
+    step.name === 'Run scripts/gates/' + job.name + '.sh' && step.conclusion === 'success');
+}
+
+// A partial run must point back to the original Android pass and account
+// for every Mac still outstanding. Never infer a pass from a skipped job.
+async function outstanding(run, page, expected, androidFrom, pending, read) {
+  const missing = await confirmedMissingMacs(run, page, read);
+  if (!missing.length) return;
+  const job = name => page.jobs.find(j => j.name === name);
+  if (job('mac')?.conclusion !== 'success') return;
+  const rollup = job('ci-ok');
+  if (rollup?.conclusion !== 'failure' ||
+      !rollup.steps?.some(s => s.name === 'Run exit 1' && s.conclusion === 'failure')) return;
+
+  const android = job('android');
+  const partial = android.steps?.some(s =>
+    s.name === 'Reuse Android from queue run ' + androidFrom && s.conclusion === 'success');
+  if (partial) {
+    if (run.id === androidFrom || !id(android.runner_id) || tested(android)) return;
+  } else if (!tested(android)) return;
+
+  for (const name of expected) {
+    if (name === 'ci-ok' || iosJobs.includes(name)) continue;
+    // GitHub skips a matrix before expanding it into individual jobs.
+    if (partial && !basic.includes(name) && name !== 'android') {
+      if (job(name.split(' ')[0])?.conclusion !== 'skipped') return;
+    } else if (job(name)?.conclusion !== 'success') return;
+  }
+  for (const name of iosJobs) {
+    const gate = job(name);
+    if (!gate) return;
+    if (partial && !pending.includes(name)) {
+      if (gate.conclusion !== 'skipped') return;
+    } else if (!missing.includes(gate.id) && (gate.conclusion !== 'success' || !tested(gate))) return;
+  }
+  return iosJobs.filter(name => missing.includes(job(name).id));
+}
+
+async function requeued(groups, path, expected, base, tree, read, now) {
+  const list = groups.workflow_runs;
+  const [current, ...earlier] = list;
+  if (!expected.includes('ios') || current.status !== 'in_progress' || current.conclusion !== null ||
+      new Set(list.map(r => r.id)).size !== list.length || new Set(list.map(r => r.head_sha)).size !== list.length) return;
+  for (const [i, run] of list.entries()) {
+    const age = now - Date.parse(run.created_at);
+    if (!id(run.run_number) || !sha(run.head_sha) || !(age >= 0 && age < 86400000) ||
+        !source(run, 'merge_group', run.head_sha, current.head_branch)) return;
+    const newer = list[i - 1];
+    if (newer && (run.status !== 'completed' || run.conclusion !== 'failure' ||
+        run.run_number >= newer.run_number || Date.parse(run.created_at) > Date.parse(newer.created_at))) return;
+  }
+
+  // Replay the complete queue history from the first full selection.
+  const androidFrom = earlier.at(-1).id;
+  let pending = iosJobs;
+  for (const run of earlier.reverse()) {
+    const [commit, page] = await Promise.all([
+      read('/git/commits/' + run.head_sha),
+      read('/actions/runs/' + run.id + '/attempts/1/jobs?per_page=100'),
+    ]);
+    if (commit.sha !== run.head_sha || commit.parents?.length !== 1 ||
+        commit.parents[0].sha !== base || commit.tree?.sha !== tree) return;
+    pending = await outstanding(run, page, expected, androidFrom, pending, read);
+    if (!pending?.length) return;
+  }
+
+  // A new group or another attempt must invalidate the entire snapshot.
+  const latest = await read(path);
+  if (!complete(latest, latest.workflow_runs) || latest.total_count !== groups.total_count ||
+      !latest.workflow_runs.every((run, i) => {
+        const prior = list[i];
+        return source(run, 'merge_group', prior.head_sha, current.head_branch) &&
+          run.id === prior.id && run.run_number === prior.run_number && run.created_at === prior.created_at &&
+          run.status === prior.status && run.conclusion === prior.conclusion;
+      })) return;
+  return { androidFrom, reusedIos: iosJobs.find(name => !pending.includes(name)) ?? 'none' };
+}
+
 // Each previous attempt must independently account for the entire range.
 // A test failure followed by a green retry still needs full queue CI.
 async function onlyMissingMac(run, attempt, expected, marker, read) {
@@ -133,16 +214,18 @@ export async function queueReuse(env, checkout, selection, read, now = Date.now(
       pr.commits !== 1 || pr.base?.repo?.id !== repositoryId || pr.base.ref !== 'main' ||
       pr.base.sha !== base || pr.head?.repo?.id !== repositoryId || !sha(head) || !pr.head.ref ||
       !Array.isArray(pr.labels) || pr.labels.some(label => label.name === 'do-not-merge')) return;
-  const revision = await read('/git/commits/' + head);
-  if (revision.sha !== head || revision.tree?.sha !== tree ||
-      revision.parents?.length !== 1 || revision.parents[0].sha !== base) return;
 
   // The same queue ref is used again after a failure or removal. Never
   // mask that result with a prior successful PR run.
-  const groups = await read(runs + 'merge_group&branch=' + encodeURIComponent(branch) + '&per_page=2');
+  const path = runs + 'merge_group&branch=' + encodeURIComponent(branch) + '&per_page=100';
+  const groups = await read(path);
   const group = groups.workflow_runs?.[0];
-  if (groups.total_count !== 1 || groups.workflow_runs?.length !== 1 ||
+  if (!complete(groups, groups.workflow_runs) ||
       !source(group, 'merge_group', tip, branch) || String(group.id) !== env.GITHUB_RUN_ID) return;
+  if (groups.total_count > 1) return requeued(groups, path, expected, base, tree, read, now);
+  const revision = await read('/git/commits/' + head);
+  if (revision.sha !== head || revision.tree?.sha !== tree ||
+      revision.parents?.length !== 1 || revision.parents[0].sha !== base) return;
   const run = await newestPullRun(read, head);
   if (!run) return;
   const attempt = run.run_attempt;
@@ -156,11 +239,7 @@ export async function queueReuse(env, checkout, selection, read, now = Date.now(
   if (attempt > 1) {
     // GitHub copies unaffected jobs into later attempts. Require the actual
     // native test steps on assigned runners in the successful job list.
-    for (const name of ['ios', 'ios-storekit']) {
-      const job = result.jobs.find(j => j.name === name);
-      if (!id(job?.runner_id) || !job.steps?.some(step =>
-        step.name === 'Run scripts/gates/' + name + '.sh' && step.conclusion === 'success')) return;
-    }
+    if (!iosJobs.every(name => tested(result.jobs.find(j => j.name === name)))) return;
     for (let i = 1; i < attempt; i++) {
       if (!await onlyMissingMac(run, i, expected, marker, read)) return;
     }
@@ -202,12 +281,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const checkout = execFileSync('git', ['show', '-s', '--format=%H %P %T', 'HEAD'], options).trim();
       const selection = execFileSync('scripts/ci-changes.sh', [process.env.GROUP_BASE, 'HEAD'], options);
       const run = await queueReuse(process.env, checkout, selection, read);
-      if (run) {
-        console.log('queue-reuse: identical range covered by PR run ' + run);
+      if (id(run)) {
+        console.error('queue-reuse: identical range covered by PR run ' + run);
+        console.log('pr');
         process.exitCode = 0;
-      } else console.log('queue-reuse: running normal group checks');
+      } else if (run) {
+        console.error('queue-reuse: verified queue history from run ' + run.androidFrom + ', reused iOS job: ' + run.reusedIos);
+        console.log(run.androidFrom + ':' + run.reusedIos);
+        process.exitCode = 0;
+      } else console.error('queue-reuse: running normal group checks');
     }
   } catch {
-    console.log('queue-reuse: evidence unavailable, running normal checks');
+    console.error('queue-reuse: evidence unavailable, running normal checks');
   }
 }

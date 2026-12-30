@@ -16,11 +16,10 @@ parts:
 Click a job to open a drawer with its timeline: queued, each step with its duration, the review verdicts, and
 the merge. On a phone the drawer fills the screen. Press Escape to close it, and focus returns to the job.
 
-The site is static. A cron job on hz builds a snapshot and deploys it once a night, in the 03:00 hour
-(Europe/Berlin). The page fetches `/data/snapshot.json` every 60 s while the tab is visible. The header says
-how old the snapshot is and links the product feature map (`docs/PRODUCT_FEATURE_MAP.md` on GitHub, "Feature
-map") and its living Page ("Living view"). After 25 hours (a missed night) the page shows a `stale` label and
-dims. After 49 hours the label says `outdated`.
+The site is static. The nightly publisher on hz has been retired. The page fetches `/data/snapshot.json` every
+60 s while the tab is visible. The header says how old the snapshot is and links the product feature map
+(`docs/PRODUCT_FEATURE_MAP.md` on GitHub, "Feature map") and its living Page ("Living view"). After 25 hours
+(a missed night) the page shows a `stale` label and dims. After 49 hours the label says `outdated`.
 
 ## Layout
 
@@ -29,7 +28,7 @@ dims. After 49 hours the label says `outdated`.
 | `src/snapshot.ts` | The `Snapshot` type. It is the only contract between the pipeline and the page.                                                                                                                                                                                                     |
 | `pipeline/`       | Builds the snapshot. `jobs.ts` holds the job state machine, `github.ts` the `gh` reader and parsers, `hillclimbs.ts` the hill-climb doc registry, `ops.ts` config, usage, host and NEEDS_LEAD, `series.ts` the daily and weekly series, `build.ts` the assembly, `main.ts` the CLI. |
 | `web/`            | The page: `index.html`, `styles.css`, `main.ts` (fetch, poll, theme, drawer), `render.ts` (the sections), `charts.ts` (hand-rolled SVG), `format.ts`, `dom.ts`.                                                                                                                     |
-| `scripts/`        | `publish.sh` builds and deploys, `cron.sh` is the hz cron entry, `setup-vercel.sh` is the one-time project setup, `serve.ts` is a local server with the production headers, `theme.ts` and `vercel-config.ts` are build helpers.                                                    |
+| `scripts/`        | `publish.sh` builds locally, `serve.ts` is a local server with the production headers, `theme.ts` and `vercel-config.ts` are build helpers. The cron and Vercel setup scripts are retired.                                                                                          |
 | `test/`           | Deno tests. `fixtures/ops.ts` writes a fixture ops dir and a fake `gh`.                                                                                                                                                                                                             |
 
 The page has no framework and no npm dependency. `publish.sh` bundles `web/main.ts` into one ES module with
@@ -100,49 +99,27 @@ of `Job`. Data never lands in git: the snapshot exists only in the deploy output
 
 ```bash
 cd nexus
-NEXUS_OPS_DIR=~/groceries-ops scripts/publish.sh   # builds .vercel/output only, prints "skip deploy: no --deploy"
+NEXUS_OPS_DIR=~/groceries-ops scripts/publish.sh   # builds .vercel/output only
 deno run --allow-net=127.0.0.1 --allow-read scripts/serve.ts 55690   # http://127.0.0.1:55690
 ```
 
 `publish.sh` needs `gh` signed in (read-only) and Deno. `serve.ts` serves the output with the same CSP and
 cache headers as production. To run the tests, use `scripts/verify.sh --only nexus` from the repo root, or
-`deno test --allow-read --allow-write --allow-env` in `nexus/`.
+`deno test --allow-read --allow-write --allow-env --allow-run=bash` in `nexus/`.
 
-## Deploy and setup
+## Deployment status
 
-The Vercel project `hummlist-nexus` (it keeps its pre-Snacklist name) is not connected to git. The publisher
-deploys prebuilt output (Build Output API v3: `.vercel/output/config.json` with the header routes, and the
-files in `static/`) with `vercel deploy --prebuilt --prod`. The production domain `nexus.snacklist.app`
-follows each deploy; the old `nexus.hummlist.com` is a 308 redirect to it.
+Nexus is dormant and direct deploys are disabled. Both `scripts/publish.sh --deploy` and `scripts/cron.sh`
+exit 2 before building. Leave the Vercel project `hummlist-nexus` disconnected from Git (see
+[Retired Nexus](../docs/DEPLOY.md#retired-nexus)).
 
 - **Headers:** every response gets a strict CSP (`default-src 'none'`, `script-src 'self'`,
   `style-src 'self'`, `connect-src 'self'`, no inline script or style) and `X-Robots-Tag: noindex, nofollow`.
   `data/snapshot.json` is served with `Cache-Control: no-store`.
 - **Protection:** Vercel Authentication on all deployments (`ssoProtection.deploymentType: "all"`). This
   option has been free on every plan since 2026-09-09.
-- **One-time setup** (needs `VERCEL_TOKEN`, plus `VERCEL_ORG_ID`, the team id, for a team project):
-  `scripts/setup-vercel.sh`. It creates the project if it is missing, adds the domain, keeps
-  `nexus.hummlist.com` a 308 redirect to it and turns on the protection. It ends with a logged-out `curl` that
-  must return 401 or a redirect to the Vercel login. Run it again at any time. It prints `VERCEL_PROJECT_ID`.
-  DNS needs no record: snacklist.app and hummlist.com are on Vercel's nameservers with a wildcard, so the
-  domain resolves as soon as the project holds it.
-- **Publisher on hz:** a shallow clone at `~/nexus-publisher` and this crontab line (installed):
 
-  ```text
-  */10 * * * * { git -C $HOME/nexus-publisher fetch -q --depth 1 origin main && git -C $HOME/nexus-publisher reset -q --hard FETCH_HEAD && if [ -x $HOME/nexus-publisher/nexus/scripts/cron.sh ]; then $HOME/nexus-publisher/nexus/scripts/cron.sh; else echo "[$(date "+\%F \%T \%Z")] nexus: main has no nexus/ yet"; fi; } >> $HOME/nexus-publisher.log 2>&1
-  ```
-
-  The line moves the clone to main's head with a fetch and a hard reset (a `pull` refuses to fast-forward a
-  depth-1 clone once main moved) and runs `cron.sh` once main has it. `cron.sh` runs under
-  `flock -n /tmp/nexus-publish.lock`. It returns at once unless it is the 03:00 hour Europe/Berlin and no
-  publish succeeded yet that day (stamp `~/.cache/nexus-last-publish`; `NEXUS_FORCE=1` publishes now), so the
-  ticks every 10 minutes deploy at most once a night (Peter, 2026-11-10). Then it resets the clone to
-  `origin/main` and runs `publish.sh --deploy`. Only `--deploy` deploys: without it `publish.sh` never reads
-  the secrets. With it `publish.sh` reads `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` from
-  `~/.config/agents/nexus.env` (mode 600) for the deploy step only, and refuses to deploy unless the project's
-  protection is `all`. Without that file, a `--deploy` run builds and prints `skip deploy: no VERCEL_TOKEN`.
-
-## Cost
+## Historical cost
 
 | Item                                                                                                    | Cost                             |
 | ------------------------------------------------------------------------------------------------------- | -------------------------------- |

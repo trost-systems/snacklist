@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "ignoreCommand": "sh vercel-ignore.sh",
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": ".",
+  "git": {
+    "deploymentEnabled": {
+      "main": false,
+      "**": false,
+      "prototype/*": true
+    }
+  }
+}

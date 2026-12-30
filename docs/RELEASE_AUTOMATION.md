@@ -74,6 +74,14 @@ from the inbox card before enqueue. It binds the ordered entries to the
 temporary commit and the Guard check. A gap, changed membership, failed
 PR run or native stack blocks the group.
 
+If earlier PRs merge while the last PR is testing, GitHub can remove them
+from the queue without changing the commit under test. Guard keeps the
+original check and its full membership only when every removed PR has a
+verified receipt for that exact head, squash commit and parent, and every
+remaining entry still matches in order. It waits up to ten minutes for
+delayed receipts before failing the check. The queue must still start at
+current `main` and pass CI on the original commit.
+
 Guard normally waits for the queue's own CI run before confirming the
 group. A single owner-approved native PR may get the group check first so
 the Mac can verify it before accepting work. Both required checks still
@@ -99,6 +107,140 @@ decision is missing. Once approved, it stays **In progress** until CI
 and any lower layers pass. If CI fails, fix or rerun it. An unchanged
 revision keeps its valid decision. A hold or a failed protection check
 still blocks the merge.
+
+## Engineering Lead merge policy in report-only mode
+
+The report cannot grant an approval, publish a check, queue a merge,
+execute code from a PR or write release state. Guard's live authorization
+path and both required checks are unchanged. A PR decision never permits
+an internal Mac job or a store or web rollout.
+
+Run `node --test ops/release-guard/test/lead-*.test.mjs scripts/release/lead-*.test.mjs` for the
+offline policy, identity, stack and negative cases. Run
+`node scripts/release/lead-replay.mjs` from the repository root with
+full history and the four original PR heads available locally. Fetch a
+missing head by its exact SHA from the script. Pass `--bodies` with a
+JSON map from PR number to description on stdin to include editable
+changelog text. The replay compares whole patches and blob IDs against
+the landed commits. It never attributes an approval to an old PR.
+
+| Control | Expected report |
+| --- | --- |
+| #930 | Only dependencies changed. The MCP client and core update requires Legal review. |
+| #932 | RevenueCat, purchase logic, tests and privacy documentation need Legal and owner review. |
+| #973 | Workflow changes stay with the owner. The Legal inventory also covers several of these workflows. |
+| #974 | Supabase and a test edit cannot qualify as a routine dependency bump. |
+| Isolated Playwright patch from #930 | Ordinary dependency scope. Reproduce the lockfile and obtain independent review before considering delegation. |
+| Isolated marionette_flutter update from #974 | Compare both licenses and reproduce the app lockfile. Widgetbook must stay unchanged. The original PR still needs the owner and Legal. |
+
+Add `--reproduce-npm` to the replay to test the isolated Playwright
+update against the public npm registry. The default replay stays offline.
+Use a trusted checkout with current `origin/main`, Node 24 and its bundled
+npm. The helper starts from the two original files on protected main,
+requests only the proposed versions of existing development dependencies
+and disables install scripts. It uses a fresh directory, home and cache,
+then compares both output files byte for byte and removes the directory.
+An error, timeout or mismatch stops the rehearsal.
+
+Use `--reproduce-pub` for the isolated Dart control. Install the Flutter
+version pinned in the base commit under `~/fvm/versions/` first. The
+reviewer verifies the protected app and Widgetbook locks with a fresh
+Pub cache. It fetches the exact updated package versions from pub.dev
+and checks each archive hash and license tree, including transitive
+updates. It then runs the Dart solver offline with only the proposed
+version substitutions. Both lockfiles must match byte for byte, even
+when the PR omits Widgetbook. The temporary cache is removed on exit.
+Missing or changed notices, mismatches, timeouts and changes to more
+than 16 distinct archive pairs need manual review.
+
+The independent reviewer must derive the digest from the reproduced files
+and sign it with the exact revision challenge. Guard compares that signed
+value with its own digest of the proposed files. For Pub, the signed
+review must include the before and after license digests for every
+changed archive pair. A digest alone grants nothing. The replay has no
+signing key. Live reviewer signing and delegation remain disabled.
+PostHog fixes still need independent before-and-after test evidence.
+
+Use the protected controller's complete Legal inventory and inspect both
+names for moves. Never apply the inbox's short file preview as a policy.
+A missing patch or an incomplete tree sends the change to Legal and the
+owner. Refer a live Legal hold immediately, including the head and the
+complete change manifest. A Legal GO never converts reserved work into
+a delegated merge. A `do-not-merge` hold blocks everyone.
+
+An unblocked scope still needs proof for the precise revision. Require
+the actual Dependabot sender and dependency-only change, an assigned
+active incident in the configured PostHog project with a regression
+test, or a narrower task reserved under an existing owner direction
+before the PR opened. A label, comment or PR description alone cannot
+establish any of these. Keep an individual decision for every layer.
+
+Before any activation, verify the Lead App installation, its permissions
+and its single repository using authenticated reads. Check the signed
+delivery to Guard, the issuer and the latest check independently. Bind
+the challenge to the controller, direction, ordered stack, descriptions,
+labels and complete changes. Require current CI and an independent
+review bound to that challenge. Missing or stale evidence stops the
+process. The offline fixtures use ephemeral keys and exercise no live
+authority.
+
+Keep the signer and reviewer separate from each other and from coding
+sessions. Keep owner access temporary on shared machines. Suspend
+delegation for an administration window and confirm sign-out, revoked
+credentials and intact protections before resuming. Store no passwords,
+recovery codes, deploy tokens or signing keys in a PR or test fixture.
+
+### Rehearse GitHub check delivery without merging
+
+Run this once from the owner's Mac after the replacement Lead key is
+verified, the old registration is revoked and Vercel has deployed the
+reviewed Guard from protected `main` through Git. Keep delegation disabled.
+Verify that the production alias serves the Git deployment, `/api/health`
+reports ready and an unsigned `/api/inbox` returns 401. Confirm the owner
+is signed into GitHub CLI on the Mac. Use a clean checkout of the current
+protected `main` with full history. Never run this from a PR checkout.
+The operator reads the local key at
+`~/Library/Application Support/SnacklistRelease/lead/app.pem`.
+Keep it owner-only, outside the checkout and off the shared machine.
+
+Check the receiver first. In the **Snacklist Release Guard** GitHub App
+(6298472), open **Permissions & events** and verify **Check run** under
+**Subscribe to events**. Checks write access by itself did not deliver
+the other App's completed check in the live rehearsal. The Engineering
+Lead App (6461087) sends checks and should have no subscriptions.
+The preflight reads GitHub and the active deployment without opening
+the Lead key or sending a check. Run it before the live test.
+
+```sh
+node scripts/release/lead-rehearsal.mjs --preflight "$(git rev-parse HEAD)"
+# After a successful preflight, send once.
+node scripts/release/lead-rehearsal.mjs --send "$(git rev-parse HEAD)"
+```
+
+The receipt identifies the live commit from `/guard-revision.json`. If
+Vercel skipped later changes, the live commit must be an ancestor with
+identical Guard and rehearsal code. Guard's tracked `vercel-ignore.sh`
+must also confirm that the full range would skip a build, including shared
+assets and listing inputs. Missing history, a changed input or a moved
+tip stops the send. Check the Git deployment before retrying.
+
+The operator checks the entire App installation with a metadata token,
+revokes it, then requests Checks write only on Snacklist. It sends a
+single neutral check on the historical #995 merge and revokes that token
+even on an ambiguous response. Guard verifies the signed delivery, the
+deployed revision and the latest check directly with GitHub. It writes
+a create-only receipt under `lead-rehearsals/` in the private state
+repository. A receipt grants no authority and leaves `guard.json` alone.
+
+If the command stops after printing a marker, run
+`node scripts/release/lead-rehearsal.mjs --verify <marker>` within ten
+minutes. This reads the receipt and check again without using the private
+key. Do not retry the send on a timeout. If the receipt is missing, inspect
+the Guard App's completed `check_run` delivery and response, and confirm
+the revision at `/guard-revision.json`. Keep delegation off until delivery
+and the independent review checks both pass. If token cleanup failed,
+an otherwise valid receipt is insufficient. Verify revocation or wait for
+the installation token to expire before continuing.
 
 ## Stack authorization
 
@@ -366,12 +508,13 @@ original bundle and the Play batch is clear. Stop if the version is
 unavailable, another edit exists or the digest differs. Never substitute
 the latest internal version for the approved one.
 
-Deploy Guard from the reviewed checkout with ffmpeg available. Its static
-preview uses the public media and text in that checkout. A pinned
-`store-review` controller must also contain the exact reviewed plan and
-publisher. Verify the controller, main CI, app-specific store permissions
-and Play publishing mode before authorizing a submission. Do not mix in
-manual console edits or run the standalone Play text uploader.
+Check that Guard's Git deployment from reviewed `main` shows the approved
+gallery. Vercel builds it with Ruby and ffmpeg from the public media and
+text in that revision. A pinned `store-review` controller must also contain
+the exact reviewed plan and publisher. Verify the controller, main CI,
+app-specific store permissions and Play publishing mode before authorizing
+a submission. Do not mix in manual console edits or run the standalone
+Play text uploader.
 For listing changes, verify **Manage store presence** for the `play-review`
 account on Snacklist. Before the first submission the job reads the Play
 listing and image inventory, then abandons the edit. A successful read
@@ -467,7 +610,15 @@ the chosen build and account scopes, then start a fresh check.
 The monitor reads the selected iOS build, manual release setting, version,
 both localized texts and Apple's review state. It checks the production
 version code and lifecycle via [Play release summaries](https://developers.google.com/android-publisher/api-ref/rest/v3/applications.tracks.releases).
-It never opens an edit. A published summary alone cannot establish
+It never opens an edit. In the Apple-first flow the first check after
+submission reads both stores. Once Apple is reviewing and Play confirms
+the build is absent, Guard lets routine checks read only Apple for up to
+30 minutes from that Play check. The inbox shows Play waiting for Apple.
+Skipped reads cannot refresh the Play timestamp or wake the publisher.
+Each retry, periodic refresh and Apple approval checks both stores again.
+Only a protected publisher can submit the build after a fresh verification.
+
+A published summary alone cannot establish
 complete rollout. If the Play summary GET returns HTTP 401 and the Apple
 checks pass, the monitor requests a fresh token from the same account and
 checks the same build once more. HTTP 403, a failed exchange or a repeated
@@ -624,14 +775,19 @@ check must confirm the same rollout, Apple processing and Play fully live
 before the reader takes over again. Web stays unchanged until a protected
 check confirms both stores are live.
 
-While the generated record PR is passing CI on its original base, the
-guard waits without requesting another publisher run. Once it merges,
-the guard can close the release in private state. It requires the exact
-authorized merge at the tip of main, the proposed Git tree and parent,
-the public ledger and release ref, and a fresh check of the web origin.
-Both stores must have been observed live in the previous 20 minutes and
-health must still be green. A moved base, expired evidence or disagreement
-returns the work to the protected publisher for a fresh check.
+While the generated record PR passes CI, Guard waits for the protected
+merge. If a lower queue entry lands first, Guard waits for the exact
+queued revision while the release evidence is fresh. After the merge,
+Guard compares the proposed and landed Git trees. A queue rebase onto a
+newer main needs the exact verified queue receipt, including the parent
+and landed commit. It must start from the same `releases/` directory, produce the
+same directory as the proposal and leave every other file on each base
+unchanged. This read-only check can close the release without another
+publisher job. It still requires the authorized merge at the tip of main,
+matching public ledger and release ref, a fresh web origin check, both
+stores observed live within 20 minutes and green health. Guard reads both
+branch tips again after checking the live web app. Incomplete trees,
+different release files or expired evidence require a fresh protected check.
 
 ### Recover a held review after main moves
 
@@ -639,9 +795,16 @@ If newer scans arrive while Production waits for environment review,
 the original checkout fails before reaching the stores. When Guard confirms
 that main moved, the first affected reconciliation gets one early retry
 on the current revision. The failed run stays visible. Subsequent failures
-use the normal 15-minute delay. A fresh run needs fresh environment review
-and repeats every check. Rerunning the older checkout cannot validate the
-new scans. Check the build selected by Guard before approving any rollout.
+use the normal 15-minute delay. In the one-approval flow, Guard can also
+reject its own waiting job on the old revision before the 15-minute
+timeout. It checks the workflow, run, actor, attempt, job, environment
+and approved scope first. The next check is eligible 100 seconds after
+the original dispatch and needs a fresh admission by the GitHub App.
+An admitted job or a consumed grant cannot use this shortcut. Guard keeps
+the failed checkout in history and gives automatic recovery five minutes
+before alerting. A failed replacement or a pause ends that grace period.
+The owner-reviewed `release` environment remains separate for the older
+managed flow. Rerunning the old checkout cannot validate the new scans.
 
 When a newer internal build finishes during review, its completion can
 refresh health and queue that build. It may request publisher access only
@@ -1215,11 +1378,30 @@ numeric identities can exchange a token. A manual privileged workflow can
 be rerun only by its original operator. Verify changes with a read-only
 `play-listing.yml` preflight on main.
 
-The standalone Vercel project `snacklist-release-guard` has no Git deployment
-hook. From a reviewed checkout, link `ops/release-guard` to that project
-and use `scripts/release/deploy-guard.sh --deploy`. The script checks the team
-and project IDs, installs the locked packages, audits and tests, then deploys
-the guard only. Keep the GitHub App installation limited to the public project
+Release Guard deploys from Git on protected `main` through Vercel.
+Once the Git configuration lands on `main`, configure `snacklist-release-guard`
+in this order.
+
+1. Keep Git disconnected. Set the project-level `previewDeploymentsDisabled: true`
+   on `snacklist-release-guard` only, and verify that the project reports
+   `true`. This is the required control against Guard preview deployments:
+   a branch's `ignoreCommand` can override the dashboard **Ignored Build
+   Step**, including on older branches. Do not connect Git unless verification
+   succeeds. Leave the prototype project able to create previews.
+2. Scope all seven Guard variables to **Production** only and keep Git fork
+   protection on.
+3. Connect Git to `trost-systems/snacklist` with Root Directory
+   `ops/release-guard`, Production Branch `main` and **Include files outside
+   the root directory in the Build Step** enabled.
+
+Keep `git.deploymentEnabled` and `ignoreCommand` in Guard's `vercel.json` as
+additional safeguards. A branch's `ignoreCommand` can override the dashboard
+step. Direct deploys are disabled.
+For settings changes, redeploy the reviewed `main` revision in Vercel.
+After each deployment, [check production health](DEPLOY.md#release-guard)
+and confirm `/api/health` reports `ready: true` and the intended mode.
+
+Keep the GitHub App installation limited to the public project
 and the private state repository. The latter must stay private with Actions
 disabled. Changes use the previous blob SHA for concurrency. Private Git
 history retains the audit trail after older closed entries are compacted.
