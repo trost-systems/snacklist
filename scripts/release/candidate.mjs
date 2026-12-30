@@ -15,7 +15,8 @@ const main = run => run.repository?.id === 1429864759 && run.head_repository?.id
 
 export function github(token) {
   check(token, 'Missing GitHub access for publication');
-  return async (path, method = 'GET', body) => {
+  return async (path, method, body) => {
+    method = method === undefined ? 'GET' : method;
     const response = await fetch(repo + path, {
       method, redirect: 'manual', signal: AbortSignal.timeout(30000),
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },

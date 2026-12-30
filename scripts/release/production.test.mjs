@@ -95,16 +95,16 @@ const build = { version: '1.0.9', build: 1770, sha: 'b'.repeat(40), run: '102', 
   ipa: '1'.repeat(64), aab: '2'.repeat(64), web: '3'.repeat(64), startup: '4'.repeat(64), artifact: '123' };
 const archive = '5'.repeat(64);
 const c = { ...build, archive, from: base.sha, identity: '6'.repeat(64), notes: '7'.repeat(64) };
-const held = { state: 'ready', live: base.version, live_build: base.build };
-const absent = { state: 'absent', live_build: base.build };
-const live = { state: 'live', live: c.version, live_build: c.build };
+const held = { state: 'ready', live: base.version, 'live_build': base.build };
+const absent = { state: 'absent', 'live_build': base.build };
+const live = { state: 'live', live: c.version, 'live_build': c.build };
 const repo = { id: 1429864759 };
-const main = { repository: repo, head_repository: repo, head_branch: 'main', head_sha: 'c'.repeat(40) };
+const main = { repository: repo, 'head_repository': repo, 'head_branch': 'main', 'head_sha': 'c'.repeat(40) };
 
 function releaseFixture() {
-  const run = { ...main, id: 102, workflow_id: 393725273, path: '.github/workflows/release.yml',
-    run_attempt: 2, status: 'completed', conclusion: 'success', event: 'workflow_run' };
-  const ci = { ...run, head_sha: c.sha, event: 'push', workflow_id: 393139098 };
+  const run = { ...main, id: 102, 'workflow_id': 393725273, path: '.github/workflows/release.yml',
+    'run_attempt': 2, status: 'completed', conclusion: 'success', event: 'workflow_run' };
+  const ci = { ...run, 'head_sha': c.sha, event: 'push', 'workflow_id': 393139098 };
   const jobs = ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + c.sha].map(name =>
     ({ name, conclusion: 'success', run_id: 102, run_attempt: 2, head_sha: run.head_sha }));
   const artifacts = [{ name: 'candidate-2', id: 121, expired: false },
@@ -222,7 +222,7 @@ test('only reconcile can clear a withdrawn Apple submission with no Play submiss
 
 test('branch promotion rechecks both live builds, smoke precedes the ledger PR and retries never force or duplicate', async () => {
   const candidate = { ...c, checkedAt: Date.now(), store: { play: {}, app_store: {} } };
-  const entry = { ...build, previous_sha: base.sha, channel: 'public', changelog: { store: candidate.store },
+  const entry = { ...build, 'previous_sha': base.sha, channel: 'public', changelog: { store: candidate.store },
     stores: { app_store: true, play: true, web: true } };
   const files = { 'releases/releases.json': JSON.stringify({ releases: [base, entry] }) };
   let release = base.sha;

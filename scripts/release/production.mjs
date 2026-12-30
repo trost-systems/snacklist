@@ -127,7 +127,8 @@ function directPlan() {
     'Invalid direct release selection');
   const base = json('releases/releases.json').releases.at(-1);
   const recorded = base.sha === c.sha && base.build === c.build && base.version === c.version;
-  let store, notes;
+  let store;
+  let notes;
   if (recorded) {
     store = base.changelog.store;
     notes = draftDigest(base.changelog);

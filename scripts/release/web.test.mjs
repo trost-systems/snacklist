@@ -49,7 +49,7 @@ test('Production publishes only the exact Actions bundle and verifies both publi
   const candidate = { ...descriptor, artifact: '123', archive: digest(zip), run: '11', attempt: '2' };
   const refs = [];
   const ref = { ref: 'refs/tags/' + tag, object: { type: 'commit', sha } };
-  const release = { tag_name: tag, draft: false, prerelease: true, assets: [] };
+  const release = { 'tag_name': tag, draft: false, prerelease: true, assets: [] };
   const api = path => ({
     '/actions/artifacts/123/zip': 'https://results.blob.core.windows.net/signed',
     ['/git/matching-refs/tags/' + tag]: refs,
