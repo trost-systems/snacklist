@@ -218,7 +218,7 @@ Deno.test('the internal signer cannot use publisher credentials or configure the
     "assertion.runner_environment == 'github-hosted'",
     "assertion.workflow_ref == 'trost-systems/snacklist/.github/workflows/release.yml@refs/heads/main'",
     "assertion.workflow_sha == assertion.sha",
-    "assertion.actor_id == '17020705'",
+    "assertion.actor_id in ['17020705', '341616691']",
   ]) assert(trust.includes(check), check);
   assert(!/production\.yml|pull_request|:environment:release|repository_dispatch/.test(trust));
   assertEquals(Object.keys(jobs).filter(id => jobs[id]?.permissions['id-token'] === 'write').sort(), ['android', 'plan']);
@@ -230,23 +230,90 @@ Deno.test('the internal signer cannot use publisher credentials or configure the
   assert(!/\bsecrets\.(?:MATCH_PASSWORD|ANDROID_KEYSTORE_BASE64|INTERNAL_MATCH_DEPLOY_KEY)\s*}}/.test(JSON.stringify(jobs.plan)));
 });
 
-Deno.test('Play availability is checked before allocation and inside the edit lock before Google authentication', () => {
-  const { plan, android } = read('release');
-  assert(plan && android);
-  const decide = plan.steps.find(s => s.id === 'decide');
-  assertEquals(decide?.env?.ANDROID, '${{ steps.credentials.outputs.android }}');
-  assertEquals(decide?.env?.UPLOAD, '${{ needs.select.outputs.upload }}');
-  assert(decide?.run);
-  assert(decide.run.includes('if [[ $UPLOAD == true && $ANDROID == true ]]; then'));
-  assert(decide.run.includes('availability="$(node scripts/release/play-availability.mjs)" || exit 1'));
-  assert(decide.run.includes('ship=false') && decide.run.includes('[[ $availability == available ]] ||'));
-  assert(decide.run.endsWith('scripts/release/plan.sh confirm\n'));
-  assertEquals(android.concurrency, { group: 'play-edits', 'cancel-in-progress': false });
-  const check = android.steps.findIndex(s => s.run?.includes('node ../scripts/release/play-availability.mjs'));
-  const auth = android.steps.findIndex(s => s.uses?.startsWith('google-github-actions/auth@'));
-  assert(check > 0 && check < auth);
-  assertEquals(android.steps[check]?.if, "needs.select.outputs.upload == 'true'");
-  assert(android.steps[check]?.run?.includes('[[ $availability == available ]] ||'));
+Deno.test('internal builds confirm green CI and bind both store purchase keys without contacting Guard', () => {
+  const jobs = read('release');
+  assert(!/play-availability|release-guard|register-guard|\/api\/signals/i.test(JSON.stringify(jobs)));
+  assertEquals(jobs.plan?.steps.find(s => s.id === 'decide')?.run, 'scripts/release/plan.sh confirm');
+  for (const [id, key] of [['ios', 'REVENUECAT_APPLE_API_KEY'], ['android-build', 'REVENUECAT_GOOGLE_API_KEY']] as const) {
+    const build = jobs[id]?.steps.find(s => s.env?.[key]);
+    assertEquals(build?.env?.[key], '${{ secrets.' + key + ' }}');
+    assertEquals(build?.env?.REVENUECAT_PURCHASES, '${{ needs.plan.outputs.purchases }}');
+    assert(build?.run?.includes(key + ':?missing purchase configuration'));
+  }
+  assert(jobs.uploaded?.steps.some(s => s.run?.includes('purchases:$purchases') &&
+    s.env?.PURCHASES === '${{ needs.plan.outputs.purchases }}'));
+});
+
+Deno.test('only the two matching dispatchers on main can select a release, list, promote, deploy or publish', () => {
+  const production = read('production');
+  const context = {
+    'event_name': 'workflow_dispatch', 'run_attempt': '1', 'repository_id': '1429864759',
+    ref: 'refs/heads/main', 'ref_protected': true, actor: 'bot', 'triggering_actor': 'bot', 'actor_id': '341616691',
+  };
+  const needs = { health: { result: 'success', outputs: { rollout: '', review: '' } } };
+  for (const job of [read('release').select, read('play-listing').listing, read('play-promote').promote,
+    read('supabase-deploy').deploy, production.health, production.reconcile]) {
+    const allowed = (patch: Record<string, unknown>) => evaluate(job?.if?.replace('!cancelled()', 'true'),
+      { github: { ...context, ...patch }, vars: {}, needs, inputs: { action: 'submit' } });
+    assertEquals(allowed({}), 'true');
+    assertEquals(allowed({ 'actor_id': '17020705' }), 'true');
+    for (const patch of [{ 'actor_id': '371076044' }, { 'actor_id': '1' }, { 'triggering_actor': 'other' },
+      { ref: 'refs/heads/topic' }, { 'repository_id': '1' }]) assertEquals(allowed(patch), 'false');
+    if (job === production.health || job === production.reconcile) {
+      assertEquals(allowed({ 'run_attempt': '2' }), 'false');
+      assertEquals(allowed({ 'ref_protected': false }), 'false');
+    }
+  }
+  const policy = Deno.readTextFileSync(new URL('play-identity.cel', import.meta.url));
+  assert(policy.includes("assertion.event_name == 'workflow_dispatch' && assertion.actor_id in ['17020705', '341616691']"));
+  for (const name of ['play-listing', 'supabase-deploy']) {
+    assert(!/release-guard|register-guard|production\.mjs/.test(JSON.stringify(read(name))));
+  }
+});
+
+Deno.test('dispatch verifies the Release receipt locally and isolates the opt-in transition listener', () => {
+  const path = new URL('../../.github/workflows/production.yml', import.meta.url);
+  const doc = parse(Deno.readTextFileSync(path)) as { on: { workflow_dispatch: {
+    inputs: Record<string, { required: boolean; options?: string[]; default?: string }>;
+  } } };
+  const inputs = doc.on.workflow_dispatch.inputs;
+  assertEquals(Object.keys(inputs), ['action', 'release_run', 'build']);
+  assert(Object.values(inputs).every(i => i.required));
+  assertEquals(inputs.action?.options, ['health', 'submit', 'rollout', 'publish', 'reconcile', 'cancel']);
+  assertEquals(inputs.action?.default, 'health');
+  const { health, reconcile } = read('production');
+  assert(health && reconcile);
+  for (const event of [
+    { 'event_name': 'repository_dispatch', 'actor_id': '371076044' },
+    { 'event_name': 'workflow_run', event: { 'workflow_run': { 'workflow_id': 393725273,
+      'head_repository': { id: 1429864759 }, conclusion: 'success' } } },
+    { 'event_name': 'schedule' },
+  ]) {
+    const github = { 'repository_id': '1429864759', ref: 'refs/heads/main', ...event };
+    assertEquals(evaluate(health.if, { github, vars: {} }), 'false');
+    assertEquals(evaluate(health.if, { github, vars: { RELEASE_GUARD_ENABLED: 'true' } }), 'true');
+  }
+  const direct = health.steps.find(s => s.id === 'direct');
+  assertEquals(direct?.if, "github.event_name == 'workflow_dispatch'");
+  assertEquals(direct?.run, 'node scripts/release/health.mjs direct');
+  assertEquals(direct?.env?.RELEASE_RUN, '${{ inputs.release_run }}');
+  assertEquals(direct?.env?.EXPECTED_BUILD, '${{ inputs.build }}');
+  assertEquals(health.steps.find(s => s.id === 'signals')?.if, "github.event_name != 'workflow_dispatch'");
+  assertEquals(health.outputs?.candidate, '${{ steps.direct.outputs.candidate }}');
+  assertEquals(reconcile.env?.DIRECT_ACTION, '${{ inputs.action }}');
+  const plan = reconcile.steps.find(s => s.id === 'plan');
+  assertEquals(plan?.env?.DIRECT_CANDIDATE, '${{ needs.health.outputs.candidate }}');
+  const quality = reconcile.steps.find(s => s.run === 'node scripts/release/quality.mjs github');
+  assertEquals(quality?.env?.LIVE_EDGE, '${{ needs.health.outputs.digest }}');
+  assertEquals(quality?.env?.LAUNCH_PRICES, '${{ steps.plan.outputs.launch_prices }}');
+  for (const run of ['node scripts/release/quality.mjs advisors', 'node scripts/release/edge-inventory.mjs']) {
+    assertEquals(health.steps.find(s => s.run === run)?.if,
+      "github.event_name != 'schedule' && inputs.action != 'cancel' && steps.signals.outputs.observe != 'true'");
+  }
+  for (const run of ['finish', 'blocked']) {
+    assert(reconcile.steps.find(s => s.run === 'node scripts/release/production.mjs ' + run)?.if
+      ?.includes("github.event_name != 'workflow_dispatch'"));
+  }
 });
 
 Deno.test('only an explicit Android-only build can upload without a successful TestFlight job', () => {
@@ -259,6 +326,52 @@ Deno.test('only an explicit Android-only build can upload without a successful T
     "&& ((needs.select.outputs.platform == 'both' && needs.ios.result == 'success')",
     "|| (needs.select.outputs.platform == 'android' && needs.ios.result == 'skipped'))",
   ].join(' '));
+});
+
+Deno.test('Production reserves before submission and a hold acquired after planning skips Play auth and upload', () => {
+  const { plan, android, uploaded } = read('release');
+  const { reconcile } = read('production');
+  assert(plan && android && reconcile);
+  assertEquals(android.concurrency, reconcile.concurrency);
+  const steps = reconcile.steps;
+  const reserve = steps.findIndex(s => s.run === 'node scripts/release/production.mjs reservation');
+  const submit = steps.findIndex(s => s.if?.includes("steps.qualify.outputs.operation == 'submit-apple'") &&
+    s.run === 'bundle exec fastlane ios publication');
+  assert(steps.findIndex(s => s.id === 'qualify') < reserve && reserve < submit);
+  assertEquals(steps[reserve]?.env, {
+    GH_TOKEN: '${{ secrets.RELEASE_BOT_TOKEN }}', RESERVATION_OPERATION: '${{ steps.qualify.outputs.operation }}',
+  });
+  for (const event_name of ['workflow_dispatch', 'repository_dispatch']) {
+    for (const operation of ['submit-apple', 'submit-play', 'clear-reservation', 'wait', 'web']) {
+      const context = { github: { event_name }, steps: { qualify: { outputs: { operation } } } };
+      assertEquals(evaluate(steps[reserve]?.if, context), String(!['wait', 'web'].includes(operation)));
+    }
+  }
+  for (const job of [plan, android]) {
+    const check = job.steps.findIndex(s => s.id === 'reservation');
+    assert(check >= 0);
+    assertEquals(job.permissions.contents, 'read');
+    assertEquals(job.steps[check]?.env, { GH_TOKEN: '${{ github.token }}' });
+    assertEquals(job.steps[check]?.run, 'node ' + (job === android ? '../' : '') +
+      'scripts/release/play-reservation.mjs >> "$GITHUB_OUTPUT"');
+    const gated = job === plan ? job.steps.filter(s => s.id === 'decide') :
+      job.steps.filter(s => s.uses?.startsWith('google-github-actions/auth@') || s.id === 'upload');
+    assertEquals(gated.length, job === plan ? 1 : 2);
+    for (const [upload, available, allowed] of [
+      ['true', 'false', 'false'], ['true', '', 'false'], ['true', 'true', 'true'], ['false', '', 'true'],
+    ] as const) {
+      const context = { needs: { select: { outputs: { upload } } }, steps: {
+        credentials: { outputs: { android: 'true' } }, reservation: { outputs: { available } },
+      } };
+      assertEquals(evaluate(job.steps[check]?.if, context), upload);
+      for (const step of gated) {
+        assert(check < job.steps.indexOf(step));
+        assertEquals(evaluate(step.if, context), allowed);
+      }
+    }
+  }
+  assertEquals(android.outputs?.uploaded, '${{ steps.upload.outputs.uploaded }}');
+  assert(uploaded?.if?.includes("needs.android.outputs.uploaded == 'true'"));
 });
 
 Deno.test('only the uploader holds the Play edit lock and it verifies this signed artifact before authentication', () => {
@@ -316,7 +429,7 @@ Deno.test('only the uploader holds the Play edit lock and it verifies this signe
   assert(steps[send]?.run?.includes('fastlane android internal'));
 });
 
-Deno.test('only a Guard dispatch can name a rollout, which waits for Play and repeats both inspections', () => {
+Deno.test('only a Guard dispatch can name a legacy rollout, which waits for Play and repeats both inspections', () => {
   const { health, reconcile } = read('production');
   assert(health && reconcile);
   assertEquals(health.outputs?.rollout, '${{ steps.signals.outputs.rollout }}');
@@ -358,7 +471,7 @@ Deno.test('web continuation repeats only inspections after releasing Apple and n
   assert(steps);
   const i = steps.findIndex(s => s.id === 'distributed');
   assert(i > steps.findIndex(s => s.id === 'qualify'));
-  const [apple, auth, play, verify, finish] = steps.slice(i);
+  const [apple, auth, play, verify, receipt, publish, finish] = steps.slice(i);
   assertEquals(apple?.if, "steps.qualify.outputs.operation == 'release-apple'");
   assert(apple?.run?.includes('fastlane ios confirm_publication'));
   assertEquals(apple?.env?.STORE_RESULT, '${{ runner.temp }}/apple-public.json');
@@ -372,11 +485,26 @@ Deno.test('web continuation repeats only inspections after releasing Apple and n
   for (const step of [auth, play, verify]) assertEquals(step?.if, "steps.distributed.outputs.live == 'true'");
   assertEquals(verify?.id, 'public');
   assertEquals(verify?.run, 'node scripts/release/production.mjs confirm-public');
+  assert(receipt && receipt.uses?.startsWith('actions/upload-artifact@'));
+  assertEquals(receipt.with?.name, 'public-web-${{ steps.plan.outputs.sha }}');
+  assertEquals(receipt.with?.path, '${{ runner.temp }}/public-web.json');
+  assertEquals(publish?.if, receipt.if);
+  assertEquals(publish?.run, 'node scripts/release/production.mjs publish');
+  assertEquals(publish?.env?.GH_TOKEN, '${{ secrets.RELEASE_BOT_TOKEN }}');
+  for (const operation of ['wait', 'submit-apple', 'submit-play', 'release-apple', 'web']) {
+    for (const verified of ['true', 'false']) {
+      const steps = { qualify: { outputs: { operation } }, public: { outputs: { verified } } };
+      for (const event of ['workflow_dispatch', 'repository_dispatch']) {
+        assertEquals(evaluate(publish?.if, { steps, github: { 'event_name': event } }),
+          String(event === 'workflow_dispatch' && (operation === 'web' || verified === 'true')));
+      }
+    }
+  }
   assert(finish?.if?.includes("steps.public.outputs.verified == 'true'"));
   assertEquals(finish?.run, 'node scripts/release/production.mjs finish');
 });
 
-Deno.test('only a separate production review can reach public credentials', () => {
+Deno.test('direct and legacy publishers share the protected release job and Play lock', () => {
   const jobs = read('production');
   const reconcile = jobs.reconcile;
   assert(reconcile);
@@ -418,7 +546,12 @@ Deno.test('only a protected dispatch can reach the pinned submission controller 
   assertEquals(review.needs, ['health', 'review-quality']);
   assert(review.if?.includes("needs.health.outputs.delivery != 'true'"));
   assertEquals(review.environment, 'store-review');
-  assertEquals(review.permissions, { contents: 'read', 'id-token': 'write' });
+  assertEquals(review.permissions, { contents: 'write', 'id-token': 'write' });
+  const reservation = review.steps.findIndex(s => s.name === 'Reserve the tested Play bundle before Apple submission');
+  const apple = review.steps.findIndex(s => s.name === 'Submit for manual App Store release');
+  assert(reservation >= 0 && reservation < apple);
+  assertEquals(review.steps[reservation]?.if, "steps.grant.outputs.operation == 'submit-apple'");
+  assertEquals(review.steps[reservation]?.env?.GH_TOKEN, '${{ github.token }}');
   assertEquals(review.concurrency, { group: 'play-edits', 'cancel-in-progress': false });
   const [authenticate, checkout] = review.steps;
   assertEquals(authenticate?.id, 'open');
@@ -436,7 +569,11 @@ Deno.test('only a protected dispatch can reach the pinned submission controller 
   assert(grant > 2);
   assertEquals(review.steps[grant]?.run, 'node scripts/release/production.mjs submit-only');
   const writes = review.steps.filter((step) => step.env?.STORE_ACTION);
-  assertEquals(writes, review.steps.slice(grant + 1));
+  const hold = review.steps.findIndex(s => s.name === 'Reserve the tested Play bundle before Apple submission');
+  assert(hold > grant && hold < review.steps.indexOf(writes[0]));
+  assertEquals(review.steps[hold]?.if, "steps.grant.outputs.operation == 'submit-apple'");
+  assert(review.steps[hold]?.run?.includes('setPlayReservation(github(process.env.GH_TOKEN), candidate, true)'));
+  assertEquals(review.steps[hold - 1]?.with?.ref, '${{ github.sha }}');
   assertEquals(writes.map((step) => step.env?.STORE_ACTION), ['submit', 'submit']);
   assertEquals(writes.map((step) => step.if), [
     "steps.grant.outputs.operation == 'submit-apple'",
@@ -503,7 +640,7 @@ Deno.test('review monitoring runs only on request, with no release environment, 
   const { health, reconcile } = read('production');
   assert(health && reconcile);
   assertEquals(health.environment, { name: 'ops', deployment: false });
-  assertEquals(health.permissions, { contents: 'read', 'id-token': 'write' });
+  assertEquals(health.permissions, { contents: 'read', actions: 'read', 'id-token': 'write' });
   const stores = health.steps.find(s => s.id === 'stores');
   assertEquals(stores?.if, "steps.signals.outputs.observe == 'true'");
   assertEquals(Object.keys(stores?.env ?? {}).sort(), [

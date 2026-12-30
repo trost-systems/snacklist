@@ -31,7 +31,7 @@ jobs:
     environment: ops
     outputs:
       digest: ${{ steps.after.outputs.digest }}
-    if: github.ref == 'refs/heads/main' && github.repository_id == '1429864759' && (github.event_name != 'workflow_dispatch' || (github.actor_id == '17020705' && github.triggering_actor == github.actor))
+    if: github.ref == 'refs/heads/main' && github.repository_id == '1429864759' && (github.event_name != 'workflow_dispatch' || ((github.actor_id == '17020705' || github.actor_id == '341616691') && github.triggering_actor == github.actor))
     env:
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:

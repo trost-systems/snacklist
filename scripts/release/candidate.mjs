@@ -1,0 +1,114 @@
+// Fixed repository and artifact origins. Never forward a GitHub token to
+// a signed storage URL, or accept a run's head SHA as the uploaded SHA.
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const repo = 'https://api.github.com/repos/trost-systems/snacklist';
+const id = value => typeof value === 'string' && /^[1-9]\d{0,16}$/.test(value);
+const hex = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+const check = (ok, message) => { if (!ok) throw new Error(message); };
+const main = run => run.repository?.id === 1429864759 && run.head_repository?.id === 1429864759 &&
+  run.head_branch === 'main' && /^[a-f0-9]{40}$/.test(run.head_sha);
+
+export function github(token) {
+  check(token, 'Missing GitHub access for publication');
+  return async (path, method = 'GET', body) => {
+    const response = await fetch(repo + path, {
+      method, redirect: 'manual', signal: AbortSignal.timeout(30000),
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (method === 'GET' && path.endsWith('/zip') && response.status === 302) {
+      const url = new URL(response.headers.get('location'));
+      check(url.protocol === 'https:' && /\.(?:blob\.core\.windows\.net|githubusercontent\.com)$/.test(url.hostname),
+        'Unexpected GitHub artifact origin');
+      return url.href;
+    }
+    check(response.ok, 'GitHub publication request failed (' + response.status + ')');
+    if (method === 'DELETE' && response.status === 204) return;
+    return response.json();
+  };
+}
+
+async function manifest(api, artifact, name) {
+  check(artifact?.expired === false && id(String(artifact.id)) && artifact.size_in_bytes <= 16384,
+    'Missing or expired release receipt');
+  const url = await api('/actions/artifacts/' + artifact.id + '/zip');
+  const response = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' });
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  check(response.ok && bytes.length <= 16384 && artifact.digest === 'sha256:' +
+    createHash('sha256').update(bytes).digest('hex'), 'Receipt checksum mismatch');
+  const root = mkdtempSync(join(tmpdir(), 'receipt-'));
+  try {
+    const file = join(root, 'receipt.zip');
+    writeFileSync(file, bytes);
+    return JSON.parse(execFileSync('unzip', ['-p', file, name], { encoding: 'utf8', maxBuffer: 4096 }));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+}
+
+export async function testedCandidate(runId, build, api, read = manifest) {
+  check(id(runId) && id(build), 'Supply a Release run ID and tested build number');
+  const root = '/actions/runs/' + runId;
+  const run = await api(root);
+  check(main(run) && String(run.id) === runId && run.workflow_id === 393725273 &&
+    run.path === '.github/workflows/release.yml' && run.status === 'completed' && run.conclusion === 'success' &&
+    ['workflow_dispatch', 'workflow_run', 'schedule'].includes(run.event) && id(String(run.run_attempt)),
+  'Untrusted Release run');
+  const attempt = String(run.run_attempt);
+  const { artifacts } = await api(root + '/artifacts?per_page=100');
+  const artifact = name => {
+    const matches = artifacts.filter(a => a.name === name + '-' + attempt);
+    check(matches.length === 1 && matches[0].expired === false, 'Missing or ambiguous ' + name + ' artifact');
+    return matches[0];
+  };
+  const { version, sha, purchases, ipa, aab, web, startup, artifact: key, ...source } =
+    await read(api, artifact('candidate'), 'candidate.json');
+  const bundle = artifact('web');
+  check(source.run === runId && source.attempt === attempt && Number.isSafeInteger(source.build) &&
+    String(source.build) === build && source.build <= 2100000000 && purchases === true &&
+    typeof version === 'string' && /^\d+\.\d+\.\d+$/.test(version) && typeof sha === 'string' && /^[a-f0-9]{40}$/.test(sha) &&
+    [ipa, aab, web, startup].every(hex) && id(key) && String(bundle.id) === key &&
+    /^sha256:[a-f0-9]{64}$/.test(bundle.digest), 'Expected the tested purchase-enabled build and matching web artifact');
+  const { jobs } = await api(root + '/attempts/' + attempt + '/jobs?per_page=100');
+  for (const name of ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + sha]) {
+    const matches = jobs.filter(j => j.name === name);
+    const job = matches[0];
+    check(matches.length === 1 && job.conclusion === 'success' && job.run_id === run.id &&
+      job.run_attempt === run.run_attempt && job.head_sha === run.head_sha, 'Missing successful job from this Release attempt');
+  }
+  const bound = await api('/compare/' + sha + '...' + run.head_sha + '?per_page=1');
+  check(['ahead', 'identical'].includes(bound.status), 'Release SHA is outside its workflow revision');
+  const ci = await api('/actions/workflows/393139098/runs?event=push&branch=main&head_sha=' + sha + '&per_page=1');
+  const latest = ci.workflow_runs[0];
+  check(latest && main(latest) && latest.head_sha === sha && latest.workflow_id === 393139098 &&
+    latest.event === 'push' && latest.status === 'completed' && latest.conclusion === 'success', 'Missing green push CI');
+  return { version, build: source.build, sha, run: runId, attempt, purchases, ipa, aab, web, startup,
+    artifact: key, archive: bundle.digest.slice(7) };
+}
+
+// The Production run is still waiting for the web smoke test at this point.
+// Trust only its post-store receipt, never a similarly named PR artifact.
+export async function webDescriptor(sha, api, read = manifest) {
+  check(/^[0-9a-f]{40}$/.test(sha), 'Invalid release revision');
+  const name = 'public-web-' + sha;
+  const { artifacts } = await api('/actions/artifacts?name=' + name + '&per_page=100');
+  for (const artifact of artifacts) {
+    if (artifact.name !== name || artifact.expired || !id(String(artifact.workflow_run?.id))) continue;
+    const run = await api('/actions/runs/' + artifact.workflow_run.id);
+    if (!main(run) || run.id !== artifact.workflow_run.id || run.workflow_id !== 461050580 ||
+        run.path !== '.github/workflows/production.yml' || run.event !== 'workflow_dispatch' ||
+        run.run_attempt !== 1 || ![17020705, 341616691].includes(run.actor?.id) ||
+        run.triggering_actor?.id !== run.actor.id) continue;
+    const receipt = await read(api, artifact, 'public-web.json');
+    check(receipt.sha === sha && id(receipt.artifact), 'Mismatched public web receipt');
+    const bundle = await api('/actions/artifacts/' + receipt.artifact);
+    check(bundle.expired === false && bundle.name === 'web-' + receipt.attempt &&
+      String(bundle.workflow_run?.id) === receipt.run && bundle.digest === 'sha256:' + receipt.archive,
+    'Staged web artifact changed');
+    return { ...receipt, download: await api('/actions/artifacts/' + receipt.artifact + '/zip') };
+  }
+  throw new Error('No verified Production receipt for this revision');
+}

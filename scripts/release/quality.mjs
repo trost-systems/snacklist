@@ -216,7 +216,7 @@ export async function launchPricing(requiredForBuild, now, changed, read = githu
   required(run?.workflow_id === 403382823 && run.path === '.github/workflows/price-drift.yml' &&
     run.repository?.id === 1429864759 && run.head_repository?.id === 1429864759 && run.head_branch === 'main' &&
     (run.event === 'schedule' || run.event === 'push' ||
-      run.event === 'workflow_dispatch' && run.actor?.id === 17020705) &&
+      run.event === 'workflow_dispatch' && [17020705, 341616691].includes(run.actor?.id)) &&
     run.status === 'completed' && run.conclusion === 'success' && age >= 0 && age < 36 * 3600000 &&
     Number.isSafeInteger(run.id) && Number.isSafeInteger(run.run_attempt) && /^[a-f0-9]{40}$/.test(run.head_sha),
   'Enabling purchases requires a recent green Store price drift run on main');

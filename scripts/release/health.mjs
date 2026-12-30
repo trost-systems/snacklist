@@ -3,6 +3,7 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkedRolloutLabel, guard } from './production.mjs';
+import { github, testedCandidate } from './candidate.mjs';
 
 // The query is constant. Do not fetch error messages, stack traces,
 // identifiers of affected users, or user-supplied feedback for the guard.
@@ -100,7 +101,27 @@ export function watchMessage(snapshot, result, now = Date.now()) {
   throw new Error('Store review data unavailable. No publisher access requested.');
 }
 
+export function checkCrashes(rows, candidate) {
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length !== 10 || typeof row[1] !== 'string' ||
+        !/^\d+\.\d+\.\d+\+[1-9]\d*$/.test(row[1]) || !['ios', 'android', 'web'].includes(row[2]) ||
+        !Number.isSafeInteger(row[3]) || row[3] < 1) throw new Error('Invalid release health data');
+    if (row[1] === candidate.version + '+' + candidate.build) throw new Error('Investigate crashes on this build');
+  }
+}
+
+export async function checkCandidateHealth(action, candidate, read = healthRows, env = process.env) {
+  if (action !== 'cancel') checkCrashes(await read(env), candidate);
+}
+
 async function main() {
+  if (process.argv[2] === 'direct') {
+    const env = process.env;
+    const candidate = await testedCandidate(env.RELEASE_RUN, env.EXPECTED_BUILD, github(env.GH_TOKEN));
+    await checkCandidateHealth(env.DIRECT_ACTION, candidate);
+    appendFileSync(env.GITHUB_OUTPUT, 'candidate=' + JSON.stringify({ ...candidate, checkedAt: Date.now() }) + '\n');
+    return;
+  }
   if (process.argv[2] === 'observe') {
     const snapshot = watchResult(process.env);
     const result = await guard(snapshot, 'signals');

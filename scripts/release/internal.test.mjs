@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { playAvailability } from './play-availability.mjs';
+import { github } from './candidate.mjs';
+import { playReservation, setPlayReservation } from './play-reservation.mjs';
 
 const script = fileURLToPath(new URL('./internal.mjs', import.meta.url));
 function checkBuild(env, file = script) {
@@ -15,64 +16,59 @@ function checkBuild(env, file = script) {
 }
 
 const target = 'a'.repeat(40);
-test('the internal job uses a read-only request with the Guard audience and never follows a redirect', async t => {
-  const origin = 'https://snacklist-release-guard.vercel.app';
-  const env = { GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '2', GITHUB_SHA: target };
-  for (const [key, value] of Object.entries({ ACTIONS_ID_TOKEN_REQUEST_URL: 'https://runner.invalid/identity?test=1',
-    ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'runner-only' })) {
-    const old = process.env[key];
-    t.after(() => {
-      if (old === undefined) delete process.env[key];
-      else process.env[key] = old;
-    });
-    process.env[key] = value;
-  }
-  let requests = 0;
-  t.mock.method(globalThis, 'fetch', (input, options) => {
-    requests++;
-    const url = new URL(input);
-    assert.equal(options.redirect, 'error');
-    assert.equal(options.body, undefined);
-    if (requests === 1) {
-      assert.equal(url.origin, 'https://runner.invalid');
-      assert.equal(url.searchParams.get('audience'), origin);
-      assert.equal(options.headers.Authorization, 'Bearer runner-only');
-      return Response.json({ value: 'guard-only' });
-    }
-    assert.equal(url.href, origin + '/api/signals');
-    assert.equal(options.method, 'GET');
-    assert.equal(options.headers.Authorization, 'Bearer guard-only');
-    return Response.json({ run: '123', attempt: '2', sha: target, allowed: false });
-  });
-  assert.equal(await playAvailability(env), 'held');
-  assert.equal(requests, 2);
-});
-
-test('check the current attempt each time and fail closed on missing or stale Play availability', async () => {
-  const env = { GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '2', GITHUB_SHA: target };
-  const answer = { run: '123', attempt: '2', sha: target, allowed: true };
-  const check = (body, target) => {
-    assert.deepEqual(body, { action: 'internal-play' });
-    assert.equal(target, 'signals');
-    return answer;
-  };
-  assert.equal(await playAvailability(env, check), 'available');
-  answer.allowed = false;
-  assert.equal(await playAvailability(env, check), 'held');
-  for (const change of [{ run: '124' }, { attempt: '1' }, { sha: 'b'.repeat(40) }, { allowed: 'true' },
-    { allowed: undefined }, { run: undefined }]) {
-    await assert.rejects(playAvailability(env, () => ({ ...answer, allowed: true, ...change })), /Unverified Play/);
-  }
-  await assert.rejects(playAvailability(env, () => null), /Unverified Play/);
-  await assert.rejects(playAvailability(env, () => { throw new Error('offline'); }), /offline/);
-});
-
 const owner = {
   PIN: 'upload:' + target + ':708', TARGET: target, PLATFORM: 'both', UPLOAD: 'true', PURCHASES: 'true',
   GITHUB_RUN_NUMBER: '708',
   ATTEMPT: '1', GITHUB_RUN_ATTEMPT: '1', GITHUB_SHA: target,
   GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_ACTOR_ID: '17020705',
 };
+
+test('Apple submission reserves the tested Play bundle across runs until that exact hold clears', async t => {
+  const c = { build: 1770, sha: target };
+  const ref = 'refs/tags/play-internal-hold/1770';
+  const refs = [];
+  t.mock.method(globalThis, 'fetch', (url, { method, headers, body }) => {
+    const root = 'https://api.github.com/repos/trost-systems/snacklist/git/';
+    if (method === 'GET') {
+      assert.equal(url, root + 'matching-refs/tags/play-internal-hold');
+      return Response.json(refs);
+    }
+    assert.equal(headers.Authorization, 'Bearer publisher');
+    if (method === 'POST') {
+      assert.equal(url, root + 'refs');
+      assert.deepEqual(JSON.parse(body), { ref, sha: target });
+      assert.equal(refs.length, 0);
+      refs.push({ ref, object: { type: 'commit', sha: target } });
+      return Response.json(refs[0], { status: 201 });
+    }
+    assert.equal(method, 'DELETE');
+    assert.equal(url, root + 'refs/tags/play-internal-hold/1770');
+    refs.pop();
+    return new Response(null, { status: 204 });
+  });
+  const publisher = github('publisher');
+  const check = () => playReservation(github('reader'));
+  assert.equal(await check(), null); // Plan ran before submission.
+  await setPlayReservation(publisher, c, true);
+  await setPlayReservation(publisher, c, true); // Retry after a lost response.
+  assert.deepEqual(await check(), c); // Recheck under play-edits.
+  for (const other of [{ ...c, build: 1771 }, { ...c, sha: 'b'.repeat(40) }]) {
+    await assert.rejects(setPlayReservation(publisher, other, true), /another release/);
+    await assert.rejects(setPlayReservation(publisher, other, false), /another release/);
+  }
+  assert.deepEqual(await check(), c);
+  await setPlayReservation(publisher, c, false);
+  assert.equal(await check(), null);
+});
+
+test('an unavailable, ambiguous or malformed tag inventory never permits an upload', async () => {
+  const tag = { ref: 'refs/tags/play-internal-hold/1770', object: { type: 'commit', sha: target } };
+  for (const refs of [null, {}, [tag, tag], [{}], [{ ...tag, ref: tag.ref + '-other' }],
+    [{ ...tag, object: { type: 'commit', sha: 'short' } }]]) {
+    await assert.rejects(playReservation(() => refs), /Cannot verify/);
+  }
+  await assert.rejects(playReservation(() => { throw new Error('offline'); }), /offline/);
+});
 
 test('a linked checkout must enforce the same hold and return an explicit success', t => {
   const dir = mkdtempSync(join(tmpdir(), 'internal-gate-'));
@@ -83,14 +79,18 @@ test('a linked checkout must enforce the same hold and return an explicit succes
   checkBuild(owner, link);
 });
 
-test('a freeze exception binds operation, revision, owner, platform and first attempt', () => {
+test('a freeze exception binds operation, revision, dispatcher, platform and first attempt', () => {
   checkBuild(owner);
+  const bot = { ...owner, GITHUB_ACTOR_ID: '341616691' };
+  checkBuild(bot);
+  assert.throws(() => checkBuild({ ...bot, PIN: 'hold' }), /on hold/);
+  assert.throws(() => checkBuild({ ...bot, PURCHASES: '' }), /Invalid internal/);
   checkBuild({ ...owner, PIN: 'validate:' + target + ':708', UPLOAD: 'false' });
   for (const change of [
     { PIN: 'hold' }, { PIN: '' }, { PIN: undefined }, { PIN: 'Automatic' },
     { PIN: target }, { PIN: 'validate:' + target + ':708' },
     { PIN: 'upload:' + target }, { GITHUB_RUN_NUMBER: '709' }, { GITHUB_RUN_NUMBER: '' },
-    { GITHUB_ACTOR_ID: '341616691' }, { GITHUB_SHA: 'b'.repeat(40) }, { TARGET: 'b'.repeat(40) },
+    { GITHUB_ACTOR_ID: '123456789' }, { GITHUB_SHA: 'b'.repeat(40) }, { TARGET: 'b'.repeat(40) },
     { PLATFORM: 'ios' }, { PLATFORM: 'android' }, { UPLOAD: 'false' },
     { GITHUB_EVENT_NAME: 'schedule' }, { GITHUB_EVENT_NAME: 'workflow_run' },
     { ATTEMPT: '2', GITHUB_RUN_ATTEMPT: '2' },

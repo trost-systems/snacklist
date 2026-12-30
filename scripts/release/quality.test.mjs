@@ -629,11 +629,12 @@ test('only enabling purchases needs fresh evidence from the current protected pr
   await check();
   await check({ event: 'push' }, {}, ['scripts/iap/price_drift_test.ts']);
   await check({ event: 'workflow_dispatch', actor: { id: 17020705 } }, {}, ['app/lib/hello.dart']);
+  await check({ event: 'workflow_dispatch', actor: { id: 341616691 } });
   for (const diff of [{ conclusion: 'failure' }, { status: 'in_progress' }, { 'head_branch': 'test' },
     { 'workflow_id': 800 }, { 'head_repository': { id: 2 } }, { event: 'pull_request' },
     { event: 'push', 'head_branch': 'other' }, { event: 'push', 'head_repository': { id: 2 } },
     { event: 'push', repository: { id: 2 } }, { event: 'push', path: '.github/workflows/ci.yml' },
-    { event: 'workflow_dispatch', actor: { id: 341616691 } }, { 'created_at': 'invalid' },
+    { event: 'workflow_dispatch', actor: { id: 123456789 } }, { 'created_at': 'invalid' },
     { 'created_at': new Date(now - 37 * 3600000).toISOString() }]) {
     await assert.rejects(check(diff), /recent green/);
   }

@@ -9,6 +9,7 @@ import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 import { webBudget } from './performance.mjs';
+import { github, webDescriptor } from './candidate.mjs';
 
 const guard = 'https://snacklist-release-guard.vercel.app';
 const host = 'https://app.snacklist.app';
@@ -96,12 +97,19 @@ async function request(url, timeout = 15000, headers = {}) {
   if (!response.ok) throw new Error('Release resource unavailable (' + response.status + ')');
   return response;
 }
+async function descriptor(sha) {
+  const reader = process.env.SNACKLIST_ACTIONS_READ_TOKEN;
+  delete process.env.SNACKLIST_ACTIONS_READ_TOKEN;
+  const token = process.env.VERCEL_OIDC_TOKEN;
+  delete process.env.VERCEL_OIDC_TOKEN;
+  if (reader) return webDescriptor(sha, github(reader));
+  // Transition deployments still using the original OIDC integration.
+  if (!token) throw new Error('Production identity required');
+  return (await request(guard + '/api/web?sha=' + sha, 15000, { Authorization: 'Bearer ' + token })).json();
+}
 async function install(sha) {
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('Production requires a Git commit');
-  const token = process.env.VERCEL_OIDC_TOKEN;
-  if (!token) throw new Error('Production identity required');
-  delete process.env.VERCEL_OIDC_TOKEN;
-  const d = await (await request(guard + '/api/web?sha=' + sha, 15000, { Authorization: 'Bearer ' + token })).json();
+  const d = await descriptor(sha);
   if (!validDescriptor(d, sha)) throw new Error('Unapproved web deployment');
   const dir = mkdtempSync(join(tmpdir(), 'snacklist-'));
   const out = 'app/build/web';
