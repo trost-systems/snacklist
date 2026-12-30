@@ -34,8 +34,7 @@ export function eligible(run) {
       run.repository?.id !== repoId || run.head_repository?.id !== repoId || !sha(run.head_sha)) return false;
   if (run.event === 'pull_request') {
     const pr = run.pull_requests?.[0];
-    return (authors.includes(run.actor?.id) || run.actor?.id === dependabot && dependencyBranch(run.head_branch)) &&
-      run.pull_requests?.length === 1 && validId(pr?.number) &&
+    return run.pull_requests?.length === 1 && validId(pr?.number) &&
       pr.head?.sha === run.head_sha && pr.head.ref === run.head_branch && pr.base?.ref === 'main';
   }
   if (run.event === 'merge_group') return queue.test(run.head_branch);
@@ -143,7 +142,34 @@ async function open(run, tip, main, state, read, now) {
   if (await state.verify(row, main)) return number;
 }
 
-export async function authorize(id, read, readGuard, now = Date.now()) {
+// The offered SHA is the Actions checkout, not necessarily the PR head.
+// Verify the branch independently, then bind both merge parents to trusted history.
+async function openPull(run, tip, main, read) {
+  const number = run.pull_requests[0].number;
+  const pr = await read('/pulls/' + number);
+  const trusted = pr.user?.id === owner && pr.user.login === 'peter-trost' ||
+    pr.user?.id === 341616691 && pr.user.login === 'petertrost-bot';
+  if (!trusted || pr.number !== number || pr.state !== 'open' || pr.draft !== false || pr.stack ||
+      pr.base?.repo?.id !== repoId || pr.base.ref !== 'main' || pr.head?.repo?.id !== repoId ||
+      !sha(pr.head.sha) || typeof pr.head.ref !== 'string' || !pr.head.ref ||
+      pr.head.sha !== run.head_sha || pr.head.ref !== run.head_branch ||
+      !Array.isArray(pr.labels) || pr.labels.some(l => l.name === 'do-not-merge')) return;
+  const branch = pr.head.ref.split('/').map(encodeURIComponent).join('/');
+  const ref = await read('/git/ref/heads/' + branch);
+  if (!ref || ref.ref !== 'refs/heads/' + pr.head.ref || ref.object?.sha !== pr.head.sha ||
+      ref.object?.type !== 'commit') return;
+  if (tip.sha === pr.head.sha) return number;
+  if (tip.parents?.length !== 2 ||
+      tip.parents[1]?.sha !== pr.head.sha || !sha(tip.parents[0]?.sha)) return;
+  const base = tip.parents[0].sha;
+  if (base !== main) {
+    const comparison = await read('/compare/' + base + '...' + main);
+    if (!comparison || comparison.status !== 'ahead' && comparison.status !== 'identical') return;
+  }
+  return number;
+}
+
+async function authorizeRun(id, read, readGuard, now) {
   if (!validId(id)) return;
   const path = '/actions/runs/' + id;
   const run = await read(path);
@@ -164,7 +190,30 @@ export async function authorize(id, read, readGuard, now = Date.now()) {
   if (!review && (job.sha !== main || run.head_sha !== main)) return;
   const tip = await read('/git/commits/' + job.sha);
   if (tip.sha !== job.sha || !sha(tip.tree?.sha)) return;
-  const state = await readGuard();
-  const number = review ? await open(run, tip, main, state, read, now) : await merged(main, state, read, tip);
+  const number = job.event === 'pull_request' ? await openPull(run, tip, main, read) :
+    await (async () => {
+      const state = await readGuard();
+      return review ? open(run, tip, main, state, read, now) : merged(main, state, read, tip);
+    })();
   if (number) return { ...job, number, tree: tip.tree.sha };
+}
+
+export async function authorize(id, read, readGuard, now = Date.now()) {
+  const missing = Symbol('missing GitHub object');
+  const readLive = async path => {
+    try {
+      return await read(path);
+    } catch (error) {
+      // gh api reports HTTP errors on stderr. A missing object is a denial;
+      // connectivity, rate limits and server errors are not decisions.
+      if (error?.status === 404 || /^gh: .*\(HTTP 404\)\s*$/m.test(error?.stderr ?? '')) throw missing;
+      throw error;
+    }
+  };
+  try {
+    return await authorizeRun(id, readLive, readGuard, now);
+  } catch (error) {
+    if (error === missing) return;
+    throw error;
+  }
 }

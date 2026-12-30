@@ -1009,10 +1009,10 @@ on GitHub. No new environment, runner group or public webhook is needed.
 
 On a native change, `mac` runs alongside the other jobs. When
 `SNACKLIST_MAC_CI_KEY` is set, eligible PRs have up to ten minutes
-for approval and pickup. Queue and main runs have two minutes. A PR
+for pickup. Queue and main runs have two minutes. A PR
 can get one more two-minute offer on attempt two if GitHub Actions or
 Peter retries the offer. The Mac independently verifies the same tree,
-both original runner shortage annotations and the current approval.
+and both original runner shortage annotations.
 A PR retry with one missing job goes straight to hosted CI. A requeued
 merge group starts a new run with its own offer. Receipts from earlier
 runs or attempts never count. A signed claim starts a separate 57-minute
@@ -1026,22 +1026,25 @@ start, failed tests and missing final evidence fail CI. Use GitHub's
 failure in the run history.
 
 The installed service checks the repository and workflow IDs, live job,
-protected main and required check providers. It reads the private Guard
-record with the signed-in owner's GitHub CLI. Only an owner-approved,
-single-commit change from this repository can run. The author must be
-Peter, the development bot, or GitHub's official Dependabot account on a
-`dependabot/` branch. A branch name, bot identity or automatic Guard
-decision alone never grants access. The parent must be current main and the entire tree must match
-the reviewed revision. The controller checks the signed private Guard
-commit that recorded the owner's decision and the preceding pending
-revision. A merge approval carried across a rebase alone cannot authorize
-local execution. A queue candidate also needs the live queue ref and the
-Guard app's successful group check. A main run requires the exact merged
-approval record. Forks, stack layers, mixed groups, holds and automatic
-session decisions stay on hosted CI. Rechecks during the run catch
-cancellation, approval withdrawal and changes to the revision.
+protected main and required check providers. For PR runs it accepts open,
+non-draft, non-stack PRs authored by `peter-trost` or `petertrost-bot` in
+this repository, without a Guard approval or a limit on commits. It verifies
+the live PR and branch ref, rejecting forks, moved or missing refs and holds.
+The offered SHA may be the verified branch head or GitHub's live PR merge
+commit, including one GitHub has since replaced when refreshing the merge ref.
+For a merge commit, its second parent must be that head and its first
+parent must be current main or an ancestor of current main. The exact offered
+commit's tree is used and the signed receipt names that SHA. These checks are
+repeated during execution.
 
-The controller exports the approved public tree from local Git objects
+Queue and main runs retain the existing Guard checks: a queue candidate needs
+an owner-approved single-commit revision on current main, the live queue ref
+and the Guard app's successful group check. A main run requires the exact
+merged approval record and signed decision history. These paths also accept
+official Dependabot changes under their existing rules. Forks, stack layers,
+mixed groups and holds stay on hosted CI.
+
+The controller exports the verified public tree from local Git objects
 when possible, otherwise it fetches the exact commit archive from GitHub.
 It sends only the archive to a free worker over its local socket.
 Each worker has a separate login-disabled account, simulator

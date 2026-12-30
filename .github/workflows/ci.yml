@@ -389,7 +389,7 @@ jobs:
         run: scripts/gates/android.sh
 
   # A signed receipt, never a self-hosted runner label. All public jobs run
-  # on GitHub. The Mac independently checks GitHub and Guard before claiming.
+  # on GitHub. The Mac independently checks GitHub and, for queue and main runs, Guard before claiming.
   mac:
     needs: changes
     if: needs.changes.outputs.native == 'true'
@@ -418,9 +418,7 @@ jobs:
           github.repository_id == '1429864759' && steps.source.outcome == 'success' &&
           ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == 1429864759 &&
             github.event.pull_request.base.ref == 'main' && !github.event.pull_request.stack &&
-            (contains(fromJSON('[17020705,341616691]'), github.event.pull_request.user.id) ||
-              (github.event.pull_request.user.id == 49699333 && github.event.pull_request.user.login == 'dependabot[bot]' &&
-                startsWith(github.event.pull_request.head.ref, 'dependabot/')))) ||
+            contains(fromJSON('[17020705,341616691]'), github.event.pull_request.user.id)) ||
            github.event_name == 'merge_group' || (github.ref == 'refs/heads/main' && github.ref_protected))
         env:
           GH_TOKEN: ${{ github.token }}
