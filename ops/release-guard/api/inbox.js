@@ -78,7 +78,7 @@ export const GET = restrict(async request => {
   const numbers = new URL(request.url).searchParams.getAll('review');
   if (numbers.length) return { reviews: await liveReviews(data, numbers.map(Number)) };
   const now = Date.now();
-  const incidents = Object.values(data.incidents).filter(r => r.status === 'pending' && visibleReview(data, r))
+  const incidents = Object.values(data.incidents).filter(r => r.status === 'pending' && visibleReview(data, r, now))
     .map(r => {
       const task = r.kind === 'failure' && r.run && deferred(data, r);
       return task ? { ...r, waitFor: task.waitFor, job: task.job } : r;

@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { config, signedBody, change, installation, repoId, Refusal } from '../lib/github.mjs';
+import { config, signedBody, change, github, installation, repoId, Refusal } from '../lib/github.mjs';
 import { react, enabled } from '../lib/pulls.mjs';
 import { restrict } from '../lib/http.mjs';
 import { failedSubmission, reviewDeployment } from '../lib/submission.mjs';
@@ -20,8 +20,15 @@ export const POST = restrict(async request => {
   else if (enabled() && event === 'workflow_run' && payload.action === 'completed' &&
       payload.repository?.id === repoId && payload.workflow_run?.workflow_id === 461050580 &&
       payload.workflow_run.conclusion !== 'success') {
+    let main;
+    if (payload.workflow_run.conclusion === 'failure' && payload.workflow_run.event === 'repository_dispatch') {
+      try {
+        const read = await github('inspect');
+        main = (await read('/git/ref/heads/main')).object.sha;
+      } catch { /* Without proof of movement keep the normal failure delay. */ }
+    }
     if (await change('Check for a failed store review or rollout', s =>
-      stopOwner(s, Date.now(), payload.workflow_run) || failedSubmission(s, payload.workflow_run, Date.now()))) {
+      stopOwner(s, Date.now(), payload.workflow_run) || failedSubmission(s, payload.workflow_run, Date.now(), main))) {
       await notify();
     }
   }

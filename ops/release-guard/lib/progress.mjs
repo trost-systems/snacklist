@@ -118,7 +118,7 @@ export async function liveReviews(data, numbers, client = github, cache = recent
 const minute = 60000;
 // Waiting for Apple alone counts as review only when Google must wait.
 const reviewing = (reading, first) => reading?.apple === 'review' &&
-    (['review', 'managed'].includes(reading.play) || first && reading.play === 'absent') ||
+    (['review', 'managed'].includes(reading.play) || first && ['absent', 'deferred'].includes(reading.play)) ||
   reading?.apple === 'ready' && reading.play === 'review';
 export function observeStores(row, input, now) {
   const previous = row.observed;

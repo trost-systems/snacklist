@@ -5,6 +5,9 @@ import process from 'node:process';
 import { requestRollout } from '../lib/rollout.mjs';
 import { releaseDecision } from '../lib/publication.mjs';
 import { reconcileRecord } from '../lib/record.mjs';
+import { digest } from '../lib/policy.mjs';
+import { claimQueue, finishLanding, rememberGroup } from '../lib/queue-evidence.mjs';
+import { repoId } from '../lib/github.mjs';
 
 const sha = 'a'.repeat(40);
 const from = 'b'.repeat(40);
@@ -110,6 +113,133 @@ test('CI on the generated record needs no publisher, and a moved base requires f
   routes['/commits/main'].sha = sha;
   assert.equal(await confirm(), false);
   assert.equal(s.active, run);
+});
+
+test('a lower merge queue entry can land without prompting for an intermediate checkout', async t => {
+  const { s, row, request, routes, reads, confirm } = fixture(t);
+  Object.assign(request, { status: 'authorized', source: 'release-record', base, identity: hash, open: true, labelsKey: hash,
+    queued: { phase: 'enqueued', identity: hash, head, at: row.verifiedWebAt + 1 } });
+  delete request.merged;
+  routes['/commits/main'].sha = from;
+  assert.equal(await confirm(), false);
+  const claim = claimQueue(s, request, request.queued.at);
+  reads.length = 0;
+  assert.equal(await confirm(), true);
+  assert.deepEqual(reads, ['/commits/main']);
+  assert.equal(row.phase, 'record');
+  for (const patch of [{ phase: 'failed' }, { identity: 'other' }, { head: sha },
+    { at: row.verifiedWebAt - 1 }, { at: Date.now() + 60000 }]) {
+    const queued = request.queued;
+    request.queued = { ...queued, ...patch };
+    assert.equal(await confirm(), false);
+    request.queued = queued;
+  }
+  request.hold = true;
+  assert.equal(await confirm(), false);
+  delete request.hold;
+  claim.revokedAt = Date.now();
+  assert.equal(await confirm(), false);
+  delete claim.revokedAt;
+  row.observed.at -= 21 * 60000;
+  assert.equal(await confirm(), false);
+});
+
+function queuedMerge(t) {
+  const f = fixture(t);
+  const { row, ledger, routes } = f;
+  const parent = '2'.repeat(40);
+  const oldRoot = '3'.repeat(40);
+  const newRoot = '4'.repeat(40);
+  const finalRoot = '5'.repeat(40);
+  const oldLedger = '6'.repeat(40);
+  const newLedger = '7'.repeat(40);
+  const ancestry = { status: 'ahead', 'merge_base_commit': { sha: base } };
+  row.recordDigest = digest(ledger);
+  row.recordFiles = hash;
+  const queued = { number: f.request.number, status: 'authorized', source: 'release-record',
+    base, head, identity: hash, open: true, labelsKey: hash, contentKey: hash };
+  const at = Date.now() - 1500;
+  const group = rememberGroup(f.s, [{ number: queued.number, head, commit: merged, parent }], [queued], at);
+  group.admittedAt = at;
+  delete f.request.merged;
+  finishLanding(f.s, { ...queued, open: false }, { number: queued.number, state: 'closed',
+    head: { sha: head }, base: { ref: 'main', repo: { id: repoId } }, merged: true,
+    'merge_commit_sha': merged, 'merged_at': new Date(at + 100).toISOString() }, group.external, at + 200);
+  assert.equal(f.request.queueReceipt, group.external);
+  routes['/git/commits/' + merged] = { sha: merged, parents: [{ sha: parent }], tree: { sha: finalRoot } };
+  routes['/git/commits/' + base] = { sha: base, tree: { sha: oldRoot } };
+  routes['/git/commits/' + parent] = { sha: parent, tree: { sha: newRoot } };
+  routes['/compare/' + base + '...' + parent + '?per_page=1'] = ancestry;
+  const root = (id, releases, sibling) => {
+    const data = { sha: id, truncated: false, tree: [
+      { path: 'README.md', mode: '100644', type: 'blob', sha: sibling },
+      { path: 'releases', mode: '040000', type: 'tree', sha: releases },
+    ] };
+    routes['/git/trees/' + id] = data;
+    return data;
+  };
+  return { ...f, group, ancestry, original: root(oldRoot, oldLedger, from), updated: root(newRoot, oldLedger, head),
+    planned: root(tree, newLedger, from), landed: root(finalRoot, newLedger, head) };
+}
+
+test('a protected ledger replayed on an unrelated change closes without another store job', async t => {
+  const { s, row, reads, confirm } = queuedMerge(t);
+  s.incidents['blocked-' + run] = { kind: 'failure', run, status: 'pending' };
+  s.incidents['blocked-999'] = { kind: 'failure', run: '999', status: 'pending' };
+  assert.equal(await confirm(), true);
+  assert.equal(row.status, 'complete');
+  assert.equal(s.active, undefined);
+  assert.equal(s.last.sha, sha);
+  assert.equal(s.incidents['blocked-' + run].status, 'resolved');
+  assert.equal(s.incidents['blocked-999'].status, 'pending');
+  assert.equal(reads.filter(r => r.startsWith('/git/trees/')).length, 4);
+  assert.equal(await confirm(), false);
+});
+
+test('queued records require a complete, identical ledger change and unchanged siblings on both bases', async t => {
+  for (const change of [
+    f => delete f.request.queueReceipt, f => f.request.queueUnverified = true, f => f.request.source = 'incident',
+    f => f.group.members[0].head = from, f => f.group.base = head, f => f.group.revokedAt = Date.now(),
+    f => delete f.group.admittedAt, f => delete f.s.queueGroups, f => f.request.queueReceipt = hash,
+    f => f.ancestry.status = 'diverged', f => f.ancestry.merge_base_commit.sha = from,
+    f => f.updated.tree[1].sha = sha, f => f.landed.tree[1].sha = sha,
+    f => f.original.tree[0].sha = sha, f => f.planned.tree[0].mode = '100755',
+    f => f.landed.tree[0].path = 'other', f => f.updated.tree.pop(),
+    f => f.landed.truncated = true, f => f.updated.sha = sha,
+    f => f.landed.tree.push(f.landed.tree[0]), f => f.landed.tree[1].mode = '120000',
+    f => delete f.row.recordFiles, f => delete f.row.recordDigest, f => f.row.recordDigest = hash,
+    f => f.row.rollout.scope = 'other', f => f.row.verifiedWebAt -= 60000,
+    f => f.routes['/git/commits/' + head].parents[0].sha = from,
+    f => f.routes['/git/commits/' + merged].parents.push({ sha: from }),
+  ]) {
+    const f = queuedMerge(t);
+    change(f);
+    assert.equal(await f.confirm(), false, String(change));
+    assert.equal(f.s.active, run);
+  }
+  const f = queuedMerge(t);
+  assert.equal(await f.confirm(() => { f.row.recordDigest = hash; }), false);
+  assert.equal(f.s.active, run);
+});
+
+test('the record cannot close after a concurrent queue withdrawal, branch change or receipt replacement', async t => {
+  for (const change of [
+    f => f.group.revokedAt = Date.now(), f => delete f.request.queueReceipt,
+    f => f.s.queueStops = { 245: { head } }, f => f.request.queueUnverified = true,
+  ]) {
+    const f = queuedMerge(t);
+    assert.equal(await f.confirm(() => change(f)), false);
+    assert.equal(f.s.active, run);
+  }
+  for (const [path, moved] of [['/commits/main', { sha }], ['/git/ref/heads/release', { object: { sha: head } }]]) {
+    const f = queuedMerge(t);
+    const initial = f.routes[path];
+    let reads = 0;
+    Object.defineProperty(f.routes, path, { get: () => reads++ ? moved : initial });
+    assert.equal(await f.confirm(), false);
+    assert.equal(reads, 2);
+    assert.equal(f.s.active, run);
+  }
 });
 
 test('mismatched or old evidence never completes a release or changes the public branch', async t => {

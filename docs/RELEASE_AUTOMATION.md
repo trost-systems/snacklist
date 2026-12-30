@@ -521,7 +521,15 @@ the chosen build and account scopes, then start a fresh check.
 The monitor reads the selected iOS build, manual release setting, version,
 both localized texts and Apple's review state. It checks the production
 version code and lifecycle via [Play release summaries](https://developers.google.com/android-publisher/api-ref/rest/v3/applications.tracks.releases).
-It never opens an edit. A published summary alone cannot establish
+It never opens an edit. In the Apple-first flow the first check after
+submission reads both stores. Once Apple is reviewing and Play confirms
+the build is absent, Guard lets routine checks read only Apple for up to
+30 minutes from that Play check. The inbox shows Play waiting for Apple.
+Skipped reads cannot refresh the Play timestamp or wake the publisher.
+Each retry, periodic refresh and Apple approval checks both stores again.
+Only a protected publisher can submit the build after a fresh verification.
+
+A published summary alone cannot establish
 complete rollout. If the Play summary GET returns HTTP 401 and the Apple
 checks pass, the monitor requests a fresh token from the same account and
 checks the same build once more. HTTP 403, a failed exchange or a repeated
@@ -678,14 +686,19 @@ check must confirm the same rollout, Apple processing and Play fully live
 before the reader takes over again. Web stays unchanged until a protected
 check confirms both stores are live.
 
-While the generated record PR is passing CI on its original base, the
-guard waits without requesting another publisher run. Once it merges,
-the guard can close the release in private state. It requires the exact
-authorized merge at the tip of main, the proposed Git tree and parent,
-the public ledger and release ref, and a fresh check of the web origin.
-Both stores must have been observed live in the previous 20 minutes and
-health must still be green. A moved base, expired evidence or disagreement
-returns the work to the protected publisher for a fresh check.
+While the generated record PR passes CI, Guard waits for the protected
+merge. If a lower queue entry lands first, Guard waits for the exact
+queued revision while the release evidence is fresh. After the merge,
+Guard compares the proposed and landed Git trees. A queue rebase onto a
+newer main needs the exact verified queue receipt, including the parent
+and landed commit. It must start from the same `releases/` directory, produce the
+same directory as the proposal and leave every other file on each base
+unchanged. This read-only check can close the release without another
+publisher job. It still requires the authorized merge at the tip of main,
+matching public ledger and release ref, a fresh web origin check, both
+stores observed live within 20 minutes and green health. Guard reads both
+branch tips again after checking the live web app. Incomplete trees,
+different release files or expired evidence require a fresh protected check.
 
 ### Recover a held review after main moves
 
@@ -693,9 +706,16 @@ If newer scans arrive while Production waits for environment review,
 the original checkout fails before reaching the stores. When Guard confirms
 that main moved, the first affected reconciliation gets one early retry
 on the current revision. The failed run stays visible. Subsequent failures
-use the normal 15-minute delay. A fresh run needs fresh environment review
-and repeats every check. Rerunning the older checkout cannot validate the
-new scans. Check the build selected by Guard before approving any rollout.
+use the normal 15-minute delay. In the one-approval flow, Guard can also
+reject its own waiting job on the old revision before the 15-minute
+timeout. It checks the workflow, run, actor, attempt, job, environment
+and approved scope first. The next check is eligible 100 seconds after
+the original dispatch and needs a fresh admission by the GitHub App.
+An admitted job or a consumed grant cannot use this shortcut. Guard keeps
+the failed checkout in history and gives automatic recovery five minutes
+before alerting. A failed replacement or a pause ends that grace period.
+The owner-reviewed `release` environment remains separate for the older
+managed flow. Rerunning the old checkout cannot validate the new scans.
 
 When a newer internal build finishes during review, its completion can
 refresh health and queue that build. It may request publisher access only

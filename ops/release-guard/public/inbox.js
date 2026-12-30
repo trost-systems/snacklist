@@ -429,7 +429,8 @@ function progressCard(row) {
       ' in Play Console. In Publishing overview, check that the batch contains only the reviewed changes. Pause if anything else is queued.', 'hint'), play);
     if (row.listing) preview(box, row.listing);
   } else if (review) {
-    box.append(text('p', 'Apple · ' + review.apple + '   /   Play · ' + review.play,
+    const play = review.play === 'deferred' ? 'waiting for Apple' : review.play;
+    box.append(text('p', 'Apple · ' + review.apple + '   /   Play · ' + play,
       'muted'));
     if (stale) box.append(text('p', 'Last checked ' + new Date(review.at).toLocaleString() +
       '. Waiting for a successful store check.', 'hint'));
