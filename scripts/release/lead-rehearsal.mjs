@@ -9,12 +9,13 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
-import { api, owner, repo, repoId, stateRepo } from '../../ops/release-guard/lib/github.mjs';
+import { api, appId, owner, repo, repoId, stateRepo } from '../../ops/release-guard/lib/github.mjs';
 import { checkIssuer, latestLeadCheck, leadInstallation } from '../../ops/release-guard/lib/lead-check.mjs';
 import { deployedRevision, rehearsalHead, rehearsalName, rehearsalPath, rehearsalRevision,
   rehearsalRun } from '../../ops/release-guard/lib/lead-rehearsal.mjs';
 
 class CleanupUnconfirmed extends Error {}
+class ReceiverUnavailable extends Error {}
 const demand = ok => { if (!ok) throw new Error('Lead rehearsal stopped'); };
 const statePath = '/repos/' + stateRepo;
 const project = '/repos/' + repo;
@@ -108,6 +109,19 @@ function read(path) {
   return JSON.parse(local('/opt/homebrew/bin/gh', ['api', '--hostname', 'github.com', path]));
 }
 
+// Checks write alone didn't deliver a different App's completed run.
+// Check the recipient, not the issuer, before opening the Mac key. Never
+// require a current subscription just to verify a receipt already sent.
+export function requireReceiver(get = read) {
+  const slug = 'snacklist-release-guard';
+  try {
+    const app = get('/apps/' + slug);
+    if (app?.id === appId && app.slug === slug && app.owner?.id === 267752722 &&
+        app.permissions?.checks === 'write' && Array.isArray(app.events) && app.events.includes('check_run')) return;
+  } catch { /* Treat unavailable metadata as an unverified receiver. */ }
+  throw new ReceiverUnavailable('Guard check_run subscription unconfirmed');
+}
+
 // Vercel can skip commits that don't affect Guard. Always bind the receipt to
 // the served revision. For an older deployment require a clean protected tip,
 // identical Guard and operator code AND the project's own Git skip decision.
@@ -157,13 +171,21 @@ export async function confirmRehearsal(external, sent, get = read, deployed = de
 
 async function main([mode, value, ...extra]) {
   demand(process.platform === 'darwin' && process.getuid() > 0 && !process.env.CI && !extra.length &&
-    ['--send', '--verify'].includes(mode) && value);
+    ['--preflight', '--send', '--verify'].includes(mode) && value);
   demand(read('/user').id === owner);
   const state = read(statePath);
   demand(state.private === true && state.id === 1503200288 && state.default_branch === 'main');
   const current = async () => rehearsalSource(value, read(project + '/branches/main'), await deployedRevision());
-  const external = mode === '--send' ?
-    'probe-v1.' + await current() + '.' + Date.now() + '.' + randomBytes(16).toString('hex') : value;
+  let external = value;
+  if (mode !== '--verify') {
+    const live = await current();
+    requireReceiver();
+    if (mode === '--preflight') {
+      console.log('Verified source and Guard check_run subscription at ' + live + '. No check sent.');
+      return;
+    }
+    external = 'probe-v1.' + live + '.' + Date.now() + '.' + randomBytes(16).toString('hex');
+  }
   const revision = rehearsalRevision(external, Date.now());
   demand(revision);
   let sent;
@@ -180,7 +202,9 @@ if (import.meta.main) {
   try { await main(process.argv.slice(2)); }
   catch (error) {
     // No provider error, key path, token or response content in output.
-    if (error instanceof CleanupUnconfirmed) {
+    if (error instanceof ReceiverUnavailable) {
+      console.error('Cannot verify the Release Guard App or its Check run subscription. No key opened or check sent.');
+    } else if (error instanceof CleanupUnconfirmed) {
       console.error('App token revocation unconfirmed. Keep delegation off until expiry or verified revocation.');
     } else {
       console.error('Rehearsal unconfirmed. Check the Mac, owner and deployment. If a marker was printed, use --verify.');

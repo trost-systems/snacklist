@@ -20,19 +20,22 @@ function signed(event) {
 }
 
 function setup({ proofs = ['independent-codex', 'reproduced-npm-lock'],
-  digest = proofs.includes('reproduced-npm-lock') ? '2'.repeat(64) : undefined, signedDigest = digest } = {}) {
+  digest = proofs.includes('reproduced-npm-lock') ? '2'.repeat(64) : undefined, signedDigest = digest,
+  pub, pubDigest, pubArchives, paths = [] } = {}) {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   const reviewer = publicKey.export({ type: 'spki', format: 'der' }).toString('base64url');
   const policy = 'c'.repeat(40);
   const c = { nonce: 'n'.repeat(43), issued: now - 1000, expires: now + 60000, direction: 'dependabot' };
   const row = { number: 42, head, branch, author, base: 'b'.repeat(40), route: 'dependabot',
-    digest: 'd'.repeat(64), created: now - 4000, legal: [], manual: [], proofs, upgrades: digest ? { npmDigest: digest } : {} };
+    digest: 'd'.repeat(64), created: now - 4000, legal: [], manual: [], proofs, paths,
+    upgrades: { npmDigest: digest, pubDigest, pubArchives } };
   const report = { mode: 'report-only', outcome: 'needs-evidence', layers: [row] };
   c.binding = proofBinding(report.layers, 42, policy, c);
   const reviewedAt = now - 500;
-  const message = reviewMessage(c.binding, reviewedAt, row.proofs, signedDigest);
+  const message = reviewMessage(c.binding, reviewedAt, row.proofs, signedDigest, pub);
   c.review = { reviewedAt, signature: sign(null, Buffer.from(message), privateKey).toString('base64url') };
   if (signedDigest !== undefined) c.review.npmDigest = signedDigest;
+  if (pub !== undefined) c.review.pub = structuredClone(pub);
   const check = { id: 223, name: leadCheck, app: { id: leadApp, slug }, 'head_sha': head, status: 'completed',
     conclusion: 'success', 'external_id': c.binding };
   const event = { installation: { id: installation }, action: 'completed', repository: { id: repoId }, 'check_run': check };
@@ -141,6 +144,40 @@ test('a signature over requirements alone, another lock or unsupported machine e
   }
   const { report, state, read } = setup({ proofs: ['independent-codex'], signedDigest: '4'.repeat(64) });
   assert.deepEqual(await inspectProofs(report, state, read, now), ['independent-review', 'missing-execution-evidence']);
+});
+
+test('the signed Pub receipt must match each lock, archive and license pair including transitive packages', async () => {
+  const pubArchives = [['bloc', '1.0.0', '1.0.1', '1'.repeat(64), '2'.repeat(64)],
+    ['nested', '1.2.0', '1.2.1', '3'.repeat(64), '4'.repeat(64)]];
+  const pubDigest = '5'.repeat(64);
+  const receipt = () => ({ digest: pubDigest, licenses: pubArchives.map(pair => [...pair, '6'.repeat(64), '6'.repeat(64)]) });
+  const proofs = ['independent-codex', 'reproduced-pub-lock', 'unchanged-pub-licenses', 'reproduced-widgetbook-lock'];
+  const paths = ['app/pubspec.yaml', 'app/pubspec.lock', 'app/widgetbook/pubspec.lock'];
+  const verify = f => inspectProofs(f.report, f.state, f.read, now);
+  const fixture = (options = {}) => setup({ proofs, pub: receipt(), pubDigest, pubArchives, paths, ...options });
+  assert.deepEqual(await verify(fixture()), []);
+  assert.deepEqual(await verify(fixture({ proofs: proofs.slice(0, -1), paths: paths.slice(0, -1) })), []);
+  for (const edit of [
+    p => { p.digest = '7'.repeat(64); }, p => { p.licenses.pop(); }, p => { p.licenses.reverse(); },
+    p => { p.licenses[1] = p.licenses[0]; }, p => { p.licenses[0][3] = '7'.repeat(64); },
+    p => { p.licenses[0][4] = '7'.repeat(64); }, p => { p.licenses[0][6] = '7'.repeat(64); },
+    p => { p.licenses[1][5] = p.licenses[1][6] = ''; }, p => { p.licenses[1].pop(); },
+  ]) {
+    const pub = receipt();
+    edit(pub);
+    // Even a valid signature over incomplete results is insufficient.
+    assert.deepEqual(await verify(fixture({ pub })), ['missing-execution-evidence'], String(edit));
+  }
+  for (const options of [{ pub: undefined }, { paths: paths.slice(0, -1) }, { proofs: proofs.slice(0, -1) },
+    { proofs: proofs.filter(p => p !== 'unchanged-pub-licenses') }, { proofs: [...proofs, 'reproduced-npm-lock'] }]) {
+    assert((await verify(fixture(options))).includes('missing-execution-evidence'));
+  }
+  const changed = fixture();
+  changed.c.review.pub.licenses[0][5] = changed.c.review.pub.licenses[0][6] = '9'.repeat(64);
+  assert.deepEqual(await verify(changed), ['independent-review']);
+  const moved = fixture();
+  moved.row.head = 'f'.repeat(40);
+  assert((await verify(moved)).includes('stale-challenge'));
 });
 
 test('a restack changes the child challenge and an upper approval cannot cover its parent', () => {

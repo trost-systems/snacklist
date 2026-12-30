@@ -12,7 +12,7 @@ import { appId, installation, origin, repo, repoId, resetGithubTokens, stateRepo
 import { leadApp, leadCheck, leadInstallation, slug } from '../lib/lead-check.mjs';
 import { leadDelivery } from '../lib/lead-proof.mjs';
 import { rehearsalHead, rehearsalName, rehearsalPath, rehearsalRevision } from '../lib/lead-rehearsal.mjs';
-import { confirmRehearsal, rehearsalSource, sendRehearsal } from '../../../scripts/release/lead-rehearsal.mjs';
+import { confirmRehearsal, rehearsalSource, requireReceiver, sendRehearsal } from '../../../scripts/release/lead-rehearsal.mjs';
 
 const revision = 'e'.repeat(40);
 const secret = randomBytes(32).toString('hex');
@@ -21,6 +21,21 @@ const publicRepo = '/repos/' + repo;
 const privateRepo = '/repos/' + stateRepo;
 const signature = raw => 'sha256=' + createHmac('sha256', secret).update(raw).digest('hex');
 const storage = { id: 1503200288, private: true, 'default_branch': 'main' };
+
+test('preflight verifies cross-App check delivery is subscribed on Guard, not just Checks write', () => {
+  const receiver = { id: appId, slug: 'snacklist-release-guard', owner: { id: 267752722 },
+    permissions: { checks: 'write' }, events: ['workflow_run', 'pull_request', 'check_run'] };
+  const requests = [];
+  requireReceiver(path => { requests.push(path); return receiver; });
+  assert.deepEqual(requests, ['/apps/snacklist-release-guard']);
+  for (const change of [{ id: leadApp }, { slug }, { owner: { id: 1 } }, { permissions: { checks: 'read' } },
+    { events: ['deployment_protection_rule', 'merge_group', 'pull_request', 'workflow_run'] },
+    { events: ['check_suite'] }, { events: 'check_run' }, { events: null }]) {
+    assert.throws(() => requireReceiver(() => ({ ...receiver, ...change })), /subscription unconfirmed/);
+  }
+  assert.throws(() => requireReceiver(() => { throw new Error('provider details'); }),
+    /^Error: Guard check_run subscription unconfirmed$/);
+});
 
 function checkout(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'guard-deployment-'));

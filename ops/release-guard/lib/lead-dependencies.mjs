@@ -9,7 +9,7 @@ const widget = 'app/widgetbook/pubspec.lock';
 const npm = 'e2e/package.json';
 const npmLock = 'e2e/package-lock.json';
 export const manifest = path => [pub, lock, widget, npm, npmLock].includes(path);
-const sensitive = /purchas|revenue.?cat|billing|payment|in.app|paywall|stripe|analytics|telemetry|posthog|firebase|flutterfire|supabase|sentry|auth|oauth|openid|sign.?in|jwt|jose|pkce|credential|push|notification|messaging|resend|e?mail|speech|microphone|recording|camera|image.pick|location|geo(?:code|locator)|device.info|identifier|advertis|tracking|modelcontextprotocol|(?:^|[@/_.-])(?:ai|mcp|openai|llm|gemini|anthropic)(?:$|[/_.-])/i;
+const sensitive = /purchas|revenue.?cat|billing|payment|in.app|paywall|stripe|analytics|telemetry|posthog|firebase|flutterfire|supabase|gotrue|sentry|auth|oauth|openid|sign.?in|jwt|jose|pkce|credential|push|notification|messaging|resend|e?mail|speech|microphone|recording|camera|image.pick|location|geo(?:code|locator)|device.info|identifier|advertis|tracking|modelcontextprotocol|(?:^|[@/_.-])(?:ai|mcp|openai|llm|gemini|anthropic)(?:$|[/_.-])/i;
 const numeric = /^(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})$/;
 const check = ok => { if (!ok) throw new Error('Unsupported or ambiguous dependency delta'); };
 const object = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -183,6 +183,7 @@ function hosted(name, block) {
 
 function pubUpdates(files, result) {
   const direct = pubVersions(files.get(pub), result);
+  const archives = new Map();
   check(direct.size > 0 || result.targeted);
   for (const path of [lock, widget]) {
     const input = files.get(path);
@@ -203,11 +204,25 @@ function pubUpdates(files, result) {
         direct.delete(name);
       }
       version(result, name, from.version, to.version);
+      const pair = [name, from.version, to.version, from.hash, to.hash];
+      archives.set(JSON.stringify(pair), pair);
       result.proofs.add('unchanged-pub-licenses');
     }
     result.proofs.add(path === widget ? 'reproduced-widgetbook-lock' : 'reproduced-pub-lock');
   }
-  check(!direct.size);
+  check(!direct.size && archives.size && archives.size <= 16);
+  if (!result.legal.size) {
+    result.pubArchives = [...archives.values()];
+    result.pubDigest = pubDigest(files.get(pub).after, files.get(lock).after, files.get(widget)?.after);
+  }
+}
+
+// An omitted Widgetbook lock must be reproduced unchanged against the
+// protected base. A changed one contributes its complete proposed bytes.
+export function pubDigest(manifestText, lockText, widgetText) {
+  return createHash('sha256').update(JSON.stringify([
+    'snacklist/pub-reproduction/v1', manifestText, lockText, widgetText ?? null,
+  ])).digest('hex');
 }
 
 export function inspectDependencies(changes) {

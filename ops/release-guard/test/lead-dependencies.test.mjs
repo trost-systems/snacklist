@@ -48,6 +48,11 @@ test('routine updates need reproduced locks, including widgetbook where changed,
   const dart = inspectDependencies(changes);
   assert.deepEqual(dart.legal, []);
   assert.deepEqual(dart.proofs, ['unchanged-pub-licenses', 'reproduced-pub-lock', 'reproduced-widgetbook-lock']);
+  assert.match(dart.pubDigest, /^[a-f0-9]{64}$/);
+  assert.equal(dart.pubArchives.length, 2);
+  assert.deepEqual(inspectDependencies(changes.toReversed()).pubArchives, dart.pubArchives);
+  assert.equal(inspectDependencies(changes.toReversed()).pubDigest, dart.pubDigest);
+  assert.notEqual(inspectDependencies(changes.slice(0, 2)).pubDigest, dart.pubDigest);
   assert.equal(dart.targeted, false);
   assert.equal(inspectDependencies(npm('2.0.0')).targeted, true);
   changes[0].after = changes[0].after.replace('3.13.0', '3.14.0');
@@ -55,7 +60,7 @@ test('routine updates need reproduced locks, including widgetbook where changed,
 });
 
 test('sensitive SDK in a direct or transitive update always routes to Legal', () => {
-  for (const dep of ['purchases_flutter', 'firebase_core', 'revenuecat', 'posthog_flutter', 'supabase_flutter',
+  for (const dep of ['purchases_flutter', 'firebase_core', 'revenuecat', 'posthog_flutter', 'supabase_flutter', 'gotrue',
     'google_sign_in', 'sign_in_with_apple', 'camera', 'device_info_plus', 'speech_to_text', 'geolocator']) {
     assert.deepEqual(inspectDependencies(pub(dep)).legal, ['sensitive-sdk'], dep);
   }
