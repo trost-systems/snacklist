@@ -29,15 +29,24 @@ function pull(number, head, branch = 'agent/pr-' + number) {
   };
 }
 
-function withCi(read, failed, trunk = base) {
+function withCi(read, failed, trunk = base, tip = 930, status = 'success', native = false) {
   return path => {
     if (path === '/git/ref/heads/main') return { object: { sha: trunk } };
+    if (path.includes('event=merge_group')) return { total_count: 1, workflow_runs: [{
+      id: 3, run_number: 4, repository: { id: repoId }, head_repository: { id: repoId },
+      workflow_id: 393139098, head_sha: groupSha, event: 'merge_group', path: '.github/workflows/ci.yml',
+      head_branch: 'gh-readonly-queue/main/pr-' + tip + '-' + base,
+      status: status === 'waiting' ? 'in_progress' : 'completed', conclusion: status,
+    }] };
+    if (path.startsWith('/actions/runs/3/')) return { total_count: 1, jobs: [
+      { name: 'ci-ok', head_sha: groupSha, run_id: 3, status: 'completed', conclusion: 'success' },
+    ] };
     const head = /head_sha=([a-f0-9]{40})/.exec(path)?.[1];
     if (head) return { 'workflow_runs': [{ id: head === headA ? 1 : 2, 'run_number': 1,
       repository: { id: repoId }, 'workflow_id': 393139098, path: '.github/workflows/ci.yml',
       event: 'pull_request', status: 'completed', 'head_sha': head, conclusion: head === failed ? 'failure' : 'success' }] };
     if (path.startsWith('/actions/runs/')) return {
-      jobs: ['changes', 'lint', 'ci-ok'].map(name => ({ name, conclusion: 'success',
+      jobs: ['changes', 'lint', 'ci-ok', ...(native ? ['mac'] : [])].map(name => ({ name, conclusion: 'success',
         'head_sha': path.startsWith('/actions/runs/1/') ? headA : headB })),
     };
     return read(path);
@@ -133,7 +142,7 @@ test('a merge group check succeeds only when every member still has a valid appr
   assert.equal(body.conclusion, 'success');
   assert.match(body.output.title, /Approved members/);
 
-  const members = await authorizeMergeGroup(withCi(read, null, 'e'.repeat(40)), graphql, write, group(931),
+  const members = await authorizeMergeGroup(withCi(read, null, 'e'.repeat(40), 931), graphql, write, group(931),
     (_reason, apply) => apply(state));
   assert.equal(members.length, 2);
   assert.equal(writes[0].method, 'POST');
@@ -274,7 +283,7 @@ test('a queue group cannot cover a failed lower run, a restack, a hold or change
       if (path.includes('/files?')) return files;
       if (path.includes('/check-runs?')) return { 'check_runs': [] };
       throw new Error(path);
-    }, reason === 'failed' ? headA : null, reason === 'stale' ? base : 'e'.repeat(40));
+    }, reason === 'failed' ? headA : null, reason === 'stale' ? base : 'e'.repeat(40), 931);
     let calls = 0;
     const queue = () => {
       if (++calls === 2) {
@@ -286,5 +295,34 @@ test('a queue group cannot cover a failed lower run, a restack, a hold or change
     };
     await assert.rejects(() => authorizeMergeGroup(read, queue, () => assert.fail('Unexpected authorization'),
       group(931), (_, apply) => apply(state)), /ci-ok|stack|member changed|queue changed|authorization for #930|starts on main/);
+  }
+});
+
+test('hold group authorization until final CI except for the owner-only Mac admission', async t => {
+  pinNow(t);
+  const a = snapshot(pull(930, headA), files);
+  for (const native of [true, false]) {
+    const state = { requests: {}, grants: {} };
+    observe(state, a, now);
+    decide(state, a, 'approve', a.identity, now);
+    const writes = [];
+    const read = path => {
+      if (path === '/pulls/930') return pull(930, headA);
+      if (path.includes('/files?')) return files;
+      if (path.includes('/check-runs?')) return { check_runs: writes.length ? [
+        { ...writes.at(-1), id: 8, app: { id: 6298472 } },
+      ] : [] };
+      throw new Error(path);
+    };
+    const check = status => authorizeMergeGroup(withCi(read, null, base, 930, status, native),
+      () => page([single]), (_path, _method, body) => writes.push(body), group(930), (_, apply) => apply(state));
+    await check('waiting');
+    assert.equal(writes[0].status, native ? 'completed' : 'in_progress');
+    assert.equal(writes[0].conclusion, native ? 'success' : undefined);
+    assert.equal(!!state.queueGroups[groupSha].admittedAt, native);
+    await check('success');
+    assert.equal(writes.at(-1).conclusion, 'success');
+    assert.equal(writes.at(-1).external_id, state.queueGroups[groupSha].external);
+    assert.equal(writes.length, native ? 1 : 2);
   }
 });

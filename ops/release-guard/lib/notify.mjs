@@ -97,7 +97,8 @@ export function fallbackNotice(batch) {
     (check.appleSent ? ' reached Apple. Play review is waiting.' : ' needs a Play Console check before store review.'));
   else if (due.some(x => validBuild(x.stopped))) messages.push('Snacklist rollout paused. Check the private inbox.');
   else if (due.some(x => x.publication)) messages.push('A Snacklist release is waiting for approval.');
-  for (const { workflow } of due) {
+  for (const { workflow, queue } of due) {
+    if (Number.isSafeInteger(queue)) messages.push('Check the merge queue for Snacklist PR `#' + queue + '`.');
     const alert = workflow && workflowNotice(workflow);
     if (alert) messages.push('GitHub `' + alert.title + '`.');
   }
@@ -122,7 +123,7 @@ function readerAction(release) {
 
 // Keep a real publication request visible even if a public PR arrives immediately afterwards.
 export function notices(batch) {
-  const reviews = batch.filter(x => !x.publication && !x.workflow && x.type !== 'fallback');
+  const reviews = batch.filter(x => !x.publication && !x.workflow && !x.queue && x.type !== 'fallback');
   const count = reviews.length;
   const numbers = reviewNumbers(reviews);
   const label = numbers.slice(0, 3).map(n => '#' + n).join(', ');
@@ -191,7 +192,13 @@ export function notices(batch) {
     body: 'A release is waiting. Review the build and store notes in your private inbox.',
     tag: 'snacklist-publication',
   });
-  for (const { workflow, type } of batch) {
+  for (const { workflow, type, queue, withdrawal } of batch) {
+    if (type !== 'fallback' && Number.isSafeInteger(queue)) messages.push({
+      title: 'PR #' + queue + (withdrawal ? ' · Check the queue' : ' · Unverified merge'),
+      body: withdrawal ? 'Guard could not confirm removal from the merge queue. Check GitHub now.' :
+        'Guard could not match the landed commit to the approved revision and checks.',
+      tag: 'snacklist-queue-' + queue,
+    });
     const alert = type !== 'fallback' && workflow && workflowNotice(workflow);
     if (alert) messages.push(alert);
   }
@@ -223,6 +230,7 @@ export function reserveNotices(s, reviews, now) {
     ...(publications.has(row) && (!row.pausedAt || !githubOnly(row)) && row.rolloutRequest && row.observed?.apple === 'ready' &&
       row.observed.play === 'managed' && (row.rolloutRequest.github === true ? { github } : { rollout: row.build })),
     ...(row.kind === 'workflow' && { workflow: row }),
+    ...(row.kind === 'queue' && { queue: row.number, withdrawal: row.reason === 'withdraw' }),
     ...(pulls.has(row) && { number: row.number, head: row.head, at: row.firstSeen }),
   }));
   // Prompt once per managed rollout. For an inbox decision, wait for

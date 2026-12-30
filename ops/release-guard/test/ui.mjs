@@ -213,12 +213,16 @@ try {
         app_store: { en: 'Works offline.', de: 'Auch ohne Internet.' } } };
     releases.push(build);
     incidents.push({ kind: 'protection', identity: 'config', area: 'environments', firstSeen: build.firstSeen });
+    incidents.push({ kind: 'queue', identity: 'missing', reason: 'receipt', number: 990, firstSeen: build.firstSeen });
     incidents.push({ kind: 'protection', identity: 'workflow', area: 'controller', firstSeen: build.firstSeen });
     incidents.push({ kind: 'protection', identity: 'policy', area: 'automatic', firstSeen: build.firstSeen });
     incidents.push({ ...build, identity: 'down', kind: 'failure', job: '567', waitFor: 'backend' });
     await page.reload();
     await page.getByText('Release checks failed').waitFor();
     assert(await page.getByText(/A manual deployment cannot provide this receipt/).isVisible());
+    const receipt = page.locator('article').filter({ hasText: 'PR #990 · Unverified merge' });
+    assert.equal(await receipt.locator('a').getAttribute('href'), 'https://github.com/trost-systems/snacklist/pull/990');
+    assert.deepEqual(await receipt.locator('button').allTextContents(), ['Mark seen']);
     const settings = page.locator('article').filter({ hasText: 'Release protection changed' });
     assert.equal(await settings.locator('a').getAttribute('href'), 'https://github.com/trost-systems/snacklist/settings/environments');
     assert.deepEqual(await settings.locator('button').allTextContents(), ['Mark seen']);

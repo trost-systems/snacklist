@@ -15,6 +15,15 @@ import { requireProtection } from '../lib/protection.mjs';
 import { controller, requireReviewProtection } from '../lib/submission.mjs';
 import { freshGrant, liveSessions, revokeSession } from '../lib/policy.mjs';
 import { approveBatch, refresh, enabled } from '../lib/pulls.mjs';
+import { invalidateClaims, flushWithdrawals } from '../lib/withdraw.mjs';
+
+async function updateAuthority(reason, apply) {
+  const { result, withdraw } = await change(reason, state => ({
+    result: apply(state), withdraw: invalidateClaims(state, Date.now()),
+  }));
+  if (withdraw) await flushWithdrawals();
+  return result;
+}
 
 export async function inboxReleases(data, inspect, clock = Date.now) {
   let review;
@@ -121,7 +130,7 @@ export const POST = restrict(async request => {
     return change('Owner paired a repair worker', s => pair(s, body, Date.now()));
   }
   if (body.action === 'unpair-worker') {
-    return change('Owner retired a repair worker', s => unpair(s, body.key));
+    return updateAuthority('Owner retired a repair worker', s => unpair(s, body.key));
   }
   if (body.action === 'start') {
     const id = nonce();
@@ -139,7 +148,7 @@ export const POST = restrict(async request => {
     });
   }
   if (body.action === 'revoke') {
-    const result = await change('Stop an owner session', s => revokeSession(s, body.id, Date.now()));
+    const result = await updateAuthority('Stop an owner session', s => revokeSession(s, body.id, Date.now()));
     if (result.pull) await refresh(result.pull, null, false);
     return result;
   }
@@ -147,7 +156,7 @@ export const POST = restrict(async request => {
     return change('Owner authorized a bounded error signal', s => enroll(s, body, Date.now()));
   }
   if (body.action === 'unwatch') {
-    return change('Owner removed incident authorization', s => {
+    return updateAuthority('Owner removed incident authorization', s => {
       if (s.watch?.[body.issue]) delete s.watch[body.issue];
       for (const job of Object.values(s.jobs || {})) {
         if (job.issue !== body.issue) continue;
@@ -160,7 +169,7 @@ export const POST = restrict(async request => {
     });
   }
   if (body.kind === 'incident') {
-    return change('Owner reviewed an incident', s => reviewSignal(s, body, Date.now()));
+    return updateAuthority('Owner reviewed an incident', s => reviewSignal(s, body, Date.now()));
   }
   if (body.kind === 'release' && body.action === 'pause') {
     return change('Owner paused publication', state => releaseDecision(state, body, Date.now()));

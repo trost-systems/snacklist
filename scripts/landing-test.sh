@@ -24,7 +24,7 @@ git clone -q "$tmp/origin.git" "$tmp/work" 2>/dev/null
 mkdir -p "$tmp/work/scripts/release" "$tmp/work/site" "$tmp/bin" "$tmp/pr"
 cp "$REPO_ROOT"/scripts/{lib,push-pr,merge-pr}.sh "$tmp/work/scripts/"
 mkdir -p "$tmp/work/ops/release-guard/lib"
-cp "$REPO_ROOT"/ops/release-guard/lib/{github,policy,repair,ci,stack,stack-merge,protection}.mjs "$tmp/work/ops/release-guard/lib/"
+cp "$REPO_ROOT"/ops/release-guard/lib/{github,policy,queue-evidence,queue-ci,repair,ci,stack,stack-merge,protection}.mjs "$tmp/work/ops/release-guard/lib/"
 cp "$REPO_ROOT/scripts/release/stack.mjs" "$tmp/work/scripts/release/"
 cat >"$tmp/work/scripts/push-checks.sh" <<'CHECKS'
 #!/usr/bin/env bash

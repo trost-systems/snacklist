@@ -56,7 +56,9 @@ export function retryCheckout(s, run, who, main) {
 export function reviewSignal(s, body, now) {
   const item = Object.values(s.incidents).find(i => i.identity === body.identity);
   if (!item || item.status !== 'pending') throw new Refusal(409, 'Refresh the inbox');
-  if (body.action === 'resolve' && item.kind === 'error') {
+  if (body.action === 'acknowledge' && item.kind === 'queue') {
+    item.status = 'resolved';
+  } else if (body.action === 'resolve' && item.kind === 'error') {
     if (body.count !== item.count || body.affected !== item.affected ||
         (body.nonInternal ?? body.affected) !== (item.nonInternal ?? item.affected) || body.latest !== (item.latest || 0)) {
       throw new Refusal(409, 'The crash report changed. Review it again.');

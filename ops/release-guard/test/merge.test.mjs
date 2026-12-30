@@ -6,6 +6,7 @@ import process from 'node:process';
 import { appId, bot, github, installation, owner, repo, repoId, resetGithubTokens,
   stateRepo } from '../lib/github.mjs';
 import { freshGrant, revisionSender, snapshot } from '../lib/policy.mjs';
+import { rememberGroup } from '../lib/queue-evidence.mjs';
 import { bringUpToDate, refresh, retirePull } from '../lib/pulls.mjs';
 import { gateFor } from '../lib/publication.mjs';
 import { localNotice } from '../lib/worker.mjs';
@@ -185,11 +186,17 @@ test('queued closure waits for an exact receipt and never lends it to another re
   const reviewed = snapshot(open, files);
   const closed = { ...open, state: 'closed', merged: true, 'merged_at': new Date(now).toISOString(),
     'merge_commit_sha': landed };
-  const make = () => ({ grants: {}, incidents: {}, requests: {
-    12: { ...reviewed, status: 'approved', approvedBy: owner, approvedAt: now - 1000, queued: { head } },
-  } });
+  const make = () => {
+    const data = { grants: {}, incidents: {}, requests: {
+      12: { ...reviewed, status: 'approved', approvedBy: owner, approvedAt: now - 1000, queued: { head } },
+    } };
+    rememberGroup(data, [{ number: 12, head, commit: landed, parent: base }],
+      [data.requests[12]], now - 500).admittedAt = now - 500;
+    return data;
+  };
   const state = make();
-  const close = (data, pr, at = now) => retirePull(data, snapshot(pr, files), pr, at);
+  const close = (data, pr, at = now) => retirePull(data, snapshot(pr, files), pr, at, undefined,
+    data.queueGroups[landed].external);
   close(state, { ...closed, merged: false, 'merge_commit_sha': null });
   const deadline = state.requests[12].receiptUntil;
   assert.equal(deadline, now + 600000);

@@ -67,14 +67,32 @@ needs a GitHub merge receipt for that revision, even if the PR has
 already closed. A changed revision goes back to review. If the connection
 drops, the inbox checks progress without submitting the approval again.
 
-The squash queue checks every entry from the protected trunk through the
-selected PR. Each temporary commit must have the preceding commit as
-its only parent. The tip must match the webhook. A gap, changed membership,
-failed PR run or native stack blocks the group. When GitHub reports a
-closure before the merge commit is readable, Guard checks again for
-up to ten minutes. It records a receipt only for the reviewed head and
-contribution. A missing historical receipt remains visible in the release
-decision.
+The squash queue checks every entry from protected main through the selected
+PR. Each temporary commit must have the preceding commit as its only parent.
+Guard saves the decision, head, contribution, labels and expiry separately
+from the inbox card before enqueue. It binds the ordered entries to the
+temporary commit and the Guard check. A gap, changed membership, failed
+PR run or native stack blocks the group.
+
+Guard normally waits for the queue's own CI run before confirming the
+group. A single owner-approved native PR may get the group check first so
+the Mac can verify it before accepting work. Both required checks still
+apply. The Mac independently verifies the approved revision and tree.
+
+A hold, changed evidence or revoked session invalidates every affected
+group, fails the old checks and requests removal from the queue. Restoring
+the previous PR text cannot restore the approval. If GitHub cannot confirm
+removal, the private inbox alerts the owner and the maintenance pass retries.
+Check the PR and queue when this happens. Marking the alert seen grants
+no authority.
+
+When GitHub closes a queued PR, Guard verifies the exact squash commit,
+its parent and presence on main, the queue run's successful `ci-ok`, and
+the Guard check for the saved group. A push run on the same SHA cannot
+stand in for queue CI. Guard retries delayed evidence for up to ten
+minutes. An unmatched merge raises a private alert and receives no merge
+credit. Inspect the commit and the approved diff before making a release
+decision. A missing historical receipt stays visible.
 
 The GitHub authorization check asks for action only while an owner
 decision is missing. Once approved, it stays **In progress** until CI
