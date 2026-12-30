@@ -64,7 +64,9 @@ async function trustedBranch(ref, head, read) {
 // of the file diff. Require every commit, including the requested tip.
 async function changes(base, head, read) {
   const commits = new Set();
-  let total, common, tree;
+  let total;
+  let common;
+  let tree;
   for (let page = 1; ; page++) {
     const diff = await read('/compare/' + base + '...' + head + '?per_page=100&page=' + page);
     if (diff?.base_commit?.sha !== base || !sha(diff.merge_base_commit?.sha) || !Array.isArray(diff.commits)) return;
