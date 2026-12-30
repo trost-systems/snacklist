@@ -486,7 +486,7 @@ Run lanes from `app/` with `bundle exec fastlane <platform> <lane>`.
 | `ios certificates` | Creates or renews the distribution certificate and profiles in the match repo. Run by the manual Certificates workflow only; the team keeps its three distribution certificates, so don't run it. |
 | `ios preflight` | Fails if either App Store profile (the app's, the widget's) is not `ACTIVE`, naming the ones that are not; writes TestFlight's highest build number and whether any build is installable to `TESTFLIGHT_JSON`. The plan job runs it. |
 | `ios publication` | Checks the live build, selected binary and localized notes. A matching grant permits submission for manual release or the release of the reviewed build. |
-| `android snapshot` | Reads version codes from four tracks without creating an edit. |
+| `android snapshot` | Reads version codes from all tracks in one temporary edit under the `play-edits` lock. Discards it before writing the inventory. |
 | `android publication` | Checks the production track and the internal bundle before promotion. An exact build grant permits one validated Play edit. |
 | `ios beta` | Installs the certificate and the profiles from match (read-only), signs `Runner`, `HomeWidget` and `SnacklistIntents` manually, each with its own profile, runs `flutter build ipa`. `RELEASE_UPLOAD=true` uploads to TestFlight (internal only, one retry), otherwise `altool --validate-app` validates the IPA. |
 | `ios wait_processing` | Sets What to Test (de-DE and en-US) as soon as the build shows up (a refusal only warns), then polls until it is `VALID` (at most `WAIT_MINUTES`, 45). Fails on `INVALID`, `FAILED`, an expired build or two API errors in a row. |

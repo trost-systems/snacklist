@@ -40,6 +40,67 @@ class StoreReleaseTest < Minitest::Test
     end
   end
 
+  # Exercise the pinned client's decoding, including the absent releases
+  # field on an empty track. The planner must discard this exact edit.
+  class Inventory < Play
+    attr_accessor :rows, :read_failure, :delete_failure
+
+    def initialize
+      super
+      @rows = [
+        { track: "beta" },
+        { track: "alpha", releases: [{ status: "draft", versionCodes: ["1756"] },
+                                     { status: "completed", versionCodes: ["1478"] }] },
+        { track: "internal", releases: [{ status: "completed", versionCodes: ["1779"] }] },
+        { track: "production", releases: [{ status: "inProgress", versionCodes: %w[1756 1748] }] }
+      ]
+    end
+
+    def list_edit_tracks(package, edit, fields:)
+      calls << [:tracks, package, edit, fields]
+      raise "missing read" if read_failure
+
+      Google::Apis::AndroidpublisherV3::TracksListResponse.from_json(JSON.generate(tracks: rows))
+    end
+
+    def abort_current_edit
+      super
+      raise "cleanup failed" if delete_failure
+    end
+  end
+
+  def test_plan_uses_one_tracks_read_with_empty_beta_and_all_drafts_then_discards
+    client = Inventory.new
+    snapshot = StoreRelease.play_snapshot(client)
+    assert_equal [["draft", [1756]], ["completed", [1478]]], snapshot.fetch("alpha").map(&:values)
+    assert_equal [{ state: "completed", builds: [1779] }], snapshot.fetch("internal")
+    assert_equal [{ state: "inProgress", builds: [1756, 1748] }], snapshot.fetch("production")
+    assert_equal [], snapshot.fetch("beta")
+    assert_equal [[:tracks, "example", "edit1", "tracks(track,releases(status,versionCodes))"], :abort], client.calls
+  end
+
+  def test_bad_inventory_never_allocates_or_leaves_an_edit_open
+    [
+      ->(c) { c.read_failure = true },
+      ->(c) { c.rows = nil },
+      ->(c) { c.rows.shift },
+      ->(c) { c.rows << c.rows.first },
+      ->(c) { c.rows.last[:releases].first.delete(:status) },
+      ->(c) { c.rows.last[:releases].first.delete(:versionCodes) },
+      ->(c) { c.rows.last[:releases].first[:versionCodes] = [] },
+      ->(c) { c.rows.last[:releases].first[:versionCodes] = %w[1756 1785.5] }
+    ].each do |break_inventory|
+      client = Inventory.new
+      break_inventory.call(client)
+      assert_raises(RuntimeError) { StoreRelease.play_snapshot(client) }
+      assert_equal [:tracks, :abort], client.calls.map { |call| Array(call).first }
+    end
+    client = Inventory.new
+    client.delete_failure = true
+    assert_equal "cleanup failed", assert_raises(RuntimeError) { StoreRelease.play_snapshot(client) }.message
+    assert_equal :abort, client.calls.last
+  end
+
   def test_inventory_includes_active_ios_uploads_before_an_app_store_version_exists
     app = Object.new
     def app.get_app_store_versions(filter:, includes:)

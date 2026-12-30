@@ -45,8 +45,12 @@ export function allocate({ requested, firstBuild, apple, play, last }) {
   if (play) {
     for (const track of ['internal', 'alpha', 'beta', 'production']) {
       if (!Array.isArray(play[track])) throw new Error('Incomplete Play inventory');
-      for (const release of play[track]) {
-        if (!release.state || !Array.isArray(release.builds)) throw new Error('Invalid Play track');
+    }
+    // Include any additional closed testing or form factor tracks as well.
+    for (const releases of Object.values(play)) {
+      if (!Array.isArray(releases)) throw new Error('Invalid Play track');
+      for (const release of releases) {
+        if (!release.state || !Array.isArray(release.builds) || !release.builds.length) throw new Error('Invalid Play track');
         builds.push(...release.builds);
       }
     }

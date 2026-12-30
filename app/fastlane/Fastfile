@@ -443,19 +443,18 @@ platform :android do
   lane :wait_for_publication do
     options = PublicStore.inputs
     reader = production_reader
-    result = PublicStore.wait_for_play(options) { PlayListing.production_releases(reader, APP_ID) }
+    quota_delays = PlayListing::QUOTA_DELAYS.dup
+    result = PublicStore.wait_for_play(options) do
+      PlayListing.production_releases(reader, APP_ID, quota_delays: quota_delays)
+    end
     File.write(ENV.fetch("STORE_RESULT"), JSON.generate(result))
   end
 
-  desc "Read the Play inventory without opening an edit"
+  desc "Read Play build numbers from one temporary edit and discard it"
   lane :snapshot do
-    require "supply"
-    Supply.config = FastlaneCore::Configuration.create(Supply::Options.available_options,
-                                                       { json_key: play_json_key, package_name: APP_ID })
-    service = Supply::Client.make_from_config(params: Supply.config).client
-    snapshot = StoreRelease.play_snapshot(service, APP_ID)
+    snapshot = StoreRelease.play_snapshot(play_client)
     File.write(ENV.fetch("PLAY_JSON"), JSON.generate(snapshot))
-    UI.message("Play tracks: #{snapshot}")
+    UI.message("Read Play build numbers from #{snapshot.size} tracks and discarded the edit")
   end
 
   def play_client(**options)

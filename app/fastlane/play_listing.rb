@@ -89,9 +89,37 @@ module PlayListing
   # Play's answer when this app's changes must be sent for review by hand (supply's rescue matches it too).
   NOT_SENT_FOR_REVIEW = "changesNotSentForReview to true"
 
+  # The Ruby client calls both permission errors and this per-app quota
+  # "Invalid request". Retry only the exact Play response on this one GET.
+  # Never wrap an edit, upload, commit or the rest of the publication lane.
+  def listing_quota?(error)
+    return false unless error.status_code == 403 && error.body.is_a?(String)
+
+    body = JSON.parse(error.body)
+    reason = body["error"] if body.is_a?(Hash)
+    reason.is_a?(Hash) && reason["code"] == 403 && reason["status"] == "PERMISSION_DENIED" &&
+      reason["message"] == "Listing releases quota exceeded."
+  rescue JSON::ParserError
+    false
+  end
+
   # service is supply's AndroidPublisherService (Supply::Client#client).
-  def production_releases(service, package_name)
-    summaries = service.list_application_track_releases("applications/#{package_name}/tracks/production").releases || []
+  # A polling lane shares one budget so its ten reads cannot each add 20s.
+  QUOTA_DELAYS = [5, 15].freeze
+  def production_releases(service, package_name, wait: Kernel.method(:sleep), quota_delays: QUOTA_DELAYS.dup)
+    begin
+      response = service.list_application_track_releases("applications/#{package_name}/tracks/production")
+    rescue Google::Apis::ClientError => e
+      raise unless listing_quota?(e)
+
+      delay = quota_delays.shift
+      raise "Play production release-list quota exhausted after two read retries", cause: nil unless delay
+
+      warn "Play release-list quota reached. Retrying the production read in #{delay}s."
+      wait.call(delay)
+      retry
+    end
+    summaries = response.releases || []
     summaries.map do |r|
       Release.new(r.release_lifecycle_state.to_s.delete_prefix("RELEASE_LIFECYCLE_STATE_"),
                   (r.active_artifacts || []).map { |a| a.version_code.to_s })
