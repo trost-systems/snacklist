@@ -10,8 +10,8 @@ decisions in [DECISIONS.md](DECISIONS.md), "Job 19" and "Job 44"; open steps in
 | --- | --- | --- |
 | Day-35 unlock share | Which share of an install-week cohort bought the lifetime unlock within 35 days of `first_open`? | [`analytics/queries/unlock_d35.sql`](../analytics/queries/unlock_d35.sql) |
 | WAH | How many households added or ticked at least once in a week (Mon-Sun, Europe/Berlin)? | [`wah.sql`](../analytics/queries/wah.sql) |
-| Paying share of WAH (kill gate, jobs 43 and 49) | Which share of a week's active households has Snacklist Premium (Yearly or Lifetime) that week? | [`paying_share_wah.sql`](../analytics/queries/paying_share_wah.sql) |
-| Paying households by day 35 (jobs 43 and 49) | Which share of a household-start-week cohort bought Snacklist Premium (Yearly or Lifetime) within 35 days of its first event? | [`paying_households_d35.sql`](../analytics/queries/paying_households_d35.sql) |
+| Paying share of WAH (kill gate, jobs 43 and 49) | Which share of a week's active households has Snacklist Premium (Yearly, Monthly or Lifetime) that week? | [`paying_share_wah.sql`](../analytics/queries/paying_share_wah.sql) |
+| Paying households by day 35 (jobs 43 and 49) | Which share of a household-start-week cohort bought Snacklist Premium (Yearly, Monthly or Lifetime) within 35 days of its first event? | [`paying_households_d35.sql`](../analytics/queries/paying_households_d35.sql) |
 | Net unlock revenue | Revenue per month after VAT and store fee, refunds subtracted, restores zero | [`revenue_monthly.sql`](../analytics/queries/revenue_monthly.sql) |
 | Household retention | Share of an install-week cohort still adding or ticking in week 1-12 and month 1-11 | [`retention_weekly.sql`](../analytics/queries/retention_weekly.sql), [`retention_monthly.sql`](../analytics/queries/retention_monthly.sql) |
 | Manual reorders | Category (route order, store layout) and store reorders per household | [`reorders.sql`](../analytics/queries/reorders.sql) |
@@ -192,9 +192,9 @@ property and `$lib: hummlist-app`; no query reads them.
 | `dedupe_hint_shown`, `dedupe_hint_merged`, `dedupe_hint_ignored` | job 32b's duplicate hint ("Möhren steht schon auf der Liste"): `shown` when the snackbar shows, then once either `merged` (Zusammenführen) or `ignored` (any other close); the merge's undo sends nothing. Listed by 32a, sent by `ListCubit` since 32b | `actor_role`, `household_size`. Never the item names |
 | `add_match_shown` | job 324 (AM2, flag `add-match-rows` on top of `add-sheet-compact`): the add sheet went from no match rows to some while typing, that is, items already on the shown list are the same thing as the typed text (open ones, or ticked ones from Zuletzt verwendet); once per such change, not per key | none; never the text or the items |
 | `add_match_outcome` | job 324 (AM2): a tap on a match row or the + row next to them, or Enter (the + row; with only ticked matches, the first ticked one) did something | `outcome`: `merge` (the typed Menge folded into the open item), `tick` (the open item ticked off), `readd` (a ticked one back on the list), `separate` (the typed item added as a separate item next to the open one); never the text or the items |
-| `purchase_completed`, `purchase_refunded` | server only, after store verification (see Purchases) | `product_id` (`com.snacklist.app.yearly`, `com.snacklist.app.lifetime`; from Hummlist builds `com.hummlist.app.yearly`, `com.hummlist.app.lifetime`), `premium_source` (`yearly`, `lifetime`; job 49, absent on earlier events, which are all Lifetime), `price`, `currency`, `app_store` (`apple`, `google`), `country`, `net_amount` when known, `transaction_ref` |
+| `purchase_completed`, `purchase_refunded` | server only, after store verification (see Purchases) | `product_id` (`com.snacklist.app.yearly`, `com.snacklist.app.monthly`, `com.snacklist.app.lifetime`; from Hummlist builds `com.hummlist.app.yearly`, `com.hummlist.app.lifetime`), `premium_source` (`yearly`, `monthly`, `lifetime`; job 49, absent on earlier events, which are all Lifetime), `price`, `currency`, `app_store` (`apple`, `google`), `country`, `net_amount` when known, `transaction_ref` |
 | `purchase_restored` | server only | `product_id`, `app_store` |
-| `trial_started`, `initial_purchase`, `purchase_renewed`, `purchase_cancelled`, `purchase_expired` | server only, the RevenueCat webhook, for an account whose current analytics consent (text version 2026-12-12) is yes. `distinct_id` is `auth.users.id`, the same id the app identifies with. `purchase_completed` and `purchase_refunded` stay on the install id | `product` (`yearly`, `lifetime`), `store` (`apple`, `google`), `price` when RevenueCat sent one |
+| `trial_started`, `initial_purchase`, `purchase_renewed`, `purchase_cancelled`, `purchase_expired` | server only, the RevenueCat webhook, for an account whose current analytics consent (text version 2026-12-12) is yes. `distinct_id` is `auth.users.id`, the same id the app identifies with. `purchase_completed` and `purchase_refunded` stay on the install id | `product` (`yearly`, `monthly`, `lifetime`), `store` (`apple`, `google`), `price` when RevenueCat sent one |
 | `siri_add` | server only (job 51): a Siri add reached the `voice` function, signed in with the app's Siri credential or a Shortcut's PAT; once per request, after authentication, for a user whose newest consent answer is yes (the Alexa lookup) | `result` (`success`, `fail`), `reason` (`added`, `nothing_added`, `no_text`, `too_long`, `nothing_understood`, `server`; `no_household` is allowed but not sent yet; `premium_required` (job 50) is refused since job 184, Siri is free), `language` (`en`, `de`), `source` (`native`: the Siri credential, `shortcut`: a PAT), `count` (items understood, 0 to 30). Never a name or the text |
 | `siri_read` | server only (job 51): "What's on my Snacklist?" (`mode: read`) through the `voice` function, same rules as `siri_add` | `result`, `reason` (`read`, `server`; `no_household` allowed, not sent yet; `premium_required` refused since job 184), `language`, `source`, `count` (open items). Never a name |
 | `integration_blocked` | server only (job 50): a household without Snacklist Premium used MCP or the API (job 73) while the server's `integration_lock` switch is on and was refused; at most once an hour per household and integration (`integration_blocks`), for a caller whose newest consent answer is yes (the Alexa lookup). Off while the switch is off | `integration` (`mcp`, `api`; Alexa stays free since job 72 and Siri since job 184, so `alexa` and `siri` are refused) and the household id. Never what was said, a tool name or its arguments |
@@ -763,28 +763,27 @@ Definitions:
   next period. Fixed-length months give every cohort the same windows. Weeks 0-12, months 0-11:
   the free plan keeps a year of data (Peter's override, 2026-10-25); month 12 and beyond need the
   paid retention Peter plans to buy before year end.
-- **Paying household** (jobs 43 and 49): a household with a `purchase_completed` of either
-  Premium product (`com.snacklist.app.yearly`, `com.snacklist.app.lifetime`, and Hummlist's `com.hummlist.app.yearly`, `com.hummlist.app.lifetime`; one entitlement) the
+- **Paying household** (jobs 43 and 49): a household with a `purchase_completed` of any
+  Premium product (`com.snacklist.app.yearly`, `com.snacklist.app.monthly`, `com.snacklist.app.lifetime`, and Hummlist's `com.hummlist.app.yearly`, `com.hummlist.app.lifetime`; one entitlement) the
   store has not refunded since (same `transaction_ref`; a refund at any time takes it back, also
   for the weeks before it). A refund takes back only its own purchase: the household's other
-  purchases still count. Premium unlocks the whole household (model A), so several purchases in
-  the same household count once. `paying_households_d35.sql` counts a household when its first
+  purchases still count. Several purchases attributed to the same household count once. `paying_households_d35.sql` counts a household when its first
   such purchase came within 35 × 24 h of the household's start (as in household retention).
   `paying_share_wah.sql` counts a household as paying in a week when one such purchase covers
   it:
-  - **Lifetime** (`premium_source` `lifetime`, or no `premium_source` and not the yearly
-    `product_id`: every purchase before job 49) covers every week from the Berlin week of the
+  - **Lifetime** (`premium_source` `lifetime`, or an old purchase without a subscription
+    `product_id` or `premium_source`) covers every week from the Berlin week of the
     purchase.
   - **Yearly** (`premium_source` `yearly`, or the yearly `product_id`) covers the Berlin weeks
     from the purchase's week through the week that contains the purchase + 379 days (365 days
     and 14 days' grace for a late renewal).
-- **The Yearly window is an approximation** (job 49). A renewal now sends `purchase_renewed`
-  and an expiry sends `purchase_expired` (2026-12-12). The window query still counts only
-  `purchase_completed`, so it cannot see whether a subscription is still running. It errs both ways: a household that renews is undercounted
-  from week 380 days after its first purchase on, and a household that cancels within its first
-  year (no refund) is overcounted until that year and the grace end. Before the first renewals
-  are due (a year after launch) only the overcount applies. PostHog's free plan keeps a year of
-  events, so a purchase older than that drops out of both queries anyway, Lifetime included.
+  - **Monthly** (`premium_source` `monthly` or `product_id` `com.snacklist.app.monthly`)
+    covers the purchase week through the week containing the purchase plus one calendar
+    month. The monthly id takes precedence over the database's `yearly` compatibility value.
+- **Subscription windows are estimates.** The weekly query uses `purchase_completed`.
+  Lifecycle events such as `purchase_renewed` and `purchase_expired` have no
+  `transaction_ref` to match to a purchase and its refunds. The estimate can miss renewed
+  periods and overcount early endings. Use aggregate RevenueCat counts for plan comparisons.
 - **Kill gate** (Peter, 2026-10-31, model A): in the Berlin week that contains day 35 after
   launch, `paying_share_wah`'s `share_percent` is at least 2. `paying_households_d35` is the
   cohort view of the same question.
@@ -795,8 +794,9 @@ Definitions:
 
 Snacklist Lifetime is sold since job 25 (sandbox until Peter's store setup, docs/PURCHASES.md);
 since job 43 RevenueCat verifies it and calls our `purchases` function. Since job 49 Snacklist
-Premium Yearly is sold next to it under the same entitlement; `premium_source` on the purchase
-events says which product granted it. Revenue reaches PostHog only from
+Premium Yearly shares its entitlement. The webhook also handles Monthly. On purchase
+events `premium_source` names the actual plan, including `monthly` even though Supabase
+stores `yearly` for both subscription periods. Revenue reaches PostHog only from
 that function, after RevenueCat confirmed the purchase:
 
 - **Who.** The app sends no install id or price. The function sends an event only for a buyer
@@ -806,7 +806,7 @@ that function, after RevenueCat confirmed the purchase:
 - **Lifecycle.** `trial_started`, `initial_purchase`, `purchase_renewed`,
   `purchase_cancelled` and `purchase_expired` go out from the same webhook, for that
   same current yes. `distinct_id` is `auth.users.id`. Each carries `product`
-  (`yearly` or `lifetime`), `store` (`apple` or `google`) and `price` when known.
+  (`yearly`, `monthly` or `lifetime`), `store` (`apple` or `google`) and `price` when known.
   RevenueCat's own PostHog integration is not used: it would send purchases without
   this consent.
 - **Which.** `purchase_completed` once per store transaction, when both RevenueCat's webhook

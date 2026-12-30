@@ -1,10 +1,10 @@
-// Snacklist Premium as the stores sell it (docs/PURCHASES.md, "Store setup"): a yearly subscription
-// and Lifetime, both granting the RevenueCat entitlement `premium`. One place for the products'
+// Snacklist Premium as the stores sell it (docs/PURCHASES.md, "Store setup"): subscriptions and
+// Lifetime, all granting the RevenueCat entitlement `premium`. One place for the products'
 // ids, names and base prices; apple_product.ts and google_product.ts create Lifetime from here,
-// app/ios/Snacklist.storekit mirrors both (product_test.ts keeps them in step) and price_drift.ts
+// app/ios/Snacklist.storekit mirrors them (product_test.ts keeps them in step) and price_drift.ts
 // checks the stores against expectedPrices.
 
-/** The App Store subscription group that holds the yearly subscription. */
+/** The App Store subscription group that holds both subscriptions at the same level. */
 export const subscriptionGroup = { name: 'Snacklist Premium', appleId: '22562774' } as const;
 
 export const lifetime = {
@@ -59,10 +59,45 @@ export const yearly = {
   ],
 } as const;
 
+export const monthly = {
+  id: 'com.snacklist.app.monthly',
+  appleId: '6854010581',
+  playBasePlanId: 'monthly',
+  // RevenueCat catalog identifiers. Webhooks carry the store product id instead.
+  revenueCat: {
+    projectId: 'proj9cb4a72e',
+    iosProductId: 'proded68c04135',
+    androidProductId: 'prod5a6b3e8d87',
+    entitlement: 'premium',
+    offering: 'default',
+    packageId: '$rc_monthly',
+  },
+  // Clear each flag at launch so withdrawing that store's product also alerts.
+  pending: { 'App Store': true, 'Google Play': true },
+  referenceName: 'Snacklist Premium Monthly',
+  basePrice: { territory: 'DEU', region: 'DE', currency: 'EUR', amount: '3.99' },
+  period: 'P1M',
+  familySharable: false,
+  listings: [
+    {
+      apple: 'de-DE',
+      google: 'de-DE',
+      name: 'Snacklist Premium',
+      description: 'Snacklist Premium für einen Monat.',
+    },
+    {
+      apple: 'en-US',
+      google: 'en-US',
+      name: 'Snacklist Premium',
+      description: 'Snacklist Premium for one month.',
+    },
+  ],
+} as const;
+
 /** Lifetime, the one product apple_product.ts and google_product.ts create. */
 export const product = lifetime;
 
-export type Plan = 'yearly' | 'lifetime';
+export type Plan = 'yearly' | 'monthly' | 'lifetime';
 
 /** What a storefront should charge for a plan: a fixed amount, a store-managed price, or not sold. */
 export type ExpectedPrice = string | null | 'not sold';
@@ -71,8 +106,10 @@ export interface Storefront {
   /** App Store Connect's territory id (ISO 3166-1 alpha-3). */
   apple: string;
   currency: string;
-  yearly: ExpectedPrice;
-  lifetime: ExpectedPrice;
+  /** Omitted plans have no availability or price target in this market. */
+  yearly?: ExpectedPrice;
+  monthly?: ExpectedPrice;
+  lifetime?: ExpectedPrice;
 }
 
 /** One approved euro price for the selected storefronts (SP1). */
@@ -80,6 +117,7 @@ const euro = (apple: string): Storefront => ({
   apple,
   currency: 'EUR',
   yearly: yearly.basePrice.amount,
+  monthly: monthly.basePrice.amount,
   lifetime: lifetime.basePrice.amount,
 });
 /** Only availability and currency are prescribed in these markets. */
@@ -87,6 +125,7 @@ const yearlyOnly = (apple: string, currency: string): Storefront => ({
   apple,
   currency,
   yearly: null,
+  monthly: 'not sold',
   lifetime: 'not sold',
 });
 
@@ -116,7 +155,8 @@ export const expectedPrices: Readonly<Record<string, Storefront>> = {
   PT: euro('PRT'),
   SI: euro('SVN'),
   SK: euro('SVK'),
-  US: { apple: 'USA', currency: 'USD', yearly: '24.99', lifetime: '149.99' },
+  US: { apple: 'USA', currency: 'USD', yearly: '24.99', monthly: '3.99', lifetime: '149.99' },
+  AU: { apple: 'AUS', currency: 'AUD', monthly: '6.99' },
   GB: { apple: 'GBR', currency: 'GBP', yearly: null, lifetime: null },
   CH: { apple: 'CHE', currency: 'CHF', yearly: null, lifetime: null },
   BR: yearlyOnly('BRA', 'BRL'),

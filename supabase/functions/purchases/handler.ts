@@ -1,5 +1,5 @@
 // The purchases function (docs/PURCHASES.md): RevenueCat tells it about Snacklist Premium purchases
-// (yearly and Lifetime), a yearly plan's renewals, cancellations and expiry, and refunds; it
+// (subscriptions and Lifetime), subscription renewals, cancellations and expiry, and refunds; it
 // unlocks premium for RevenueCat's App User ID (the buyer's user id, job 185; a household id from
 // older builds), keeps the plan's state, or takes the unlock away. It never talks to Apple or
 // Google itself.

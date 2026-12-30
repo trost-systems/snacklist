@@ -1115,27 +1115,28 @@ Deno.test('a recent lifecycle event before its purchase is refused unstored, so 
   assertEquals(w.books.lifecycles.at(-1)?.state.billingIssue, true);
 });
 
-Deno.test('a refund of the yearly plan (CUSTOMER_SUPPORT) revokes it with purchase_refunded', async () => {
-  const w = world();
-  await w.deliver(yearly('INITIAL_PURCHASE'));
-  await w.handle('/claim', {
-    store: 'apple',
-    householdId: HOME,
-    transactionId: '2000000900000001',
-  }, { authorization: 'Bearer peter' });
-  await expect(
-    await w.deliver(yearly('CANCELLATION', { cancel_reason: 'CUSTOMER_SUPPORT' })),
-    200,
-    {
-      status: 'revoked',
-    },
-  );
-  assertEquals(w.sent.map((e) => [e.name, e.sale.plan]), [
-    ['purchase_completed', 'yearly'],
-    ['initial_purchase', 'yearly'],
-    ['purchase_refunded', 'yearly'],
-  ]);
-});
+for (const plan of ['yearly', 'monthly']) {
+  Deno.test(`a ${plan} refund revokes the subscription and reports the plan once`, async () => {
+    const w = world();
+    const product_id = `com.snacklist.app.${plan}`;
+    const initial = yearly('INITIAL_PURCHASE', { product_id });
+    await expect(await w.deliver(initial), 200, { status: 'granted' });
+    await expect(await w.deliver(initial), 200, { status: 'duplicate' });
+    await w.handle('/claim', {
+      store: 'apple',
+      householdId: HOME,
+      transactionId: '2000000900000001',
+    }, { authorization: 'Bearer peter' });
+    const refund = yearly('CANCELLATION', { product_id, cancel_reason: 'CUSTOMER_SUPPORT' });
+    await expect(await w.deliver(refund), 200, { status: 'revoked' });
+    await expect(await w.deliver(refund), 200, { status: 'duplicate' });
+    assertEquals(w.sent.map((e) => [e.name, e.sale.plan]), [
+      ['purchase_completed', plan],
+      ['initial_purchase', plan],
+      ['purchase_refunded', plan],
+    ]);
+  });
+}
 
 Deno.test('a second yearly plan in a household is recorded and flagged in the log', async () => {
   const w = world();

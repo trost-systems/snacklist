@@ -1,4 +1,4 @@
-// Purchase events for the lifetime unlock (docs/ANALYTICS.md, "Purchases"). Revenue reaches
+// Purchase events for Premium (docs/ANALYTICS.md, "Purchases"). Revenue reaches
 // PostHog only from here, after the store verified the transaction; the app never reports a
 // price. The purchases function (RevenueCat's webhook, job 43) sends its events through
 // [sendPurchaseEvent]; [recordPurchase] and the fake verifier are job 19's harness for the same
@@ -6,6 +6,7 @@
 import { Subject, Telemetry } from './telemetry.ts';
 
 export type AppStore = 'apple' | 'google';
+export type PremiumPlan = 'yearly' | 'monthly' | 'lifetime';
 
 /** A new purchase, the store taking it back, or the app restoring one bought before. */
 export type PurchaseKind = 'purchase' | 'refund' | 'restore';
@@ -195,7 +196,7 @@ export type Revenue = Omit<VerifiedTransaction, 'kind' | 'price' | 'currency'> &
   price: number | null;
   currency: string | null;
   /** Job 49: the Snacklist Premium product's plan; job 19's harness has none. */
-  premiumSource?: 'yearly' | 'lifetime';
+  premiumSource?: PremiumPlan;
 };
 
 /**

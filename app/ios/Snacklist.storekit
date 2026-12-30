@@ -74,6 +74,39 @@
           "winbackOffers" : [
 
           ]
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "3.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6854010581",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Snacklist Premium für einen Monat.",
+              "displayName" : "Snacklist Premium",
+              "locale" : "de"
+            },
+            {
+              "description" : "Snacklist Premium for one month.",
+              "displayName" : "Snacklist Premium",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.snacklist.app.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Snacklist Premium Monthly",
+          "subscriptionGroupID" : "22562774",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
         }
       ]
     }

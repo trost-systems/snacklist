@@ -1,6 +1,6 @@
 // What the purchases function knows about a purchase (docs/PURCHASES.md). RevenueCat checks it with
 // the store; its webhook (revenuecat.ts) turns each event into one of these.
-import type { AppStore } from '../_shared/purchases.ts';
+import type { AppStore, PremiumPlan } from '../_shared/purchases.ts';
 
 /**
  * RevenueCat's webhook, below /functions/v1 (ADDENDUM 6). Registered with
@@ -9,15 +9,16 @@ import type { AppStore } from '../_shared/purchases.ts';
  */
 export const webhookPath = '/purchases/revenuecat/webhook';
 
-/** Snacklist Premium yearly: an auto-renewing subscription (scripts/iap/product.ts). */
+/** Auto-renewing subscriptions (scripts/iap/product.ts). */
 export const yearlyProductId = 'com.snacklist.app.yearly';
+export const monthlyProductId = 'com.snacklist.app.monthly';
 
 /** Snacklist Premium Lifetime: a non-consumable, same id on both stores (scripts/iap/product.ts). */
 export const lifetimeProductId = 'com.snacklist.app.lifetime';
 
 /**
- * The same two products of the Hummlist app (com.hummlist.app), whose installed builds still sell
- * them until Snacklist replaces it (job 174). Recorded under their own ids.
+ * The retired Hummlist app (com.hummlist.app) only had yearly and Lifetime.
+ * Keep recognizing renewals, restores and refunds under their original ids.
  */
 export const hummlistProductIds = {
   yearly: 'com.hummlist.app.yearly',
@@ -25,19 +26,19 @@ export const hummlistProductIds = {
 } as const;
 
 /**
- * The Play subscription's base plan (Snacklist Ops, 2026-10-31). RevenueCat names a Play
+ * The yearly Play subscription's base plan. RevenueCat names a Play
  * subscription `<subscription id>:<base plan id>` in webhooks and the SDK.
  */
 export const playBasePlanId = 'yearly';
 
 /**
- * What an unlock grants (`entitlements.kind`). Both products grant premium; a later running-cost
+ * What an unlock grants (`entitlements.kind`). All products grant premium; a later running-cost
  * entitlement adds its own kind next to it (docs/PURCHASES.md, "A second entitlement").
  */
 export type EntitlementKind = 'premium';
 
-/** How a purchase grants it: a yearly subscription or a one-time Lifetime purchase. */
-export type Plan = 'yearly' | 'lifetime';
+/** The actual store plan. Only the database folds both subscriptions into 'yearly'. */
+export type Plan = PremiumPlan;
 
 export interface Product {
   /** The id as stored and reported: the bare subscription id, also for Play. */
@@ -46,16 +47,23 @@ export interface Product {
   plan: Plan;
 }
 
-const plans = (yearly: string, lifetime: string): Record<string, Product> => ({
-  [yearly]: { id: yearly, kind: 'premium', plan: 'yearly' },
-  [`${yearly}:${playBasePlanId}`]: { id: yearly, kind: 'premium', plan: 'yearly' },
-  [lifetime]: { id: lifetime, kind: 'premium', plan: 'lifetime' },
+// Each Play base plan has the same name as its subscription period.
+const subscription = (id: string, plan: 'yearly' | 'monthly'): Record<string, Product> => ({
+  [id]: { id, kind: 'premium', plan },
+  [`${id}:${plan}`]: { id, kind: 'premium', plan },
 });
 
 /** Every product this function records, by every id RevenueCat may send. Others are ignored. */
 const products: Readonly<Record<string, Product>> = {
-  ...plans(yearlyProductId, lifetimeProductId),
-  ...plans(hummlistProductIds.yearly, hummlistProductIds.lifetime),
+  ...subscription(yearlyProductId, playBasePlanId),
+  ...subscription(monthlyProductId, 'monthly'),
+  [lifetimeProductId]: { id: lifetimeProductId, kind: 'premium', plan: 'lifetime' },
+  ...subscription(hummlistProductIds.yearly, playBasePlanId),
+  [hummlistProductIds.lifetime]: {
+    id: hummlistProductIds.lifetime,
+    kind: 'premium',
+    plan: 'lifetime',
+  },
 };
 
 export const productOf = (productId: string): Product | null =>
@@ -96,12 +104,12 @@ export interface StorePurchase extends Omit<Sale, 'householdId'> {
   purchasedAt: Date;
   /** When RevenueCat produced the event: an older event never overwrites newer state. */
   eventAt: Date;
-  /** Yearly only; null for Lifetime. */
+  /** Null for Lifetime. */
   subscription: SubscriptionState | null;
 }
 
 /**
- * A yearly subscription's state as one event reports it. Null fields: the event says nothing
+ * A subscription's state as one event reports it. Null fields: the event says nothing
  * about them, the stored value stays.
  */
 export interface SubscriptionState {

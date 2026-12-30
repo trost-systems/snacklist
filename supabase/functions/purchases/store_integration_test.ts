@@ -765,3 +765,164 @@ Deno.test({
     });
   },
 });
+
+Deno.test({
+  name: 'Monthly keeps the installed app contract while reporting the actual product and plan',
+  ignore: !enabled,
+  sanitizeResources: false,
+  sanitizeOps: false,
+  async fn() {
+    await withHouseholds(async (sql, peter, lea) => {
+      const telemetry = telemetryFor('purchases', {
+        get: (k) =>
+          ({
+            POSTHOG_PROJECT_API_KEY: 'phc_testprojectkey0123456789',
+            POSTHOG_HOST: 'https://eu.i.posthog.com',
+          })[k],
+      });
+      const handler = createHandler(productionDeps(
+        {
+          webhook: { authorization: AUTH, signingSecret: null, tombstoneKey: TOMBSTONE_KEY },
+          local: true,
+          region: null,
+          revenueCat: null,
+          deletionsSecret: null,
+        },
+        telemetry,
+        { authenticate: () => Promise.resolve(peter) },
+      ));
+      const tx = crypto.randomUUID();
+      const monthly = 'com.snacklist.app.monthly';
+      const yearly = 'com.snacklist.app.yearly';
+      const ids: string[] = [];
+      const now = new Date();
+      const post = async (path: string, body: unknown) => {
+        const res = await handler(
+          new Request(`http://local/functions/v1/purchases/${path}`, {
+            method: 'POST',
+            headers: { authorization: AUTH },
+            body: JSON.stringify(body),
+          }),
+        );
+        assertEquals(res.status, 200);
+        return (await res.json()).status;
+      };
+      const deliver = (type: string, more: Record<string, unknown> = {}) => {
+        const event = testEvent({
+          appUserId: peter.userId,
+          transactionId: tx,
+          productId: `${monthly}:monthly`,
+          type,
+          eventAgoMs: 10000 - ids.length * 100,
+          ...more,
+        }, now);
+        if (!event) throw new Error('no test event');
+        ids.push((event.event as { id: string }).id);
+        return post('revenuecat/webhook', event);
+      };
+      const own = (who: Member) =>
+        asUser(who.userId, async (t) => {
+          const rows = await t`select premium_source, product_id, auto_renew, expires_at
+                            from public.user_entitlements`;
+          return rows.map((r) => [
+            r.premium_source,
+            r.product_id,
+            r.auto_renew,
+            (r.expires_at.getTime() - now.getTime()) / 86_400_000,
+          ]);
+        });
+      const mine = () =>
+        asUser(peter.userId, async (t) => {
+          const [row] = await t`select public.my_yearly_plan() as plan`;
+          return row?.plan;
+        });
+      const events = () =>
+        telemetry.queued.map(({ event, properties }) => {
+          const p = properties as Record<string, unknown>;
+          return [event, p.product ?? p.premium_source];
+        });
+      try {
+        assertEquals(await deliver('INITIAL_PURCHASE'), 'granted');
+        assertEquals(await own(peter), [['yearly', monthly, true, 30]]);
+        assertEquals(await own(lea), []);
+        assertEquals((await mine()).renewing, true);
+        assertEquals(await deliver('RENEWAL', { expiresInDays: 61 }), 'restored');
+        assertEquals(
+          await deliver('CANCELLATION', {
+            cancelReason: 'UNSUBSCRIBE',
+            expiresInDays: 61,
+          }),
+          'updated',
+        );
+        assertEquals(await own(peter), [['yearly', monthly, false, 61]]);
+        assertEquals((await mine()).subscriber, true);
+        assertEquals(await deliver('BILLING_ISSUE', { expiresInDays: 0, graceDays: 5 }), 'updated');
+        assertEquals(await own(peter), [['yearly', monthly, false, 5]]);
+        assertEquals((await mine()).billing_issue, true);
+        assertEquals(await deliver('EXPIRATION', { expiresInDays: -1 }), 'updated');
+        assertEquals((await mine()).subscriber, false);
+        assertEquals(await deliver('RENEWAL'), 'restored');
+        assertEquals((await mine()).billing_issue, false);
+        assertEquals(
+          await deliver('CANCELLATION', { cancelReason: 'CUSTOMER_SUPPORT' }),
+          'revoked',
+        );
+        assertEquals(await own(peter), []);
+        assertEquals(events(), [
+          ['purchase_completed', 'monthly'],
+          ['initial_purchase', 'monthly'],
+          ['purchase_renewed', 'monthly'],
+          ['purchase_cancelled', 'monthly'],
+          ['purchase_expired', 'monthly'],
+          ['purchase_renewed', 'monthly'],
+          ['purchase_refunded', 'monthly'],
+        ]);
+        assertEquals(await deliver('REFUND_REVERSED'), 'reinstated');
+        assertEquals(await own(peter), [['yearly', monthly, true, 30]]);
+
+        // A store-side change can reuse the original Apple transaction. The new
+        // period starts at renewal, even if a stale yearly delivery arrives later.
+        const apple = { store: 'APP_STORE', productId: yearly };
+        assertEquals(await deliver('INITIAL_PURCHASE', apple), 'granted');
+        assertEquals(await deliver('RENEWAL', { ...apple, productId: monthly }), 'restored');
+        assertEquals(await deliver('RENEWAL', { ...apple, eventAgoMs: 20000 }), 'restored');
+        assertEquals(await own(peter), [['yearly', monthly, true, 30], [
+          'yearly',
+          monthly,
+          true,
+          30,
+        ]]);
+        assertEquals(await deliver('RENEWAL', apple), 'restored');
+        const [purchase] = await sql`select plan, product_id from public.purchases
+          where transaction_id = ${tx} and store = 'apple'`;
+        assertEquals(purchase, { plan: 'yearly', product_id: yearly });
+
+        // A household claim reads its sale back from Postgres after the webhook.
+        const householdTx = crypto.randomUUID();
+        assertEquals(
+          await deliver('INITIAL_PURCHASE', {
+            appUserId: peter.householdId,
+            transactionId: householdTx,
+            productId: monthly,
+            eventAgoMs: 0,
+          }),
+          'granted',
+        );
+        assertEquals(
+          await post('claim', {
+            store: 'apple',
+            householdId: peter.householdId,
+            transactionId: householdTx,
+          }),
+          'recorded',
+        );
+        assertEquals(events().slice(-2), [['purchase_completed', 'monthly'], [
+          'initial_purchase',
+          'monthly',
+        ]]);
+      } finally {
+        await sql`delete from public.revenuecat_events where id = any(${ids})`;
+      }
+    });
+  },
+});

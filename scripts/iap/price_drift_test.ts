@@ -3,28 +3,35 @@ import { encodeBase64 } from 'jsr:@std/encoding@^1/base64';
 import { compare, googleOffers, type Io, run } from './price_drift.ts';
 import { packageName } from './google_product.ts';
 import { access, monitor } from './review_watch.ts';
-import { expectedPrices, lifetime, type Plan, yearly } from './product.ts';
+import { expectedPrices, lifetime, monthly, type Plan, yearly } from './product.ts';
 
 type Prices = Record<Plan, Map<string, [currency: string, amount: string]>>;
 interface World {
   apple: Prices;
   google: Prices;
+  appleMonthlyState: string;
+  playMonthlyState: string;
 }
 
 /** Both stores selling exactly what expectedPrices says, plus Apple selling yearly in Japan. */
 function matching(): World {
   const prices = (): Prices => {
-    const p: Prices = { yearly: new Map(), lifetime: new Map() };
+    const p: Prices = { yearly: new Map(), monthly: new Map(), lifetime: new Map() };
     for (const [region, s] of Object.entries(expectedPrices)) {
-      for (const plan of ['yearly', 'lifetime'] as const) {
+      for (const plan of ['yearly', 'monthly', 'lifetime'] as const) {
         const e = s[plan];
-        if (e === 'not sold') continue;
+        if (e === undefined || e === 'not sold') continue;
         p[plan].set(region, [s.currency, e ?? (plan === 'yearly' ? '25' : '149')]);
       }
     }
     return p;
   };
-  const world = { apple: prices(), google: prices() };
+  const world = {
+    apple: prices(),
+    google: prices(),
+    appleMonthlyState: 'APPROVED',
+    playMonthlyState: 'ACTIVE',
+  };
   world.apple.yearly.set('JPN', ['JPY', '1500']);
   return world;
 }
@@ -161,6 +168,7 @@ const money = ([currencyCode, amount]: [string, string]) => {
 /** The App Store Connect and Play Developer API answers for the world, by method and URL. */
 function fakeStores(world: World, seen: string[]) {
   const sub = `/v1/subscriptions/${yearly.appleId}`;
+  const monthlySub = `/v1/subscriptions/${monthly.appleId}`;
   const iap = `/v2/inAppPurchases/${lifetime.appleId}`;
   const subTerritories = territories(world.apple.yearly);
   const routes: Record<string, () => Response> = {
@@ -184,6 +192,20 @@ function fakeStores(world: World, seen: string[]) {
       json(pricePage('subscriptionPrices', 'subscriptionPricePoints', world.apple.yearly, [
         later('subscriptionPrices', 'subscriptionPricePoints'),
       ])),
+    [monthlySub]: () =>
+      json({
+        data: {
+          type: 'subscriptions',
+          id: monthly.appleId,
+          attributes: { productId: monthly.id, state: world.appleMonthlyState },
+        },
+      }),
+    [`${monthlySub}/subscriptionAvailability`]: () =>
+      json({ data: { type: 'subscriptionAvailabilities', id: 'sa2' } }),
+    '/v1/subscriptionAvailabilities/sa2/availableTerritories?limit=200': () =>
+      json({ data: territories(world.apple.monthly) }),
+    [`${monthlySub}/prices?include=subscriptionPricePoint,territory&limit=200`]: () =>
+      json(pricePage('subscriptionPrices', 'subscriptionPricePoints', world.apple.monthly, [])),
     [iap]: () =>
       json({
         data: {
@@ -222,6 +244,20 @@ function fakeStores(world: World, seen: string[]) {
             basePlanId: 'yearly',
             state: 'ACTIVE',
             regionalConfigs: [...world.google.yearly].map(([regionCode, price]) => ({
+              regionCode,
+              newSubscriberAvailability: true,
+              price: money(price),
+            })),
+          }],
+        }),
+    '/androidpublisher/v3/applications/com.snacklist.app/subscriptions/com.snacklist.app.monthly':
+      () =>
+        json({
+          basePlans: [{
+            basePlanId: 'monthly',
+            state: world.playMonthlyState,
+            autoRenewingBasePlanType: { billingPeriodDuration: 'P1M' },
+            regionalConfigs: [...world.google.monthly].map(([regionCode, price]) => ({
               regionCode,
               newSubscriberAvailability: true,
               price: money(price),
@@ -268,7 +304,12 @@ function fakeStores(world: World, seen: string[]) {
   };
 }
 
-async function check(world: World, env: Record<string, string> = secrets, args: string[] = []) {
+async function check(
+  world: World,
+  env: Record<string, string> = secrets,
+  args: string[] = [],
+  pending?: Parameters<typeof run>[1],
+) {
   const lines: string[] = [];
   const seen: string[] = [];
   const io: Io = {
@@ -280,7 +321,7 @@ async function check(world: World, env: Record<string, string> = secrets, args: 
     log: (l) => lines.push(l),
     now: new Date('2026-11-01T05:17:00Z'),
   };
-  const code = await run(io);
+  const code = await run(io, pending);
   return { code, out: lines.join('\n'), lines, seen };
 }
 
@@ -371,6 +412,7 @@ Deno.test('the shared euro amount is enforced in a selected euro storefront', ()
   const offer = (amount: string) => ({
     'App Store': [
       { plan: 'yearly' as const, storefront: 'FR', currency: 'EUR', amount },
+      { plan: 'monthly' as const, storefront: 'FR', currency: 'EUR', amount: '3.99' },
       { plan: 'lifetime' as const, storefront: 'FR', currency: 'EUR', amount: '149.99' },
     ],
   });
@@ -387,7 +429,7 @@ Deno.test('the shared euro amount is enforced in a selected euro storefront', ()
 Deno.test('the US has the owner-approved fixed dollar amounts on both platforms', async () => {
   const market = expectedPrices.US;
   assert(market);
-  assertEquals([market.yearly, market.lifetime], ['24.99', '149.99']);
+  assertEquals([market.yearly, market.monthly, market.lifetime], ['24.99', '3.99', '149.99']);
   const world = matching();
   world.google.yearly.set('US', ['USD', '29.99']);
   world.apple.lifetime.set('US', ['USD', '29.99']);
@@ -397,6 +439,90 @@ Deno.test('the US has the owner-approved fixed dollar amounts on both platforms'
     'FAIL: lifetime US (App Store): expected 149.99 USD, found 29.99 USD',
     'FAIL: yearly US (Google Play): expected 24.99 USD, found 29.99 USD',
   ]);
+});
+
+Deno.test('monthly checks the approved euro, US and Australian prices on both stores', async () => {
+  assertEquals(expectedPrices.AU, { apple: 'AUS', currency: 'AUD', monthly: '6.99' });
+  const world = matching();
+  world.apple.monthly.set('FR', ['EUR', '4.99']);
+  world.apple.monthly.delete('AU');
+  world.google.monthly.set('US', ['EUR', '3.99']);
+  world.google.monthly.set('AU', ['AUD', '5.99']);
+  // No new price targets for existing Australian products.
+  world.google.lifetime.set('AU', ['AUD', '219.99']);
+  const { code, out } = await check(world, secrets, ['--require']);
+  assertEquals(code, 1);
+  assertEquals(fails(out), [
+    'FAIL: monthly FR (App Store): expected 3.99 EUR, found 4.99 EUR',
+    'FAIL: monthly AU (App Store): expected 6.99 AUD, found not sold',
+    'FAIL: monthly US (Google Play): expected 3.99 USD, found 3.99 EUR',
+    'FAIL: monthly AU (Google Play): expected 6.99 AUD, found 5.99 AUD',
+  ]);
+});
+
+const prelaunch = { 'App Store': true, 'Google Play': true };
+
+Deno.test('pending Monthly ignores configured prices while Yearly and Lifetime stay checked', async () => {
+  const world = matching();
+  world.appleMonthlyState = 'READY_TO_SUBMIT';
+  world.playMonthlyState = 'DRAFT';
+  world.apple.monthly.set('US', ['USD', '1.99']);
+  world.google.monthly.delete('AU');
+  const { code, out } = await check(world, secrets, ['--require'], prelaunch);
+  assertEquals(code, 0);
+  assertStringIncludes(out, 'monthly (App Store): pending sale, no offers checked');
+  assertStringIncludes(out, 'monthly (Google Play): pending sale, no offers checked');
+  world.apple.lifetime.delete('DE');
+  world.google.yearly.delete('DE');
+  const drift = await check(world, secrets, ['--require'], prelaunch);
+  assertEquals(drift.code, 1);
+  assertEquals(fails(drift.out), [
+    'FAIL: lifetime DE (App Store): expected 149.99 EUR, found not sold',
+    'FAIL: yearly DE (Google Play): expected 24.99 EUR, found not sold',
+  ]);
+});
+
+Deno.test('Monthly is checked independently as each store goes live', async () => {
+  const world = matching();
+  world.apple.monthly.delete('DE');
+  world.google.monthly.delete('DE');
+  world.playMonthlyState = 'DRAFT';
+  const apple = await check(world, secrets, ['--require'], prelaunch);
+  assertEquals(apple.code, 1);
+  assertEquals(fails(apple.out), [
+    'FAIL: monthly DE (App Store): expected 3.99 EUR, found not sold',
+  ]);
+  world.playMonthlyState = 'ACTIVE';
+  world.appleMonthlyState = 'IN_REVIEW';
+  const play = await check(world, secrets, ['--require'], prelaunch);
+  assertEquals(play.code, 1);
+  assertEquals(fails(play.out), [
+    'FAIL: monthly DE (Google Play): expected 3.99 EUR, found not sold',
+  ]);
+});
+
+Deno.test('after launch a withdrawn Monthly plan fails even while the other store is pending', async () => {
+  const world = matching();
+  world.appleMonthlyState = 'DEVELOPER_REMOVED_FROM_SALE';
+  world.playMonthlyState = 'DRAFT';
+  const { code, out } = await check(world, secrets, ['--require'], {
+    'App Store': false,
+    'Google Play': true,
+  });
+  assertEquals(code, 1);
+  assertStringIncludes(out, 'monthly DE (App Store): expected 3.99 EUR, found not sold');
+  assertStringIncludes(out, 'monthly (Google Play): pending sale, no offers checked');
+});
+
+Deno.test('live Monthly fails when no storefront has a current price', async () => {
+  const world = matching();
+  world.apple.monthly.clear();
+  world.google.monthly.clear();
+  const { code, out } = await check(world, secrets, ['--require']);
+  assertEquals(code, 1);
+  assertStringIncludes(out, 'monthly AU (App Store): expected 6.99 AUD, found not sold');
+  assertStringIncludes(out, 'monthly AU (Google Play): expected 6.99 AUD, found not sold');
+  assert(!out.includes('pending sale'));
 });
 
 Deno.test('a price in the wrong currency is drift', () => {
@@ -515,7 +641,7 @@ Deno.test('Play Lifetime follows the single active compatible buy option seen by
         { ...playBuy, purchaseOptionId },
       ],
     };
-    const offers = await googleOffers(() => Promise.resolve(product));
+    const { offers } = await googleOffers(() => Promise.resolve(product));
     assertEquals(offers, [{
       plan: 'lifetime',
       storefront: 'US',
@@ -557,7 +683,7 @@ Deno.test('Google lifetime rejects a wrong SKU, ambiguous, incompatible or unava
     ] as const
   ) {
     const lines: string[] = [];
-    const offers = await googleOffers(() => Promise.resolve(once), (line) => lines.push(line));
+    const { offers } = await googleOffers(() => Promise.resolve(once), (line) => lines.push(line));
     assertEquals(offers, []);
     assertStringIncludes(lines.join(' '), reason);
     assert(!lines.join(' ').includes('private-test'));

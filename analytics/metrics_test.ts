@@ -8,6 +8,7 @@ import {
   H2,
   H20,
   H25,
+  monthlyEvents,
   payingEvents,
   premiumEvents,
 } from './fixtures.ts';
@@ -134,6 +135,27 @@ Deno.test('premium by day 35: either product pays, a household once, a refund on
     payingHouseholdsByDay35(premiumEvents),
     new Map([['2027-03-01', { households: 7, payingByDay35: 6, share: 85.7 }]]),
   );
+});
+
+Deno.test('monthly counts as a purchase by day 35 and covers only its initial calendar month', () => {
+  for (const source of ['monthly', 'yearly', undefined]) {
+    const sample = monthlyEvents.map((e) => ({
+      ...e,
+      properties: { ...e.properties, premium_source: source },
+    }));
+    assertEquals(payingHouseholdsByDay35(sample).get('2027-01-25')?.payingByDay35, 1);
+    assertEquals([...payingShareOfWah(sample)].map(([week, w]) => [week, w.paying]), [
+      ['2027-01-25', 1],
+      ['2027-02-22', 1],
+      ['2027-03-01', 0],
+    ]);
+  }
+  const refunded = [...monthlyEvents, {
+    event: 'purchase_refunded',
+    timestamp: '2027-02-03T11:00:00Z',
+    properties: { transaction_ref: 'a'.repeat(32) },
+  }];
+  assertEquals(payingShareOfWah(refunded).get('2027-01-25')?.paying, 0);
 });
 
 Deno.test('premium share of WAH: Yearly counts through purchase + 379 days, Lifetime for good', () => {

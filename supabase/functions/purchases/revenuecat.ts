@@ -25,7 +25,7 @@ export type Refusal =
   | 'malformed'
   | 'entitlement';
 
-/** A yearly subscription's new state from a lifecycle event, for a transaction we may know. */
+/** A subscription's new state from a lifecycle event, for a transaction we may know. */
 export interface Lifecycle {
   store: AppStore;
   transactionId: string;
@@ -40,7 +40,7 @@ export type Action =
   /** INITIAL_PURCHASE, NON_RENEWING_PURCHASE, RENEWAL: bind (H-56) and grant, or update. */
   | { do: 'record'; purchase: StorePurchase; funnel: RecordFunnel }
   /**
-   * A yearly plan's state changed; never creates a row or grants anything.
+   * A subscription's state changed; never creates a row or grants anything.
    * [notify] is the analytics event, or null when the change is not one we
    * report (a billing issue, an uncancellation, a pause, an extension).
    */
@@ -85,7 +85,7 @@ const millis = (v: unknown) =>
 const recordTypes = new Set(['INITIAL_PURCHASE', 'NON_RENEWING_PURCHASE', 'RENEWAL']);
 
 /**
- * The event types that change a yearly plan's state and the state they report (docs/PURCHASES.md,
+ * The event types that change a subscription's state and the state they report (docs/PURCHASES.md,
  * "Subscription lifecycle"). CANCELLATION is here for everything but a refund (A2-1, H-81): a
  * cancelled plan stays premium until it expires; only EXPIRATION ends it.
  */
@@ -260,13 +260,14 @@ function actionOf(type: string, f: Record<string, unknown>, now: Date): Action {
       sale,
     };
   }
-  // Family Sharing is off for both products (scripts/iap/product.ts); a shared copy is no sale.
+  // Family Sharing is off for all products (scripts/iap/product.ts); a shared copy is no sale.
   if (f.is_family_share === true) return { do: 'ignore', refused: 'family_share' };
   // RevenueCat's own id ($RCAnonymousID:…) when the app never logged in.
   const appUserId = appUserIdOf(f);
   if (!appUserId) return { do: 'ignore', refused: 'app_user_id' };
-  // A yearly plan without its end is no state we could keep.
-  if (product.plan === 'yearly' && !fields.expiresAt) return { do: 'ignore', refused: 'malformed' };
+  // The store supplies the end for either subscription period.
+  const isSubscription = product.plan !== 'lifetime';
+  if (isSubscription && !fields.expiresAt) return { do: 'ignore', refused: 'malformed' };
   const funnel: RecordFunnel = type === 'RENEWAL'
     ? 'purchase_renewed'
     : type === 'INITIAL_PURCHASE' && f.period_type === 'TRIAL'
@@ -285,7 +286,7 @@ function actionOf(type: string, f: Record<string, unknown>, now: Date): Action {
       environment,
       purchasedAt: fields.purchasedAt ?? fields.eventAt,
       eventAt: fields.eventAt,
-      subscription: product.plan === 'yearly'
+      subscription: isSubscription
         ? { expiresAt: fields.expiresAt, autoRenew: true, billingIssue: false }
         : null,
       price: sale.price,
@@ -374,9 +375,9 @@ const day = 86_400_000;
 /**
  * POST /purchases/test/event (local stack only): a RevenueCat-shaped webhook body for the app's
  * fake store, fg and the e2e specs. Null for a request it cannot build one from. Optional:
- * `productId` (Lifetime by default; `com.snacklist.app.yearly` or Play's `…:yearly`), `type`
- * (NON_RENEWING_PURCHASE for Lifetime, INITIAL_PURCHASE for yearly by default), `expiresInDays`
- * (yearly: the period's end from now, 365 by default; negative for the past), `graceDays`
+ * `productId` (Lifetime by default, bare or Play subscription id), `type`
+ * (NON_RENEWING_PURCHASE for Lifetime, INITIAL_PURCHASE for subscriptions), `expiresInDays`
+ * (fake periods default to 30 or 365 days, negative for the past), `graceDays`
  * (BILLING_ISSUE), `cancelReason` (CANCELLATION: CUSTOMER_SUPPORT by default, a refund),
  * `eventAgoMs` (the event's age, for out-of-order deliveries), `transferTo` (TRANSFER's target).
  */
@@ -384,8 +385,9 @@ export function testEvent(body: unknown, now: Date): { api_version: string; even
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
   const productId = b.productId ?? lifetimeProductId;
-  const yearly = typeof productId === 'string' && productOf(productId)?.plan === 'yearly';
-  const type = b.type ?? (yearly ? 'INITIAL_PURCHASE' : 'NON_RENEWING_PURCHASE');
+  const plan = typeof productId === 'string' ? productOf(productId)?.plan : undefined;
+  const period = plan === 'monthly' ? 30 : plan === 'yearly' ? 365 : null;
+  const type = b.type ?? (period ? 'INITIAL_PURCHASE' : 'NON_RENEWING_PURCHASE');
   const store = b.store ??
     (typeof productId === 'string' && productId.includes(':') ? 'PLAY_STORE' : 'APP_STORE');
   const environment = b.environment ?? 'SANDBOX';
@@ -406,7 +408,7 @@ export function testEvent(body: unknown, now: Date): { api_version: string; even
   }
   const ms = now.getTime();
   const at = ms - ((b.eventAgoMs as number | undefined) ?? 0);
-  const expires = yearly ? ms + ((b.expiresInDays as number | undefined) ?? 365) * day : null;
+  const expires = period ? ms + ((b.expiresInDays as number | undefined) ?? period) * day : null;
   return {
     api_version: '1.0',
     event: {
@@ -426,8 +428,8 @@ export function testEvent(body: unknown, now: Date): { api_version: string; even
       purchased_at_ms: at,
       event_timestamp_ms: at,
       expiration_at_ms: expires,
-      price: yearly ? 10.49 : 31.49,
-      price_in_purchased_currency: yearly ? 9.99 : 29.99,
+      price: plan === 'monthly' ? 3.99 : plan === 'yearly' ? 10.49 : 31.49,
+      price_in_purchased_currency: plan === 'monthly' ? 3.99 : plan === 'yearly' ? 9.99 : 29.99,
       currency: 'EUR',
       country_code: 'DE',
       takehome_percentage: 0.85,

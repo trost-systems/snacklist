@@ -1,20 +1,40 @@
 # Purchases: Snacklist Premium
 
-Snacklist sells **Snacklist Premium** for the whole household, in two ways (Peter, Spec #4,
-2026-10-31): **yearly**, an auto-renewing subscription `com.snacklist.app.yearly`, and
-**Lifetime**, a one-time purchase `com.snacklist.app.lifetime`. Approved prices: EUR 24.99 a year
-and EUR 149.99 Lifetime (11 Nov 2026); the stores charge EUR 9.99 / 29.99 until Ops moves them
-("Expected prices" below).
-Hummlist builds sell the same two as `com.hummlist.app.yearly` and `com.hummlist.app.lifetime`
-until Hummlist retires (job 174); the server records both.
-Both grant one entitlement, `premium`, which unlocks the integrations (MCP/AI assistants and the
-API; Siri, job 184, and the Alexa skill, job 72, stay free) once the integration lock is on ("Integration lock" below, job 50; off). Nothing is
-gated by it yet, and nothing is sold: the
-purchase screen is behind the build define `REVENUECAT_PURCHASES` and the server switch
-`premium_offer`, both off, until Peter turns them on. Built in job 25 (sandbox, our own store
-verification), rebuilt in job 43 on RevenueCat, changed in job 47 for Legal Review K.11 (the SDK
-starts only on a tap) and in job 49 for the yearly plan (Legal Review K.13). Decisions:
-DECISIONS.md "Job 25", "Job 25b", "Job 43", "Job 47" and "Job 49".
+Snacklist Premium belongs to the buying account. Yearly and Monthly are auto-renewing
+subscriptions. Lifetime is a one-time purchase. All three grant RevenueCat entitlement
+`premium`. The app and store rollout of Monthly follows the server change. The original
+household model below still describes purchases bound to a household by older builds.
+
+## Monthly subscription (MP1, 30 December 2026)
+
+- Ops confirmed `com.snacklist.app.monthly` on both stores. **Neither store sells it yet.**
+  Apple ID `6854010581` is in group `22562774` at level 1 alongside Yearly. Play base
+  plan `monthly` is a draft. The period is `P1M`, with no trial, introductory offer or
+  Family Sharing.
+- In RevenueCat project `proj9cb4a72e`, iOS product `proded68c04135` and Android product
+  `prod5a6b3e8d87` grant `premium` and share package `$rc_monthly` in the Default offering.
+  The webhook accepts the store id and Play's `com.snacklist.app.monthly:monthly` and
+  stores the bare `com.snacklist.app.monthly` in both cases.
+- Builds 1.0.7 and 1.0.8 ignore an unknown `premium_source`. The webhook therefore passes
+  `yearly` for both subscription periods to `purchase_record_user`, `purchase_record` and
+  `purchase_revoke`. This keeps `purchases.plan`, both entitlement tables, read-time expiry,
+  the integration gate and `my_yearly_plan()` compatible. Those builds unlock Premium and
+  still use yearly wording. RevenueCat supplies the actual expiry and grace dates.
+- The next app should select `product_id` alongside `kind, source, premium_source, expires_at,
+  auto_renew` on both `user_entitlements` and `entitlements`. For an active `yearly` row,
+  `product_id = 'com.snacklist.app.monthly'` means monthly. Keep the yearly fallback for
+  older rows. Use the same row for the period and status date, including during grace.
+  `my_yearly_plan()` aggregates subscriber and billing facts across rows and has no period.
+  Use the subscription's bare id for the Play management link.
+- Both tables already copy the product from the purchase. Migration
+  `20261230064121_monthly_premium.sql` grants authenticated sessions read access to that
+  one column on `user_entitlements`. Owner and app-session RLS still apply. Household members
+  already have the equivalent column grant on `entitlements`.
+- A store-side period change takes effect on the new purchase or renewal. When the original
+  transaction is reused, the webhook updates the product and syncs its existing entitlement
+  in the same transaction, subject to the same event ordering as the subscription state.
+
+## Original household purchases
 
 **Model A (Peter, 2026-10-31; both products since job 49).** One member pays; the whole
 household has it. A purchase
@@ -226,7 +246,8 @@ reasons.
 
 Products (`productOf` in `supabase/functions/purchases/types.ts`, pinned to
 `scripts/iap/product.ts`): `com.snacklist.app.yearly` and Play's `com.snacklist.app.yearly:yearly`
-(stored as the bare id) are the yearly plan, `com.snacklist.app.lifetime` is Lifetime, all of kind
+(stored as the bare id) are the yearly plan. The monthly ids are listed above.
+`com.snacklist.app.lifetime` is Lifetime. All are of kind
 `premium`. Hummlist's `com.hummlist.app.yearly`, `com.hummlist.app.yearly:yearly` and
 `com.hummlist.app.lifetime` count the same way, each stored under its own id (`hummlistProductIds`); any other product id (another base plan included) is acknowledged and ignored. For
 store purchases the event's `entitlement_ids` is not read: `premium` and the old `lifetime` both
@@ -238,7 +259,7 @@ work. Stores: `APP_STORE` is `apple`, `PLAY_STORE` `google`, `PROMOTIONAL` the p
 
 RevenueCat's event types and fields:
 https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields (read 2026-11-01).
-Every event carries `event_timestamp_ms`; a yearly row keeps the newest one applied (`state_at`),
+Every event carries `event_timestamp_ms`; a subscription keeps the newest one applied (`state_at`),
 and an older event changes nothing (`stale`). Lifecycle events for a transaction never recorded
 write nothing (`unknown`). Younger than 2 hours, such an event is answered 503
 `not_recorded_yet` and its id is not stored, so RevenueCat delivers it again once its
@@ -247,7 +268,7 @@ open, an event that says nothing about billing (the `CANCELLATION` with `BILLING
 RevenueCat sends next to `BILLING_ISSUE`, in either order) never moves the end earlier, so the
 grace period holds (job 67).
 
-| Event | Yearly plan | Lifetime |
+| Event | Yearly or monthly plan | Lifetime |
 | --- | --- | --- |
 | `INITIAL_PURCHASE`, `NON_RENEWING_PURCHASE` | Record and bind (H-56); end = `expiration_at_ms`, renews | Record and bind |
 | `RENEWAL` | Same transaction: new end, renews, billing problem cleared (also "a lapsed user resubscribed" on Apple). A new transaction (Google resubscribe: new purchase token) is a new row in the same household only. Never a second `purchase_completed` | (as a record) |
@@ -265,7 +286,7 @@ grace period holds (job 67).
 
 Events with `store` `PROMOTIONAL` don't follow this table; see "Free premium".
 
-A `RENEWAL` newer than a refund of the same yearly transaction, in its own household, lifts the
+A `RENEWAL` newer than a refund of the same subscription transaction, in its own household, lifts the
 refund (RevenueCat: a subscription refund covers the latest period, and auto-renew may stay on).
 
 ### cancel_reason
@@ -273,7 +294,7 @@ refund (RevenueCat: a subscription refund covers the latest period, and auto-ren
 Read in flight, never stored or logged (H-87). Legal Review K.13 (A2-1, H-81): a cancellation
 never ends a paid period; only a refund revokes at once.
 
-| `cancel_reason` | Yearly plan | Lifetime |
+| `cancel_reason` | Yearly or monthly plan | Lifetime |
 | --- | --- | --- |
 | `UNSUBSCRIBE` | Auto-renew off; premium until `expires_at`, then `EXPIRATION` ends it | Revoke (refund) |
 | `BILLING_ERROR` | Auto-renew off; premium until `expires_at` | Revoke |
@@ -283,11 +304,13 @@ never ends a paid period; only a refund revokes at once.
 | `CUSTOMER_SUPPORT` (a refund) | Revoke | Revoke |
 | missing | Auto-renew off | Revoke |
 
-**Analytics.** `purchase_completed` goes out once per purchase, when both the webhook's record
-and the buyer's claim are in (whichever comes second), under the buyer's consent;
-`purchase_refunded` on a refund of a purchase with a known buyer. Both carry `product_id` and
-`premium_source` (`yearly` | `lifetime`). A renewal sends nothing. Without a claim, or without consent, nothing is sent (the paying
-share is a lower bound, docs/ANALYTICS.md). Sandbox purchases and purchases in households with a
+**Analytics.** The server sends `purchase_completed` once for a verified purchase with
+a known buyer and current analytics consent. Household purchases need a buyer claim.
+Refunds send `purchase_refunded`. Both report the actual `premium_source` (`monthly`,
+`yearly`, `lifetime`) and bare `product_id`. The server recovers the plan from that id
+on refunds and delayed claims. Lifecycle events such as `purchase_renewed` use the
+same plan in `product` (see [analytics](ANALYTICS.md#purchases-ac8)).
+Sandbox purchases and purchases in households with a
 promotional grant (testers, reviewers) are `is_internal`. `purchase_restored` is not sent: a RevenueCat
 restore produces no event for us, and no production code sends it (the job 25 helper
 `recordPurchase` in `_shared/purchases.ts`, which could, has no caller but its test; checked in job
@@ -479,9 +502,9 @@ RevenueCat retries, the app retries the claim.
 
 | Table | Who reads | Who writes | Rows |
 | --- | --- | --- | --- |
-| `purchases` | service connection | `purchase_record`, `purchase_lifecycle`, `purchase_claim`, `purchase_revoke`, `purchase_reinstate` | store, transaction id (the original), latest transaction id, its HMAC, product, kind (`premium`), plan (`yearly`/`lifetime`), environment, buyer (from the claim; null after their deletion), bound household or, since job 185, bound user (one of them, set at the first record, never changed), when the bound user's account was deleted, purchased/verified/revoked at, price, currency, country, when `purchase_completed` went out, when the household was deleted; yearly: end (`expires_at`), renews (`auto_renew`), billing problem open (`billing_issue`), newest event applied (`state_at`). No cancel or expiry reasons, no per-renewal rows (H-87) |
+| `purchases` | service connection | `purchase_record`, `purchase_lifecycle`, `purchase_claim`, `purchase_revoke`, `purchase_reinstate` | store, transaction id (the original), latest transaction id, its HMAC, product, kind (`premium`), plan (`yearly` for either subscription, `lifetime` for a one-time purchase), environment, buyer (from the claim; null after their deletion), bound household or, since job 185, bound user (one of them, set at the first record, never changed), when the bound user's account was deleted, purchased/verified/revoked at, price, currency, country, when `purchase_completed` went out, when the household was deleted; yearly: end (`expires_at`), renews (`auto_renew`), billing problem open (`billing_issue`), newest event applied (`state_at`). No cancel or expiry reasons, no per-renewal rows (H-87) |
 | `entitlements` | household members (RLS, column grants: `id, purchase_id, household_id, kind, source, product_id, store, environment, granted_at, premium_source, expires_at, auto_renew`), Realtime (insert, update, delete) | `purchase_entitlement_sync` (from `purchase_record`, `purchase_lifecycle`, `purchase_reinstate`), `purchase_revoke` (delete), `promotional_premium_sync` (the webhook and the reconcile route: insert, update, delete) | one row per unlock: a purchase's (`source` purchase) or the household's RevenueCat promotional grant (`source` promotional, at most one per household, no store, product or environment; testers' too); kind; `premium_source` (`yearly`, `lifetime`, `promotional`); yearly and promotional: the end (promotional: null for none); yearly: whether it renews; granted by (not member-readable) |
-| `user_entitlements` | the user themselves (RLS `user_id = auth.uid()`, column grants: `id, user_id, kind, source, premium_source, expires_at, auto_renew, granted_at`), Realtime | `purchase_entitlement_sync` for user-bound purchases, `purchase_revoke` (delete), `promotional_premium_sync_user` | job 185: one row per unlock of a user (a user-bound purchase, or the user customer's promotional grant, at most one); the same kinds and sources as `entitlements` |
+| `user_entitlements` | the user themselves (RLS `user_id = auth.uid()`, column grants: `id, user_id, kind, source, premium_source, product_id, expires_at, auto_renew, granted_at`), Realtime | `purchase_entitlement_sync` for user-bound purchases, `purchase_revoke` (delete), `promotional_premium_sync_user` | job 185: one row per unlock of a user (a user-bound purchase, or the user customer's promotional grant, at most one); the same kinds and sources as `entitlements` |
 | `revenuecat_customers` | service connection | `note_revenuecat_customer()` (the app, before Buy or Restore starts the SDK), `purchase_record_user`, `promotional_premium_sync_user` | job 185: account ids that reached RevenueCat; read and deleted by the account-deletion trigger. A note, and `purchase_record_user` and `promotional_premium_sync_user` before they write, take a key share lock on the account (`revenuecat_account_hold`), so they and the account's deletion run one after the other (`delete_account` takes `purchase_user_lock` first, as the webhook does, so the two never wait on each other in a cycle); for an account deleted meanwhile they queue it in `revenuecat_deletions` instead (job 211) |
 | `revenuecat_households` | service connection | `purchase_record` and `promotional_premium_sync` (the webhook and the reconcile route), holding the household's row lock | job 211: household ids RevenueCat reported a purchase or a promotional grant for; read and deleted by the household-deletion trigger |
 | `purchase_claims` | service connection | `purchase_claim`, `purchase_record` | a claim waiting for its webhook: store, transaction id, claimant, their household, when (30 days at most) |
@@ -734,12 +757,13 @@ does all of it.
 RevenueCat (set up by the Lead and Ops): the webhook delivers promotional grants too (checked
 2026-11-01: the Play Review household's grant at 13:23:31 CET reached the function as
 `NON_RENEWING_PURCHASE` two seconds later; the API key can't read the webhook settings
-themselves). Entitlement `premium` (`entl654efcfce4`) with the four products (App Store and Play, yearly and Lifetime; the old `lifetime` entitlement stays until every
-app is a job 49 build), Hummlist's and Snacklist's alike; one RevenueCat project, with Snacklist's
+themselves). Entitlement `premium` (`entl654efcfce4`) covers Monthly, Yearly and Lifetime
+on both stores and preserves the older Yearly and Lifetime products. The project includes Snacklist's
 apps (iOS `app762918886a`, Android `appcec7ffa3d1`) next to Hummlist's (`app508ff9066c`,
-`app44e3fb2d11`) until Hummlist retires, offering `default` with `$rc_annual` and `$rc_lifetime`. The app loads
-products by id, not the offering (DECISIONS 49.27). Store facts: Snacklist's App Store
-subscription group "Snacklist Premium" `22562774`, yearly Apple ID `6832759834`, Lifetime
+`app44e3fb2d11`) until Hummlist retires. Offering `default` contains `$rc_monthly`,
+`$rc_annual` and `$rc_lifetime`. The app loads products by store id (DECISIONS 49.27).
+Snacklist's App Store subscription group "Snacklist Premium" `22562774` holds
+Monthly `6854010581` and Yearly `6832759834`. Lifetime has Apple ID
 `6832759640` (job 174); Hummlist's (Ops, 2026-10-31) group "Hummlist Premium" `22532621`, yearly
 `6829293557`, Lifetime `6829223747`; Play base plan `yearly`, grace period 14 days, account hold
 46 days. Function secrets (set by the Lead on the hosted project; NEEDS_LEAD "Job 43 – RevenueCat
@@ -753,7 +777,7 @@ setup"). Without
 | `REVENUECAT_WEBHOOK_HMAC_SECRET` | Optional: RevenueCat's webhook signing secret; when set, the signature is required |
 | `REVENUECAT_TOMBSTONE_HMAC_KEY` | The one key for the tombstone HMACs; never rotate it while tombstones count |
 | `REVENUECAT_SECRET_KEY` | A v2 secret key with `customer_information:customers:read_write` for customer deletion and `customer_information:subscriptions:read` for reading promotional grants. Keep it out of the app. Unset: promotional events answer 503 (RevenueCat retries) and the reconcile route 503 |
-| `REVENUECAT_PROJECT_ID` | The RevenueCat project (`9cb4a72e`, one for Hummlist and Snacklist) |
+| `REVENUECAT_PROJECT_ID` | The RevenueCat project (`proj9cb4a72e`, one for Hummlist and Snacklist) |
 | `REVENUECAT_DELETIONS_SECRET` | What the daily deletion workflow and `scripts/iap/promotional.ts reconcile --apply` send as `x-deletions-secret`; also a repository secret of the same name (NEEDS_LEAD "Job 47"). Unset: the deletion and reconcile routes refuse every call |
 
 App build defines (public SDK keys, from the build environment, never committed):
@@ -788,7 +812,7 @@ Gone with job 43 (the Lead deletes them from the hosted secrets and the reposito
   page make no SDK call and one store price read per opening; Buy (yearly or Lifetime) makes
   `setupPurchases`, `getProductInfo`, `purchaseProduct`, Restore `setupPurchases`,
   `restorePurchases`, in that order (H-67).
-- `app/ios/Snacklist.storekit`: both products (the yearly plan in its subscription group) for
+- `app/ios/Snacklist.storekit`: all three products (one group for both subscriptions) for
   Xcode's StoreKit testing (RevenueCat supports StoreKit configuration files for local UI work on
   a Mac).
 - Tests: `supabase/functions/purchases/*_test.ts`, `store_integration_test.ts` (db gate), pgTAP,
@@ -808,10 +832,10 @@ Scripted where the APIs allow it, never submitted for review:
   so it changes the live Lifetime price on Play: an Ops step, never run from engineering. It
   therefore refuses `--apply` (exit 2, before any request) unless `--confirm-price <amount>` names
   that base price, e.g. `--apply --confirm-price 149.99` (job 213, `google_product_test.ts`).
-- `scripts/iap/product.ts` holds both products (ids, Apple IDs, names, base prices, period,
+- `scripts/iap/product.ts` holds all three products (ids, Apple IDs, names, base prices, period,
   subscription group, Play base plan) and the expected prices; `product_test.ts` pins the
   StoreKit file and the function's product map to it. `apple_product.ts` and `google_product.ts`
-  create Lifetime only; Ops creates the subscription.
+  create Lifetime only. Ops creates the subscriptions.
 - `scripts/iap/price_drift.ts` runs daily in `.github/workflows/price-drift.yml`.
   Missing store credentials leave that store unchecked and the run unsuccessful.
 - RevenueCat (account, apps, In-App Purchase key, Play service account, products with the Play
@@ -825,14 +849,23 @@ The daily monitor checks the product decisions in
 `scripts/iap/product.ts`. Keep exact amounts only where a price was
 explicitly approved. The paywall always displays the store price.
 
-| Market covered by the monitor | Yearly | Lifetime |
-| --- | --- | --- |
-| Listed euro storefronts, shared EUR price | €24.99 | €149.99 |
-| United States | $24.99 | $149.99 |
-| United Kingdom and Switzerland | Available in GBP or CHF respectively | Available in GBP or CHF respectively |
-| Brazil, Mexico and India | Available in BRL, MXN or INR respectively | Unavailable by policy |
+| Market covered by the monitor | Yearly | Monthly | Lifetime |
+| --- | --- | --- | --- |
+| Listed euro storefronts | €24.99 | €3.99 | €149.99 |
+| United States | $24.99 | $3.99 | $149.99 |
+| Australia | No target | AUD 6.99 | No target |
+| United Kingdom and Switzerland | Available in GBP or CHF respectively | No target | Available in GBP or CHF respectively |
+| Brazil, Mexico and India | Available in BRL, MXN or INR respectively | Unavailable by policy | Unavailable by policy |
 
-Peter confirmed the euro amounts on 11 November 2026 and the US amounts on
+MP1 approved the monthly amounts. The monitor reads the confirmed Apple ID and Play
+base plan. The `monthly.pending` flags in `scripts/iap/product.ts` allow each store
+to report Monthly as pending before sale, even with prices already configured.
+Apple's `APPROVED` state or Play's `ACTIVE` base plan immediately triggers that store's
+full monthly checks, including missing offers. Yearly and Lifetime checks run throughout.
+At each store's launch, set its flag (`App Store` or `Google Play`) to `false` so a later
+withdrawal of the subscription also triggers an alert.
+
+Peter confirmed the yearly and Lifetime euro amounts on 11 November 2026 and the US amounts on
 19 December 2026. A return to the superseded launch prices would now be
 drift. UK and Swiss prices can change without a PR. For store-managed prices
 in the sample above, differing amounts appear in the log for review.
