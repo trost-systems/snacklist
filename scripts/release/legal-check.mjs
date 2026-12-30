@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Run the classifier and its imported policy from a trusted, protected checkout.
-import { matchesLegalPath } from '../../ops/release-guard/lib/lead-legal-paths.mjs';
+import { matchesLegalPath } from './legal-paths.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';

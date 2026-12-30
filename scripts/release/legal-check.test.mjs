@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { classify } from './legal-check.mjs';
-import { legalPaths } from '../../ops/release-guard/lib/lead-legal-paths.mjs';
+import { legalPaths } from './legal-paths.mjs';
 
 const check = (paths, content = '+ordinary change') => {
   const lines = content.split('\n');
@@ -47,7 +47,9 @@ test('Legal section 1 globs are in the shared policy', { skip: !existsSync('/wor
   const doc = readFileSync('/workspace/snacklist/legal-copy-review-paths.md', 'utf8');
   const block = doc.match(/## 1\. Globs[\s\S]*?```text\n([\s\S]*?)```/);
   assert.ok(block);
-  for (const glob of block[1].trim().split('\n')) assert.ok(legalPaths.includes(glob), `missing ${glob}`);
+  const globs = block[1].trim().split('\n');
+  assert.equal(globs.length, 138);
+  assert.deepEqual(legalPaths, globs);
 });
 
 test('removed transitive authentication package and personal data logging', () => {
