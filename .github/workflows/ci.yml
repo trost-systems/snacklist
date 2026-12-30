@@ -1,4 +1,4 @@
-# Every gate a PR must pass. ci-ok aggregates CI. Release authorization is a separate App check.
+# Every gate a PR must pass. ci-ok is the required check on main.
 # Structure (concurrency, SHA-pinned actions, ci-ok gate) follows trost-systems/emotely.
 # Each job installs tools and runs scripts/gates/<gate>.sh, the scripts scripts/verify.sh runs
 # locally too: one gate per job, or several small ones in one job, since each job holds one of the
@@ -85,8 +85,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
-      # For stacks the guard matches this step's name to the current PR,
-      # immediate parent and trunk. Keep the range specific to this layer.
+      # For stacks, record the current PR, immediate parent and trunk.
+      # Keep the range specific to this layer.
       - id: filter
         name: ${{ github.event.pull_request.stack && format('Stack {0} {1} {2} {3} {4}', github.event.pull_request.stack.number, github.event.pull_request.stack.position, github.event.pull_request.number, github.event.pull_request.base.sha, github.event.pull_request.stack.base.sha) || 'Select CI gates' }}
         shell: bash
@@ -107,7 +107,7 @@ jobs:
               # the actual main base. A shallow checkout can lack that object.
               if [[ "$GROUP_BASE" =~ ^[0-9a-f]{40}$ ]] &&
                 { git cat-file -e "$GROUP_BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$GROUP_BASE"; }; then
-                # Lint, site, ci-ok and Release Guard still check this group.
+                # Lint, site and ci-ok still check this group.
                 plan="$(node scripts/ci/queue-reuse.mjs)" || plan=''
                 if [[ $plan == pr ]]; then
                   printf 'heavy=false\nstack=false\napp=false\nnative=false\nfastlane=false\nemails=false\ndb=false\n' | tee -a "$GITHUB_OUTPUT"
@@ -388,8 +388,9 @@ jobs:
         if: env.ANDROID_FROM == ''
         run: scripts/gates/android.sh
 
-  # A signed receipt, never a self-hosted runner label. All public jobs run
-  # on GitHub. The Mac independently checks GitHub and, for queue and main runs, Guard before claiming.
+  # Keep the broker job for all native runs so both hosted gates can run
+  # when the offer is skipped. The Mac independently verifies the protected
+  # main tip or the live PR and its push history before signing a receipt.
   mac:
     needs: changes
     if: needs.changes.outputs.native == 'true'
@@ -418,8 +419,11 @@ jobs:
           github.repository_id == '1429864759' && steps.source.outcome == 'success' &&
           ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == 1429864759 &&
             github.event.pull_request.base.ref == 'main' && !github.event.pull_request.stack &&
+            contains(fromJSON('[17020705,341616691]'), github.actor_id) &&
             contains(fromJSON('[17020705,341616691]'), github.event.pull_request.user.id)) ||
-           github.event_name == 'merge_group' || (github.ref == 'refs/heads/main' && github.ref_protected))
+           (github.ref == 'refs/heads/main' && github.ref_protected &&
+            (github.event_name == 'push' || github.event_name == 'schedule' ||
+             (github.event_name == 'workflow_dispatch' && github.actor_id == '17020705'))))
         env:
           GH_TOKEN: ${{ github.token }}
           MAC_CI_KEY: ${{ vars.SNACKLIST_MAC_CI_KEY }}

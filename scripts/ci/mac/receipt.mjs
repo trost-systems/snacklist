@@ -14,7 +14,7 @@ export const workflow = 393139098;
 export const validId = n => Number.isSafeInteger(n) && n > 0;
 export const sha = s => typeof s === 'string' && /^[a-f0-9]{40}$/.test(s);
 const states = ['pending', 'error', 'failure', 'success'];
-const events = ['pull_request', 'merge_group', 'push', 'schedule', 'workflow_dispatch'];
+const events = ['pull_request', 'push', 'schedule', 'workflow_dispatch'];
 
 export function message(job, state) {
   const retry = job.attempt === 2 && job.event === 'pull_request';
@@ -64,8 +64,7 @@ export function identity(env) {
 }
 
 export async function offer(job, key, read, now = Date.now, pause = sleep) {
-  // PR CI usually starts before the owner can review the change. Keep the
-  // offer open alongside Linux CI. Queue and main decisions already exist.
+  // Give the first PR offer time to pick up a free slot alongside Linux CI.
   let deadline = now() + (job.event === 'pull_request' && job.attempt === 1 ? 10 : 2) * 60000;
   let claimed = false;
   while (now() < deadline) {

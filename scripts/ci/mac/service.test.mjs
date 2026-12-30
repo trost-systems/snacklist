@@ -1,14 +1,126 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Duplex } from 'node:stream';
 import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { capacity, execute, fill, helper, localArchive, usableLink } from './service.mjs';
+import { capacity, execute, fill, helper, localArchive, repositoryReader, usableLink } from './service.mjs';
 
 const job = { id: 1 };
+
+function installerFixture(t) {
+  const home = mkdtempSync(join(tmpdir(), 'mac-stop-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const agents = join(home, 'Library/LaunchAgents');
+  const root = join(home, 'Library/Application Support/SnacklistNativeCI');
+  const unit = join(agents, 'app.snacklist.native-ci.plist');
+  mkdirSync(agents, { recursive: true });
+  mkdirSync(root, { recursive: true });
+  writeFileSync(join(home, 'node'), '#!/bin/sh\necho 24\n', { mode: 0o700 });
+  // Run the installer in a temporary home without invoking system services.
+  const installer = readFileSync(new URL('./install.sh', import.meta.url), 'utf8')
+    .replaceAll('/bin/launchctl', 'mock_launchctl').replaceAll('/usr/bin/plutil', 'mock_plutil');
+  const script = `
+    uname() { echo Darwin; }
+    id() { echo 501; }
+    node() { echo "$HOME/node"; }
+    mock_plutil() { echo "$worker"; }
+    ticks=0
+    sleep() { ticks=$((ticks + 1)); echo wait; }
+    mock_launchctl() {
+      [[ $2 == gui/501/app.snacklist.native-ci ]] || exit 2
+      case $1 in
+        print)
+          if (( ticks == FAIL_AT )); then echo 'Permission denied' >&2; return 1; fi
+          if (( ticks < DELAY )); then return 0; fi
+          echo 'Could not find specified service' >&2
+          return 113 ;;
+        bootout) echo bootout; return "$BOOTOUT" ;;
+        *) exit 2 ;;
+      esac
+    }
+  ` + installer;
+  const run = (delay, failAt = -1, bootout = 0, mode = '--stop') => spawnSync('/bin/bash', ['-c', script, 'install.sh', mode], {
+    cwd: home, env: { HOME: home, DELAY: String(delay), FAIL_AT: String(failAt), BOOTOUT: String(bootout) },
+    encoding: 'utf8', timeout: 5000,
+  });
+  writeFileSync(unit, 'agent');
+  return { unit, disabled: join(root, 'disabled.plist'), run };
+}
+
+test('--stop waits for launchd, tolerates repeated stops and leaves the plist on timeout', t => {
+  const { unit, disabled, run: stop } = installerFixture(t);
+  const delayed = stop(2);
+  assert.equal(delayed.status, 0, delayed.stderr);
+  assert.equal(delayed.stdout, 'bootout\nwait\nwait\n');
+  assert.equal(existsSync(unit), false);
+  assert.equal(readFileSync(disabled, 'utf8'), 'agent');
+  const idle = stop(0);
+  assert.equal(idle.status, 0, idle.stderr);
+  assert.equal(idle.stdout, '');
+  writeFileSync(unit, 'agent');
+  const stuck = stop(1000);
+  assert.equal(stuck.status, 1);
+  assert.match(stuck.stderr, /Timed out waiting for launchd/);
+  assert.equal(existsSync(unit), true);
+});
+
+test('--stop can disable an already unloaded service with a plist still present', t => {
+  const { unit, disabled, run } = installerFixture(t);
+  const result = run(0);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '');
+  assert.equal(existsSync(unit), false);
+  assert.equal(readFileSync(disabled, 'utf8'), 'agent');
+});
+
+test('a failed launchctl print cannot confirm an idle or unloaded service', t => {
+  const { unit, disabled, run } = installerFixture(t);
+  for (const [mode, failAt, output] of [
+    ['--stop', 0, ''], ['--stop', 1, 'bootout\nwait\n'], ['--install', 0, ''],
+  ]) {
+    const result = run(2, failAt, 0, mode);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /launchctl print/);
+    assert.equal(result.stdout, output);
+    assert.equal(readFileSync(unit, 'utf8'), 'agent');
+    assert.equal(existsSync(disabled), false);
+  }
+  assert.equal(run(2, -1, 1).status, 1);
+  assert.equal(existsSync(unit), true);
+});
+
+test('a recheck refreshes repository activity and live refs, including after a failed lookup', async () => {
+  const activity = '/activity?per_page=100';
+  const compare = '/compare/' + 'a'.repeat(40) + '...' + 'b'.repeat(40) + '?per_page=100&page=1';
+  const pages = [[{ id: 2 }], [{ id: 1 }]];
+  const calls = [];
+  let offline = false;
+  const read = repositoryReader((path, ...args) => {
+    calls.push([path, ...args]);
+    if (offline) throw new Error('offline');
+    if (path === activity) return structuredClone(args.length ? pages : pages[0]);
+    return { status: 'ahead' };
+  });
+  const updates = () => read(activity, { paginate: true });
+  const all = [activity, '--paginate', '--slurp'];
+  assert.deepEqual(await updates(), pages.flat());
+  assert.deepEqual(await updates(), pages.flat());
+  offline = true;
+  await assert.rejects(updates(), /offline/);
+  offline = false;
+  pages.unshift([{ id: 3 }]);
+  assert.deepEqual(await updates(), pages.flat());
+  assert.deepEqual(calls, [all, [activity], [activity], [activity], all]);
+  calls.length = 0;
+  for (let i = 0; i < 2; i++) {
+    await read(compare);
+    await read('/git/ref/heads/work');
+  }
+  assert.deepEqual(calls, [[compare], ['/git/ref/heads/work'], ['/git/ref/heads/work']]);
+});
 
 test('local source uses only the approved tree, ignoring worktree, hooks and private files', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'mac-source-'));
@@ -67,13 +179,13 @@ test('one slot per approved run, even on overlapping scans and a duplicate ID', 
   assert.equal(active.size, 0);
 });
 
-test('one stale queue ref cannot block the other slots or authorize the stale run', async () => {
+test('one stale branch ref cannot block the other slots or authorize the stale run', async () => {
   const active = new Map();
   const assigned = [];
   let release;
   const slow = new Promise(resolve => { release = resolve; });
   const tasks = fill(active, 3, [8, 8, 7, 6, 5], async id => {
-    if (id === 8) { await slow; throw new Error('queue ref expired'); }
+    if (id === 8) { await slow; throw new Error('branch ref expired'); }
     return { id };
   }, (slot, job) => {
     assigned.push([slot, job.id]);

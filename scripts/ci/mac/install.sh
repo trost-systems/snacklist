@@ -41,7 +41,19 @@ check_files() {
   done
 }
 
-active() { /bin/launchctl print "$domain/$label" >/dev/null 2>&1; }
+active() {
+  local status
+  if /bin/launchctl print "$domain/$label" >/dev/null 2>&1; then
+    return 0
+  else
+    status=$?
+  fi
+  # launchctl's "Could not find specified service" is the only negative
+  # result. Callers use this in if/while, where errexit does not apply.
+  if (( status == 113 )); then return 1; fi
+  echo "launchctl print $domain/$label failed (exit $status). Service state unknown." >&2
+  exit 1
+}
 idle() { if active; then echo 'Stop the installed service first.' >&2; exit 1; fi; }
 
 case $1 in
@@ -131,7 +143,18 @@ PY
   --stop)
     if active; then
       [[ -f $unit ]] || exit 1
-      /bin/launchctl bootout "$domain/$label"
+      if ! /bin/launchctl bootout "$domain/$label" && active; then exit 1; fi
+      # bootout can return before launchd removes the service. Allow for
+      # ExitTimeOut (75 s) before a following --install checks the label.
+      remaining=90
+      while active; do
+        if (( remaining == 0 )); then
+          echo "Timed out waiting for launchd to unload $label" >&2
+          exit 1
+        fi
+        sleep 1
+        remaining=$((remaining - 1))
+      done
     fi
     if [[ -f $unit ]]; then mv "$unit" "$root/disabled.plist"; fi
     ;;

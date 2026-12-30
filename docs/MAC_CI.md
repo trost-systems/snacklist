@@ -1,7 +1,7 @@
 # Operating the Mac CI workers
 
-The three workers run the [two simulator gates](CI.md#isolated-mac-ci)
-for up to three approved changes at once. Keep the Mac signed in, awake
+The three workers run the iOS and StoreKit simulator gates
+for up to three changes at once. Keep the Mac signed in, awake
 and plugged in on an unmetered connection. GitHub only receives a signed
 commit status. The public repo has no runner registration, inbound
 listener, access to the signing key or credentials for this Mac.
@@ -10,16 +10,31 @@ listener, access to the signing key or credentials for this Mac.
 
 - The installed controller uses the operator's GitHub CLI login. Its
   permissions exceed what CI needs. Never run the installer or controller
-  from an unreviewed checkout. The controller checks protected main,
-  repository and workflow IDs and the running job independently of the
-  workflow. Queue and main runs also check the private Guard record.
-- Open, non-draft, non-stack PRs by Peter or the development bot can run
-  from this repository without Guard approval or a limit on commits. The
-  live branch must still match the PR head. The offered commit may be that
-  head or a two-parent merge whose second parent is the head and whose first
-  parent is current main or an ancestor of it. Queue and main runs retain
-  their Guard approval and single-revision checks, including signed decision
-  history; those paths also accept eligible official Dependabot changes.
+  from an unreviewed checkout. The controller independently checks the
+  repository, workflow and running job. Both the doctor and the worker
+  require protected `main` with `ci-ok` from GitHub Actions (integration
+  `15368`), deletion protection and a ban on non-fast-forward pushes.
+  They need no Release Guard access or merge queue.
+- PRs must be open, ready for review and from this repository into `main`.
+  Stacks and PRs labelled `do-not-merge` stay on hosted CI. The author, original
+  run actor and everyone who pushed to the branch must be `peter-trost`
+  (`17020705`) or `petertrost-bot` (`341616691`). The controller uses numeric
+  IDs and follows the branch through force pushes, deletions and
+  restorations. It checks the full repository activity back to the
+  creation of `main` for earlier pushes under other branch names.
+  A push can include multiple commits. If any PR commit appeared in an
+  earlier untrusted push, or the history is incomplete, the run stays on
+  hosted CI.
+- The offer must name the current PR head or a two-parent merge of that
+  head into current `main` or an ancestor of it. If the head already
+  includes the offered base, the merge tree must equal the head tree.
+  This still works after `main` advances. For divergent branches, GitHub's
+  `refs/pull/<number>/merge` must confirm both parents and the exact tree.
+  If GitHub has replaced that merge with one on a different base, the
+  worker declines the offer.
+- Pushes and scheduled runs on `main`, plus manual runs Peter starts on
+  `main`, qualify only while both the run and offered SHA match its live
+  protected tip. Merge groups cannot use the local Mac.
 - A PR gets ten minutes for initial pickup. If both hosted jobs never
   acquire a runner, a single retry can offer them to the Mac again for
   two minutes. The controller checks both shortage annotations and
@@ -34,8 +49,7 @@ listener, access to the signing key or credentials for this Mac.
   If the objects are missing, it fetches the GitHub archive for that SHA.
   The helper verifies the full tree and the checksums of the installed
   test drivers. Authorization is checked again before executing project code,
-  during the tests and before reporting success. PR authorization uses the
-  live GitHub PR and refs; queue and main authorization also checks Guard.
+  during the tests and before reporting success.
 - Each account has its own SDK, package caches and simulator data.
   Each checkout and temporary directory is fresh. The three accounts
   cannot traverse the operator's home or one another's homes. They receive
@@ -116,17 +130,24 @@ stays in place when idle. Never remove it to clear a wait.
    Macs. Finish or cancel active jobs first. Missing evidence after
    testing begins fails CI. **Re-run failed jobs** uses hosted Macs.
 2. Run `scripts/ci/mac/install.sh --stop` to unload the per-user
-   controller. To unload the socket too, use
+   controller. It waits up to 90 seconds for launchd to remove the service
+   and succeeds if already stopped. Only `launchctl print` exit code 113
+   confirms that the service is absent. A timeout or another lookup
+   error leaves the plist in place. Check the service before reinstalling.
+   To unload the socket too, use
    `sudo launchctl bootout system/app.snacklist.native-helper` for
    the first slot and repeat with the suffixes `2` and `3`.
 3. Check `$root/logs/activity.log` for claims and outcomes and
    `/private/var/snacklist-ci{,2,3}/latest.log` for each slot's last
    run. Treat test output as untrusted and redact it before sharing.
-4. For an update, wait for the helpers to be idle. Review any driver
-   or SDK change and update the reviewed rehearsal tree in the installer
-   and controller if needed. Repeat the install steps without `account`,
-   rehearse, enable and verify. A merge alone cannot change the local
-   installation.
+4. For a controller-only update, wait for the helpers to be idle and
+   run `scripts/ci/mac/install.sh` with `--install`, `--rehearse`, `--enable`
+   and `--status` in order. Leave the provisioned helpers in place.
+   Restore the public key as above and verify pairing with `--status`.
+   For changes to helpers, drivers or SDKs, review the changes and update
+   the pinned rehearsal tree if needed. Repeat the install steps without
+   `account`, rehearse, enable and verify. A merge alone cannot change
+   the local installation.
 5. On suspected compromise, remove the public variable, stop the
    service, cancel affected runs and review posted statuses. Replace
    the signing key and provision a clean worker before enabling it.
