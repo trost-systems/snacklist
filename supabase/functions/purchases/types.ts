@@ -123,6 +123,8 @@ export interface SubscriptionState {
 export interface Refund {
   store: AppStore;
   transactionId: string;
+  /** The charge being refunded, when supplied separately from the original transaction. */
+  periodTransactionId: string | null;
   productId: string;
   plan: Plan;
   environment: StoreEnvironment;

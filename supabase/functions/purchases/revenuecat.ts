@@ -215,6 +215,7 @@ function actionOf(type: string, f: Record<string, unknown>, now: Date): Action {
       refund: {
         store,
         transactionId,
+        periodTransactionId: latest,
         productId: product.id,
         plan: product.plan,
         environment,

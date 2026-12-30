@@ -134,6 +134,22 @@ Deno.test('monthly keeps the store period, including Play base plan and grace da
   }
 });
 
+Deno.test('a refund identifies the charge separately from the original subscription', () => {
+  for (const transaction_id of ['t2', null]) {
+    const a = action('CANCELLATION', { transaction_id, cancel_reason: 'CUSTOMER_SUPPORT' });
+    assertEquals(a.do === 'revoke' && a.refund, {
+      store: 'apple',
+      transactionId: 't1',
+      periodTransactionId: transaction_id,
+      productId: 'com.snacklist.app.yearly',
+      plan: 'yearly',
+      environment: 'Production',
+      purchasedAt: new Date(NOW.getTime() - 165 * day),
+      revokedAt: NOW,
+    });
+  }
+});
+
 Deno.test('cancel_reason: only CUSTOMER_SUPPORT (a refund) revokes the yearly plan (H-81)', () => {
   const rows: [string | undefined, unknown][] = [
     ['UNSUBSCRIBE', { expiresAt: periodEnd, autoRenew: false, billingIssue: null }],

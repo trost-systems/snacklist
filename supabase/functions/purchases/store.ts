@@ -1,21 +1,20 @@
 // The purchases function's database work, all through the service connection and the functions in
 // migrations 20261030190000_purchases.sql, 20261031123504_household_bound_lifetime.sql,
 // 20261031214500_premium_yearly.sql, 20261101143000_revenuecat_promotional.sql and
-// 20261112232617_per_user_premium.sql that no client may call. A webhook event's writes take [Tx]:
+// 20261112232617_per_user_premium.sql and 20261230071600_subscription_periods.sql that no client
+// may call. A webhook event's writes take [Tx]:
 // they commit with its id (firstDelivery).
 import type { Sql, Tx } from '../_shared/db.ts';
 import type { AppStore } from '../_shared/purchases.ts';
 import type { PromotionalPremium } from './promotional.ts';
 import type { Lifecycle } from './revenuecat.ts';
 import {
-  monthlyProductId,
   type Plan,
   productOf,
   type Refund,
   type Sale,
   type StoreEnvironment,
   type StorePurchase,
-  yearlyProductId,
 } from './types.ts';
 
 // purchases.plan becomes premium_source on both entitlement tables. Installed builds
@@ -78,7 +77,8 @@ export async function firstDelivery(sql: Tx, id: string, type: string): Promise<
 
 /**
  * [hmac]: the transaction's tombstone key (purchase_tombstones). A user's App User ID goes to
- * purchase_record_user, anything else to the household path.
+ * purchase_record_user, anything else to the household path. Both order the paid period
+ * separately from lifecycle changes so a late renewal can still identify a cancelled plan.
  */
 export async function record(sql: Tx, p: StorePurchase, hmac: string): Promise<Recorded> {
   const owner = await ownerOf(sql, p.appUserId);
@@ -95,24 +95,6 @@ export async function record(sql: Tx, p: StorePurchase, hmac: string): Promise<R
   }::boolean
     ) as r`;
   const r = row.r;
-  // Apple can keep the original transaction when the subscriber changes periods in the
-  // store. Both record functions lock that row and apply the new state at its original
-  // owner. Only follow a change if this event won the state_at check.
-  const otherPeriod = p.productId === monthlyProductId
-    ? yearlyProductId
-    : p.productId === yearlyProductId
-    ? monthlyProductId
-    : null;
-  if (otherPeriod && (r.outcome === 'restored' || r.outcome === 'used_elsewhere')) {
-    const [changed] = await sql<{ id: string }[]>`
-      update public.purchases set product_id = ${p.productId}, price = ${p.price},
-          currency = ${p.currency}, country = ${p.country}
-      where store = ${p.store} and transaction_id = ${p.transactionId}
-        and plan = 'yearly' and revoked_at is null and product_id = ${otherPeriod}
-        and state_at = ${p.eventAt.toISOString()}::timestamptz
-      returning id`;
-    if (changed) await sql`select public.purchase_entitlement_sync(${changed.id}::uuid)`;
-  }
   return {
     outcome: r.outcome as Outcome,
     alreadyUnlocked: r.already_unlocked === true,
@@ -158,13 +140,13 @@ const saleOf = (r: Record<string, unknown>, store: AppStore, transactionId: stri
   householdId: (r.household_id as string | null) ?? null,
 });
 
-/** Null when nothing changed (refunded before). An unknown transaction is recorded as refunded. */
+/** Null for a superseded period or duplicate. An unknown transaction is recorded as refunded. */
 export async function revoke(sql: Tx, f: Refund): Promise<Revoked | null> {
   const plan = storedPlan(f.plan);
   const [row] = await sql<{ revoked: Record<string, unknown> | null }[]>`
     select public.purchase_revoke(${f.store}, ${f.transactionId},
       ${f.revokedAt.toISOString()}::timestamptz, ${f.productId}, ${plan}, ${f.environment},
-      ${f.purchasedAt?.toISOString() ?? null}::timestamptz) as revoked`;
+      ${f.purchasedAt?.toISOString() ?? null}::timestamptz, ${f.periodTransactionId}) as revoked`;
   const r = row.revoked;
   if (!r) return null;
   return {
