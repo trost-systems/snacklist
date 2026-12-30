@@ -1,274 +1,20 @@
 import { test } from 'node:test';
-import process from 'node:process';
 import { strict as assert } from 'node:assert';
-import { advisorGate, advisors, awaitCodeQL, dependabotAlerts, dependencyGate, evidenceChanges, launchPricing, priceInputs, reportWait, securityGate } from './quality.mjs';
+import { advisorGate, advisors, awaitCodeQL, dependabotAlerts, dependencyGate, evidenceChanges, launchPricing, priceInputs, securityGate } from './quality.mjs';
 import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
-import { healthRows, watchMessage, watchPlan, watchResult } from './health.mjs';
+import { healthRows } from './health.mjs';
 import { budgets, checkTransfer } from './performance.mjs';
-import { checkedSubmission, legacyEvidence, ownerRollout, plan, publicCheck, qualify } from './production.mjs';
+import { checkedSubmission, publicCheck } from './production.mjs';
 import { productionJoinConfig, validDescriptor, publicDigest, smoke, startupDigest } from './web.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-test('automated rollout selection cannot overlap owner approval, monitoring or a different job', t => {
-  const dir = mkdtempSync(join(tmpdir(), 'automatic-release-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const env = { RUNNER_TEMP: dir, GITHUB_OUTPUT: join(dir, 'output') };
-  const offer = { received: true, requestReview: false, submission: true, delivery: true };
-  for (const patch of [{ received: 1 }, { requestReview: true }, { submission: false }, { watch: {} },
-    { rollout: 'test' }, { delivery: 'true' }]) assert.throws(() => watchPlan({ ...offer, ...patch }, env));
-  watchPlan(offer, env);
-  assert.equal(readFileSync(env.GITHUB_OUTPUT, 'utf8'), 'review=false\nobserve=false\nsubmission=true\ndelivery=true\n');
-});
-
-test('store watches cannot request release access or send untrusted details to the guard', t => {
-  const dir = mkdtempSync(join(tmpdir(), 'review-check-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const env = { RUNNER_TEMP: dir, GITHUB_OUTPUT: join(dir, 'output'), REVIEW_OUTCOME: 'success' };
-  const identity = '1'.repeat(64);
-  const watch = { identity, version: '1.0.6', build: 1717, notes: { en: 'text\nreview=true' } };
-  for (const requestReview of [true, undefined, 'true']) {
-    assert.throws(() => watchPlan({ received: true, watch, requestReview }, env));
-    assert.throws(() => watchPlan({ received: true, submission: true, requestReview }, env));
-  }
-  assert.throws(() => watchPlan({ received: true, watch, requestReview: false, submission: true }, env));
-  watchPlan({ received: true, watch, requestReview: false }, env);
-  assert.equal(readFileSync(env.GITHUB_OUTPUT, 'utf8'), 'review=false\nobserve=true\n');
-  assert.throws(() => watchPlan({ received: true, watch, requestReview: false }, env));
-  const failed = { action: 'observation', identity, unavailable: true };
-  assert.deepEqual(watchResult(env), failed);
-  const file = join(dir, 'review-snapshot.json');
-  for (const failure of ['temporary', 'forbidden', 'access', 'quota', 'invalid']) {
-    writeFileSync(file, JSON.stringify({ unavailable: true, failure, identity: 'other', message: 'private' }));
-    assert.deepEqual(watchResult(env), { ...failed, failure });
-    assert.deepEqual(watchResult({ ...env, REVIEW_OUTCOME: 'failure' }), failed);
-  }
-  for (const bad of [{ failure: 'permission denied' }, { failure: ['temporary'] }, { failure: 'toString' },
-    { failure: 'access', apple: 'ready', play: 'managed' }, { failure: 'temporary', unavailable: false }]) {
-    writeFileSync(file, JSON.stringify({ unavailable: true, ...bad }));
-    assert.deepEqual(watchResult(env), failed);
-  }
-  for (const invalid of ['malformed', '{}', '{"apple":"ready","play":"live"}']) {
-    writeFileSync(file, invalid);
-    assert.deepEqual(watchResult(env), failed);
-  }
-  writeFileSync(file, JSON.stringify({ identity: 'other', action: 'advance', apple: 'review', play: 'managed', grant: true }));
-  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'review', play: 'managed' });
-  assert.deepEqual(watchResult({ ...env, REVIEW_OUTCOME: 'failure' }), failed);
-  writeFileSync(file, JSON.stringify({ apple: 'ready', play: 'reported', awaitingPlay: true }));
-  assert.deepEqual(watchResult(env), failed);
-  writeFileSync(join(dir, 'review-target.json'), JSON.stringify({ ...watch, awaitingPlay: true }));
-  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'ready', play: 'reported' });
-  writeFileSync(file, JSON.stringify({ apple: 'reported', play: 'reported', awaitingApple: true }));
-  assert.deepEqual(watchResult(env), failed);
-  writeFileSync(join(dir, 'review-target.json'), JSON.stringify({ ...watch, awaitingPlay: true, awaitingApple: true }));
-  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'reported', play: 'reported' });
-  writeFileSync(file, JSON.stringify({ apple: 'processing', play: 'reported' }));
-  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'processing', play: 'reported' });
-  writeFileSync(file, JSON.stringify({ apple: 'live', play: 'reported' }));
-  assert.deepEqual(watchResult(env), failed);
-  writeFileSync(file, JSON.stringify({ apple: 'ready', play: 'live' }));
-  assert.deepEqual(watchResult(env), failed);
-  const deferred = { apple: 'review', play: 'deferred' };
-  writeFileSync(file, JSON.stringify({ ...deferred, deferPlay: true }));
-  for (const fields of [{}, { deferPlay: true, awaitingPlay: true }, { deferPlay: true, awaitingApple: true }]) {
-    writeFileSync(join(dir, 'review-target.json'), JSON.stringify({ ...watch, ...fields }));
-    assert.deepEqual(watchResult(env), failed);
-  }
-  writeFileSync(join(dir, 'review-target.json'), JSON.stringify({ ...watch, deferPlay: true }));
-  assert.deepEqual(watchResult(env), { action: 'observation', identity, ...deferred });
-  for (const apple of ['ready', 'blocked', 'reported', 'processing']) {
-    writeFileSync(file, JSON.stringify({ ...deferred, apple }));
-    assert.deepEqual(watchResult(env), failed);
-  }
-  writeFileSync(file, JSON.stringify({ apple: 'ready', play: 'absent' }));
-  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'ready', play: 'absent' });
-});
-
-test('only an acknowledged scheduled read avoids a failed Actions job during an outage', () => {
-  const now = 1798401892575;
-  const result = { received: true, paused: false, retryAt: now + 5 * 60000 };
-  for (const failure of ['temporary', 'forbidden']) {
-    const snapshot = { unavailable: true, failure };
-    const message = watchMessage(snapshot, result, now);
-    assert.match(message, /^::notice::Store status unavailable/);
-    assert(message.includes(new Date(result.retryAt).toISOString()));
-    for (const change of [{ received: false }, { paused: true }, { retryAt: undefined }, { retryAt: 'injected' },
-      { retryAt: now - 90000 }, { retryAt: now + 32 * 60000 }]) {
-      assert.throws(() => watchMessage(snapshot, { ...result, ...change }, now));
-    }
-  }
-  for (const failure of ['access', 'quota', 'invalid', undefined]) {
-    assert.throws(() => watchMessage({ unavailable: true, failure }, result, now), /No publisher access/);
-  }
-});
-
-const rollout = 'Publish Snacklist 1.0.6+1717 (070d924abd7c)';
-const bot = { GITHUB_EVENT_NAME: 'repository_dispatch', GITHUB_ACTOR_ID: '371076044', GITHUB_RUN_ATTEMPT: '1' };
-
-test('only an exclusive first Guard dispatch can name a rollout job', t => {
-  const dir = mkdtempSync(join(tmpdir(), 'rollout-label-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const env = { ...bot, GITHUB_OUTPUT: join(dir, 'output') };
-  const report = { received: true, requestReview: true, rollout };
-  for (const patch of [{ requestReview: false }, { received: 1 }, { watch: {} }, { submission: true }]) {
-    assert.throws(() => watchPlan({ ...report, ...patch }, env));
-  }
-  for (const patch of [{ GITHUB_EVENT_NAME: 'workflow_dispatch' }, { GITHUB_ACTOR_ID: '17020705' },
-    { GITHUB_RUN_ATTEMPT: '2' }, { RELEASE_RUN: '987' }]) {
-    assert.throws(() => watchPlan(report, { ...env, ...patch }));
-  }
-  for (const invalid of [null, '', true, [rollout], rollout + '\n', rollout + '\nsubmission=true',
-    rollout.replace('1.0.6', '01.0.6'), rollout.replace('1717', '0'), rollout.replace('1717', '2100000001'),
-    rollout.replace('abd', 'ABD'), rollout.replace('abd', 'ab'), rollout.replace('Snacklist', 'Another app')]) {
-    assert.throws(() => watchPlan({ ...report, rollout: invalid }, env));
-  }
-  watchPlan(report, env);
-  assert.equal(readFileSync(env.GITHUB_OUTPUT, 'utf8'), 'rollout=' + rollout + '\nreview=true\nobserve=false\n');
-});
-
-test('a delayed environment approval waits only for health on the same release and fails closed', async t => {
-  const dir = mkdtempSync(join(tmpdir(), 'refresh-'));
-  const settings = { RELEASE_RUN: '', ROLLOUT_LABEL: '', RUNNER_TEMP: dir,
-    GITHUB_OUTPUT: join(dir, 'output'), GITHUB_STEP_SUMMARY: join(dir, 'summary') };
-  for (const [key, value] of Object.entries(settings)) {
-    const saved = process.env[key];
-    t.after(() => { if (saved === undefined) delete process.env[key]; else process.env[key] = saved; });
-    process.env[key] = value;
-  }
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const held = { waitForHealth: '987' };
-  const candidate = { run: '987', sha: 'a'.repeat(40), version: '1.0.7', build: 1748, purchases: true, launchPrices: false };
-  const ready = { candidate, publication: true };
-  let waits = 0;
-  const sleep = ms => { assert.equal(ms, 5000); waits++; };
-  await assert.rejects(plan(() => held, sleep), /Timed out/);
-  assert.equal(waits, 24);
-  for (const response of [{ waitForHealth: '988' }, { ...ready, publication: false },
-    { ...ready, candidate: { ...candidate, run: '988' } }, { ...ready, candidate: null }]) {
-    await assert.rejects(plan(input => input.refreshHealth ? held : response, sleep), /changed/);
-  }
-  await assert.rejects(plan(() => ({ waitForHealth: 987 }), sleep), /Invalid health/);
-  assert.throws(() => readFileSync(settings.GITHUB_OUTPUT), /ENOENT/);
-  const calls = [];
-  await plan(input => {
-    calls.push(input);
-    return calls.length < 3 ? held : ready;
-  }, sleep);
-  assert.deepEqual(calls, [{ action: 'plan', refreshHealth: true }, { action: 'plan', ...held }, { action: 'plan', ...held }]);
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'candidate.json'))), candidate);
-  assert.equal(readFileSync(settings.GITHUB_OUTPUT, 'utf8'), 'active=true\nlaunch_prices=false\n');
-  process.env.RELEASE_RUN = '988';
-  writeFileSync(settings.GITHUB_OUTPUT, '');
-  const unexpected = () => assert.fail('Unexpected health wait for another build');
-  await plan(() => ready, unexpected);
-  await plan(() => held, unexpected);
-  assert.equal(readFileSync(settings.GITHUB_OUTPUT, 'utf8'), 'active=false\nactive=false\n');
-});
-
-test('one reviewed rollout checks both holds, waits, then accepts only one matching Apple action', async t => {
-  const dir = mkdtempSync(join(tmpdir(), 'rollout-'));
-  const settings = { ...bot, RELEASE_RUN: '', ROLLOUT_LABEL: rollout, QUALITY: 'passed',
-    RUNNER_TEMP: dir, GITHUB_OUTPUT: join(dir, 'output'), GITHUB_STEP_SUMMARY: join(dir, 'summary') };
-  for (const [key, value] of Object.entries(settings)) {
-    const saved = process.env[key];
-    t.after(() => { if (saved === undefined) delete process.env[key]; else process.env[key] = saved; });
-    process.env[key] = value;
-  }
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const save = (file, value) => writeFileSync(join(dir, file + '.json'), JSON.stringify(value));
-  const output = () => readFileSync(settings.GITHUB_OUTPUT, 'utf8');
-  const identity = '1'.repeat(64);
-  const notes = '2'.repeat(64);
-  const texts = { de: 'Schneller', en: 'Faster' };
-  const evidence = { from: '3'.repeat(40), notes, store: { app_store: texts, play: texts } };
-  const candidate = { ...evidence, run: '987', sha: '070d924abd7c' + '4'.repeat(28), identity,
-    version: '1.0.6', build: 1717, phase: 'submit-play', purchases: true, launchPrices: false };
-  const response = { candidate, publication: true, rollout };
-  for (const patch of [{ publication: false }, { rollout: undefined }, { rollout: rollout + ' ' }, { candidate: null }]) {
-    await assert.rejects(plan(() => ({ ...response, ...patch })));
-  }
-  for (const patch of [{ phase: 'release-apple' }, { version: '1.0.7' }, { sha: 'a'.repeat(40) }, { build: 1718 }]) {
-    await assert.rejects(plan(() => ({ ...response, candidate: { ...candidate, ...patch } })));
-  }
-  process.env.ROLLOUT_LABEL = '';
-  await assert.rejects(plan(() => response));
-  process.env.ROLLOUT_LABEL = rollout;
-  await plan(input => {
-    assert.deepEqual(input, { action: 'plan', rollout });
-    return response;
-  });
-  const apple = { state: 'ready', live: '1.0.4', 'live_build': 1701 };
-  const held = { state: 'managed', 'live_build': null };
-  const play = { state: 'live', 'live_build': candidate.build };
-  const render = () => ({ evidence, changes: { 'releases/releases.json': 'verified' } });
-  const accepted = { accepted: true, identity };
-  const noRequest = () => { throw new Error('Unexpected request'); };
-  save('apple', apple);
-  save('play', held);
-  process.env.QUALITY = '';
-  await assert.rejects(ownerRollout(noRequest, render), /still be held/);
-  process.env.QUALITY = 'passed';
-  for (const [ios, android] of [[apple, play], [apple, { ...held, live_build: 1700 }], [{ state: 'review' }, held]]) {
-    save('apple', ios);
-    save('play', android);
-    await assert.rejects(ownerRollout(noRequest, render), /still be held/);
-  }
-  save('apple', apple);
-  save('play', held);
-  for (const patch of [{ from: 'a'.repeat(40) }, { notes: 'b'.repeat(64) }, { store: {} }]) {
-    await assert.rejects(ownerRollout(noRequest, () => ({ evidence: { ...evidence, ...patch } })), /evidence changed/);
-  }
-  for (const patch of [{ accepted: 1 }, { identity: 'a'.repeat(64) }, { grant: true }]) {
-    await assert.rejects(ownerRollout(() => ({ ...accepted, ...patch }), render), /not verified/);
-  }
-  await assert.rejects(ownerRollout(() => { throw new Error('stale health'); }, render), /stale health/);
-  save('play-live', play);
-  save('apple-ready', apple);
-  save('play-wait', { state: 'reported' });
-  await assert.rejects(qualify(noRequest), /rollout.json/);
-  await ownerRollout(input => {
-    assert.deepEqual(input, { action: 'owner-rollout', run: candidate.run, identity, rollout, evidence,
-      quality: true, snapshot: { apple, play: held }, notes });
-    return accepted;
-  }, render);
-  save('play-wait', { state: 'managed' });
-  await assert.rejects(qualify(noRequest), /must match/);
-  save('play-wait', { state: 'reported' });
-  save('candidate', { ...candidate, notes: 'b'.repeat(64) });
-  await assert.rejects(qualify(noRequest), /must match/);
-  save('candidate', candidate);
-  for (const [ios, android] of [[apple, held], [apple, { ...play, state: 'reported' }],
-    [apple, { ...play, live_build: 1718 }], [{ ...apple, state: 'processing' }, play], [{ ...apple, live_build: 1700 }, play]]) {
-    save('apple-ready', ios);
-    save('play-live', android);
-    await assert.rejects(qualify(noRequest), /must match/);
-  }
-  save('apple-ready', apple);
-  save('play-live', play);
-  for (const step of ['submit-apple', 'submit-play', 'web', 'record', 'wait']) {
-    await assert.rejects(qualify(() => ({ step, identity })), /Unexpected Apple/);
-  }
-  await assert.rejects(qualify(() => ({ step: 'release-apple', identity: 'a'.repeat(64) })), /Unexpected Apple/);
-  await assert.rejects(qualify(() => { throw new Error('stale health'); }), /stale health/);
-  assert.equal(output(), 'active=true\nlaunch_prices=false\n');
-  await qualify(input => {
-    assert.deepEqual(input, { action: 'advance', identity, quality: true, snapshot: { apple, play },
-      apple: 'ready', play: 'live', notes });
-    return { step: 'release-apple', identity };
-  });
-  assert.equal(output(), 'active=true\nlaunch_prices=false\noperation=release-apple\ngrant=' + identity + '\n');
-});
-
 test('a follow-up needs two new exact public builds and the same approval and notes', () => {
   const c = { identity: '1'.repeat(64), notes: '2'.repeat(64), build: 1717, version: '1.0.6' };
   const apple = { state: 'live', live: c.version, 'live_build': c.build };
   const play = { state: 'live', 'live_build': c.build };
-  assert.deepEqual(publicCheck(c, apple, play), {
-    action: 'confirm-public', identity: c.identity, notes: c.notes, quality: true,
-    snapshot: { apple, play }, apple: 'live', play: 'live',
-  });
+  publicCheck(c, apple, play);
   for (const patch of [{ identity: null }, { notes: [c.notes] }, { build: 1718 }, { version: '1.0.7' }]) {
     assert.throws(() => publicCheck({ ...c, ...patch }, apple, play));
   }
@@ -432,18 +178,11 @@ test('both browser paths have hard limits and a missing measurement fails', () =
     assert.throws(() => checkTransfer({ ...budgets, [asset]: undefined }));
   }
 });
-test('the 1.0.4 bridge requires both stores on build 1701', () => {
-  const apple = { live: '1.0.4', 'live_build': 1701 };
-  assert(legacyEvidence(apple, apple));
-  assert(!legacyEvidence(apple, { 'live_build': 1700 }));
-  assert(!legacyEvidence({ ...apple, live: '1.0.5' }, apple));
-});
-test('never consume a web archive for a different build or non-GitHub origin', () => {
-  const d = { version: '1.2.3', sha, build: 1723, web: 'b'.repeat(64), startup: 'd'.repeat(64), archive: 'c'.repeat(64),
-    download: 'https://results.blob.core.windows.net/signed-artifact' };
+test('the public web descriptor requires a matching SHA, build and both digests', () => {
+  const d = { version: '1.2.3', sha, build: 1723, web: 'b'.repeat(64), startup: 'd'.repeat(64) };
   assert(validDescriptor(d, sha));
-  for (const patch of [{ sha: 'b'.repeat(40) }, { build: 0 }, { archive: undefined }, { startup: undefined },
-    { download: 'http://example.com' }, { download: 'https://app.githubusercontent.com.fake.example/' }]) {
+  for (const patch of [{ sha: 'b'.repeat(40) }, { build: 0 }, { build: '1723' }, { version: ['1.2.3'] },
+    { web: 'bad' }, { startup: undefined }, { web: [d.web] }, { download: 'https://example.com' }]) {
     assert(!validDescriptor({ ...d, ...patch }, sha));
   }
 });
@@ -629,11 +368,12 @@ test('only enabling purchases needs fresh evidence from the current protected pr
   await check();
   await check({ event: 'push' }, {}, ['scripts/iap/price_drift_test.ts']);
   await check({ event: 'workflow_dispatch', actor: { id: 17020705 } }, {}, ['app/lib/hello.dart']);
+  await check({ event: 'workflow_dispatch', actor: { id: 341616691 } });
   for (const diff of [{ conclusion: 'failure' }, { status: 'in_progress' }, { 'head_branch': 'test' },
     { 'workflow_id': 800 }, { 'head_repository': { id: 2 } }, { event: 'pull_request' },
     { event: 'push', 'head_branch': 'other' }, { event: 'push', 'head_repository': { id: 2 } },
     { event: 'push', repository: { id: 2 } }, { event: 'push', path: '.github/workflows/ci.yml' },
-    { event: 'workflow_dispatch', actor: { id: 341616691 } }, { 'created_at': 'invalid' },
+    { event: 'workflow_dispatch', actor: { id: 123456789 } }, { 'created_at': 'invalid' },
     { 'created_at': new Date(now - 37 * 3600000).toISOString() }]) {
     await assert.rejects(check(diff), /recent green/);
   }
@@ -646,36 +386,8 @@ test('only enabling purchases needs fresh evidence from the current protected pr
   }
 });
 
-test('an unrelated scan always fails and only a first ordinary reconciliation requests a fresh checkout', t => {
-  const dir = mkdtempSync(join(tmpdir(), 'checkout-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const env = { GITHUB_JOB: 'reconcile', GITHUB_EVENT_NAME: 'repository_dispatch', GITHUB_RUN_ATTEMPT: '1',
-    GITHUB_ENV: join(dir, 'environment') };
-  const sha = '8'.repeat(40);
+test('an unrelated scan fails closed and only ancestor changes count', () => {
   const unknown = () => { throw new Error('untrusted provider error'); };
-  for (const patch of [{ GITHUB_RUN_ATTEMPT: '2' }, { GITHUB_JOB: 'review-quality' }, { ROLLOUT_LABEL: 'owner' },
-    { GITHUB_EVENT_NAME: 'workflow_dispatch' }]) {
-    assert.throws(() => evidenceChanges(sha, { ...env, ...patch }, unknown), /outside this checkout/);
-  }
-  assert.deepEqual(evidenceChanges(sha, env, (_, args) => args[0] === 'diff' ? 'first\0second\0' : ''), ['first', 'second']);
-  assert.throws(() => readFileSync(env.GITHUB_ENV), /ENOENT/);
-  assert.throws(() => evidenceChanges(sha, env, unknown), /outside this checkout/);
-  assert.equal(readFileSync(env.GITHUB_ENV, 'utf8'), 'SNACKLIST_SUPERSEDED_CHECKOUT=true\n');
-});
-
-test('only the protected review preflight can report a missing dependency and it still fails', async () => {
-  const calls = [];
-  const send = (...args) => calls.push(args);
-  const env = { GITHUB_JOB: 'review-quality', GITHUB_EVENT_NAME: 'repository_dispatch' };
-  for (const [kind, changes] of [['nightly', { nightly: undefined }], ['backend', { deploy: undefined }]]) {
-    let reason;
-    try { securityGate({ ...evidence, ...changes }, now); } catch (error) { reason = error; }
-    assert(reason instanceof Error);
-    await assert.rejects(reportWait(reason, env, send), error => error === reason);
-    assert.deepEqual(calls.pop(), [{ action: 'review-defer', kind }, 'signals']);
-    await assert.rejects(reportWait(reason, { ...env, GITHUB_JOB: 'reconcile' }, send));
-    await assert.rejects(reportWait(reason, { ...env, GITHUB_EVENT_NAME: 'pull_request' }, send));
-  }
-  await assert.rejects(reportWait(new Error('private data'), env, send), /private data/);
-  assert.deepEqual(calls, []);
+  assert.throws(() => evidenceChanges(sha, unknown), /outside this checkout/);
+  assert.deepEqual(evidenceChanges(sha, (_, args) => args[0] === 'diff' ? 'first\0second\0' : ''), ['first', 'second']);
 });

@@ -326,11 +326,15 @@ async function logsOf(work: () => Promise<unknown>): Promise<string[]> {
 
 Deno.test('unconfigured, the webhook answers 503; the status says so', async () => {
   const w = world({ webhook: null, local: true });
-  await expect(await w.handle(''), 200, { configured: false });
+  await expect(await w.handle(''), 200, { configured: false, api_configured: true });
   await expect(await w.deliver(purchase()), 503, { error: 'not_configured' });
   await expect(await w.handle('/test/event', { appUserId: HOME, transactionId: '1' }), 503);
   assertEquals(w.books.writes, 0);
-  await expect(await world().handle(''), 200, { configured: true });
+  await expect(await world().handle(''), 200, { configured: true, api_configured: true });
+  await expect(await world({ reconcile: null }).handle(''), 200, {
+    configured: true,
+    api_configured: false,
+  });
 });
 
 Deno.test('the webhook takes only the configured Authorization value', async () => {

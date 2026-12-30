@@ -24,7 +24,6 @@ production_archive() { [[ ${VERCEL_ENV:-} == production && ${VERCEL_GIT_COMMIT_R
 install() {
   if [[ ${VERCEL_ENV:-} == production ]] && ! production_archive; then fail "production requires the release branch"; fi
   if production_archive; then
-    command -v unzip >/dev/null || dnf install -y -q unzip
     command -v tar >/dev/null || dnf install -y -q tar
     command -v find >/dev/null || dnf install -y -q findutils
     return

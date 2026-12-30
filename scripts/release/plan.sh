@@ -16,7 +16,7 @@ set -euo pipefail
 
 # What ships when only these paths are unchanged is the same app, so a run skips it.
 app_paths=(app .fvmrc .github/workflows/release.yml vercel.json scripts/vercel.sh scripts/vercel-ignore.sh
-  scripts/join-config.sh scripts/release/web-build.sh scripts/release/web.mjs scripts/release/sourcemaps.sh scripts/release/scan-web.sh)
+  scripts/join-config.sh scripts/release/web-build.sh scripts/release/web.mjs scripts/release/candidate.mjs scripts/release/sourcemaps.sh scripts/release/scan-web.sh)
 # Tests, storefront copy and the post-build publisher never enter the
 # app. Fastfile, signing and internal upload changes still need a build.
 non_binary=(app/test app/test_driver app/widgetbook app/fastlane/metadata app/fastlane/test

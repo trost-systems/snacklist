@@ -66,7 +66,7 @@ jobs:
   select:
     if: >-
       github.ref == 'refs/heads/main' && github.ref_protected && github.repository_id == '1429864759'
-      && (github.event_name != 'workflow_dispatch' || (github.actor_id == '17020705' && github.triggering_actor == github.actor))
+      && (github.event_name != 'workflow_dispatch' || ((github.actor_id == '17020705' || github.actor_id == '341616691') && github.triggering_actor == github.actor))
       && (github.event_name != 'workflow_run'
           || (github.event.workflow_run.workflow_id == 393139098
               && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
@@ -182,7 +182,7 @@ jobs:
       purchases: ${{ steps.inputs.outputs.purchases }}
       pin: ${{ steps.inputs.outputs.pin }}
       refresh: ${{ steps.decide.outputs.refresh }}
-      reason: ${{ steps.decide.outputs.reason }}
+      reason: ${{ steps.reservation.outputs.reason || steps.decide.outputs.reason }}
       current: ${{ steps.decide.outputs.current }}
       # The commit this run builds: main's tip for a dispatch, else the newest green main commit.
       sha: ${{ steps.decide.outputs.sha }}
@@ -256,29 +256,24 @@ jobs:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.TESTFLIGHT_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.TESTFLIGHT_API_KEY_P8 }}
         run: bundle exec fastlane ios preflight
+      - name: Check whether store review has reserved Play internal
+        id: reservation
+        if: needs.select.outputs.upload == 'true' && steps.credentials.outputs.android == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/play-reservation.mjs >> "$GITHUB_OUTPUT"
       - id: decide
+        if: needs.select.outputs.upload == 'false' || steps.credentials.outputs.android == 'false' || steps.reservation.outputs.available == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           FORCE: ${{ needs.select.outputs.force }}
           UPLOAD: ${{ needs.select.outputs.upload }}
-          ANDROID: ${{ steps.credentials.outputs.android }}
           TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
           BUILD_NUMBER: ${{ needs.select.outputs.build_number }}
           TESTFLIGHT_JSON: ${{ runner.temp }}/testflight.json
           TARGET: ${{ needs.select.outputs.sha }}
-        run: |
-          if [[ $UPLOAD == true && $ANDROID == true ]]; then
-            availability="$(node scripts/release/play-availability.mjs)" || exit 1
-            if [[ $availability == held ]]; then
-              reason="Release Guard is keeping the selected Play bundle available for review. A later green main run will pick up these changes."
-              printf 'ship=false\nreason=%s\n' "$reason" >> "$GITHUB_OUTPUT"
-              echo "$reason" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            [[ $availability == available ]] || { echo "::error::Missing verified Play availability."; exit 1; }
-          fi
-          scripts/release/plan.sh confirm
+        run: scripts/release/plan.sh confirm
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         if: steps.decide.outputs.ship == 'true' && steps.credentials.outputs.android == 'true'
         with:
@@ -302,11 +297,11 @@ jobs:
         run: |
           git merge-base --is-ancestor "$SHA" "$GITHUB_SHA"
           for required in .fvmrc scripts/release/web-build.sh scripts/release/scan-web.sh app/fastlane/store_release.rb; do
-            git cat-file -e "$SHA:$required" || { echo "::error::This revision predates guarded releases."; exit 1; }
+            git cat-file -e "$SHA:$required" || { echo "::error::This revision lacks required release tools."; exit 1; }
           done
           if [[ $ANDROID == true ]]; then
             git cat-file -e "$SHA:scripts/release/private-aab.sh" || { echo "::error::This revision predates encrypted Android transfers."; exit 1; }
-            git cat-file -e "$SHA:scripts/release/play-availability.mjs" || { echo "::error::This revision predates Play bundle protection."; exit 1; }
+            git cat-file -e "$SHA:scripts/release/play-reservation.mjs" || { echo "::error::This revision predates Play bundle protection."; exit 1; }
           fi
           node scripts/release/allocation.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
@@ -580,19 +575,22 @@ jobs:
         run: |
           bundle config set --local deployment true
           bundle install --jobs 4
-      # The selected release can change while compiling or waiting on TestFlight.
-      - name: Recheck the selected Play bundle under the edit lock
+      # Production may have submitted to Apple while this pair was building.
+      # Recheck under the same play-edits lock before obtaining a Play token.
+      - name: Recheck the Play internal reservation
+        id: reservation
         if: needs.select.outputs.upload == 'true'
-        run: |
-          availability="$(node ../scripts/release/play-availability.mjs)" || exit 1
-          [[ $availability == available ]] || { echo "::error::Release Guard reserved the current Play bundle during this build. Start a fresh run after submission."; exit 1; }
-      # Use the internal environment and the isolated testing pool.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ../scripts/release/play-reservation.mjs >> "$GITHUB_OUTPUT"
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        if: &play-available needs.select.outputs.upload == 'false' || steps.reservation.outputs.available == 'true'
         timeout-minutes: 1
         with:
           workload_identity_provider: ${{ env.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.PLAY_SERVICE_ACCOUNT }}
       - id: upload
+        if: *play-available
         timeout-minutes: 10
         run: |
           [[ $PLAY_RELEASE_STATUS == completed ]]

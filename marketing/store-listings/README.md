@@ -31,7 +31,7 @@ scripts/verify.sh --only fastlane
 ```
 
 For a new listing, start with the [capture and review guide](../../docs/STORE_SCREENSHOTS.md).
-Review each final image, preview, poster and text field. Update the [plan](../../ops/release-guard/lib/store-listing.json)
+Review each final image, preview, poster and text field. Update the [plan](../../app/fastlane/store-listing.json)
 with the exact internal run, attempt, revision, version and build. Run
 `ruby app/fastlane/listing_package.rb digest` and include the reviewed digest
 in the same PR. It covers the target, slot mappings, sequence, poster,

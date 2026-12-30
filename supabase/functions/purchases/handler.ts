@@ -394,7 +394,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
       '',
     );
     if (req.method === 'GET' && path === routes.status) {
-      return json({ configured: deps.webhook !== null });
+      return json({ configured: deps.webhook !== null, api_configured: deps.reconcile !== null });
     }
     if (req.method === 'POST') {
       if (path === routes.webhook) return await webhook(req);

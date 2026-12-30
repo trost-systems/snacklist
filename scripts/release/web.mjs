@@ -10,14 +10,13 @@ import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 import { webBudget } from './performance.mjs';
 
-const guard = 'https://snacklist-release-guard.vercel.app';
 const host = 'https://app.snacklist.app';
 const hex = /^[0-9a-f]{64}$/;
 export function validDescriptor(d, sha) {
-  return /^[a-f0-9]{40}$/.test(sha) && d?.sha === sha && /^\d+\.\d+\.\d+$/.test(d.version) &&
-    Number.isSafeInteger(d.build) && d.build > 0 && hex.test(d.web) && hex.test(d.archive) && hex.test(d.startup) &&
-    typeof d.download === 'string' && d.download.startsWith('https://') &&
-    /(?:^|\.)(?:blob\.core\.windows\.net|actions\.githubusercontent\.com|githubusercontent\.com)$/.test(new URL(d.download).hostname);
+  return typeof sha === 'string' && /^[a-f0-9]{40}$/.test(sha) && d?.sha === sha &&
+    Object.keys(d).length === 5 && typeof d.version === 'string' && /^\d+\.\d+\.\d+$/.test(d.version) &&
+    Number.isSafeInteger(d.build) && d.build > 0 && d.build <= 2100000000 &&
+    [d.web, d.startup].every(value => typeof value === 'string' && hex.test(value));
 }
 function matching(release, versionFile, sha, version, build) {
   if (release.sha !== sha || release.version !== version || release.build !== Number(build) ||
@@ -91,32 +90,59 @@ export function verify(out, sha, version, build, expected) {
   if (!productionJoinConfig(js)) throw new Error('Unexpected public web configuration');
   console.log('Verified web ' + version + '+' + build + ' at ' + sha);
 }
-async function request(url, timeout = 15000, headers = {}) {
-  const response = await fetch(url, { headers, signal: AbortSignal.timeout(timeout), redirect: 'error', cache: 'no-store' });
+async function request(url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error', cache: 'no-store' });
   if (!response.ok) throw new Error('Release resource unavailable (' + response.status + ')');
   return response;
 }
-async function install(sha) {
-  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('Production requires a Git commit');
-  const token = process.env.VERCEL_OIDC_TOKEN;
-  if (!token) throw new Error('Production identity required');
-  delete process.env.VERCEL_OIDC_TOKEN;
-  const d = await (await request(guard + '/api/web?sha=' + sha, 15000, { Authorization: 'Bearer ' + token })).json();
+
+// Only the fixed public release URLs may redirect. Production smoke requests
+// above must still fail on redirects, even to another trusted GitHub host.
+async function asset(sha, name, timeout) {
+  const url = 'https://github.com/trost-systems/snacklist/releases/download/web-' + sha + '/' + name;
+  const options = { signal: AbortSignal.timeout(timeout), redirect: 'manual', cache: 'no-store', credentials: 'omit' };
+  let response = await fetch(url, options);
+  if (response.status === 302) {
+    const target = new URL(response.headers.get('location'));
+    if (target.protocol !== 'https:' || target.username || target.password || target.port ||
+        !(target.hostname === 'github.com' || target.hostname.endsWith('.githubusercontent.com'))) {
+      throw new Error('Untrusted GitHub release redirect');
+    }
+    response = await fetch(target.href, options);
+  }
+  if (response.status !== 200) throw new Error('Web release asset unavailable (' + response.status + ')');
+  return response;
+}
+
+function checkArchive(bundle) {
+  const list = flags => execFileSync('tar', [flags, bundle], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+    .trimEnd().split('\n');
+  const names = list('-tzf');
+  // Reject links and special files before tar can write through them.
+  if (names.some(name => !name || name.startsWith('/') || name.includes('\\') || name.split('/').includes('..')) ||
+      list('-tvzf').some(line => !/^[-d]/.test(line))) throw new Error('Invalid archive paths or file types');
+}
+
+export async function install(sha, out = 'app/build/web') {
+  if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha)) throw new Error('Production requires a Git commit');
+  const d = await (await asset(sha, 'web.json', 15000)).json();
   if (!validDescriptor(d, sha)) throw new Error('Unapproved web deployment');
   const dir = mkdtempSync(join(tmpdir(), 'snacklist-'));
-  const out = 'app/build/web';
   try {
-    const zip = join(dir, 'artifact.zip');
     const bundle = join(dir, 'web.tar.gz');
-    const download = await request(d.download, 90000);
-    await pipeline(download.body, createWriteStream(zip, { flags: 'wx' }));
-    const digest = data => createHash('sha256').update(data).digest('hex');
-    if (digest(readFileSync(zip)) !== d.archive) throw new Error('GitHub artifact checksum mismatch');
-    const bytes = execFileSync('unzip', ['-p', zip, 'web.tar.gz'], { maxBuffer: 256 * 1024 * 1024 });
-    if (digest(bytes) !== d.web) throw new Error('Web archive checksum mismatch');
-    writeFileSync(bundle, bytes);
-    const names = execFileSync('tar', ['-tzf', bundle], { encoding: 'utf8' }).trim().split('\n');
-    if (names.some(name => name.startsWith('/') || name.split('/').includes('..'))) throw new Error('Invalid archive paths');
+    const download = await asset(sha, 'web.tar.gz', 90000);
+    const digest = createHash('sha256');
+    await pipeline(download.body, async function* (stream) {
+      let size = 0;
+      for await (const chunk of stream) {
+        size += chunk.length;
+        if (size > 256 * 1024 * 1024) throw new Error('Web archive too large');
+        digest.update(chunk);
+        yield chunk;
+      }
+    }, createWriteStream(bundle, { flags: 'wx' }));
+    if (digest.digest('hex') !== d.web) throw new Error('Web archive checksum mismatch');
+    checkArchive(bundle);
     rmSync(out, { recursive: true, force: true });
     mkdirSync(out, { recursive: true });
     execFileSync('tar', ['--no-same-owner', '-xzf', bundle, '-C', out]);

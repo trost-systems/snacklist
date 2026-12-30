@@ -44,7 +44,7 @@ Deno.test('unattended credentials are confined to the internal build and exclude
       'permissions: {}',
       'jobs:',
       ...(file === '.github/workflows/production.yml'
-        ? ['reconcile', 'review-quality'].filter((id) => id !== job).map((id) =>
+        ? ['reconcile'].filter((id) => id !== job).map((id) =>
           '  ' + id + ':\n    permissions: { security-events: read, vulnerability-alerts: read }'
         )
         : []),
@@ -137,7 +137,7 @@ Deno.test('unattended credentials are confined to the internal build and exclude
   }
 });
 
-Deno.test('production grants Dependabot read only to the two preflights', () => {
+Deno.test('production grants Dependabot read only to the release preflight', () => {
   const file = '.github/workflows/production.yml';
   const base = [
     'permissions: {}',
@@ -146,8 +146,6 @@ Deno.test('production grants Dependabot read only to the two preflights', () => 
     '    permissions:',
     '      security-events: read',
     '      vulnerability-alerts: read',
-    '  review-quality:',
-    '    permissions: { security-events: read, vulnerability-alerts: read }',
     '  health:',
     '    permissions: {}',
   ].join('\n');
@@ -162,11 +160,7 @@ Deno.test('production grants Dependabot read only to the two preflights', () => 
   assertEquals(validate(base), []);
   for (
     const invalid of [
-      base.replace('review-quality:', 'submit-review:'),
-      base.replace(
-        'vulnerability-alerts: read }',
-        'vulnerability-alerts: write }',
-      ),
+      base.replace('reconcile:', 'review-quality:'),
       base + '\n  submit-review:\n    permissions: { security-events: read }',
       base.replace('vulnerability-alerts: read', 'vulnerability-alerts: write'),
       base.replace('vulnerability-alerts: read', ''),
