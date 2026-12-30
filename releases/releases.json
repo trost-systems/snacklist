@@ -1074,6 +1074,166 @@
           }
         }
       }
+    },
+    {
+      "version": "1.0.9",
+      "channel": "public",
+      "date": "2026-12-30",
+      "day": 69,
+      "build": 1785,
+      "sha": "cc44e08927bc894e2f34ce07aaa165dcc028d0ad",
+      "previous_sha": "3315cf6c8abc3f346296e028d38ffb54d09406b0",
+      "stores": {
+        "app_store": true,
+        "play": true,
+        "web": true
+      },
+      "stats": {
+        "commits": 25,
+        "additions": 17312,
+        "deletions": 4208,
+        "files_changed": 477,
+        "contributors": [
+          {
+            "name": "petertrost-bot",
+            "github": "petertrost-bot",
+            "commits": 21,
+            "additions": 16841,
+            "deletions": 4325,
+            "bot": true
+          },
+          {
+            "name": "Peter Trost",
+            "github": "peter-trost",
+            "commits": 19,
+            "additions": 16660,
+            "deletions": 3779,
+            "bot": false
+          },
+          {
+            "name": "Peter Trost",
+            "github": null,
+            "commits": 17,
+            "additions": 16496,
+            "deletions": 3722,
+            "bot": false
+          },
+          {
+            "name": "dependabot[bot]",
+            "github": "dependabot[bot]",
+            "commits": 4,
+            "additions": 197,
+            "deletions": 90,
+            "bot": true
+          },
+          {
+            "name": "snacklist-release-guard[bot]",
+            "github": "snacklist-release-guard[bot]",
+            "commits": 2,
+            "additions": 606,
+            "deletions": 18,
+            "bot": true
+          }
+        ],
+        "automated_commits": 25,
+        "loc": {
+          "total": 472359,
+          "languages": [
+            {
+              "language": "Dart",
+              "files": 677,
+              "lines": 172303
+            },
+            {
+              "language": "JavaScript",
+              "files": 595,
+              "lines": 100061
+            },
+            {
+              "language": "TypeScript",
+              "files": 409,
+              "lines": 84897
+            },
+            {
+              "language": "SQL",
+              "files": 258,
+              "lines": 52171
+            },
+            {
+              "language": "CSS",
+              "files": 54,
+              "lines": 19887
+            },
+            {
+              "language": "Shell",
+              "files": 173,
+              "lines": 14915
+            },
+            {
+              "language": "Python",
+              "files": 68,
+              "lines": 11782
+            },
+            {
+              "language": "HTML",
+              "files": 57,
+              "lines": 9814
+            },
+            {
+              "language": "Swift",
+              "files": 21,
+              "lines": 3028
+            },
+            {
+              "language": "Ruby",
+              "files": 13,
+              "lines": 2427
+            },
+            {
+              "language": "Kotlin",
+              "files": 10,
+              "lines": 931
+            },
+            {
+              "language": "C/C++",
+              "files": 4,
+              "lines": 143
+            }
+          ]
+        }
+      },
+      "notes": {
+        "de": "",
+        "en": ""
+      },
+      "changelog": {
+        "title": {
+          "de": "",
+          "en": ""
+        },
+        "items": {
+          "new": [],
+          "improved": [],
+          "fixed": [
+            {
+              "de": "Nach der Registrierung öffnet sich deine erste Liste jetzt auch dann direkt, wenn mehrere Aktualisierungen gleichzeitig eintreffen.",
+              "en": "Your first list now opens after sign-up even when several updates arrive at once.",
+              "pr": 978,
+              "sha": "60cea32533767496ad30d1ca79a70ba663b93557"
+            }
+          ]
+        },
+        "store": {
+          "app_store": {
+            "de": "Behoben:\n• Nach der Registrierung öffnet sich deine erste Liste jetzt auch dann direkt, wenn mehrere Aktualisierungen gleichzeitig eintreffen.",
+            "en": "Fixed:\n• Your first list now opens after sign-up even when several updates arrive at once."
+          },
+          "play": {
+            "de": "Behoben:\n• Nach der Registrierung öffnet sich deine erste Liste jetzt auch dann direkt, wenn mehrere Aktualisierungen gleichzeitig eintreffen.",
+            "en": "Fixed:\n• Your first list now opens after sign-up even when several updates arrive at once."
+          }
+        }
+      }
     }
   ]
 }
