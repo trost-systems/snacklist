@@ -228,7 +228,8 @@ test('branch promotion rechecks both live builds, smoke precedes the ledger PR a
   let release = base.sha;
   const reservations = [{ ref: 'refs/tags/play-internal-hold/1770', object: { type: 'commit', sha: c.sha } }];
   const prs = [];
-  let proposedHead = 'bad';
+  let branchHead = null;
+  let rejectStatus = 0;
   const writes = [];
   const api = (path, method, body) => {
     if (method) writes.push(path);
@@ -236,6 +237,7 @@ test('branch promotion rechecks both live builds, smoke precedes the ledger PR a
     if (path === '/git/refs/heads/release') {
       assert.equal(method, 'PATCH');
       assert.deepEqual(body, { sha: c.sha, force: false });
+      if (rejectStatus) throw Object.assign(new Error('rejected'), { status: rejectStatus });
       release = body.sha;
       return {};
     }
@@ -243,11 +245,11 @@ test('branch promotion rechecks both live builds, smoke precedes the ledger PR a
     if (path === '/git/matching-refs/tags/play-internal-hold') return reservations;
     if (path === '/git/refs/tags/play-internal-hold/1770') {
       assert.equal(method, 'DELETE');
-      assert.equal(prs.length, 1);
       reservations.pop();
       return;
     }
-    if (path.startsWith('/git/matching-refs/')) return [];
+    if (path.startsWith('/git/matching-refs/')) return branchHead
+      ? [{ ref: 'refs/heads/release-record/1.0.9-1770', object: { sha: branchHead } }] : [];
     if (path === '/git/commits/' + main.head_sha) return { tree: { sha: 'root' } };
     if (path === '/git/trees') {
       assert.equal(body.base_tree, 'root');
@@ -259,13 +261,10 @@ test('branch promotion rechecks both live builds, smoke precedes the ledger PR a
     if (path === '/git/commits') return { sha: 'commit' };
     if (path === '/git/refs') {
       assert.equal(body.ref, 'refs/heads/release-record/1.0.9-1770');
+      branchHead = body.sha;
       return {};
     }
-    assert.equal(path, '/pulls');
-    assert.equal(body.base, 'main');
-    assert.match(body.body, /## Changelog\n\nnone/);
-    prs.push({ number: 12, head: { repo, sha: proposedHead } });
-    return prs[0];
+    assert.fail('Unexpected API request: ' + path);
   };
   const stage = (target, client) => {
     assert.equal(target, candidate);
@@ -282,22 +281,38 @@ test('branch promotion rechecks both live builds, smoke precedes the ledger PR a
   await assert.rejects(publishDirect(candidate, live, live, files, main.head_sha, api, assert.fail,
     () => { throw new Error('asset mismatch'); }), /asset mismatch/);
   assert.deepEqual(writes, []);
+  for (const status of [403, 422]) {
+    rejectStatus = status;
+    await assert.rejects(publish(live, live, assert.fail), error => {
+      assert.match(error.message, /ruleset 29983356/);
+      assert.ok(error.message.includes('gh api -X PATCH repos/trost-systems/snacklist/git/refs/heads/release -f sha=' + c.sha + ' -F force=false'));
+      assert.match(error.message, /trigger a fresh publish workflow_dispatch; workflow reruns are rejected/);
+      return true;
+    });
+    assert.equal(reservations.length, 1);
+  }
+  rejectStatus = 0;
   await assert.rejects(publish(live, live, () => { throw new Error('stale web'); }), /stale web/);
-  assert.deepEqual(writes, ['assets', '/git/refs/heads/release']);
   assert.equal(reservations.length, 1);
   const verify = () => { assert.equal(release, c.sha); writes.push('smoke'); };
-  await assert.rejects(publish(live, live, verify), /PR already contains different changes/);
-  assert.equal(reservations.length, 1);
-  prs.pop();
-  proposedHead = 'commit';
-  assert.equal(await publish(live, live, verify), 12);
+  const result = await publish(live, live, verify);
+  assert.equal(result.pr, null);
+  assert.equal(result.branch, 'release-record/1.0.9-1770');
+  assert.ok(result.branch.startsWith('release-record/'));
+  assert.ok(!result.branch.startsWith('release/'));
+  assert.equal(result.sha, 'commit');
+  assert.match(result.body, /## Changelog\n\nnone/);
   assert.equal(reservations.length, 0);
-  assert.equal(await publish(live, live, verify), 12);
-  const proposal = ['assets', 'smoke', '/git/trees', '/git/commits', '/git/refs', '/pulls'];
-  assert.deepEqual(writes, ['assets', '/git/refs/heads/release', ...proposal, ...proposal,
-    '/git/refs/tags/play-internal-hold/1770', 'assets', 'smoke', '/git/trees']);
+  assert.deepEqual(await publish(live, live, verify), result);
+  prs.push({ number: 12, head: { repo, sha: 'commit' } });
+  assert.equal((await publish(live, live, verify)).pr, 12);
   prs[0].head.sha = 'bad';
   await assert.rejects(publish(live, live, verify), /PR already contains different changes/);
+  prs.pop();
+  branchHead = 'bad';
+  await assert.rejects(publish(live, live, verify), /branch already contains different changes/);
+  assert.ok(!writes.includes('/pulls'));
+
 });
 
 test('a GitHub artifact redirect cannot send credentials to an untrusted host', async t => {

@@ -60,7 +60,7 @@ Deno.test('only direct production publication can write the release and record, 
   assertEquals(Object.keys(jobs), ['health', 'reconcile', 'cancel-reservation']);
   assertEquals(jobs.health?.permissions, { contents: 'read', actions: 'read' });
   assertEquals(jobs.reconcile?.permissions, {
-    contents: 'write', 'pull-requests': 'write', actions: 'read', issues: 'read',
+    contents: 'write', 'pull-requests': 'read', actions: 'read', issues: 'read',
     'security-events': 'read', 'vulnerability-alerts': 'read', 'id-token': 'write',
   });
   assertEquals(jobs['cancel-reservation']?.permissions, { contents: 'write' });

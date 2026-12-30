@@ -304,20 +304,26 @@ async function proposeRecord(api, c, files, main) {
     return pr.number;
   };
   assert(prs.length <= 1, 'Ambiguous release record PR');
-  if (prs.length) return verifyPR(prs[0]);
+  const body = 'Verified both stores and production web for ' + c.sha + '.\n\n## Changelog\n\nnone';
+  if (prs.length) return { branch, sha: prs[0].head.sha, title, body, pr: await verifyPR(prs[0]) };
   const ref = 'refs/heads/' + branch;
   const existing = (await api('/git/matching-refs/heads/' + branch)).find(r => r.ref === ref);
+  let sha;
   if (existing) {
+    sha = existing.object.sha;
     const prior = await api('/git/commits/' + existing.object.sha);
     assert(prior.tree.sha === next.sha && prior.parents.length === 1 && prior.parents[0].sha === main,
       'Release record branch already contains different changes');
   } else {
     const commit = await api('/git/commits', 'POST', { message: title, tree: next.sha, parents: [main] });
-    await api('/git/refs', 'POST', { ref, sha: commit.sha });
+    sha = commit.sha;
+    await api('/git/refs', 'POST', { ref, sha });
   }
-  const pr = await api('/pulls', 'POST', { base: 'main', head: branch, title,
-    body: 'Verified both stores and production web for ' + c.sha + '.\n\n## Changelog\n\nnone' });
-  return verifyPR(pr);
+  const quote = value => "$'" + value.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\n', '\\n') + "'";
+  console.log('Open the release record PR as petertrost-bot to trigger CI:\n' +
+    'gh pr create --repo trost-systems/snacklist --base main --head ' + quote(branch) +
+    ' --title ' + quote(title) + ' --body ' + quote(body));
+  return { branch, sha, title, body, pr: null };
 }
 
 export async function publishDirect(c, apple, play, files, main, api, verify = verifyWeb, stage = publishWeb) {
@@ -328,21 +334,30 @@ export async function publishDirect(c, apple, play, files, main, api, verify = v
   assert(current === c.from || current === c.sha, 'Unexpected release branch tip');
   await stage(c, api);
   freshHealth(c);
-  if (current !== c.sha) await api('/git/refs/heads/release', 'PATCH', { sha: c.sha, force: false });
+  if (current !== c.sha) {
+    try { await api('/git/refs/heads/release', 'PATCH', { sha: c.sha, force: false }); }
+    catch (error) {
+      if (error?.status !== 403 && error?.status !== 422) throw error;
+      throw new Error('Release update rejected (possibly ruleset 29983356). As repo Admin, petertrost-bot must fast-forward release:\n' +
+        'gh api -X PATCH repos/trost-systems/snacklist/git/refs/heads/release -f sha=' + c.sha + ' -F force=false\n' +
+        'Then trigger a fresh publish workflow_dispatch; workflow reruns are rejected.', { cause: error });
+    }
+  }
   await verify(c);
   assert(await release() === c.sha, 'Release branch moved while verifying production web');
-  const number = await proposeRecord(api, c, files, main);
+  const record = await proposeRecord(api, c, files, main);
   await setPlayReservation(api, c, false);
-  return number;
+  return record;
 }
 
 async function publish() {
   const c = json(dir('candidate.json'));
   assert(['publish', 'rollout', 'reconcile'].includes(env.DIRECT_ACTION), 'Publication was not requested');
   const suffix = existsSync(dir('apple-public.json')) ? '-public.json' : '.json';
-  const number = await publishDirect(c, json(dir('apple' + suffix)), json(dir('play' + suffix)),
+  const record = await publishDirect(c, json(dir('apple' + suffix)), json(dir('play' + suffix)),
     json(dir('changes.json')), env.GITHUB_SHA, github(env.GH_TOKEN));
-  note('Verified production web. Release record PR #' + number + ' updates the mobile policy on merge.');
+  note(record.pr ? 'Verified production web. Release record PR #' + record.pr + ' updates the mobile policy on merge.' :
+    'Verified production web. Open the release record PR using the command in the log.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -28,7 +28,8 @@ export function github(token) {
         'Unexpected GitHub artifact origin');
       return url.href;
     }
-    check(response.ok, 'GitHub publication request failed (' + response.status + ')');
+    if (!response.ok) throw Object.assign(new Error('GitHub publication request failed (' + response.status + ')'),
+      { status: response.status });
     if (method === 'DELETE' && response.status === 204) return;
     return response.json();
   };
@@ -113,7 +114,7 @@ async function createPrerelease(c, api, tag, descriptor, run) {
     writeFileSync(join(root, 'web.tar.gz'), bytes);
     writeFileSync(join(root, 'web.json'), descriptor);
     // gh uploads both assets to a draft before publishing the prerelease.
-    run('gh', ['release', 'create', tag, '--repo', 'trost-systems/snacklist', '--prerelease',
+    run('gh', ['release', 'create', tag, '--repo', 'trost-systems/snacklist', '--prerelease', '--latest=false',
       '--target', c.sha, '--title', 'Web ' + c.version + '+' + c.build, '--notes', c.sha,
       'web.tar.gz', 'web.json'], { cwd: root, timeout: 120000 });
   } finally { rmSync(root, { recursive: true, force: true }); }

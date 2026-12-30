@@ -67,8 +67,8 @@ test('Production publishes only the exact Actions bundle and verifies both publi
   }
   await publishWeb(candidate, api, (tool, args, { cwd }) => {
     assert.equal(tool, 'gh');
-    assert.deepEqual(args.slice(0, 8), ['release', 'create', tag, '--repo', 'trost-systems/snacklist',
-      '--prerelease', '--target', sha]);
+    assert.deepEqual(args.slice(0, 9), ['release', 'create', tag, '--repo', 'trost-systems/snacklist',
+      '--prerelease', '--latest=false', '--target', sha]);
     assert.deepEqual(args.slice(-2), ['web.tar.gz', 'web.json']);
     assert.deepEqual(readFileSync(join(cwd, 'web.tar.gz')), bytes);
     assert.deepEqual(JSON.parse(readFileSync(join(cwd, 'web.json'))), descriptor);
