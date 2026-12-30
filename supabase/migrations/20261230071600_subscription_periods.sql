@@ -7,7 +7,9 @@ alter table public.purchases
   add column period_event_at timestamptz;
 
 -- Older rows only have the original purchase date and the last applied event.
-update public.purchases set period_event_at = state_at where plan = 'yearly';
+update public.purchases
+set period_started_at = purchased_at, period_event_at = state_at
+where plan = 'yearly';
 
 -- Both record paths below hold the purchase row lock. Return the revocation that still
 -- applies after recording this charge. Only the original owner can lift a refund.
@@ -28,8 +30,9 @@ create function public.purchase_period_apply(
 language plpgsql security definer set search_path = '' as $$
 declare
   v_revoked_at timestamptz := p_row.revoked_at;
+  v_period_start timestamptz := coalesce(p_row.period_started_at, p_row.purchased_at);
 begin
-  if p_event_at < p_row.period_event_at or p_purchased_at < p_row.period_started_at then
+  if p_event_at < p_row.period_event_at or p_purchased_at < v_period_start then
     return v_revoked_at;
   end if;
   if v_revoked_at is not null then
@@ -37,18 +40,18 @@ begin
       return v_revoked_at;
     end if;
     -- A later charge can predate the refund of the previous one.
-    if p_purchased_at > p_row.period_started_at
+    if p_purchased_at > v_period_start
        and (p_latest_transaction is distinct from p_row.latest_transaction_id
             or p_product <> p_row.product_id) then
       v_revoked_at := null;
-    -- Older rows and stores that reuse the original id rely on event time.
-    elsif p_event_at > v_revoked_at
-          and (p_row.period_started_at is null or p_row.latest_transaction_id = p_row.transaction_id) then
+    -- A reused original id can rely on event time unless this period's refund arrived first.
+    elsif p_event_at > v_revoked_at and p_row.latest_transaction_id = p_row.transaction_id
+          and (p_row.period_event_at is not null or p_purchased_at > v_period_start) then
       v_revoked_at := null;
     -- Only fill in a missing renewal for the refunded charge itself. Its sale
     -- and expiry matter for REFUND_REVERSED, but sync must leave access off.
     elsif p_row.period_event_at is not null or p_product <> p_row.product_id
-          or p_purchased_at is distinct from p_row.period_started_at
+          or p_purchased_at is distinct from v_period_start
           or (p_row.latest_transaction_id is not null
               and p_latest_transaction is distinct from p_row.latest_transaction_id) then
       return v_revoked_at;
@@ -345,8 +348,9 @@ begin
     return null;
   end if;
   if p_plan = 'yearly'
-     and p_purchased_at > coalesce(v_row.period_started_at, v_row.period_event_at, v_row.purchased_at)
-     and p_period_transaction is distinct from v_row.latest_transaction_id then
+     and p_purchased_at > coalesce(v_row.period_started_at, v_row.purchased_at)
+     and (p_period_transaction is distinct from v_row.latest_transaction_id
+          or p_product <> v_row.product_id) then
     -- This charge's refund arrived first. Remember its identity, never the
     -- previous charge's price. Its renewal will supply the remaining facts.
     update public.purchases set revoked_at = v_at, period_started_at = p_purchased_at,

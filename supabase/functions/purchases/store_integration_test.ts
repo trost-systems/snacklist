@@ -887,8 +887,12 @@ Deno.test({
         // A store-side change can reuse the original Apple transaction. The new
         // period starts at renewal, even if a stale yearly delivery arrives later.
         const apple = { store: 'APP_STORE', productId: yearly };
-        assertEquals(await deliver('INITIAL_PURCHASE', apple), 'granted');
-        assertEquals(await deliver('RENEWAL', { ...apple, productId: monthly }), 'restored');
+        const monthlyCharge = { purchased_at_ms: now.getTime() - 12000 };
+        assertEquals(await deliver('INITIAL_PURCHASE', { ...apple, eventAgoMs: 15000 }), 'granted');
+        assertEquals(
+          await deliver('RENEWAL', { ...apple, productId: monthly }, monthlyCharge),
+          'restored',
+        );
         assertEquals(await deliver('RENEWAL', { ...apple, eventAgoMs: 20000 }), 'restored');
         assertEquals(await own(peter), [['yearly', monthly, true, 30], [
           'yearly',
@@ -905,7 +909,7 @@ Deno.test({
           const before = telemetry.queued.length;
           // Apple can report the refund after the switch, with a fresh event timestamp.
           assertEquals(
-            await deliver('CANCELLATION', { ...apple, productId: monthly }),
+            await deliver('CANCELLATION', { ...apple, productId: monthly }, monthlyCharge),
             'unchanged',
           );
           assertEquals(telemetry.queued.length, before);
@@ -916,50 +920,63 @@ Deno.test({
 
         const checkRefund = async (
           appUserId: string,
-          productId: string,
+          refundProduct: string,
           order: 'before' | 'after',
+          { from = monthly, to = yearly, migrated = false, reuseId = false } = {},
         ) => {
-          const original = { ...apple, appUserId, transactionId: crypto.randomUUID() };
+          const original = {
+            ...apple,
+            productId: to,
+            appUserId,
+            transactionId: crypto.randomUUID(),
+          };
           const first = {
             transaction_id: original.transactionId,
             purchased_at_ms: now.getTime() - 6000,
           };
           const next = {
-            transaction_id: crypto.randomUUID(),
+            transaction_id: reuseId ? first.transaction_id : crypto.randomUUID(),
             purchased_at_ms: now.getTime() - 4000,
           };
           assertEquals(
             await deliver('INITIAL_PURCHASE', {
               ...original,
-              productId: monthly,
+              productId: from,
               eventAgoMs: 5000,
             }, first),
             'granted',
           );
+          if (migrated) {
+            // Legacy rows can have only the original purchased_at and the last event.
+            await sql`update public.purchases set period_started_at = null, period_event_at = state_at
+              where transaction_id = ${original.transactionId}`;
+          }
 
           // The refund is issued after the switch, even when it reaches us first.
-          const refundYearly = productId === yearly;
+          const refundRenewal = refundProduct === to;
           const refund = () =>
             deliver(
               'CANCELLATION',
-              { ...original, productId, eventAgoMs: 1000 },
-              refundYearly ? next : first,
+              { ...original, productId: refundProduct, eventAgoMs: 1000 },
+              refundRenewal ? next : first,
             );
           const renew = () => deliver('RENEWAL', { ...original, eventAgoMs: 3000 }, next);
           const before = telemetry.queued.length;
           if (order === 'before') {
             assertEquals(await refund(), 'revoked');
-            assertEquals(await renew(), refundYearly ? 'revoked' : 'restored');
+            assertEquals(await renew(), refundRenewal ? 'revoked' : 'restored');
           } else {
             assertEquals(await renew(), 'restored');
-            assertEquals(await refund(), refundYearly ? 'revoked' : 'unchanged');
+            assertEquals(await refund(), refundRenewal ? 'revoked' : 'unchanged');
           }
           assertEquals(await refund(), 'unchanged');
 
           const personal = appUserId === peter.userId;
-          const expires = new Date(now.getTime() + 365 * 86_400_000);
+          const expires = new Date(now.getTime() + (to === monthly ? 30 : 365) * 86_400_000);
+          const price = to === monthly ? '3.99' : '9.99';
           const current = async () => {
             const [row] = await sql`select p.product_id, p.latest_transaction_id, p.price,
+                p.purchased_at, p.period_started_at,
                 p.revoked_at, u.expires_at as personal, h.expires_at as household
               from public.purchases p
               left join public.user_entitlements u on u.purchase_id = p.id
@@ -968,9 +985,11 @@ Deno.test({
             return row;
           };
           const sale = {
-            product_id: yearly,
+            product_id: to,
             latest_transaction_id: next.transaction_id,
-            price: '9.99',
+            purchased_at: new Date(first.purchased_at_ms),
+            period_started_at: new Date(next.purchased_at_ms),
+            price,
           };
           const active = {
             ...sale,
@@ -978,7 +997,7 @@ Deno.test({
             personal: personal ? expires : null,
             household: personal ? null : expires,
           };
-          if (refundYearly) {
+          if (refundRenewal) {
             assertEquals(await current(), {
               ...sale,
               revoked_at: new Date(now.getTime() - 1000),
@@ -986,15 +1005,15 @@ Deno.test({
               household: null,
             });
             if (personal) {
-              // No Monthly price on a refund of a Yearly sale we haven't seen yet.
+              // Never report the prior plan's price for an unseen renewal.
               const refunds = telemetry.queued.slice(before).filter((e) =>
                 e.event === 'purchase_refunded'
               );
               assertEquals(refunds.length, 1);
               const props = refunds[0]?.properties as Record<string, unknown>;
               assertEquals([props.product_id, props.price], [
-                yearly,
-                order === 'before' ? undefined : 9.99,
+                to,
+                order === 'before' ? undefined : Number(price),
               ]);
             }
             assertEquals(await deliver('REFUND_REVERSED', original, next), 'reinstated');
@@ -1013,6 +1032,14 @@ Deno.test({
             await t.step(
               `${owner}: Yearly refund ${order} Yearly renewal`,
               () => checkRefund(id, yearly, order),
+            );
+            await t.step(
+              `${owner}: migrated Yearly refund ${order} Monthly renewal`,
+              () => checkRefund(id, yearly, order, { from: yearly, to: monthly, migrated: true }),
+            );
+            await t.step(
+              `${owner}: Monthly refund ${order} Monthly renewal reusing the Yearly ID`,
+              () => checkRefund(id, monthly, order, { from: yearly, to: monthly, reuseId: true }),
             );
           }
         }
