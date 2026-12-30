@@ -5,6 +5,7 @@
 # lint gate.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
+export VERCEL_GIT_REPO_OWNER=trost-systems VERCEL_GIT_REPO_SLUG=snacklist
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -91,7 +92,7 @@ expect 0 main "$before_docs" "unrelated changes skip" mcp-proxy
 before_proxy="$(git -C "$tmp/clone" rev-parse HEAD)"
 expect 1 job/test "" "first proxy preview builds if fetching main fails" mcp-proxy
 expect 1 prototype/demo "" "first prototype preview builds if fetching main fails" prototypes
-git -C "$tmp/clone" branch main "$before_proxy"
+git -C "$tmp/clone" update-ref refs/remotes/origin/main "$before_proxy"
 expect 0 job/test "" "first proxy preview skips unrelated changes against local main" mcp-proxy
 expect 0 prototype/demo "" "first prototype preview skips unrelated changes against local main" prototypes
 expect 1 main "" "first production deployment builds even with main available" mcp-proxy
@@ -137,6 +138,35 @@ for project in mcp-proxy prototypes; do
   VERCEL_ENV=preview expect 0 prototype/demo "" "first preview fetches main and ignores changes only on main since the fork" "$project" "$tmp/$project"
   commit "$project/index.html" change "$tmp/$project" >/dev/null
   VERCEL_ENV=preview expect 1 prototype/demo "" "first preview builds a change since the fork" "$project" "$tmp/$project"
+done
+
+# Vercel may omit origin. Redirect the public URL to the local fixture, without network access.
+for project in mcp-proxy prototypes; do
+  checkout="$tmp/no-origin-$project"
+  git clone -q --depth 1 --branch release "file://$tmp/origin" "$checkout"
+  git -C "$checkout" remote remove origin
+  git -C "$checkout" config url."file://$tmp/origin".insteadOf https://github.com/trost-systems/snacklist.git
+  mkdir -p "$checkout/$project"
+  cp "$REPO_ROOT/$project/vercel-ignore.sh" "$checkout/$project/"
+  VERCEL_ENV=preview expect 0 prototype/demo "" "first preview fetches main without origin" "$project" "$checkout"
+  commit "$project/change.txt" change "$checkout" >/dev/null
+  VERCEL_ENV=preview expect 1 prototype/demo "" "changed first preview builds without origin" "$project" "$checkout"
+done
+
+for project in mcp-proxy prototypes "$guard"; do
+  checkout="$tmp/no-origin-fetch-$project"
+  git clone -q --depth 1 --branch release "file://$tmp/origin" "$checkout"
+  git -C "$checkout" remote remove origin
+  git -C "$checkout" config url."file://$tmp/origin".insteadOf https://github.com/trost-systems/snacklist.git
+  mkdir -p "$checkout/$project"
+  cp "$REPO_ROOT/$project/vercel-ignore.sh" "$checkout/$project/"
+  ref=prototype/demo
+  if [[ $project == "$guard" ]]; then ref=main; fi
+  expect 0 "$ref" "$outside" "fetches missing previous commit without origin" "$project" "$checkout"
+  git -C "$checkout" cat-file -e "$outside^{commit}" || fail "$project: previous commit was not fetched without origin"
+  git -C "$checkout" config url."file://$tmp/origin".insteadOf https://example.invalid/unused
+  git -C "$checkout" config url."file://$tmp/missing".insteadOf https://github.com/trost-systems/snacklist.git
+  expect 1 "$ref" 0123456789abcdef0123456789abcdef01234567 "fetch failure builds without origin" "$project" "$checkout"
 done
 
 # Each project must fetch its own missing previous commit, including for changed trees.
