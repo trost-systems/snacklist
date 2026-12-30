@@ -4,7 +4,7 @@ description: "Hilfe zu Snacklist: so erreichst du uns, und Antworten auf häufig
 locale: de
 path: /support
 translation_key: support
-updated: 2026-12-28
+updated: 2026-12-30
 draft: false
 ---
 
@@ -46,7 +46,7 @@ Tippe auf **Mehr**, dann auf **Konto** und auf **Meine Daten exportieren**. Du b
 
 Tippe auf **Mehr**, dann auf **Konto** und auf **Konto löschen**, und bestätige mit dem Wort LÖSCHEN. Dein Konto, dein Profil, deine Zugriffsschlüssel und verbundenen Apps werden sofort gelöscht. Andere Mitglieder behalten die gemeinsame Liste. Deine Einträge stehen dort ohne deinen Namen. Listen, bei denen du das letzte Mitglied bist, werden gelöscht. Hast du Snacklist Premium, endet es mit deinem Konto.
 
-Ein Jahresabo rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play. Ob du dein Geld zurückbekommen kannst, steht unter „Kann ich Snacklist Premium zurückgeben?“.
+Ein Monats- oder Jahresabo rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play. Ob du dein Geld zurückbekommen kannst, steht unter „Kann ich Snacklist Premium zurückgeben?“.
 
 In unseren verschlüsselten Sicherungen bleiben gelöschte Daten noch bis zu 90 Tage, danach sind sie auch dort weg.
 
@@ -58,20 +58,20 @@ Snacklist Premium gehört zu deinem Konto und gilt für alle deine Listen. Verl�
 
 Zu Erstattungen siehe „Kann ich Snacklist Premium zurückgeben?“.
 
-### Wie kündige ich das Jahresabo? {#abo-kuendigen}
+### Wie kündige ich mein Monats- oder Jahresabo? {#abo-kuendigen}
 
-Das Jahresabo von Snacklist Premium schließt du bei Apple oder Google ab, und nur dort kannst du es kündigen. Kündigen kann es nur, wer es abgeschlossen hat; Snacklist kann das nicht für dich tun. In der App findest du den Weg unter **Mehr** › **Snacklist Premium** › **Abo verwalten oder kündigen**.
+Das Monats- oder Jahresabo von Snacklist Premium schließt du bei Apple oder Google ab und kündigst es dort. Kündigen kann es nur, wer es abgeschlossen hat; Snacklist kann das nicht für dich tun. In der App findest du den Weg unter **Mehr** › **Snacklist Premium** › **Abo verwalten oder kündigen**.
 
 - **iPhone:** [Abos in deinem Apple Account](https://apps.apple.com/account/subscriptions) öffnen, Snacklist wählen, „Abo kündigen“ ([Anleitung von Apple](https://support.apple.com/de-de/118428)).
 - **Android:** [Abos bei Google Play](https://play.google.com/store/account/subscriptions) öffnen, Snacklist wählen, „Abo kündigen“ ([Anleitung von Google](https://support.google.com/googleplay/answer/7018481?hl=de)).
 
-Kündigst du spätestens 24 Stunden vor Ende des bezahlten Jahres, wird nicht mehr verlängert, und Premium bleibt bis zum Ende dieses Jahres. Danach endet Premium; deine Liste und alles andere bleiben erhalten (siehe „Was passiert, wenn mein Premium endet?“). Wer in Deutschland wohnt, kann außerdem vorzeitig mit sofortiger Wirkung kündigen und bekommt den Rest anteilig erstattet: bei Apple jederzeit über den Apple Support, bei Google nach Ablauf des ersten Jahres über „Sofort kündigen“, sofern angeboten (Einzelheiten: [Apple](https://www.apple.com/legal/internet-services/itunes/de/terms.html), [Google](https://support.google.com/googleplay/answer/15576180?hl=de)). Die App zu löschen, eine Liste zu verlassen oder dein Snacklist-Konto zu löschen, kündigt das Abo nicht.
+Du kannst jederzeit kündigen. Das Abo wird dann nicht mehr verlängert, und Premium bleibt bis zum Ende des bezahlten Monats bzw. Jahres. Danach endet Premium; deine Liste und alles andere bleiben erhalten (siehe „Was passiert, wenn mein Premium endet?“). Wer in Deutschland wohnt, kann außerdem vorzeitig mit sofortiger Wirkung kündigen und bekommt den Rest anteilig erstattet: bei Apple jederzeit über den Apple Support, beim Jahresabo bei Google nach Ablauf des ersten Jahres über „Sofort kündigen“, sofern angeboten. Für das Monatsabo gibt es diese Möglichkeit bei Google nicht (Einzelheiten: [Apple](https://www.apple.com/legal/internet-services/itunes/de/terms.html), [Google](https://support.google.com/googleplay/answer/15576180?hl=de)). Die App zu löschen, eine Liste zu verlassen oder dein Snacklist-Konto zu löschen, kündigt das Abo nicht.
 
-Kaufst du den Einmalkauf, während dein Jahresabo läuft, läuft das Abo weiter, bis du es kündigst; das restliche Abojahr wird nicht automatisch erstattet. Wie du dir dafür Geld zurückholen kannst, steht unter „Kann ich Snacklist Premium zurückgeben?“.
+Kaufst du den Einmalkauf, während dein Monats- oder Jahresabo läuft, läuft das Abo weiter, bis du es kündigst; der restliche bezahlte Zeitraum wird nicht automatisch erstattet. Wie du dir dafür Geld zurückholen kannst, steht unter „Kann ich Snacklist Premium zurückgeben?“.
 
 ### Was passiert, wenn mein Premium endet? {#premium-endet}
 
-Endet dein Jahresabo oder wird dein Kauf erstattet, löschen wir nichts. Du kannst deine Listen weiter nutzen und teilen. Siri, Alexa und alle anderen kostenlosen Funktionen bleiben verfügbar. Deine Verbindungen mit KI-Assistenten und deine Zugriffsschlüssel bleiben gespeichert. Sobald du wieder Premium hast, kannst du sie für deine KI-Assistenten und die Snacklist-API nutzen.
+Endet dein Monats- oder Jahresabo oder wird dein Kauf erstattet, löschen wir nichts. Du kannst deine Listen weiter nutzen und teilen. Siri, Alexa und alle anderen kostenlosen Funktionen bleiben verfügbar. Deine Verbindungen mit KI-Assistenten und deine Zugriffsschlüssel bleiben gespeichert. Sobald du wieder Premium hast, kannst du sie für deine KI-Assistenten und die Snacklist-API nutzen.
 
 ### Kann ich Snacklist Premium zurückgeben?
 
