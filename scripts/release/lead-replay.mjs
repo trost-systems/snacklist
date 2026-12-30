@@ -10,6 +10,7 @@ import { matchesLegalPath, legalPaths } from '../../ops/release-guard/lib/lead-l
 import { inspectDependencies } from '../../ops/release-guard/lib/lead-dependencies.mjs';
 import { reviewScope } from '../../ops/release-guard/lib/lead-scope.mjs';
 import { reproduceNpm } from './lead-npm.mjs';
+import { reproducePub } from './lead-pub.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
 const files = (...args) => git(...args).split('\0').filter(Boolean);
@@ -30,7 +31,7 @@ const records = [
     'dependabot/pub/app/pub-minor-599b1a5d0a', 'Build(deps): bump the pub-minor group in /app with 2 updates'],
 ];
 const flags = process.argv.slice(2);
-assert(flags.every(flag => ['--bodies', '--reproduce-npm'].includes(flag)), 'Unknown replay option');
+assert(flags.every(flag => ['--bodies', '--reproduce-npm', '--reproduce-pub'].includes(flag)), 'Unknown replay option');
 const bodies = flags.includes('--bodies') ? JSON.parse(readFileSync(0, 'utf8')) : null;
 const summary = [];
 // A *synthetic* control extracted from the original #930 graph. Isolate
@@ -62,6 +63,30 @@ function runnerOnly(entries, base) {
     console.log('Synthetic test-runner-only control passed scope triage. Lock reproduction and independent review still required.');
   }
 }
+// A second synthetic control isolates the dev tool from #974. Neither
+// Supabase nor that PR's test edit is included in this solver exercise.
+function dartToolOnly(entries, base) {
+  const subset = ['app/pubspec.yaml', 'app/pubspec.lock'].map(path => {
+    const { before, after } = entries.find(f => f.path === path);
+    const field = path.endsWith('.yaml') ? /^ {2}marionette_flutter: .*$/m :
+      /^ {2}marionette_flutter:\n(?: {4}.*\n)+/m;
+    const target = field.exec(after)?.[0];
+    assert(target && field.test(before));
+    return { path, status: 'modified', before, after: before.replace(field, () => target) };
+  });
+  const graph = inspectDependencies(subset);
+  assert.deepEqual(graph.legal, []);
+  assert.deepEqual(graph.updates, [{ name: 'marionette_flutter', from: '1.0.0', to: '1.1.0' }]);
+  assert.deepEqual(graph.proofs, ['unchanged-pub-licenses', 'reproduced-pub-lock']);
+  if (flags.includes('--reproduce-pub')) {
+    const receipt = reproducePub(base, subset);
+    assert.equal(receipt.digest, graph.pubDigest);
+    assert.equal(receipt.licenses.length, 1);
+    console.log('Reproduced the isolated Dart upgrade, unchanged Widgetbook lock and matching licenses. Independent review still required.');
+  } else {
+    console.log('Synthetic Dart control passed scope triage. Lock reproduction, license comparison and independent review still required.');
+  }
+}
 for (const [number, landed, head, branch, title] of records) {
   const parent = git('rev-parse', landed + '^').trim();
   const base = git('merge-base', parent, head).trim();
@@ -84,6 +109,7 @@ for (const [number, landed, head, branch, title] of records) {
       removed: lines.filter(line => line.startsWith('-')).map(line => line.slice(1)) };
   });
   if (number === 930) runnerOnly(entries, parent);
+  if (number === 974) dartToolOnly(entries, parent);
   const body = bodies ? bodies[number] : '';
   assert(typeof body === 'string');
   const commits = Number(git('rev-list', '--count', base + '..' + head));

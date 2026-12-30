@@ -115,7 +115,7 @@ execute code from a PR or write release state. Guard's live authorization
 path and both required checks are unchanged. A PR decision never permits
 an internal Mac job or a store or web rollout.
 
-Run `node --test ops/release-guard/test/lead-*.test.mjs scripts/release/lead-npm.test.mjs` for the
+Run `node --test ops/release-guard/test/lead-*.test.mjs scripts/release/lead-*.test.mjs` for the
 offline policy, identity, stack and negative cases. Run
 `node scripts/release/lead-replay.mjs` from the repository root with
 full history and the four original PR heads available locally. Fetch a
@@ -131,6 +131,7 @@ the landed commits. It never attributes an approval to an old PR.
 | #973 | Workflow changes stay with the owner. The Legal inventory also covers several of these workflows. |
 | #974 | Supabase and a test edit cannot qualify as a routine dependency bump. |
 | Isolated Playwright patch from #930 | Ordinary dependency scope. Reproduce the lockfile and obtain independent review before considering delegation. |
+| Isolated marionette_flutter update from #974 | Compare both licenses and reproduce the app lockfile. Widgetbook must stay unchanged. The original PR still needs the owner and Legal. |
 
 Add `--reproduce-npm` to the replay to test the isolated Playwright
 update against the public npm registry. The default replay stays offline.
@@ -141,13 +142,24 @@ and disables install scripts. It uses a fresh directory, home and cache,
 then compares both output files byte for byte and removes the directory.
 An error, timeout or mismatch stops the rehearsal.
 
+Use `--reproduce-pub` for the isolated Dart control. Install the Flutter
+version pinned in the base commit under `~/fvm/versions/` first. The
+reviewer verifies the protected app and Widgetbook locks with a fresh
+Pub cache. It fetches the exact updated package versions from pub.dev
+and checks each archive hash and license tree, including transitive
+updates. It then runs the Dart solver offline with only the proposed
+version substitutions. Both lockfiles must match byte for byte, even
+when the PR omits Widgetbook. The temporary cache is removed on exit.
+Missing or changed notices, mismatches, timeouts and changes to more
+than 16 distinct archive pairs need manual review.
+
 The independent reviewer must derive the digest from the reproduced files
 and sign it with the exact revision challenge. Guard compares that signed
-value with its own digest of the proposed manifest and lockfile. A digest
-alone grants nothing. The replay has no signing key. Live reviewer signing
-and delegation remain disabled. Pub, Widgetbook, license and regression
-checks still need their own execution receipts. A signature listing those
-requirements cannot clear them.
+value with its own digest of the proposed files. For Pub, the signed
+review must include the before and after license digests for every
+changed archive pair. A digest alone grants nothing. The replay has no
+signing key. Live reviewer signing and delegation remain disabled.
+PostHog fixes still need independent before-and-after test evidence.
 
 Use the protected controller's complete Legal inventory and inspect both
 names for moves. Never apply the inbox's short file preview as a policy.
@@ -191,7 +203,17 @@ The operator reads the local key at
 `~/Library/Application Support/SnacklistRelease/lead/app.pem`.
 Keep it owner-only, outside the checkout and off the shared machine.
 
+Check the receiver first. In the **Snacklist Release Guard** GitHub App
+(6298472), open **Permissions & events** and verify **Check run** under
+**Subscribe to events**. Checks write access by itself did not deliver
+the other App's completed check in the live rehearsal. The Engineering
+Lead App (6461087) sends checks and should have no subscriptions.
+The preflight reads GitHub and the active deployment without opening
+the Lead key or sending a check. Run it before the live test.
+
 ```sh
+node scripts/release/lead-rehearsal.mjs --preflight "$(git rev-parse HEAD)"
+# After a successful preflight, send once.
 node scripts/release/lead-rehearsal.mjs --send "$(git rev-parse HEAD)"
 ```
 
