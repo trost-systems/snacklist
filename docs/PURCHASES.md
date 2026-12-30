@@ -259,9 +259,9 @@ work. Stores: `APP_STORE` is `apple`, `PLAY_STORE` `google`, `PROMOTIONAL` the p
 
 RevenueCat's event types and fields:
 https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields (read 2026-11-01).
-Every event carries `event_timestamp_ms`; a subscription keeps the newest one applied (`state_at`),
-and an older event changes nothing (`stale`). Lifecycle events for a transaction never recorded
-write nothing (`unknown`). Younger than 2 hours, such an event is answered 503
+For expiry, billing and auto-renewal, a subscription keeps the newest `event_timestamp_ms`
+applied (`state_at`) and ignores older updates (`stale`). Lifecycle events for an unrecorded
+transaction write nothing (`unknown`). Younger than 2 hours, such an event is answered 503
 `not_recorded_yet` and its id is not stored, so RevenueCat delivers it again once its
 INITIAL_PURCHASE may have arrived; older, 200 `unknown` (job 67). While a billing problem is
 open, an event that says nothing about billing (the `CANCELLATION` with `BILLING_ERROR` that
@@ -272,22 +272,29 @@ grace period holds (job 67).
 | --- | --- | --- |
 | `INITIAL_PURCHASE`, `NON_RENEWING_PURCHASE` | Record and bind (H-56); end = `expiration_at_ms`, renews | Record and bind |
 | `RENEWAL` | Same transaction: new end, renews, billing problem cleared (also "a lapsed user resubscribed" on Apple). A new transaction (Google resubscribe: new purchase token) is a new row in the same household only. Never a second `purchase_completed` | (as a record) |
-| `CANCELLATION`, refund (see below) | Revoke this row (other rows stay), `purchase_refunded` | Revoke, `purchase_refunded` |
+| `CANCELLATION`, refund (see below) | Revoke this row and send `purchase_refunded` only if RevenueCat confirms access ended | Revoke, `purchase_refunded` |
 | `CANCELLATION`, not a refund | Auto-renew off; premium stays until the end | (every cancellation is a refund) |
 | `UNCANCELLATION` | Auto-renew on | nothing |
 | `BILLING_ISSUE` | Billing problem open; end = `grace_period_expiration_at_ms`, else `expiration_at_ms` | nothing |
 | `EXPIRATION` | End = the reported end, at the latest the event's time; auto-renew off; premium ends at read time; nothing deleted | nothing |
 | `SUBSCRIPTION_EXTENDED` | New end | nothing |
 | `SUBSCRIPTION_PAUSED` (Google) | Auto-renew off, premium to the end; `EXPIRATION` (reason SUBSCRIPTION_PAUSED) ends it; a resume is a `RENEWAL` | nothing |
-| `REFUND_REVERSED` | Reinstate with the stored state | Reinstate |
+| `REFUND_REVERSED` | Reinstate with the stored state only if RevenueCat confirms Premium access | Reinstate |
 | `PRODUCT_CHANGE` | Logged by type; the following `RENEWAL` carries the new product, which maps to premium | logged |
 | `TRANSFER` | Logged by type, nothing moves (H-56). A later `RENEWAL` under the other App User ID is refused there (`used_elsewhere`) and renews the plan in its own household (job 67) | same |
 | `TEMPORARY_ENTITLEMENT_GRANT`, `TEST`, others | 200, no write | same |
 
 Events with `store` `PROMOTIONAL` don't follow this table; see "Free premium".
 
-A `RENEWAL` newer than a refund of the same subscription transaction, in its own household, lifts the
-refund (RevenueCat: a subscription refund covers the latest period, and auto-renew may stay on).
+For subscription refunds and reversals, the webhook checks current access in RevenueCat API v2
+using the latest recorded store transaction ID. A renewal of a revoked subscription also needs
+RevenueCat to confirm Premium access before it can restore the purchase. This protects a newer
+paid period from a delayed refund and prevents a late renewal from restoring a refunded period.
+If the lookup fails or is ambiguous, the webhook leaves the purchase and event ID untouched so
+RevenueCat can retry.
+
+Lifecycle events that omit the price, currency or country keep the known values for the same
+charge and product so `purchase_refunded` can report the original sale.
 
 ### cancel_reason
 
@@ -300,8 +307,8 @@ never ends a paid period; only a refund revokes at once.
 | `BILLING_ERROR` | Auto-renew off; premium until `expires_at` | Revoke |
 | `DEVELOPER_INITIATED` | Auto-renew off; premium until `expires_at` | Revoke |
 | `PRICE_INCREASE` | Auto-renew off; premium until `expires_at` | Revoke |
-| `UNKNOWN` (App Store only: "Apple did not provide the reason") | Auto-renew off, unless the event carries a negative `price`, which RevenueCat uses for refunds: then revoke | Revoke |
-| `CUSTOMER_SUPPORT` (a refund) | Revoke | Revoke |
+| `UNKNOWN` (App Store only: "Apple did not provide the reason") | Auto-renew off unless the price is negative, which triggers the refund check above | Revoke |
+| `CUSTOMER_SUPPORT` (a refund) | Check subscription access as above | Revoke |
 | missing | Auto-renew off | Revoke |
 
 **Analytics.** The server sends `purchase_completed` once for a verified purchase with
@@ -484,7 +491,8 @@ The calls our server makes to RevenueCat: `DELETE https://api.revenuecat.com/v2/
 and the `GET` that confirms it (404), for deleted households ("Retention"; API v2,
 https://www.revenuecat.com/docs/api-v2/customer, read 2026-10-31), and
 `GET …/customers/{household_id}/subscriptions` for a household a promotional event or the
-reconcile route names ("Free premium").
+reconcile route names ("Free premium"). For subscription refunds, reversals and renewals of
+revoked subscriptions, the server checks `GET …/subscriptions?store_subscription_identifier=…`.
 
 ### Where it runs (Legal Review H-54)
 
@@ -776,7 +784,7 @@ setup"). Without
 | `REVENUECAT_WEBHOOK_AUTH` | The `Authorization` header value set in RevenueCat's webhook integration |
 | `REVENUECAT_WEBHOOK_HMAC_SECRET` | Optional: RevenueCat's webhook signing secret; when set, the signature is required |
 | `REVENUECAT_TOMBSTONE_HMAC_KEY` | The one key for the tombstone HMACs; never rotate it while tombstones count |
-| `REVENUECAT_SECRET_KEY` | A v2 secret key with `customer_information:customers:read_write` for customer deletion and `customer_information:subscriptions:read` for reading promotional grants. Keep it out of the app. Unset: promotional events answer 503 (RevenueCat retries) and the reconcile route 503 |
+| `REVENUECAT_SECRET_KEY` | A v2 secret key with `customer_information:customers:read_write` for customer deletion and `customer_information:subscriptions:read` for checking subscription access and promotional grants. Keep it out of the app. Without it, webhooks that require these checks and the reconcile route return 503 |
 | `REVENUECAT_PROJECT_ID` | The RevenueCat project (`proj9cb4a72e`, one for Hummlist and Snacklist) |
 | `REVENUECAT_DELETIONS_SECRET` | What the daily deletion workflow and `scripts/iap/promotional.ts reconcile --apply` send as `x-deletions-secret`; also a repository secret of the same name (NEEDS_LEAD "Job 47"). Unset: the deletion and reconcile routes refuse every call |
 

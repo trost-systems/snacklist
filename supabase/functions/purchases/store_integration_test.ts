@@ -6,7 +6,7 @@
 // binds, and the claim's rate limit holds. The session check is the shared auth.ts
 // (auth_test.ts); here a resolver stands in for it. The db gate sets FG_DB_TEST=1 and
 // SUPABASE_DB_URL; without them this is skipped.
-import { assertEquals, assertRejects } from '@std/assert';
+import { assertEquals, assertObjectMatch, assertRejects } from '@std/assert';
 import postgres from 'postgres';
 import { CONSENT_TEXT_VERSION } from '../_shared/consent_version.ts';
 import { asUser } from '../_shared/db.ts';
@@ -1118,6 +1118,44 @@ Deno.test({
           );
         }
 
+        const noSaleDetails = {
+          price: undefined,
+          price_in_purchased_currency: undefined,
+          currency: undefined,
+          country_code: undefined,
+        };
+        await t.step('a cancellation without sale details keeps them for the refund', async () => {
+          const purchase = { ...apple, transactionId: crypto.randomUUID() };
+          assertEquals(
+            await deliver('INITIAL_PURCHASE', purchase, { price_in_purchased_currency: 24.99 }),
+            'granted',
+          );
+          const cancel = { ...purchase, cancelReason: 'UNSUBSCRIBE' };
+          assertEquals(await deliver('CANCELLATION', cancel, noSaleDetails), 'updated');
+          access.set(purchase.transactionId, false);
+          const refund = { ...purchase, cancelReason: 'CUSTOMER_SUPPORT' };
+          assertEquals(await deliver('CANCELLATION', refund, noSaleDetails), 'revoked');
+          assertObjectMatch(telemetry.queued.at(-1) ?? {}, {
+            event: 'purchase_refunded',
+            properties: { product_id: yearly, price: 24.99, currency: 'EUR', country: 'DE' },
+          });
+        });
+
+        await t.step('a different charge or product cannot inherit the old sale', async () => {
+          for (const change of [{ transaction_id: crypto.randomUUID() }, { product_id: monthly }]) {
+            const purchase = { ...apple, transactionId: crypto.randomUUID() };
+            assertEquals(await deliver('INITIAL_PURCHASE', purchase), 'granted');
+            const cancel = { ...purchase, cancelReason: 'UNSUBSCRIBE' };
+            assertEquals(
+              await deliver('CANCELLATION', cancel, { ...noSaleDetails, ...change }),
+              'updated',
+            );
+            const [sale] = await sql`select price, currency, country from public.purchases
+              where transaction_id = ${purchase.transactionId}`;
+            assertEquals(sale, { price: null, currency: null, country: null });
+          }
+        });
+
         await t.step('only the current charge can refund a renewed Yearly plan', async () => {
           const current = {
             transaction_id: crypto.randomUUID(),
@@ -1127,6 +1165,8 @@ Deno.test({
             await deliver('RENEWAL', { ...apple, eventAgoMs: 4000 }, {
               ...current,
               price_in_purchased_currency: 12.99,
+              currency: 'CHF',
+              country_code: 'CH',
             }),
             'restored',
           );
@@ -1149,14 +1189,16 @@ Deno.test({
           assertEquals(telemetry.queued.length, before);
           access.set(current.transaction_id, false);
           assertEquals(await deliver('CANCELLATION', refund, current), 'revoked');
-          const event = telemetry.queued.at(-1);
-          const props = event?.properties as Record<string, unknown>;
-          assertEquals([event?.event, props.product_id, props.premium_source, props.price], [
-            'purchase_refunded',
-            yearly,
-            'yearly',
-            12.99,
-          ]);
+          assertObjectMatch(telemetry.queued.at(-1) ?? {}, {
+            event: 'purchase_refunded',
+            properties: {
+              product_id: yearly,
+              premium_source: 'yearly',
+              price: 12.99,
+              currency: 'CHF',
+              country: 'CH',
+            },
+          });
         });
 
         await t.step('a Monthly cancellation can arrive before its renewal', async () => {

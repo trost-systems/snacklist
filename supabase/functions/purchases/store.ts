@@ -85,13 +85,14 @@ async function subscription(sql: Tx, p: StorePurchase | Refund | Lifecycle) {
   await sql`select pg_advisory_xact_lock(hashtext(${p.store}), hashtext(${p.transactionId}))`;
   const [row] = await sql<{
     id: string;
+    product_id: string;
     latest_transaction_id: string | null;
     owner: string | null;
     state_at: Date | null;
     revoked_at: Date | null;
     environment: StoreEnvironment;
     plan: string;
-  }[]>`select id, latest_transaction_id, coalesce(bound_user, bound_household) as owner,
+  }[]>`select id, product_id, latest_transaction_id, coalesce(bound_user, bound_household) as owner,
       state_at, revoked_at, environment, plan
     from public.purchases where store = ${p.store} and transaction_id = ${p.transactionId}`;
   return row;
@@ -99,11 +100,13 @@ async function subscription(sql: Tx, p: StorePurchase | Refund | Lifecycle) {
 
 /** A lifecycle event can arrive before the renewal for a changed product. Use the same
  * state_at check as purchase_state_apply, including for the store id used in v2 lookups. */
-async function syncProduct(sql: Tx, p: StorePurchase | Lifecycle) {
+async function syncProduct(sql: Tx, p: StorePurchase | Lifecycle, sameSale = false) {
   const [changed] = await sql<{ id: string }[]>`
     update public.purchases set product_id = ${p.productId},
-      latest_transaction_id = ${p.latestTransactionId}, price = ${p.price},
-      currency = ${p.currency}, country = ${p.country}
+      latest_transaction_id = ${p.latestTransactionId},
+      price = ${p.price ?? (sameSale ? sql`price` : null)},
+      currency = ${p.currency ?? (sameSale ? sql`currency` : null)},
+      country = ${p.country ?? (sameSale ? sql`country` : null)}
     where store = ${p.store} and transaction_id = ${p.transactionId} and plan = 'yearly'
       and state_at = ${p.eventAt.toISOString()}::timestamptz
     returning id`;
@@ -184,14 +187,19 @@ export async function record(
 export type LifecycleOutcome = 'updated' | 'stale' | 'unknown' | 'lifetime' | 'revoked';
 
 export async function lifecycle(sql: Tx, c: Lifecycle): Promise<LifecycleOutcome> {
-  await subscription(sql, c);
+  const previous = await subscription(sql, c);
   const [row] = await sql<{ r: { outcome: LifecycleOutcome } }[]>`
     select public.purchase_lifecycle(${c.store}, ${c.transactionId},
       ${c.eventAt.toISOString()}::timestamptz, ${
     c.state.expiresAt?.toISOString() ?? null
   }::timestamptz,
       ${c.state.autoRenew}::boolean, ${c.state.billingIssue}::boolean) as r`;
-  if (row.r.outcome === 'updated') await syncProduct(sql, c);
+  if (row.r.outcome === 'updated') {
+    // A cancellation can omit the sale details needed for a later refund.
+    const sameSale = previous?.product_id === c.productId &&
+      (previous.latest_transaction_id ?? c.transactionId) === c.latestTransactionId;
+    await syncProduct(sql, c, sameSale);
+  }
   return row.r.outcome;
 }
 
