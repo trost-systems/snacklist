@@ -77,6 +77,8 @@ jobs:
       db: ${{ steps.filter.outputs.db }}
       app: ${{ steps.filter.outputs.app }}
       native: ${{ steps.filter.outputs.native }}
+      android_from: ${{ steps.filter.outputs.android_from }}
+      reused_ios: ${{ steps.filter.outputs.reused_ios }}
       fastlane: ${{ steps.filter.outputs.fastlane }}
       emails: ${{ steps.filter.outputs.emails }}
     steps:
@@ -106,8 +108,12 @@ jobs:
               if [[ "$GROUP_BASE" =~ ^[0-9a-f]{40}$ ]] &&
                 { git cat-file -e "$GROUP_BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$GROUP_BASE"; }; then
                 # Lint, site, ci-ok and Release Guard still check this group.
-                if node scripts/ci/queue-reuse.mjs; then
+                plan="$(node scripts/ci/queue-reuse.mjs)" || plan=''
+                if [[ $plan == pr ]]; then
                   printf 'heavy=false\nstack=false\napp=false\nnative=false\nfastlane=false\nemails=false\ndb=false\n' | tee -a "$GITHUB_OUTPUT"
+                elif [[ $plan =~ ^([1-9][0-9]*):(ios|ios-storekit|none)$ ]]; then
+                  printf 'heavy=false\nstack=false\napp=false\nnative=true\nfastlane=false\nemails=false\ndb=false\nandroid_from=%s\nreused_ios=%s\n' \
+                    "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" | tee -a "$GITHUB_OUTPUT"
                 else
                   scripts/ci-changes.sh "$GROUP_BASE" HEAD | tee -a "$GITHUB_OUTPUT"
                 fi
@@ -340,11 +346,22 @@ jobs:
     if: needs.changes.outputs.native == 'true'
     outputs:
       tested: ${{ steps.native.outcome }}
+      reused: ${{ steps.reuse.outcome }}
+    env:
+      ANDROID_FROM: ${{ needs.changes.outputs.android_from }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # Keep a verifiable Android result for confirmedMissingMacs on the
+      # next requeue. Only changes can supply the original passing run.
+      - name: Reuse Android from queue run ${{ env.ANDROID_FROM }}
+        id: reuse
+        if: env.ANDROID_FROM != ''
+        run: test "$GITHUB_EVENT_NAME" = merge_group && test "$GITHUB_RUN_ATTEMPT" = 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: env.ANDROID_FROM == ''
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: env.ANDROID_FROM == ''
         with:
           distribution: temurin
           java-version: '17'
@@ -355,17 +372,20 @@ jobs:
       # The NDK (flutter.ndkVersion of this Flutter) and CMake the build installs on first use.
       # Only these two: the runner's preinstalled NDKs are several GB.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: env.ANDROID_FROM == ''
         with:
           path: |
             /usr/local/lib/android/sdk/ndk/28.2.13676358
             /usr/local/lib/android/sdk/cmake/3.22.1
           key: android-ndk-28.2.13676358-cmake-3.22.1-${{ runner.os }}
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        if: env.ANDROID_FROM == ''
         with:
           channel: stable
           flutter-version-file: .fvmrc
           cache: true
       - id: native
+        if: env.ANDROID_FROM == ''
         run: scripts/gates/android.sh
 
   # A signed receipt, never a self-hosted runner label. All public jobs run
@@ -409,7 +429,7 @@ jobs:
 
   ios:
     needs: [changes, mac]
-    if: needs.changes.outputs.native == 'true'
+    if: needs.changes.outputs.native == 'true' && needs.changes.outputs.reused_ios != 'ios'
     outputs:
       tested: ${{ runner.os == 'Linux' && steps.proof.outcome || steps.native.outcome }}
     runs-on: ${{ needs.mac.outputs.attempt == github.run_attempt && needs.mac.outputs.proof != '' && 'ubuntu-24.04' || 'xcode-27' }}
@@ -451,7 +471,7 @@ jobs:
   # 18 min of the ios job (docs/CI.md, The ios jobs).
   ios-storekit:
     needs: [changes, mac]
-    if: needs.changes.outputs.native == 'true'
+    if: needs.changes.outputs.native == 'true' && needs.changes.outputs.reused_ios != 'ios-storekit'
     outputs:
       tested: ${{ runner.os == 'Linux' && steps.proof.outcome || steps.native.outcome }}
     runs-on: ${{ needs.mac.outputs.attempt == github.run_attempt && needs.mac.outputs.proof != '' && 'ubuntu-24.04' || 'xcode-27' }}
@@ -520,13 +540,14 @@ jobs:
     permissions: {}
     steps:
       # A job that never acquired a runner can be absent from needs.*.result.
-      # Require the selected gate steps themselves to have finished.
+      # Require each selected gate step or its verified queue result.
       - if: >-
           contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||
           needs.changes.result != 'success' ||
           (needs.changes.outputs.native != 'false' &&
-           (needs.android.outputs.tested != 'success' || needs.ios.outputs.tested != 'success' ||
-            needs.ios-storekit.outputs.tested != 'success'))
+           ((needs.android.outputs.tested != 'success' && needs.android.outputs.reused != 'success') ||
+            (needs.ios.outputs.tested != 'success' && needs.changes.outputs.reused_ios != 'ios') ||
+            (needs.ios-storekit.outputs.tested != 'success' && needs.changes.outputs.reused_ios != 'ios-storekit')))
         run: exit 1
 
   # Job 308: a red nightly run keeps one open issue, like backup.yml (scheduled runs mail whoever

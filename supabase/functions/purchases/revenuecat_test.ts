@@ -73,11 +73,85 @@ Deno.test('a trial, a renewal and a cancel name their analytics events', () => {
   assertEquals(billing.do === 'lifecycle' && billing.notify, null);
 });
 
-Deno.test('a yearly purchase without its end is refused as malformed', () => {
-  assertEquals(action('INITIAL_PURCHASE', { expiration_at_ms: null }), {
-    do: 'ignore',
-    refused: 'malformed',
-  });
+Deno.test('a subscription purchase or renewal without its end is refused as malformed', () => {
+  for (const product_id of ['com.snacklist.app.yearly', 'com.snacklist.app.monthly:monthly']) {
+    for (const type of ['INITIAL_PURCHASE', 'RENEWAL']) {
+      assertEquals(action(type, { product_id, expiration_at_ms: null }), {
+        do: 'ignore',
+        refused: 'malformed',
+      });
+    }
+  }
+});
+
+Deno.test('monthly keeps the store period, including Play base plan and grace dates', () => {
+  const end = NOW.getTime() + 28 * day;
+  const id = 'com.snacklist.app.monthly';
+  for (
+    const [store, product_id] of [
+      ['APP_STORE', id],
+      ['PLAY_STORE', id],
+      ['PLAY_STORE', `${id}:monthly`],
+    ]
+  ) {
+    const fields = { store, product_id, expiration_at_ms: end };
+    for (const type of ['INITIAL_PURCHASE', 'RENEWAL']) {
+      const a = action(type, fields);
+      assertEquals(
+        a.do === 'record' && [a.purchase.productId, a.purchase.plan, a.purchase.subscription],
+        [
+          id,
+          'monthly',
+          { expiresAt: new Date(end), autoRenew: true, billingIssue: false },
+        ],
+      );
+    }
+    assertEquals(stateOf(action('CANCELLATION', { ...fields, cancel_reason: 'UNSUBSCRIBE' })), {
+      expiresAt: end,
+      autoRenew: false,
+      billingIssue: null,
+    });
+    assertEquals(
+      stateOf(action('BILLING_ISSUE', { ...fields, grace_period_expiration_at_ms: end + day })),
+      { expiresAt: end + day, autoRenew: null, billingIssue: true },
+    );
+    assertEquals(stateOf(action('EXPIRATION', fields)), {
+      expiresAt: NOW.getTime(),
+      autoRenew: false,
+      billingIssue: false,
+    });
+    const refund = action('CANCELLATION', { ...fields, price_in_purchased_currency: -3.99 });
+    assertEquals(refund.do === 'revoke' && [refund.refund.productId, refund.refund.plan], [
+      id,
+      'monthly',
+    ]);
+  }
+  for (const suffix of [':yearly', ':', ':monthly:trial']) {
+    assertEquals(action('INITIAL_PURCHASE', { product_id: id + suffix }), {
+      do: 'ignore',
+      refused: 'product',
+    });
+  }
+});
+
+Deno.test('refunds and reversals carry both store charge and original subscription identity', () => {
+  for (const transaction_id of ['t2', null]) {
+    const refund = {
+      store: 'apple',
+      transactionId: 't1',
+      periodTransactionId: transaction_id,
+      productId: 'com.snacklist.app.yearly',
+      plan: 'yearly',
+      environment: 'Production',
+      purchasedAt: new Date(NOW.getTime() - 165 * day),
+      eventAt: NOW,
+    } as const;
+    assertEquals(action('CANCELLATION', { transaction_id, cancel_reason: 'CUSTOMER_SUPPORT' }), {
+      do: 'revoke',
+      refund,
+    });
+    assertEquals(action('REFUND_REVERSED', { transaction_id }), { do: 'reinstate', refund });
+  }
 });
 
 Deno.test('cancel_reason: only CUSTOMER_SUPPORT (a refund) revokes the yearly plan (H-81)', () => {
@@ -169,8 +243,7 @@ Deno.test('SUBSCRIPTION_EXTENDED moves the end; SUBSCRIPTION_PAUSED keeps premiu
   });
 });
 
-Deno.test('REFUND_REVERSED reinstates; TRANSFER, PRODUCT_CHANGE and others write nothing', () => {
-  assertEquals(action('REFUND_REVERSED'), { do: 'reinstate', store: 'apple', transactionId: 't1' });
+Deno.test('TRANSFER, PRODUCT_CHANGE and others write nothing', () => {
   for (
     const type of [
       'TRANSFER',

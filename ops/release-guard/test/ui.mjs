@@ -213,12 +213,16 @@ try {
         app_store: { en: 'Works offline.', de: 'Auch ohne Internet.' } } };
     releases.push(build);
     incidents.push({ kind: 'protection', identity: 'config', area: 'environments', firstSeen: build.firstSeen });
+    incidents.push({ kind: 'queue', identity: 'missing', reason: 'receipt', number: 990, firstSeen: build.firstSeen });
     incidents.push({ kind: 'protection', identity: 'workflow', area: 'controller', firstSeen: build.firstSeen });
     incidents.push({ kind: 'protection', identity: 'policy', area: 'automatic', firstSeen: build.firstSeen });
     incidents.push({ ...build, identity: 'down', kind: 'failure', job: '567', waitFor: 'backend' });
     await page.reload();
     await page.getByText('Release checks failed').waitFor();
     assert(await page.getByText(/A manual deployment cannot provide this receipt/).isVisible());
+    const receipt = page.locator('article').filter({ hasText: 'PR #990 · Unverified merge' });
+    assert.equal(await receipt.locator('a').getAttribute('href'), 'https://github.com/trost-systems/snacklist/pull/990');
+    assert.deepEqual(await receipt.locator('button').allTextContents(), ['Mark seen']);
     const settings = page.locator('article').filter({ hasText: 'Release protection changed' });
     assert.equal(await settings.locator('a').getAttribute('href'), 'https://github.com/trost-systems/snacklist/settings/environments');
     assert.deepEqual(await settings.locator('button').allTextContents(), ['Mark seen']);
@@ -447,6 +451,10 @@ try {
     await page.getByText(/Waiting for Apple review/).waitFor();
     assert.equal(await page.getByText(/Keep both stores on hold|Open Play Console|Waiting for Play submission/).count(), 0);
     assert.equal(await page.getByRole('button', { name: 'Pause release' }).count(), 1);
+    progress[0].observed.play = 'deferred';
+    await page.reload();
+    await page.getByText(/Play · waiting for Apple/).waitFor();
+    assert.equal(await page.getByText(/Keep both stores on hold|Open Play Console|Waiting for Play submission/).count(), 0);
     Object.assign(progress[0], { phase: 'submit-play', observed: { apple: 'ready', play: 'reported', at: Date.now() } });
     await page.reload();
     await page.getByText(/Checking the full Play rollout/).waitFor();
@@ -480,7 +488,7 @@ try {
     assert.equal(await page.locator('#question').textContent(), 'Approve this rollout?');
     assert(!await primary.isVisible());
     assert.equal(await page.locator('#subject code').textContent(), '070d924abd7c');
-    assert.match(await page.locator('#subject').textContent(), /1\.0\.6\+1717.*Play Console/);
+    assert.match(await page.locator('#subject').textContent(), /1\.0\.6\+1717.*Play Console.*GitHub.*publisher access/);
     assert.equal(await confirmChoice.textContent(), 'Approve rollout');
     assert(await page.locator('#decision').evaluate(el => el.scrollWidth <= el.clientWidth));
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/rollout-confirm-' + width + colorScheme + '.png' });
@@ -490,8 +498,9 @@ try {
     releases.length = 0;
     Object.assign(progress[0], { status: 'approved', publishOnPlay: true });
     await save(confirmChoice);
-    await page.getByText('Rollout approved for 1.0.6+1717.', { exact: true }).waitFor();
-    assert.equal(await page.locator('#summary').textContent(), 'Ready for Play');
+    await page.getByText('Rollout approved for 1.0.6+1717. Next, check the batch in Play Console.', { exact: true }).waitFor();
+    assert.equal(await page.locator('#summary').textContent(), 'Play Console action needed');
+    await page.getByText(/Waiting for Play publication/).waitFor();
     assert.equal(await page.getByRole('link', { name: /Open Play Console/ }).getAttribute('href'), 'https://play.google.com/console/');
     await page.getByText(/Publish only build 1717 in Play Console/).waitFor();
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/rollout-approved-' + width + colorScheme + '.png' });
@@ -513,6 +522,7 @@ try {
     await save(confirmChoice);
     assert.deepEqual(decisions.pop(), { action: 'approve', kind: 'release', identity: 'tested', rollout, afterPlay: true });
     await page.getByText(/Verifying Apple and Play/).waitFor();
+    assert.equal(await page.getByText(/Play Console/).count(), 0);
     progress[0].observed = { apple: 'ready', play: 'managed' };
     held.rolloutRequest = { github: true };
     releases.push(held);

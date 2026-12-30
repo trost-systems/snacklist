@@ -1,11 +1,8 @@
-// A customer's promotional Snacklist Premium as RevenueCat has it now (docs/PURCHASES.md,
-// "Free premium: RevenueCat promotional grants"). A grant from the RevenueCat dashboard or from API v2
-// grant_entitlement is a promotional subscription of the customer (App User ID = a household id,
-// or a user id since job 185):
-// store "promotional", gives_access while it runs, ends_at its end. We read
-// GET /v2/projects/{project}/customers/{app user id}/subscriptions (permission
-// customer_information:subscriptions:read) and keep only what decides premium: whether a promotional
-// subscription with the premium entitlement gives access now, and until when.
+// RevenueCat API v2 subscription reads. Promotional grants belong to a customer.
+// For a paid purchase we need the individual subscription, since a customer may
+// have several purchases and a promotional grant at once (docs/PURCHASES.md).
+import type { AppStore } from '../_shared/purchases.ts';
+import type { StoreEnvironment } from './types.ts';
 import { type Fetch, type RevenueCatKey, revenueCatTimeoutMs, within } from './deletions.ts';
 
 /** The entitlement's identifier (lookup key) in RevenueCat; entl654efcfce4 in project proj9cb4a72e. */
@@ -28,6 +25,8 @@ const maxPages = 20;
 
 interface Subscription {
   store?: unknown;
+  environment?: unknown;
+  ownership?: unknown;
   gives_access?: unknown;
   ends_at?: unknown;
   current_period_ends_at?: unknown;
@@ -68,17 +67,62 @@ export async function fetchPromotional(
   timeoutMs = revenueCatTimeoutMs,
 ): Promise<PromotionalPremium> {
   if (!uuid.test(appUserId)) throw new Error('not an App User ID');
+  const path = `customers/${appUserId}/subscriptions?limit=100`;
+  const items = await subscriptions(key, path, untimed, timeoutMs);
+  return promotionalOf(items ?? [], now);
+}
+
+/** No v2 credentials. Do not acknowledge an event we couldn't check. */
+export class RevenueCatNotConfigured extends Error {}
+
+/**
+ * Search by a store transaction, including a past Apple transaction or Play order.
+ * RevenueCat resolves it to the subscription, even after subsequent renewals.
+ * A missing or ambiguous answer is not evidence that access ended.
+ */
+export async function fetchSubscriptionAccess(
+  key: RevenueCatKey,
+  store: AppStore,
+  environment: StoreEnvironment,
+  transactionId: string,
+  fetch: Fetch,
+): Promise<boolean> {
+  const path = `subscriptions?store_subscription_identifier=${encodeURIComponent(transactionId)}`;
+  const items = await subscriptions(key, path, fetch, revenueCatTimeoutMs);
+  const matches = items?.filter((s) =>
+    s?.store === (store === 'apple' ? 'app_store' : 'play_store') &&
+    s.environment === environment.toLowerCase() && s.ownership === 'purchased'
+  );
+  const sub = matches?.[0];
+  if (matches?.length !== 1 || typeof sub?.gives_access !== 'boolean') {
+    throw new RevenueCatUnavailable(items ? 200 : 404);
+  }
+  if (!sub.gives_access) return false;
+  const entitlements = sub.entitlements?.items;
+  if (
+    !Array.isArray(entitlements) || !entitlements.some((e) => e?.lookup_key === premiumEntitlement)
+  ) {
+    throw new RevenueCatUnavailable(200);
+  }
+  return true;
+}
+
+/** Both v2 reads use customer_information:subscriptions:read. Null means 404. */
+async function subscriptions(
+  key: RevenueCatKey,
+  path: string,
+  untimed: Fetch,
+  timeoutMs: number,
+): Promise<Subscription[] | null> {
   const fetch = within(untimed, timeoutMs);
   const headers = { authorization: `Bearer ${key.secretKey}`, accept: 'application/json' };
   const items: Subscription[] = [];
-  let url: string | null = `${base}/v2/projects/${encodeURIComponent(key.projectId)}/customers/${
-    encodeURIComponent(appUserId)
-  }/subscriptions?limit=100`;
+  let url: string | null = `${base}/v2/projects/${encodeURIComponent(key.projectId)}/${path}`;
   for (let page = 0; url && page < maxPages; page++) {
-    const res: Response | null = await fetch(url, { headers }).catch(() => null);
+    const res: Response | null = await fetch(url, { headers, redirect: 'error' }).catch(() => null);
     if (res?.status === 404) {
       await res.body?.cancel();
-      return { active: false };
+      return null;
     }
     if (!res || res.status !== 200) {
       await res?.body?.cancel();
@@ -97,6 +141,8 @@ export async function fetchPromotional(
       : next?.startsWith(`${base}/v2/`)
       ? next
       : null;
+    if (!url && body.next_page != null) throw new RevenueCatUnavailable(200);
   }
-  return promotionalOf(items, now);
+  if (url) throw new RevenueCatUnavailable(200);
+  return items;
 }

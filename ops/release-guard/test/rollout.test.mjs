@@ -5,7 +5,8 @@ import { owner } from '../lib/github.mjs';
 import { heldByPlay, playContext, requestRollout, rolloutAllowed } from '../lib/rollout.mjs';
 import { advance, offer, releaseDecision, pushWeb } from '../lib/publication.mjs';
 import { progress } from '../lib/progress.mjs';
-import { notices } from '../lib/notify.mjs';
+import { notices, recordNotices, reserveNotices } from '../lib/notify.mjs';
+import { pendingPlay } from '../lib/workflow-reviews.mjs';
 
 const now = 1765539000000;
 const match = '0'.repeat(64);
@@ -19,6 +20,7 @@ afterEach(() => {
   delete process.env.GITHUB_ROLLOUT_CONTROLLER;
   delete process.env.MANAGED_PLAY_REVIEW;
   delete process.env.GUARD_MODE;
+  delete process.env.STORE_REVIEW_WATCH;
 });
 
 function submitted() {
@@ -124,6 +126,7 @@ function fixture() {
 
 function held() {
   const { s, row } = fixture();
+  process.env.STORE_REVIEW_WATCH = 'enabled';
   process.env.MANAGED_PLAY_REVIEW = row.identity + ':' + now;
   assert.equal(advance(s, input(row, 'ready', 'absent'), now + 1).step, 'submit-play');
   delete process.env.MANAGED_PLAY_REVIEW;
@@ -184,6 +187,58 @@ test('only the current rollout confirmation works, once, in ship mode and for bo
   assert.deepEqual(advance(s, input(row), now + 9), { step: 'wait' });
   assert.equal(advance(s, input(row, 'ready', 'live'), now + 10).step, 'release-apple');
   assert.equal(progress(s, now + 11)[0].publishOnPlay, undefined);
+});
+
+test('a direct Guard rollout prompts once for the held Play batch after a fresh read, without a second decision', () => {
+  const { s, row } = held();
+  Object.assign(s, { incidents: {}, devices: [] });
+  row.seen = now + 2;
+  releaseDecision(s, confirm(row), now + 3);
+  const approval = structuredClone(row.rollout);
+  // The held state from before the click is not a new store observation.
+  assert.equal(reserveNotices(s, [], now + 4), null);
+  row.observed.at = now + 5;
+  assert.equal(pendingPlay(s, now + 5), row);
+  const { batch } = reserveNotices(s, [], now + 5);
+  assert.equal(batch.length, 1);
+  assert.equal(batch[0].type, 'play');
+  const [message] = notices(batch);
+  assert.match(message.title, /1717.*Check Play/);
+  assert.match(message.body, /Publishing overview/);
+  assert.doesNotMatch(JSON.stringify(message), /approval|rolloutJob|private/);
+  assert.equal(reserveNotices(s, [], now + 6), null);
+  recordNotices(s, batch, [], now + 5);
+  row.observed.at += 120000;
+  assert.equal(reserveNotices(s, [], row.observed.at), null);
+  assert.deepEqual(row.rollout, approval);
+  assert.equal(row.status, 'approved');
+  assert.equal(pendingPlay(s, row.observed.at), row);
+  assert.equal(advance(s, input(row, 'ready', 'live'), row.observed.at + 1).step, 'release-apple');
+  assert.equal(pendingPlay(s, row.observed.at + 2), undefined);
+});
+
+test('a managed Play alert needs a matching active decision, protections and a recent held pair', () => {
+  const { s, row } = held();
+  s.incidents = {};
+  releaseDecision(s, confirm(row), now + 3);
+  row.observed.at = now + 4;
+  const at = now + 5;
+  const check = patch => pendingPlay({ ...s, releases: { [s.active]: { ...row, ...patch } } }, at);
+  assert.equal(pendingPlay(s, at), row);
+  for (const patch of [{ pausedAt: at }, { build: row.build + 1 }, { approvedBy: 22 },
+    { rollout: { ...row.rollout, github: 'bad' } }, { rollout: { ...row.rollout, afterPlay: '1100-1' } },
+    { ownerReview: {} }, { playBatchPendingAt: at }, { recoveryReview: {} },
+    { appleFirst: {} }, { playReportedAt: at }, { retryRequired: true },
+    { observed: { ...row.observed, at: at + 1 } }, { observed: { ...row.observed, apple: 'review' } },
+    { observed: { ...row.observed, play: 'reported' } }]) assert.equal(check(patch), undefined);
+  assert.equal(pendingPlay(s, at + 8 * 60000), undefined);
+  assert.equal(pendingPlay({ ...s, active: '999' }, at), undefined);
+  assert.equal(pendingPlay({ ...s, incidents: { protection: { status: 'pending' } } }, at), undefined);
+  process.env.GITHUB_ROLLOUT_CONTROLLER = row.sha;
+  assert.equal(pendingPlay(s, at), undefined);
+  delete process.env.GITHUB_ROLLOUT_CONTROLLER;
+  process.env.GUARD_MODE = 'gate';
+  assert.equal(pendingPlay(s, at), undefined);
 });
 
 test('changing any artifact, store wording, purchase support, baseline or build invalidates the consent', () => {

@@ -155,6 +155,17 @@ export async function github(purpose) {
   // GraphQL enqueuePullRequest succeeds with the same installation token.
   // expectedHeadOid makes GitHub refuse if the approved head moved.
   if (purpose === 'enqueue') {
+    call.dequeuePullRequest = id => {
+      if (typeof id !== 'string' || !/^[A-Za-z0-9_=-]{8,200}$/.test(id)) {
+        throw new Refusal(400, 'Invalid merge queue withdrawal');
+      }
+      return api('/graphql', saved.token, 'POST', {
+        query: `mutation Withdraw($id: ID!) {
+          dequeuePullRequest(input: { id: $id }) { mergeQueueEntry { id } }
+        }`,
+        variables: { id },
+      });
+    };
     call.enqueuePullRequest = (pullRequestId, expectedHeadOid) => {
       if (typeof pullRequestId !== 'string' || !/^[A-Za-z0-9_=-]{8,200}$/.test(pullRequestId) ||
           typeof expectedHeadOid !== 'string' || !/^(?!0{40}$)[a-f0-9]{40}$/.test(expectedHeadOid)) {
@@ -189,7 +200,10 @@ export function compact(s, now) {
     const old = Object.entries(rows || {}).filter(([, row]) => done(row));
     for (const [id] of old.slice(0, Math.max(0, old.length - keep))) delete rows[id];
   }
-  retire(s.requests, row => row.status === 'closed', 500);
+  retire(s.requests, row => row.status === 'closed' && !s.queueClaims?.[row.number], 500);
+  retire(s.queueGroups, group => group.retiredAt || !group.members.some(m =>
+    s.queueClaims?.[m.number]?.key === m.key) && group.at < now - 86400000, 50);
+  retire(s.queueStops, stop => stop.at < now - 7 * 86400000, 50);
   retire(s.releases, row => row.run !== s.active && row.run !== s.web &&
     ['complete', 'superseded', 'rejected'].includes(row.status), 30);
   retire(s.grants, row => row.revoked || row.expires < now, 0);

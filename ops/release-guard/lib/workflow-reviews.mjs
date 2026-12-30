@@ -6,6 +6,7 @@ import { owner, repoId } from './github.mjs';
 import { sha, validNumber } from './policy.mjs';
 import { environment as protectedEnvironment } from './protection.mjs';
 import { rolloutAllowed, scope } from './rollout.mjs';
+import { appleFirstAllowed } from './approval.mjs';
 import { listingFor } from './listing.mjs';
 
 const release = 393725273;
@@ -158,10 +159,25 @@ export async function currentReview(state, inspect, clock = Date.now) {
 
 export function pendingPlay(state, now) {
   const row = state.releases[state.active];
-  if (row && row.run === state.active && held(row) && row.status === 'approved' && !row.rolloutRequest &&
-      state.incidents.protection?.status !== 'pending' &&
-      runId(row.rollout?.github) && rolloutAllowed(row) && process.env.GUARD_MODE === 'ship' &&
-      process.env.STORE_REVIEW_WATCH === 'enabled' && sha(row.rollout.controller) &&
+  if (!row || row.run !== state.active || !held(row) || row.status !== 'approved' ||
+      row.appleFirst || row.playReportedAt || row.retryRequired || row.retryAllowed ||
+      state.incidents?.protection?.status === 'pending' || process.env.GUARD_MODE !== 'ship' ||
+      process.env.STORE_REVIEW_WATCH !== 'enabled' || process.env.APPLE_FIRST_CONTROLLER ||
+      !rolloutAllowed(row)) return;
+  // An inbox decision has no GitHub job ID. Never recover a partial or
+  // expired GitHub binding as an inbox decision. A store read can only
+  // identify the held pair, not the contents of Google's publishing batch.
+  if (!githubOnly(row)) {
+    if (!process.env.GITHUB_ROLLOUT_CONTROLLER && row.rollout.afterPlay === undefined &&
+        row.playBatchPendingAt === undefined && row.recoveryReview === undefined &&
+        row.rollout.controller === undefined && row.rollout.reservedAt === undefined &&
+        row.approvedBy === owner && validNumber(row.rollout.at) && validNumber(row.approvedAt) &&
+        row.rollout.at <= row.approvedAt && row.approvedAt <= now &&
+        validNumber(row.observed.at) && row.observed.at <= now &&
+        now - row.observed.at < 8 * 60000) return row;
+    return;
+  }
+  if (runId(row.rollout.github) && sha(row.rollout.controller) &&
       row.rollout.controller === process.env.GITHUB_ROLLOUT_CONTROLLER &&
       validNumber(row.rollout.reservedAt) && now - row.rollout.reservedAt < reviewWindow &&
       validNumber(row.playBatchPendingAt) && row.rollout.reservedAt <= row.playBatchPendingAt &&
@@ -172,8 +188,15 @@ export function pendingPlay(state, now) {
 export const githubOnly = row => row?.rolloutRequest?.github === true ||
   row?.ownerReview !== undefined || row?.rollout?.github !== undefined;
 
-export function visibleReview(state, entry) {
+export function visibleReview(state, entry, now = Date.now()) {
   const active = state.releases?.[state.active];
+  // An automatic checkout refresh needs no decision. Keep its failure in
+  // history and alert if the replacement stalls or fails, or authority changes.
+  const task = state.submission;
+  if (entry.kind === 'failure' && !entry.check && runId(entry.job) && entry.checkoutRetry === entry.job &&
+      entry.run === active?.run && active?.appleFirst && appleFirstAllowed(active) && task?.run === entry.run &&
+      (task.job === entry.job || ['reserved', 'prepared', 'admitted', 'opened'].includes(task.stage)) &&
+      validNumber(entry.firstSeen) && entry.firstSeen <= now && now - entry.firstSeen < 5 * 60000) return false;
   // Keep the queued failure in history, but an upload waiting behind
   // a listing decision has no check to retry until the owner declines it.
   if (entry.kind === 'failure' && !entry.check && entry.run && entry.run === state.queued?.run &&
@@ -188,7 +211,7 @@ export function visibleReview(state, entry) {
 }
 
 export function syncReviews(state, reviews, now) {
-  const entries = reviews.filter(r => visibleReview(state, r));
+  const entries = reviews.filter(r => visibleReview(state, r, now));
   const pending = new Set(entries.map(row => row.job));
   for (const row of Object.values(state.incidents)) {
     if (row.kind === 'workflow' && row.status === 'pending' && !pending.has(row.job)) row.status = 'resolved';
@@ -204,6 +227,16 @@ export function syncReviews(state, reviews, now) {
 // Keep the failed job in the private history. An obsolete candidate has
 // no next check. A current or paused store submission still needs attention.
 export function retireFailures(state) {
+  // A protected record recheck can complete without another offer. Retire
+  // its obsolete preflight alert even when the next queue is empty.
+  const last = state.last;
+  const record = last && state.releases[last.run];
+  const failure = last && state.incidents['blocked-' + last.run];
+  if (record?.status === 'complete' && record.phase === 'complete' && record.run === last.run &&
+      record.build === last.build && record.sha === last.sha && failure?.kind === 'failure' &&
+      failure.status === 'pending' && failure.run === last.run && failure.build === last.build) {
+    failure.status = 'resolved';
+  }
   const current = [state.queued, state.releases[state.active]].filter(Boolean);
   const latest = current.sort((a, b) => b.build - a.build)[0];
   if (!latest) return;

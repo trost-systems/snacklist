@@ -5,6 +5,8 @@ import { liveMode } from './publication.mjs';
 import { rolloutAllowed } from './rollout.mjs';
 import { healthy } from './signals.mjs';
 import { digest, sha } from './policy.mjs';
+import { clearBlocked } from './attention.mjs';
+import { validClaim } from './queue-evidence.mjs';
 
 const recordPath = 'releases/releases.json';
 function matchesLedger(row, ledger) {
@@ -72,6 +74,7 @@ function complete(s, identity, verifiedAt) {
   current.phase = 'complete';
   current.status = 'complete';
   current.completedAt = Date.now();
+  clearBlocked(s, current.run);
   s.firstRelease ||= current.completedAt;
   s.last = { sha: current.sha, version: current.version, build: current.build, run: current.run, purchases: current.purchases };
   // Later tester uploads may still carry the version that just went live.
@@ -102,6 +105,61 @@ function pendingRecord(data) {
   return row;
 }
 
+// The merge queue can replay the signed ledger on a newer main. Compare
+// complete root trees. The releases directory covers the ledger, pending
+// notes, deletions and file modes. No other entry may change in this PR.
+async function rootTree(read, tree) {
+  const root = await read('/git/trees/' + tree);
+  if (root.sha !== tree || root.truncated !== false || !Array.isArray(root.tree)) return null;
+  const seen = new Set();
+  const rest = [];
+  let releases;
+  for (const { path, sha: id, type, mode } of root.tree) {
+    if (!path || seen.has(path) || !sha(id) || !type || !mode) return null;
+    seen.add(path);
+    if (path === 'releases') {
+      if (mode !== '040000' || type !== 'tree') return null;
+      releases = id;
+    } else rest.push([path, id, type, mode]);
+  }
+  return releases && { releases, other: digest(rest) };
+}
+
+// A changed parent is only valid for a verified queue landing. The private
+// receipt is written after checking the actual squash commit and group CI.
+function queuedRecord(data, pr, parent) {
+  const group = data.queueGroups?.[pr.merged];
+  if (!group || group.revokedAt || !group.admittedAt || !group.retiredAt || pr.queueUnverified ||
+      pr.source !== 'release-record' || pr.hold || data.queueStops?.[pr.number]?.head === pr.head ||
+      group.sha !== pr.merged || group.base !== parent || group.number !== pr.number ||
+      !Array.isArray(group.members) || !group.members.length || group.external !== pr.queueReceipt ||
+      digest(group.members) !== pr.queueReceipt) return false;
+  const tip = group.members.at(-1);
+  return tip.number === pr.number && tip.head === pr.head && tip.parent === parent &&
+    tip.commit === pr.merged && tip.source === 'release-record' && tip.status === 'authorized';
+}
+
+async function sameRecordChange(read, row, proposal, landed) {
+  const parent = landed.parents?.[0]?.sha;
+  if (proposal.sha !== row.recordHead || proposal.parents?.length !== 1 ||
+      proposal.parents[0].sha !== row.recordBase || !sha(proposal.tree?.sha) ||
+      landed.parents?.length !== 1 || !sha(parent) || !sha(landed.tree?.sha)) return false;
+  if (parent === row.recordBase) return proposal.tree.sha === landed.tree.sha;
+  if (![row.recordDigest, row.recordFiles].every(value => /^[a-f0-9]{64}$/.test(value || ''))) return false;
+  const [ancestry, before, after] = await Promise.all([
+    read('/compare/' + row.recordBase + '...' + parent + '?per_page=1'),
+    read('/git/commits/' + row.recordBase), read('/git/commits/' + parent),
+  ]);
+  if (ancestry.status !== 'ahead' || ancestry.merge_base_commit?.sha !== row.recordBase ||
+      before.sha !== row.recordBase || after.sha !== parent ||
+      !sha(before.tree?.sha) || !sha(after.tree?.sha)) return false;
+  const [base, next, planned, merged] = await Promise.all(
+    [before, after, proposal, landed].map(c => rootTree(read, c.tree.sha)));
+  return Boolean(base && next && planned && merged && base.releases === next.releases &&
+    planned.releases === merged.releases && base.releases !== planned.releases &&
+    base.other === planned.other && next.other === merged.other);
+}
+
 export async function reconcileRecord(data, read, update = change) {
   const row = pendingRecord(data);
   if (!row) return false;
@@ -110,27 +168,38 @@ export async function reconcileRecord(data, read, update = change) {
   const [pr] = requests;
   const main = await read('/commits/main');
   if (pr.status === 'authorized' && pr.source === 'release-record' && pr.base === row.recordBase) {
-    // Let PR reconciliation finish CI or record the signed merge receipt.
-    return main.sha === row.recordBase;
+    // A lower queue entry can land before our own signed merge receipt.
+    // Don't open a publisher for that intermediate checkout.
+    const now = Date.now();
+    if (pr.hold || data.queueStops?.[pr.number]?.head === pr.head) return false;
+    return main.sha === row.recordBase || Boolean(validClaim(data, pr, now) && pr.queued?.phase === 'enqueued' &&
+      pr.queued.head === row.recordHead && pr.identity && pr.queued.identity === pr.identity &&
+      pr.queued.at >= row.verifiedWebAt && pr.queued.at <= now && recentReceipt(data, row, now));
   }
-  if (pr.status !== 'closed' || pr.previous !== 'authorized' || !sha(pr.merged) ||
+  if (pr.status !== 'closed' || pr.previous !== 'authorized' || pr.queueUnverified || !sha(pr.merged) ||
       main.sha !== pr.merged || !recentReceipt(data, row, Date.now())) return false;
   const [proposal, landed, ref, ledger] = await Promise.all([
     read('/git/commits/' + row.recordHead), read('/git/commits/' + pr.merged),
     read('/git/ref/heads/release'), read('/contents/' + recordPath + '?ref=' + main.sha),
   ]);
-  if (proposal.sha !== row.recordHead || landed.sha !== pr.merged || !sha(proposal.tree?.sha) ||
-      proposal.tree.sha !== landed.tree?.sha || ref.object?.sha !== row.sha ||
-      ![proposal, landed].every(c => c.parents?.length === 1 && c.parents[0].sha === row.recordBase) ||
-      !matchesLedger(row, JSON.parse(Buffer.from(ledger.content, 'base64')))) return false;
+  const parent = landed.parents?.[0]?.sha;
+  const queued = parent !== row.recordBase || pr.queueReceipt !== undefined;
+  if (landed.sha !== pr.merged || ref.object?.sha !== row.sha || queued && !queuedRecord(data, pr, parent) ||
+      !matchesLedger(row, JSON.parse(Buffer.from(ledger.content, 'base64'))) ||
+      !await sameRecordChange(read, row, proposal, landed)) return false;
   const verifiedAt = await confirmOrigin(row);
+  // The tree walk and live origin fetch can overlap a second merge.
+  const [tip, release] = await Promise.all([read('/commits/main'), read('/git/ref/heads/release')]);
+  if (tip.sha !== main.sha || release.object?.sha !== row.sha) return false;
   return update('Confirm the protected public record without publisher access', s => {
     const active = pendingRecord(s);
     const current = s.requests[pr.number];
     if (active?.identity !== row.identity || active.recordHead !== row.recordHead ||
         active.recordBase !== row.recordBase || active.rollout.at !== row.rollout.at ||
+        active.recordFiles !== row.recordFiles || active.recordDigest !== row.recordDigest ||
         current?.head !== row.recordHead || current.merged !== pr.merged ||
-        current.status !== 'closed' || current.previous !== 'authorized' ||
+        current.status !== 'closed' || current.previous !== 'authorized' || current.queueUnverified ||
+        current.queueReceipt !== pr.queueReceipt || queued && !queuedRecord(s, current, parent) ||
         !recentReceipt(s, active, Date.now())) return false;
     complete(s, row.identity, verifiedAt);
     return true;

@@ -13,7 +13,7 @@ git clone -q "$tmp/remote" "$tmp/work" 2>/dev/null
 mkdir -p "$tmp/bin" "$tmp/work"/{scripts/release,ops/release-guard/lib,site,releases}
 cp "$REPO_ROOT"/scripts/{lib,push-pr,merge-pr,stack-pr}.sh "$tmp/work/scripts/"
 cp "$REPO_ROOT"/scripts/release/{changelog.mjs,plan.sh,stack.mjs} "$tmp/work/scripts/release/"
-cp "$REPO_ROOT"/ops/release-guard/lib/{github,policy,repair,ci,stack,stack-merge,protection}.mjs "$tmp/work/ops/release-guard/lib/"
+cp "$REPO_ROOT"/ops/release-guard/lib/{github,policy,queue-evidence,queue-ci,repair,ci,stack,stack-merge,protection}.mjs "$tmp/work/ops/release-guard/lib/"
 cp "$REPO_ROOT/site/releases.mjs" "$tmp/work/site/"
 cp "$REPO_ROOT/releases/flags.json" "$tmp/work/releases/"
 cd "$tmp/work"

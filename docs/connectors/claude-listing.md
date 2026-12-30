@@ -87,9 +87,8 @@ a list. No other setup. Do not mention plans here.
 ## Test and launch
 
 The portal asks to confirm that every tool was run. Run each shown tool once against the reviewer
-account (`reviewer-account.md`), with the server switch `mcp_lists_stores` **off**, so 17 tools show. The five list and store
-tools stay switched off until Legal's privacy section 7 text exists (`docs/MCP.md`); turn the
-switch on only after that, and before the portal syncs the tools.
+account (`reviewer-account.md`). The compatibility catalog has 17 tools.
+See `docs/MCP.md` for the separate rollout of the list-only catalog.
 
 ## Compliance acknowledgments
 

@@ -7,6 +7,8 @@ import {
   queueMembers, tipFromMergeGroup,
 } from '../lib/merge-queue.mjs';
 import { pendingEnqueue } from '../lib/stack-merge.mjs';
+import { rememberGroup } from '../lib/queue-evidence.mjs';
+import { retirePull } from '../lib/pulls.mjs';
 
 const base = 'b'.repeat(40);
 const headA = 'a'.repeat(40);
@@ -29,15 +31,24 @@ function pull(number, head, branch = 'agent/pr-' + number) {
   };
 }
 
-function withCi(read, failed, trunk = base) {
+function withCi(read, failed, trunk = base, tip = 930, status = 'success', native = false) {
   return path => {
     if (path === '/git/ref/heads/main') return { object: { sha: trunk } };
+    if (path.includes('event=merge_group')) return { total_count: 1, workflow_runs: [{
+      id: 3, run_number: 4, repository: { id: repoId }, head_repository: { id: repoId },
+      workflow_id: 393139098, head_sha: groupSha, event: 'merge_group', path: '.github/workflows/ci.yml',
+      head_branch: 'gh-readonly-queue/main/pr-' + tip + '-' + base,
+      status: status === 'waiting' ? 'in_progress' : 'completed', conclusion: status,
+    }] };
+    if (path.startsWith('/actions/runs/3/')) return { total_count: 1, jobs: [
+      { name: 'ci-ok', head_sha: groupSha, run_id: 3, status: 'completed', conclusion: 'success' },
+    ] };
     const head = /head_sha=([a-f0-9]{40})/.exec(path)?.[1];
     if (head) return { 'workflow_runs': [{ id: head === headA ? 1 : 2, 'run_number': 1,
       repository: { id: repoId }, 'workflow_id': 393139098, path: '.github/workflows/ci.yml',
       event: 'pull_request', status: 'completed', 'head_sha': head, conclusion: head === failed ? 'failure' : 'success' }] };
     if (path.startsWith('/actions/runs/')) return {
-      jobs: ['changes', 'lint', 'ci-ok'].map(name => ({ name, conclusion: 'success',
+      jobs: ['changes', 'lint', 'ci-ok', ...(native ? ['mac'] : [])].map(name => ({ name, conclusion: 'success',
         'head_sha': path.startsWith('/actions/runs/1/') ? headA : headB })),
     };
     return read(path);
@@ -133,7 +144,7 @@ test('a merge group check succeeds only when every member still has a valid appr
   assert.equal(body.conclusion, 'success');
   assert.match(body.output.title, /Approved members/);
 
-  const members = await authorizeMergeGroup(withCi(read, null, 'e'.repeat(40)), graphql, write, group(931),
+  const members = await authorizeMergeGroup(withCi(read, null, 'e'.repeat(40), 931), graphql, write, group(931),
     (_reason, apply) => apply(state));
   assert.equal(members.length, 2);
   assert.equal(writes[0].method, 'POST');
@@ -239,6 +250,62 @@ test('a changed member contribution refuses the merge group', async t => {
 
 const page = nodes => ({ data: { repository: { mergeQueue: { entries: { nodes } } } } });
 
+test('a verified lower landing keeps the original group check while the same tip finishes CI', async t => {
+  pinNow(t);
+  const state = { requests: {}, grants: {}, incidents: {} };
+  const pulls = [pull(930, headA), pull(931, headB)];
+  for (const p of pulls) {
+    const s = snapshot(p, files);
+    observe(state, s, now);
+    decide(state, s, 'approve', s.identity, now);
+  }
+  const first = rememberGroup(state, await queueMembers(() => page([lower]), 930), [state.requests[930]], now);
+  first.admittedAt = now;
+  const writes = [];
+  const read = path => {
+    if (path === '/pulls/930') return pulls[0];
+    if (path === '/pulls/931') return pulls[1];
+    if (path.includes('/files?')) return files;
+    if (path.includes('/check-runs?')) return { check_runs: writes.length ? [
+      { ...writes.at(-1).body, id: 8, app: { id: 6298472 } },
+    ] : [] };
+    throw new Error(path);
+  };
+  const check = (entries, main, ci) => authorizeMergeGroup(withCi(read, null, main, 931, ci, true),
+    () => page(entries), (path, method, body) => writes.push({ path, method, body }), group(931),
+    (_, apply) => apply(state));
+  await check([lower, upper], trunk, 'waiting');
+  const evidence = state.queueGroups[groupSha];
+  const saved = structuredClone(evidence.members);
+  const remaining = [{ ...upper, position: 1 }];
+  assert.equal(writes[0].body.status, 'in_progress');
+  // GitHub advances main and removes the lower PR before its receipt arrives.
+  await check(remaining, base, 'success');
+  assert.equal(writes.length, 1);
+  assert(!evidence.admittedAt);
+  const landed = { ...pulls[0], state: 'closed', merged: true, 'merge_commit_sha': base,
+    'merged_at': new Date(now).toISOString() };
+  retirePull(state, snapshot(landed, files), landed, now);
+  assert(state.requests[930].queueUnverified);
+  await check(remaining, base, 'success');
+  assert(!evidence.admittedAt);
+  assert.equal(writes.length, 1);
+  retirePull(state, snapshot(landed, files), landed, now, undefined, first.external);
+  assert.equal(state.requests[930].queueReceipt, first.external);
+  await check(remaining, base, 'waiting');
+  // The shortened queue cannot turn a multi-PR group into a single-PR Mac admission.
+  assert(!evidence.admittedAt);
+  assert.equal(writes.length, 1);
+  await check(remaining, base, 'success');
+  assert.equal(writes.length, 2);
+  assert.equal(writes[1].method, 'PATCH');
+  assert.equal(writes[1].path, '/check-runs/8');
+  assert.equal(writes[1].body.conclusion, 'success');
+  assert.equal(writes[1].body.external_id, writes[0].body.external_id);
+  assert.deepEqual(evidence.members, saved);
+  assert.equal(evidence.admittedAt, now);
+});
+
 test('unreadable, missing and repeated lower entries cannot shrink the checked prefix', async () => {
   for (const nodes of [[null, upper], [upper], [{ ...lower, pullRequest: {} }, upper],
     [{ ...lower, position: 2 }, upper], [{ ...upper, position: 1 }, upper],
@@ -274,7 +341,7 @@ test('a queue group cannot cover a failed lower run, a restack, a hold or change
       if (path.includes('/files?')) return files;
       if (path.includes('/check-runs?')) return { 'check_runs': [] };
       throw new Error(path);
-    }, reason === 'failed' ? headA : null, reason === 'stale' ? base : 'e'.repeat(40));
+    }, reason === 'failed' ? headA : null, reason === 'stale' ? base : 'e'.repeat(40), 931);
     let calls = 0;
     const queue = () => {
       if (++calls === 2) {
@@ -286,5 +353,34 @@ test('a queue group cannot cover a failed lower run, a restack, a hold or change
     };
     await assert.rejects(() => authorizeMergeGroup(read, queue, () => assert.fail('Unexpected authorization'),
       group(931), (_, apply) => apply(state)), /ci-ok|stack|member changed|queue changed|authorization for #930|starts on main/);
+  }
+});
+
+test('hold group authorization until final CI except for the owner-only Mac admission', async t => {
+  pinNow(t);
+  const a = snapshot(pull(930, headA), files);
+  for (const native of [true, false]) {
+    const state = { requests: {}, grants: {} };
+    observe(state, a, now);
+    decide(state, a, 'approve', a.identity, now);
+    const writes = [];
+    const read = path => {
+      if (path === '/pulls/930') return pull(930, headA);
+      if (path.includes('/files?')) return files;
+      if (path.includes('/check-runs?')) return { check_runs: writes.length ? [
+        { ...writes.at(-1), id: 8, app: { id: 6298472 } },
+      ] : [] };
+      throw new Error(path);
+    };
+    const check = status => authorizeMergeGroup(withCi(read, null, base, 930, status, native),
+      () => page([single]), (_path, _method, body) => writes.push(body), group(930), (_, apply) => apply(state));
+    await check('waiting');
+    assert.equal(writes[0].status, native ? 'completed' : 'in_progress');
+    assert.equal(writes[0].conclusion, native ? 'success' : undefined);
+    assert.equal(!!state.queueGroups[groupSha].admittedAt, native);
+    await check('success');
+    assert.equal(writes.at(-1).conclusion, 'success');
+    assert.equal(writes.at(-1).external_id, state.queueGroups[groupSha].external);
+    assert.equal(writes.length, native ? 1 : 2);
   }
 });

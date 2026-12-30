@@ -193,19 +193,31 @@ export const H25 = household(25);
 export const H26 = household(26);
 export const H27 = household(27);
 
-const premium = (source: 'yearly' | 'lifetime', ref: string) => ({
+const premium = (source: 'yearly' | 'monthly' | 'lifetime', ref: string) => ({
   ...lifetime(ref),
   product_id: `com.snacklist.app.${source}`,
-  price: source === 'yearly' ? 9.99 : 29.99,
-  net_amount: source === 'yearly' ? 7.14 : 21.43,
+  price: source === 'monthly' ? 3.99 : source === 'yearly' ? 9.99 : 29.99,
+  net_amount: source === 'monthly' ? 2.85 : source === 'yearly' ? 7.14 : 21.43,
   premium_source: source,
 });
 
-/** A household that starts with an add at [at] and adds again in March 2028 on [later]. */
+/** A household that starts with an add at [at] and adds again on [later]. */
 const start = (n: number, h: string, at: string, ...later: string[]) => [
   ev('household_created', at, id(n), h),
   ev('item_added', at, id(n), h, { source: 'typed' }),
   ...later.map((t) => ev('item_added', t, id(n), h, { source: 'typed' })),
+];
+
+// Jan 31 to Feb 28, 2027 (a Sunday). The next Berlin week starts on March 1.
+export const monthlyEvents: Event[] = [
+  ...start(
+    28,
+    household(28),
+    '2027-01-31T10:00:00Z',
+    '2027-02-28T09:00:00Z',
+    '2027-03-01T10:00:00Z',
+  ),
+  ev('purchase_completed', '2027-01-31T11:00:00Z', id(28), household(28), premium('monthly', 'a')),
 ];
 
 export const premiumEvents: Event[] = [

@@ -1,6 +1,6 @@
 import { github, owner, repoId } from './github.mjs';
 import { sha, validNumber } from './policy.mjs';
-import { rolloutAllowed } from './rollout.mjs';
+import { pendingPlay } from './workflow-reviews.mjs';
 
 export function awaitingReceipt(row, now) {
   return row.status === 'closed' && !row.merged && row.receiptUntil > now;
@@ -118,7 +118,7 @@ export async function liveReviews(data, numbers, client = github, cache = recent
 const minute = 60000;
 // Waiting for Apple alone counts as review only when Google must wait.
 const reviewing = (reading, first) => reading?.apple === 'review' &&
-    (['review', 'managed'].includes(reading.play) || first && reading.play === 'absent') ||
+    (['review', 'managed'].includes(reading.play) || first && ['absent', 'deferred'].includes(reading.play)) ||
   reading?.apple === 'ready' && reading.play === 'review';
 export function observeStores(row, input, now) {
   const previous = row.observed;
@@ -136,6 +136,7 @@ export function progress(data, now) {
   const rows = [];
   const active = data.releases[data.active];
   const last = data.releases[data.last?.run];
+  const play = pendingPlay(data, now);
   for (const row of [active || data.queued, last]) {
     if (!row || !Number.isSafeInteger(row.started)) continue;
     const wallMs = Math.max(0, (row.verifiedWebAt || now) - row.started);
@@ -145,8 +146,7 @@ export function progress(data, now) {
       !['record', 'complete'].includes(row.phase);
     rows.push({ version: row.version, build: row.build, sha: row.sha, run: row.run,
       ...(row.appleFirst && { appleFirst: true }),
-      ...(!row.appleFirst && row.phase === 'submit-play' && row.observed?.play === 'managed' && rolloutAllowed(row) &&
-        { publishOnPlay: true, ...(row.listing && { listing: row.listing }) }),
+      ...(row === play && { publishOnPlay: true, ...(row.listing && { listing: row.listing }) }),
       phase: row.phase || 'queued', observed: row.observed, verified: Boolean(row.verifiedWebAt),
       ...(row.status === 'checking' && { nextRead: row.reader.due }),
       status: row.pausedAt ? 'paused' : row.status, wallMs, reviewMs, ownedMs,

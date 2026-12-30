@@ -45,7 +45,7 @@ Deno.test('the region comes from SB_REGION', () => {
   assertEquals(configFrom(env({})).region, null);
 });
 
-Deno.test('customer deletion needs both the v2 secret key and the project id', () => {
+Deno.test('subscription reads and customer deletion need both the v2 secret key and the project id', () => {
   assertEquals(configFrom(env({ REVENUECAT_SECRET_KEY: 'sk_x' })).revenueCat, null);
   assertEquals(configFrom(env({ REVENUECAT_PROJECT_ID: '9cb4a72e' })).revenueCat, null);
   assertEquals(

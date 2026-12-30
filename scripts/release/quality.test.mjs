@@ -70,6 +70,20 @@ test('store watches cannot request release access or send untrusted details to t
   assert.deepEqual(watchResult(env), failed);
   writeFileSync(file, JSON.stringify({ apple: 'ready', play: 'live' }));
   assert.deepEqual(watchResult(env), failed);
+  const deferred = { apple: 'review', play: 'deferred' };
+  writeFileSync(file, JSON.stringify({ ...deferred, deferPlay: true }));
+  for (const fields of [{}, { deferPlay: true, awaitingPlay: true }, { deferPlay: true, awaitingApple: true }]) {
+    writeFileSync(join(dir, 'review-target.json'), JSON.stringify({ ...watch, ...fields }));
+    assert.deepEqual(watchResult(env), failed);
+  }
+  writeFileSync(join(dir, 'review-target.json'), JSON.stringify({ ...watch, deferPlay: true }));
+  assert.deepEqual(watchResult(env), { action: 'observation', identity, ...deferred });
+  for (const apple of ['ready', 'blocked', 'reported', 'processing']) {
+    writeFileSync(file, JSON.stringify({ ...deferred, apple }));
+    assert.deepEqual(watchResult(env), failed);
+  }
+  writeFileSync(file, JSON.stringify({ apple: 'ready', play: 'absent' }));
+  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'ready', play: 'absent' });
 });
 
 test('only an acknowledged scheduled read avoids a failed Actions job during an outage', () => {

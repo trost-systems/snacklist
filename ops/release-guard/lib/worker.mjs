@@ -3,6 +3,7 @@ import { createPublicKey, verify } from 'node:crypto';
 import { bot, owner, origin, Refusal } from './github.mjs';
 import { claim } from './signals.mjs';
 import { reviewNumbers } from './notify.mjs';
+import { visibleReview } from './workflow-reviews.mjs';
 import { sha, validNumber } from './policy.mjs';
 
 const day = 86400000;
@@ -42,7 +43,7 @@ export function localNotice(state, author, now = Date.now()) {
   const stamp = row => row.reminded || row.firstSeen;
   const channel = rows => ({ count: rows.length, at: Math.max(0, ...rows.map(stamp)) });
   const requests = unseen(state.requests);
-  const incidents = unseen(state.incidents);
+  const incidents = unseen(state.incidents).filter(r => r.kind !== 'failure' || visibleReview(state, r, now));
   const reviews = incidents.filter(r => r.kind === 'workflow').sort((a, b) => stamp(b) - stamp(a));
   const [latest] = reviews;
   const pulls = reviewNumbers(requests.map(r => ({ number: r.number, at: stamp(r) }))).slice(0, 3);

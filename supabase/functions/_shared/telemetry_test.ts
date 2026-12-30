@@ -246,10 +246,10 @@ Deno.test('server events pass the catalog only', async () => {
   assertFalse('$ip' in p);
 });
 
-Deno.test('premium_source (job 49): yearly or lifetime on purchase events only', () => {
+Deno.test('premium_source (job 49): store plans on purchase events only', () => {
   for (const name of ['purchase_completed', 'purchase_refunded']) {
-    for (const source of ['yearly', 'lifetime']) {
-      checkServerEvent(name, { product_id: 'com.snacklist.app.yearly', premium_source: source });
+    for (const source of ['yearly', 'monthly', 'lifetime']) {
+      checkServerEvent(name, { product_id: `com.snacklist.app.${source}`, premium_source: source });
     }
     for (const bad of ['tester_grant', 'Yearly', 'premium', 1]) {
       assertThrows(() => checkServerEvent(name, { premium_source: bad }), RefusedEvent);
@@ -272,8 +272,9 @@ Deno.test('a purchase lifecycle event is the account id, with product, store and
     'household_id': null,
     'is_internal': false,
   });
+  checkServerEvent('purchase_renewed', { product: 'monthly', store: 'apple' });
   assertThrows(
-    () => checkServerEvent('purchase_renewed', { product: 'monthly', store: 'apple' }),
+    () => checkServerEvent('purchase_renewed', { product: 'weekly', store: 'apple' }),
     RefusedEvent,
   );
   assertThrows(

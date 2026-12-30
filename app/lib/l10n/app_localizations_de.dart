@@ -3603,15 +3603,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get agentItems =>
-      'Artikel lesen, hinzufügen, ändern, abhaken und entfernen. Häufige Einkäufe und Mengen sehen.';
+      'Artikel lesen, hinzufügen, ändern, abhaken und entfernen, auf geteilten Listen auch Artikel anderer Mitglieder. Häufige Einkäufe und Mengen sehen.';
 
   @override
   String get agentManage =>
-      'Läden und Laufwege verwalten. Listen umbenennen, wenn du das darfst.';
+      'Läden anlegen und umbenennen und Laufwege verwalten. Listen umbenennen, wenn du das darfst.';
 
   @override
   String agentRecipient(String client) {
-    return '$client und sein Anbieter erhalten die Inhalte der freigegebenen Listen.';
+    return '$client und sein Anbieter erhalten die Inhalte der freigegebenen Listen. Der Anbieter verarbeitet sie nach seinen eigenen Datenschutzbestimmungen.';
   }
 
   @override

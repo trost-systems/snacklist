@@ -188,7 +188,7 @@ function syncBatchBar() {
 function summary() {
   const count = current.requests.length + current.releases.length + current.incidents.length;
   get('summary').textContent = count ? count + (count === 1 ? ' decision' : ' decisions') :
-    current.progress?.some(r => r.publishOnPlay) ? 'Ready for Play' :
+    current.progress?.some(r => r.publishOnPlay) ? 'Play Console action needed' :
     following.size ? following.size + ' in progress' : 'All caught up';
 }
 
@@ -388,12 +388,13 @@ function reviewStage(row) {
   if (row.appleFirst) {
     if (row.phase === 'submit-apple' && apple === 'review') return 'Waiting for Apple review';
     if (row.phase === 'submit-apple' && apple === 'ready') return 'Verifying Apple approval';
-    if (row.phase === 'submit-play' && play === 'reported') return 'Checking the full Play rollout';
     if (row.phase === 'release-apple' && apple === 'reported') return 'Checking both public builds';
   }
   if (!['review', 'ready'].includes(apple)) return;
   if (row.phase === 'submit-apple' && play === 'absent') return 'Waiting for Play submission';
   if (row.phase !== 'submit-play') return;
+  if (play === 'reported') return 'Checking the full Play rollout';
+  if (apple === 'ready' && play === 'managed') return 'Google Play is holding this build';
   if (play === 'absent') return 'Awaiting Play confirmation';
   if (apple === 'review' && play === 'review') return 'Both stores in review';
   if (play === 'review') return 'Waiting for Play review';
@@ -409,7 +410,7 @@ function progressCard(row) {
   };
   const review = row.observed;
   const stale = reviewStage(row) && Number.isSafeInteger(review.at) && Date.now() - review.at > 8 * 60000;
-  const title = row.nextRead ? 'Checking both stores' : row.publishOnPlay ? 'Rollout approved' :
+  const title = row.nextRead ? 'Checking both stores' : row.publishOnPlay ? 'Waiting for Play publication' :
     row.status === 'paused' ? 'Paused' : row.status === 'pending' ? 'Needs review' :
       stale ? 'Store status out of date' : row.phase === 'submit-play' && review?.play === 'live' ?
         'Verifying Apple and Play' : reviewStage(row) || phase[row.phase];
@@ -423,12 +424,13 @@ function progressCard(row) {
     play.href = 'https://play.google.com/console/';
     play.target = '_blank';
     play.rel = 'noopener noreferrer';
-    box.append(text('p', 'Publish only build ' + row.build +
+    box.append(text('p', 'Apple and web are waiting for Google Play. Publish only build ' + row.build +
       (row.listing ? ' and its reviewed English and German listing changes, including the Play icon,' : '') +
       ' in Play Console. In Publishing overview, check that the batch contains only the reviewed changes. Pause if anything else is queued.', 'hint'), play);
     if (row.listing) preview(box, row.listing);
   } else if (review) {
-    box.append(text('p', 'Apple · ' + review.apple + '   /   Play · ' + review.play,
+    const play = review.play === 'deferred' ? 'waiting for Apple' : review.play;
+    box.append(text('p', 'Apple · ' + review.apple + '   /   Play · ' + play,
       'muted'));
     if (stale) box.append(text('p', 'Last checked ' + new Date(review.at).toLocaleString() +
       '. Waiting for a successful store check.', 'hint'));
@@ -493,6 +495,18 @@ function playChecklist(article, ticket, approve, appleSent) {
 
 function actionCard(row, kind) {
   const article = document.createElement('article');
+  if (row.kind === 'queue') {
+    const link = text('a', 'View PR #' + row.number + ' ↗');
+    link.href = 'https://github.com/trost-systems/snacklist/pull/' + row.number;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    const withdrawing = row.reason === 'withdraw';
+    article.append(text('h2', 'PR #' + row.number + (withdrawing ? ' · Check the queue' : ' · Unverified merge')),
+      text('p', withdrawing ? 'Guard withdrew authorization but could not confirm removal. Check the queue now.' :
+        'GitHub reported a merge that Guard could not match to the approved revision and checks. Inspect the commit on main.'),
+      link, button('Mark seen', () => submit({ action: 'acknowledge', kind, identity: row.identity })));
+    return article;
+  }
   if (row.kind === 'workflow') {
     const scope = {
       both: 'One review covers TestFlight, Play internal and staged web. Public release stays separate.',
@@ -642,7 +656,7 @@ function actionCard(row, kind) {
       'Release Apple after Play goes live, then web after both stores are live. No further approval is required.') :
       recheck ? 'Check both stores again and request a new GitHub review. The build stays on hold.' :
       afterPlay ? 'Google Play is already live. Recheck both stores, release this build on the App Store, then publish its matching web build.' :
-      rollout ? 'You’ll still need to publish the reviewed changes in Play Console. The App Store release follows, then web goes live.' :
+      rollout ? 'After approval, publish the matching batch in Play Console. GitHub will ask for publisher access once Play is live. Apple and web wait until then.' :
       resume ? 'Continue the approved rollout of this exact build to the stores and web. Quality checks still apply.' :
       retryRead ? 'Read both stores once. This cannot submit or publish anything. Monitoring resumes if the held builds match.' :
       recheckReview ? 'Check the current store status. This cannot retry a submission or publish the build.' :
@@ -669,7 +683,10 @@ function actionCard(row, kind) {
         if (yes && current && !current.releases.some(r => r.identity === row.identity)) {
           if (automatic) notice('Automatic release approved for ' + version + '.');
           else if (recheck) notice('Rechecking held builds for ' + version + '.');
-          else if (rollout) notice('Rollout approved for ' + version + '.');
+          else if (rollout) {
+            const held = !afterPlay && current.progress?.some(r => heldForConsent(row, r) && r.publishOnPlay);
+            notice('Rollout approved for ' + version + '.' + (held ? ' Next, check the batch in Play Console.' : ''));
+          }
           else if (recheckReview) notice('Rechecking both stores for ' + version + '.');
           else if (appleSent) notice('Play review authorized for ' + version + '. Waiting for Google to confirm.');
           else if (review) notice('Store review authorized for ' + version + '.');

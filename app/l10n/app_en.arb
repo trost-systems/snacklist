@@ -2597,9 +2597,9 @@
   "agentReviewOnly": "Your assistant can’t create lists or access new ones.",
   "agentReviewCreate": "Your assistant can create and use private lists for you. It won’t see other lists you create or join.",
   "agentReviewAll": "Your assistant can create private lists. It also gets access to every list you create or join later, including shared lists.",
-  "agentItems": "Read, add, edit, check off and remove items. See frequent purchases and quantities.",
-  "agentManage": "Manage stores and the order you shop in. Rename lists where you have permission.",
-  "agentRecipient": "{client} and its provider receive the contents of the lists you allow.",
+  "agentItems": "Read, add, edit, check off and remove items, including items other members added to shared lists. See frequent purchases and quantities.",
+  "agentManage": "Add and rename stores and manage the order you shop in. Rename lists where you have permission.",
+  "agentRecipient": "{client} and its provider receive the contents of the lists you allow. The provider processes them under its own privacy terms.",
   "@agentRecipient": {
     "placeholders": {
       "client": {

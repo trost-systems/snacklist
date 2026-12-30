@@ -63,7 +63,7 @@ export function watchPlan(report, env) {
 
 export function watchResult(env) {
   const read = name => JSON.parse(readFileSync(join(env.RUNNER_TEMP, name), 'utf8'));
-  const { identity, awaitingPlay, awaitingApple } = read('review-target.json');
+  const { identity, awaitingPlay, awaitingApple, deferPlay } = read('review-target.json');
   const input = { action: 'observation', identity };
   if (env.REVIEW_OUTCOME === 'success') {
     try {
@@ -76,8 +76,10 @@ export function watchResult(env) {
         return { ...input, unavailable: true };
       }
       const distribution = awaitingApple === true && awaitingPlay === true && ['processing', 'reported'].includes(apple);
+      const deferred = deferPlay === true && !awaitingPlay && !awaitingApple &&
+        apple === 'review' && play === 'deferred';
       if (!unavailable && (distribution || ['ready', 'review', 'blocked'].includes(apple)) &&
-          (['review', 'managed', 'blocked', 'absent'].includes(play) || (awaitingPlay === true && play === 'reported'))) {
+          (deferred || ['review', 'managed', 'blocked', 'absent'].includes(play) || (awaitingPlay === true && play === 'reported'))) {
         return { ...input, apple, play };
       }
     } catch { /* Missing or malformed responses count as unavailable. */ }

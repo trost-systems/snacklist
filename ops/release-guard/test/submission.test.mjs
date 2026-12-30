@@ -5,11 +5,13 @@ import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { createHmac, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { SignJWT } from 'jose';
-import { appId, installation, origin, repo, repoId, stateRepo } from '../lib/github.mjs';
+import { appId, installation, origin, owner, repo, repoId, stateRepo } from '../lib/github.mjs';
+import { localNotice } from '../lib/worker.mjs';
 import { settings } from './github-settings.mjs';
 import { alertMissingHold, approvedFiles, approvedStep, expireSubmission, failedSubmission, openSubmission,
   prepareReview, reserveSubmission, reviewDeployment, reviewLane, submitOnly, waitingForHold, withPlayUpload } from '../lib/submission.mjs';
 import { dispatchWork, reserve } from '../lib/dispatch.mjs';
+import { markDispatch, nextDispatch } from '../lib/attention.mjs';
 import { advance, offer, releaseDecision } from '../lib/publication.mjs';
 import { finishWatch, startWatch, watching } from '../lib/review-watch.mjs';
 import { appleFirstAllowed, appleFirstController } from '../lib/approval.mjs';
@@ -71,6 +73,7 @@ async function ownerCheck(s, at) {
 }
 
 function github(s, w = who) {
+  const head = w.sha;
   const routes = settings();
   routes[home] = { ...routes['/environments/internal'], id: 4123, name: 'store-review' };
   routes[home + '/deployment-branch-policies'] = structuredClone(routes['/environments/internal/deployment-branch-policies']);
@@ -1122,8 +1125,8 @@ function observe(s, id, apple, play, at = now + 9) {
 }
 
 const files = { 'releases/releases.json': '{}' };
-async function authorizeDelivery(s, id) {
-  const w = job(id);
+async function authorizeDelivery(s, id, revision = head) {
+  const w = { ...job(id), sha: revision };
   const flags = planSignals(s, w, { rows: [], protocol: 'watch-v1' }, now);
   assert(flags.submission && flags.delivery && !flags.watch && !flags.requestReview);
   assert.throws(() => prepareReview(s, w, { ...preflight, evidence: { ...evidence, notes: 'different' } }, now + 1));
@@ -1157,6 +1160,58 @@ async function authorizeDelivery(s, id) {
   assert.throws(() => approvedStep(s, w, input, now + 15 * 60000));
   return { w, input, take: () => approvedStep(s, w, input, now + 10) };
 }
+
+test('Apple-first defers only redundant reads and never treats them as Play evidence', async () => {
+  const { s, row } = await submitApple();
+  const approvedAt = row.approvedAt;
+  const minute = 60000;
+  const at = now + 9;
+  const answer = (id, when, apple, play) =>
+    finishWatch(s, job(id), { identity: row.identity, apple, play }, when);
+  assert.equal(startWatch(s, job(12123), 'watch-v1', at).deferPlay, undefined);
+  assert.throws(() => answer(12123, at, 'review', 'deferred'), /Invalid review/);
+  assert.equal(answer(12123, at, 'review', 'absent').paused, false);
+  for (let i = 1; i < 15; i++) {
+    const when = at + i * 2 * minute;
+    const id = 12123 + i;
+    const target = startWatch(s, job(id), 'watch-v1', when);
+    assert.equal(target.deferPlay, true);
+    assert.throws(() => answer(id, when, 'ready', 'deferred'), /Invalid review/);
+    assert.throws(() => answer(id, when, 'blocked', 'deferred'), /Invalid review/);
+    assert.equal(answer(id, when, 'review', 'deferred').paused, false);
+    assert.equal(row.observed.play, 'deferred');
+    assert.equal(row.observed.playAbsentAt, at);
+    assert(!row.appleReadyAt && !reviewLane(s) && !s.web);
+  }
+  const refresh = at + 30 * minute;
+  assert.equal(startWatch(s, job(12138), 'watch-v1', refresh).deferPlay, undefined);
+  assert.throws(() => answer(12138, refresh, 'review', 'deferred'), /Invalid review/);
+  assert.equal(answer(12138, refresh, 'review', 'absent').paused, false);
+  assert.equal(row.reviewMs, 30 * minute);
+  const ready = refresh + 2 * minute;
+  assert.equal(startWatch(s, job(12139), 'watch-v1', ready).deferPlay, true);
+  assert.equal(answer(12139, ready, 'ready', 'absent').paused, false);
+  assert.equal(row.appleReadyAt, ready);
+  assert.equal(row.observed.playAbsentAt, undefined);
+  assert.equal(row.approvedAt, approvedAt);
+  assert.equal(row.phase, 'submit-apple');
+  assert(!s.web && !row.rollout && !s.submission?.evidence);
+});
+
+test('an Apple-first retry requires both stores and rejects unexpected Play submissions', async () => {
+  const { s, row } = await submitApple();
+  observe(s, 12123, 'review', 'absent');
+  const at = now + 120009;
+  assert.equal(startWatch(s, job(12124), 'watch-v1', at).deferPlay, true);
+  const input = { identity: row.identity, unavailable: true, failure: 'forbidden' };
+  const { retryAt } = finishWatch(s, job(12124), input, at);
+  assert.equal(startWatch(s, job(12125), 'watch-v1', retryAt).deferPlay, undefined);
+  assert.throws(() => finishWatch(s, job(12125),
+    { identity: row.identity, apple: 'review', play: 'deferred' }, retryAt), /Invalid review/);
+  assert.equal(finishWatch(s, job(12125),
+    { identity: row.identity, apple: 'ready', play: 'review' }, retryAt).paused, true);
+  assert(!row.appleReadyAt && !appleFirstAllowed(row) && !s.web);
+});
 
 test('one owner approval gives one ordered action per protected job and no managed Play step', async () => {
   const { s, row } = await submitApple();
@@ -1195,9 +1250,113 @@ test('one owner approval gives one ordered action per protected job and no manag
   assert.deepEqual(approvedFiles(s, web.w, record, now + 11), files);
   assert.throws(() => approvedFiles(s, web.w, record, now + 12));
   row.phase = 'record';
-  const retry = await authorizeDelivery(s, 12132);
+  const stale = job(12132);
+  const tip = 'f'.repeat(40);
+  markDispatch(s, row.run, now);
+  const flags = planSignals(s, stale, { rows: [], protocol: 'watch-v1' }, now);
+  assert(flags.delivery && !flags.requestReview);
+  const failed = { ...github(s, stale).run, status: 'completed', conclusion: 'failure' };
+  assert(failedSubmission(s, failed, now + 5, tip));
+  assert.equal(nextDispatch(s, now + 100000), true);
+  const retry = await authorizeDelivery(s, 12133, tip);
   assert.equal(retry.take().step, 'record');
+  assert.throws(retry.take);
+  assert.equal(row.approvedAt, approvedAt);
+  assert.equal(row.rollout.at, approvedAt);
+  assert.equal(row.rolloutRequest, undefined);
   assert.equal(progress(s, now + 66)[0].publishOnPlay, undefined);
+});
+
+test('a stale automatic checkout repeats preflight on new main with the original approval and no release prompt', async () => {
+  const next = 'e'.repeat(40);
+  for (const stage of ['reserved', 'prepared']) {
+    const { s, row } = await submitApple();
+    const approvedAt = row.approvedAt;
+    observe(s, 12123, 'ready', 'absent');
+    const old = job(12124);
+    markDispatch(s, row.run, now);
+    const before = planSignals(s, old, { rows: [], protocol: 'watch-v1' }, now);
+    assert(before.delivery && !before.requestReview);
+    const g = github(s, old);
+    if (stage === 'reserved') {
+      const failed = { ...g.run, status: 'completed', conclusion: 'failure' };
+      for (const tip of [undefined, head, 'invalid', '0'.repeat(40)]) {
+        const copy = structuredClone(s);
+        assert(failedSubmission(copy, failed, now + 5, tip));
+        assert.equal(nextDispatch(copy, now + 100000), false);
+      }
+      assert(failedSubmission(s, failed, now + 5, next));
+      assert(!failedSubmission(s, failed, now + 6, next));
+    } else {
+      prepareReview(s, old, { ...preflight, files }, now + 1);
+      g.jobs.at(-1).name = 'approved-rollout';
+      const expire = () => expireSubmission(structuredClone(s), now + 4, g.client('inspect'), g.client,
+        (_, change) => change(s));
+      assert.equal(await expire(), false);
+      g.routes['/commits/main'].sha = next;
+      const issued = s.submission.at;
+      for (const at of [undefined, null, String(issued), 0, now + 5]) {
+        s.submission.at = at;
+        assert.equal(await expire(), false);
+      }
+      s.submission.at = issued;
+      g.jobs.at(-1).name = 'reconcile';
+      assert.equal(await expire(), false);
+      g.jobs.at(-1).name = 'approved-rollout';
+      assert.equal(await expire(), true);
+      assert.deepEqual(g.writes.map(([, , body]) => [body.environment_name, body.state]),
+        [['approved-rollout', 'rejected']]);
+    }
+    assert.equal(nextDispatch(s, now + 99999), false);
+    assert.equal(nextDispatch(s, now + 100000), true);
+    const alert = s.incidents['blocked-' + row.run];
+    const hasAlert = (data, at) => Boolean(reserveNotices(structuredClone(data), null, at)
+      ?.batch.some(item => item.id === alert.identity));
+    assert.equal(hasAlert(s, now + 100000), false);
+    assert.equal(hasAlert(s, alert.firstSeen + 5 * 60000), true);
+    assert.equal(localNotice(s, owner, now + 100000).alert.count, 0);
+    assert.equal(localNotice(s, owner, alert.firstSeen + 5 * 60000).alert.count, 1);
+    assert.equal(alert.status, 'pending');
+    const paused = structuredClone(s);
+    paused.releases[row.run].pausedAt = now + 9;
+    assert.equal(hasAlert(paused, now + 10), true);
+    assert.throws(() => openSubmission(s, old, now + 7, true));
+    const fresh = await authorizeDelivery(s, 12125, next);
+    assert.equal(hasAlert(s, now + 110000), false);
+    const second = structuredClone(s);
+    const failure = { ...github(second, fresh.w).run, status: 'completed', conclusion: 'failure' };
+    assert(failedSubmission(second, failure, now + 110001, next));
+    assert.equal(hasAlert(second, now + 110002), true);
+    assert.equal(fresh.w.sha, next);
+    assert.equal(fresh.take().step, 'submit-play');
+    assert.throws(fresh.take);
+    assert.equal(hasAlert(s, alert.firstSeen + 6 * 60000), false);
+    assert.equal(row.approvedAt, approvedAt);
+    assert.equal(row.rolloutRequest, undefined);
+  }
+});
+
+test('an opened or changed automatic candidate never gets the early checkout retry', async () => {
+  const { s, row } = await submitApple();
+  observe(s, 12123, 'ready', 'absent');
+  markDispatch(s, row.run, now);
+  const w = job(12124);
+  planSignals(s, w, { rows: [], protocol: 'watch-v1' }, now);
+  for (const mutate of [
+    copy => copy.submission.stage = 'admitted', copy => copy.submission.stage = 'opened',
+    copy => copy.submission.stage = 'used', copy => copy.submission.delivery = false,
+    copy => copy.submission.controller.sha = 'e'.repeat(40),
+    copy => copy.submission.controller.rule++, copy => copy.submission.controller.env++,
+    copy => copy.releases[row.run].pausedAt = now, copy => copy.releases[row.run].build++,
+    copy => copy.submission.subject = 'other',
+  ]) {
+    const copy = structuredClone(s);
+    mutate(copy);
+    const failure = { ...github(copy, w).run, status: 'completed', conclusion: 'failure' };
+    assert(failedSubmission(copy, failure, now + 1, 'e'.repeat(40)));
+    assert.equal(nextDispatch(copy, now + 100000), false);
+    assert.equal(planSignals(copy, job(12125), { rows: [], protocol: 'watch-v1' }, now + 7).requestReview, false);
+  }
 });
 
 test('the automatic decision is explicit, rotates on pause and covers every build input', async () => {

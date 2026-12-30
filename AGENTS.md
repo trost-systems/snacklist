@@ -1,9 +1,13 @@
 # family-groceries
 
-Shared shopping list for one household (Peter and Lea). Flutter app (iOS,
-Android, web) on Supabase (Postgres + RLS, Auth, Realtime, Edge Functions).
+Snacklist is a shared shopping list app. Access is per list. Flutter app
+(iOS, Android, web) on Supabase (Postgres + RLS, Auth, Realtime, Edge Functions).
 The product spec is [`docs/SPEC.md`](docs/SPEC.md); decisions and their
 reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+Use [the current business guide](docs/FOCUS.md) for priorities and tradeoffs.
+The immediate goal is to cover running costs by making Snacklist worth
+using repeatedly and paying for. Existing permissions and release rules apply.
 
 ## Layout
 

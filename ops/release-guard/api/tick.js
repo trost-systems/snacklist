@@ -4,7 +4,8 @@ import { timingSafeEqual } from 'node:crypto';
 import { restrict } from '../lib/http.mjs';
 import { change, github, readState, Refusal } from '../lib/github.mjs';
 import { expireRepairs, overdue } from '../lib/worker.mjs';
-import { enabled, publishCheck, refresh } from '../lib/pulls.mjs';
+import { enabled, publishCheck, refresh, resumeGroup } from '../lib/pulls.mjs';
+import { invalidateClaims, flushWithdrawals } from '../lib/withdraw.mjs';
 import { pendingEnqueue, reconcileStack } from '../lib/stack-merge.mjs';
 import { notify } from '../lib/notify.mjs';
 import { protection, protectionIncident } from '../lib/protection.mjs';
@@ -33,11 +34,14 @@ export const GET = restrict(async request => {
   const merging = Object.values(data.stackMerges || {});
   const enqueueing = Object.values(data.requests || {}).some(row =>
     pendingEnqueue(row, row.identity, row.head) || awaitingReceipt(row, Date.now()));
-  if (!data.queued && !data.active && !merging.length && !enqueueing &&
+  const claims = Object.values(data.queueClaims || {});
+  if (!data.queued && !data.active && !merging.length && !enqueueing && !claims.length &&
       Math.floor(Date.now() / 120000) % 2) return { ready: true };
   // Catch missed webhook deliveries. Bound fan-out and refresh oldest first.
   const read = await github('inspect');
   const area = await protection(read);
+  if (claims.length && await change('Expire invalid merge queue decisions', s =>
+    invalidateClaims(s, Date.now(), Boolean(area)))) await flushWithdrawals();
   if (area || data.incidents.protection?.status === 'pending') {
     await change('Review GitHub release protections', s => protectionIncident(s, area, Date.now()));
     if (area) {
@@ -67,6 +71,12 @@ export const GET = restrict(async request => {
     try { await reconcileStack(job, read, publishCheck); }
     catch { console.warn('Pending stack merge receipt unavailable'); }
   }
+  // Recover a missed merge_group CI completion without enqueuing a new PR.
+  for (const group of Object.values(data.queueGroups || {}).filter(g =>
+    !g.retiredAt && !g.revokedAt && !g.admittedAt).slice(0, 3)) {
+    try { await resumeGroup(group); }
+    catch { console.warn('Pending merge group could not be verified'); }
+  }
   const page = await read('/pulls?state=open&per_page=100');
   const open = page.filter(p => p.base.ref === 'main' || p.stack?.base?.ref === 'main');
   const waiting = open.filter(p => {
@@ -85,8 +95,12 @@ export const GET = restrict(async request => {
   stale.sort((a, b) => (data.requests[a.number]?.checked || 0) - (data.requests[b.number]?.checked || 0));
   const closed = Object.values(data.requests).filter(r => (r.status !== 'closed' || awaitingReceipt(r, Date.now())) &&
     page.length < 100 && !open.some(p => p.number === r.number && !p.draft));
-  for (const p of [...waiting, ...closed, ...stale].slice(0, 5)) {
-    try { await refresh(p.number, null, false); } catch (error) {
+  const queued = claims.filter(c => !c.revokedAt && !waiting.some(p => p.number === c.number) &&
+    !closed.some(p => p.number === c.number)).sort((a, b) =>
+    (data.requests[a.number]?.checked || 0) - (data.requests[b.number]?.checked || 0));
+  const work = new Set([...waiting, ...closed, ...queued, ...stale].map(p => p.number));
+  for (const number of [...work].slice(0, 5)) {
+    try { await refresh(number, null, false, { action: 'tick' }); } catch (error) {
       console.warn('Pending review refresh failed', error);
     }
   }

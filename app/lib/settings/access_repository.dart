@@ -117,9 +117,8 @@ abstract interface class AccessRepository() {
   /// read.
   Future<bool> unifiedKeys();
 
-  /// Job 420: the server switch under which a connected app may manage lists
-  /// and stores. Independent lists read `mcp_lists`; the compatibility
-  /// catalog reads `mcp_lists_stores`. False when it cannot be read.
+  /// Whether `mcp_lists` lets a connected app manage lists and stores.
+  /// False when the switch cannot be read.
   Future<bool> listsStores();
 
   /// PR857-S1: `app_switches.claude_listing`. True only when the server says

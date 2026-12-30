@@ -74,6 +74,18 @@ function source(who) {
     /^[1-9]\d{0,19}$/.test(who.run_id) && /^[1-9]\d{0,6}$/.test(who.run_attempt);
 }
 
+// While Apple is reviewing, Play has no submission to check. Keep a
+// periodic drift check anchored to a real GET. A deferred result may
+// never extend this interval, acknowledge a retry or advance delivery.
+function recentPlayAbsence(row, now) {
+  const last = row.observed;
+  if (!row.appleFirst || row.phase !== 'submit-apple' || row.rollout || row.reader ||
+      row.watchFailures || row.appleReadyAt || last?.apple !== 'review') return;
+  const at = last.play === 'absent' ? last.at : last.play === 'deferred' ? last.playAbsentAt : undefined;
+  if (Number.isSafeInteger(at) && at >= row.attemptedAt && at >= row.approvedAt &&
+      at <= last.at && last.at <= now && now - at < 30 * minute) return at;
+}
+
 export function startWatch(s, who, protocol, now) {
   const row = watching(s);
   if (!row || !source(who)) return null;
@@ -86,7 +98,10 @@ export function startWatch(s, who, protocol, now) {
   }
   row.probe = { job: who.run_id, sequence: who.run_attempt, sha: who.sha, at: now, attempt: row.attemptedAt,
     approvedAt: row.approvedAt, rolloutAt: row.rollout?.at, phase: row.phase, scope: scope(row), by: row.approvedBy };
+  const absentAt = recentPlayAbsence(row, now);
+  if (absentAt) row.probe.playAbsentAt = absentAt;
   return { identity: row.identity, version: row.version, build: row.build, notes: row.store.app_store,
+    ...(absentAt && { deferPlay: true }),
     ...((row.rollout || row.appleFirst && row.phase === 'submit-play') && { awaitingPlay: true }),
     ...(row.phase === 'release-apple' && { awaitingApple: true }) };
 }
@@ -183,10 +198,13 @@ export function finishWatch(s, who, input, now) {
   const { apple, play } = input;
   const distributing = row.phase === 'release-apple';
   const awaitingPlay = row.rollout || row.appleFirst && row.phase === 'submit-play';
+  const deferred = play === 'deferred' && apple === 'review' && probe.playAbsentAt &&
+    recentPlayAbsence(row, probe.at) === probe.playAbsentAt;
   const appleState = ['ready', 'review', 'blocked'].includes(apple) ||
     (distributing && ['processing', 'reported'].includes(apple));
-  if (input.unavailable !== true && (!appleState ||
-      !['managed', 'review', 'absent', 'blocked'].includes(play) && !(awaitingPlay && play === 'reported'))) {
+  const playState = deferred || ['managed', 'review', 'absent', 'blocked'].includes(play) ||
+    (awaitingPlay && play === 'reported');
+  if (input.unavailable !== true && (!appleState || !playState)) {
     throw new Refusal(400, 'Invalid review observation');
   }
   if (input.failure !== undefined && (input.unavailable !== true || apple !== undefined || play !== undefined ||
@@ -200,6 +218,11 @@ export function finishWatch(s, who, input, now) {
   delete row.reader;
   delete row.readFailure;
   delete row.watchFailures;
+  if (deferred) {
+    observeStores(row, { apple, play }, now);
+    row.observed.playAbsentAt = probe.playAbsentAt;
+    return { received: true, paused: false };
+  }
   if (distributing) {
     // The operator already released Apple. A slow store must not prompt
     // for the publishing keys over and over. A report can only wake a

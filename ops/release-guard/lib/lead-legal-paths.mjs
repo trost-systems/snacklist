@@ -1,0 +1,157 @@
+// Legal / Engineering's full copy-review inventory, verified against
+// cc44e089. This lives under an excluded path. Callers must import it
+// from the protected controller and never from the revision under review.
+export const legalPaths = Object.freeze(`
+site/**
+app/l10n/**
+app/lib/l10n/**
+app/l10n.yaml
+**/*.arb
+**/*.xcstrings
+**/*.strings
+**/*.stringsdict
+**/*.lproj/**
+app/lib/analytics/**
+app/lib/oauth/**
+app/lib/purchases/**
+app/lib/settings/**
+app/lib/onboarding/**
+app/lib/session/**
+app/lib/push/**
+app/lib/siri/**
+app/lib/home_widget/**
+app/lib/feedback/**
+app/lib/report/**
+app/lib/review/**
+app/lib/more/**
+app/lib/household/**
+app/lib/guides/**
+app/lib/tips/**
+app/lib/trip/**
+app/lib/list/dictation.dart
+app/lib/core/legal_links.dart
+app/lib/core/guides.dart
+app/lib/core/store_listings.dart
+app/lib/core/deep_links.dart
+app/lib/core/environment.dart
+app/lib/core/device_cache.dart
+app/lib/core/localizations.dart
+app/lib/shell/router.dart
+app/lib/main.dart
+app/config/**
+app/web/**
+app/assets/**
+app/ios/**
+app/android/**
+**/*.xcprivacy
+app/fastlane/**
+marketing/**
+releases/**
+emails/**
+supabase/templates/**
+supabase/config.toml
+supabase/functions/**
+supabase/migrations/**
+supabase/deploy/**
+supabase/backup/**
+supabase/classifier/**
+catalog/**
+supabase/retailers/**
+alexa/**
+mcp-proxy/**
+design/brand/**
+design/app-icon/**
+vercel.json
+docs/PRIVACY_DATA_MAP.md
+docs/consent/**
+docs/legal/**
+research/legal-review/**
+docs/store/**
+docs/connectors/**
+docs/voice/**
+docs/api/**
+docs/ACCOUNT_DELETION.md
+docs/ALEXA.md
+docs/ALEXA_CERTIFICATION.md
+docs/ANALYTICS.md
+docs/API.md
+docs/AUTH.md
+docs/BACKUP.md
+docs/CHANGELOG.md
+docs/EMAIL.md
+docs/FEEDBACK.md
+docs/MCP.md
+docs/PAYWALL_RELEASE.md
+docs/PURCHASES.md
+docs/PUSH.md
+docs/SIRI_SHORTCUT.md
+docs/STORE_SCREENSHOTS.md
+docs/WAITLIST.md
+app/test/analytics/**
+app/test/oauth/**
+app/test/purchases/**
+app/test/settings/**
+app/test/session/**
+app/test/push/**
+app/test/report/**
+app/test/siri/**
+app/test/feedback/**
+app/test/l10n/**
+app/test/onboarding/**
+ast-grep/**
+sgconfig.yml
+tool/lint/**
+scripts/ast-grep.sh
+scripts/hold-flip-draft.sh
+scripts/brand-names*
+scripts/store-brands*
+scripts/checks/**
+scripts/waitlist/**
+scripts/iap/**
+scripts/posthog/**
+scripts/posthog-js.sh
+scripts/alexa/**
+scripts/alexa-*
+scripts/moderation/**
+scripts/siri-*
+scripts/store-screenshots.sh
+scripts/configure-social-auth.mjs
+scripts/ci-changes.sh
+scripts/gates/**
+scripts/lint.sh
+scripts/verify.sh
+scripts/release/**
+ops/release-guard/**
+.github/workflows/ci.yml
+.github/workflows/play-listing.yml
+.github/workflows/store-screenshots.yml
+.github/workflows/paywall-shot.yml
+.github/workflows/release.yml
+.github/workflows/production.yml
+.github/workflows/posthog-flag-sync.yml
+.github/workflows/supabase-deploy.yml
+.github/workflows/backup.yml
+.github/workflows/feedback-digest-watch.yml
+.github/workflows/price-drift.yml
+.github/workflows/revenuecat-delete.yml
+.github/workflows/revenuecat-grant.yml
+scripts/retailers.ts
+app/lib/core/document_language*
+supabase/tests/**
+scripts/lists/**
+.cursor/skills/verify-snacklist/features/FEATURES-FOR-WRITERS.md
+`.trim().split('\n'));
+
+// Match repository paths, including dotfiles. Support only the three
+// wildcard forms in the inventory. No glob libraries or OS path rules.
+function compile(pattern) {
+  const below = pattern.endsWith('/**');
+  const anyDepth = pattern.startsWith('**/');
+  const body = pattern.replace(/^\*\*\//, '').replace(/\/\*\*$/, '');
+  if (!/^[\w.*/-]+$/.test(body) || body.includes('**')) throw new Error('Invalid Legal glob');
+  return new RegExp('^' + (anyDepth ? '(?:[^/]+/)*' : '') +
+    body.replaceAll('.', '\\.').replaceAll('*', '[^/]*') + (below ? '/.+' : '') + '$');
+}
+
+const patterns = legalPaths.map(compile);
+export const matchesLegalPath = path => patterns.some(re => re.test(path));

@@ -6,7 +6,7 @@ import { pair, unpair } from '../lib/worker.mjs';
 import { enroll, safeTarget } from '../lib/signals.mjs';
 import { deferred, reviewSignal } from '../lib/attention.mjs';
 import { liveReviews, progress, reviewProgress } from '../lib/progress.mjs';
-import { currentReview, githubOnly, pendingPlay, visibleReview } from '../lib/workflow-reviews.mjs';
+import { currentReview, githubOnly, visibleReview } from '../lib/workflow-reviews.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
 import { releaseDecision } from '../lib/publication.mjs';
 import { listingFor } from '../lib/listing.mjs';
@@ -15,6 +15,15 @@ import { requireProtection } from '../lib/protection.mjs';
 import { controller, requireReviewProtection } from '../lib/submission.mjs';
 import { freshGrant, liveSessions, revokeSession } from '../lib/policy.mjs';
 import { approveBatch, refresh, enabled } from '../lib/pulls.mjs';
+import { invalidateClaims, flushWithdrawals } from '../lib/withdraw.mjs';
+
+async function updateAuthority(reason, apply) {
+  const { result, withdraw } = await change(reason, state => ({
+    result: apply(state), withdraw: invalidateClaims(state, Date.now()),
+  }));
+  if (withdraw) await flushWithdrawals();
+  return result;
+}
 
 export async function inboxReleases(data, inspect, clock = Date.now) {
   let review;
@@ -69,7 +78,7 @@ export const GET = restrict(async request => {
   const numbers = new URL(request.url).searchParams.getAll('review');
   if (numbers.length) return { reviews: await liveReviews(data, numbers.map(Number)) };
   const now = Date.now();
-  const incidents = Object.values(data.incidents).filter(r => r.status === 'pending' && visibleReview(data, r))
+  const incidents = Object.values(data.incidents).filter(r => r.status === 'pending' && visibleReview(data, r, now))
     .map(r => {
       const task = r.kind === 'failure' && r.run && deferred(data, r);
       return task ? { ...r, waitFor: task.waitFor, job: task.job } : r;
@@ -89,11 +98,6 @@ export const GET = restrict(async request => {
       }
     } catch { /* Missing scope options must not prevent the owner from seeing an incident. */ }
   }
-  const timeline = progress(data, now);
-  for (const item of timeline) {
-    const row = data.releases[item.run];
-    if (row?.rollout?.github !== undefined && pendingPlay(data, now) !== row) delete item.publishOnPlay;
-  }
   return {
     active: enabled(), push: keys().push.publicKey, devices: data.devices.map(d => d.id),
     requests: Object.values(data.requests).filter(r => r.status === 'pending'),
@@ -106,7 +110,7 @@ export const GET = restrict(async request => {
       key, agent: r.author === owner ? 'My Mac' : 'Remote agent', expires: r.expires,
     })),
     watch: Object.entries(data.watch || {}).filter(([, r]) => r.expires > now).map(([issue, r]) => ({ issue, feature: r.feature, target: r.target, expires: r.expires })),
-    incidents, targets, progress: timeline,
+    incidents, targets, progress: progress(data, now),
   };
 }, ['GET']);
 
@@ -126,7 +130,7 @@ export const POST = restrict(async request => {
     return change('Owner paired a repair worker', s => pair(s, body, Date.now()));
   }
   if (body.action === 'unpair-worker') {
-    return change('Owner retired a repair worker', s => unpair(s, body.key));
+    return updateAuthority('Owner retired a repair worker', s => unpair(s, body.key));
   }
   if (body.action === 'start') {
     const id = nonce();
@@ -144,7 +148,7 @@ export const POST = restrict(async request => {
     });
   }
   if (body.action === 'revoke') {
-    const result = await change('Stop an owner session', s => revokeSession(s, body.id, Date.now()));
+    const result = await updateAuthority('Stop an owner session', s => revokeSession(s, body.id, Date.now()));
     if (result.pull) await refresh(result.pull, null, false);
     return result;
   }
@@ -152,7 +156,7 @@ export const POST = restrict(async request => {
     return change('Owner authorized a bounded error signal', s => enroll(s, body, Date.now()));
   }
   if (body.action === 'unwatch') {
-    return change('Owner removed incident authorization', s => {
+    return updateAuthority('Owner removed incident authorization', s => {
       if (s.watch?.[body.issue]) delete s.watch[body.issue];
       for (const job of Object.values(s.jobs || {})) {
         if (job.issue !== body.issue) continue;
@@ -165,7 +169,7 @@ export const POST = restrict(async request => {
     });
   }
   if (body.kind === 'incident') {
-    return change('Owner reviewed an incident', s => reviewSignal(s, body, Date.now()));
+    return updateAuthority('Owner reviewed an incident', s => reviewSignal(s, body, Date.now()));
   }
   if (body.kind === 'release' && body.action === 'pause') {
     return change('Owner paused publication', state => releaseDecision(state, body, Date.now()));

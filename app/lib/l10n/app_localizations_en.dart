@@ -3571,15 +3571,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentItems =>
-      'Read, add, edit, check off and remove items. See frequent purchases and quantities.';
+      'Read, add, edit, check off and remove items, including items other members added to shared lists. See frequent purchases and quantities.';
 
   @override
   String get agentManage =>
-      'Manage stores and the order you shop in. Rename lists where you have permission.';
+      'Add and rename stores and manage the order you shop in. Rename lists where you have permission.';
 
   @override
   String agentRecipient(String client) {
-    return '$client and its provider receive the contents of the lists you allow.';
+    return '$client and its provider receive the contents of the lists you allow. The provider processes them under its own privacy terms.';
   }
 
   @override
