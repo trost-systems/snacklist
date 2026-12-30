@@ -100,6 +100,59 @@ and any lower layers pass. If CI fails, fix or rerun it. An unchanged
 revision keeps its valid decision. A hold or a failed protection check
 still blocks the merge.
 
+## Engineering Lead merge policy in report-only mode
+
+The report cannot grant an approval, publish a check, queue a merge,
+execute code from a PR or write release state. Guard's live authorization
+path and both required checks are unchanged. A PR decision never permits
+an internal Mac job or a store or web rollout.
+
+Run `node --test ops/release-guard/test/lead-*.test.mjs` for the
+offline policy, identity, stack and negative cases. Run
+`node scripts/release/lead-replay.mjs` from the repository root with
+full history and the four original PR heads available locally. Fetch a
+missing head by its exact SHA from the script. Pass `--bodies` with a
+JSON map from PR number to description on stdin to include editable
+changelog text. The replay compares whole patches and blob IDs against
+the landed commits. It never attributes an approval to an old PR.
+
+| Control | Expected report |
+| --- | --- |
+| #930 | Only dependencies changed. The MCP client and core update requires Legal review. |
+| #932 | RevenueCat, purchase logic, tests and privacy documentation need Legal and owner review. |
+| #973 | Workflow changes stay with the owner. The Legal inventory also covers several of these workflows. |
+| #974 | Supabase and a test edit cannot qualify as a routine dependency bump. |
+| Isolated Playwright patch from #930 | Ordinary dependency scope. Reproduce the lockfile and obtain independent review before considering delegation. |
+
+Use the protected controller's complete Legal inventory and inspect both
+names for moves. Never apply the inbox's short file preview as a policy.
+A missing patch or an incomplete tree sends the change to Legal and the
+owner. Refer a live Legal hold immediately, including the head and the
+complete change manifest. A Legal GO never converts reserved work into
+a delegated merge. A `do-not-merge` hold blocks everyone.
+
+An unblocked scope still needs proof for the precise revision. Require
+the actual Dependabot sender and dependency-only change, an assigned
+active incident in the configured PostHog project with a regression
+test, or a narrower task reserved under an existing owner direction
+before the PR opened. A label, comment or PR description alone cannot
+establish any of these. Keep an individual decision for every layer.
+
+Before any activation, verify the Lead App installation, its permissions
+and its single repository using authenticated reads. Check the signed
+delivery to Guard, the issuer and the latest check independently. Bind
+the challenge to the controller, direction, ordered stack, descriptions,
+labels and complete changes. Require current CI and an independent
+review bound to that challenge. Missing or stale evidence stops the
+process. The offline fixtures use ephemeral keys and exercise no live
+authority.
+
+Keep the signer and reviewer separate from each other and from coding
+sessions. Keep owner access temporary on shared machines. Suspend
+delegation for an administration window and confirm sign-out, revoked
+credentials and intact protections before resuming. Store no passwords,
+recovery codes, deploy tokens or signing keys in a PR or test fixture.
+
 ## Stack authorization
 
 Follow the [native stack workflow](CI.md#native-github-stacks) for
