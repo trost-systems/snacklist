@@ -75,6 +75,51 @@ export function guardQueue(state, row, now) {
   if (state.queueClaims?.[row.number] && !validClaim(state, row, now)) revokeQueue(state, row.number, now);
 }
 
+// A shorter queue can mean GitHub landed the first few PRs while the tip
+// was testing. Each removed member needs its own verified squash receipt.
+function landedMember(state, member) {
+  const row = state.requests[member.number];
+  const group = state.queueGroups?.[member.commit];
+  return row?.status === 'closed' && !row.queueUnverified && !row.hold && row.number === member.number &&
+    row.previous === member.status && row.source === member.source &&
+    row.approvedBy === member.approvedBy && row.approvedAt === member.approvedAt &&
+    row.head === member.head && row.merged === member.commit && row.contentKey === member.contentKey &&
+    group?.admittedAt && group.retiredAt && !group.revokedAt && group.number === member.number &&
+    group.sha === member.commit && group.base === member.parent && group.members?.length &&
+    group.external === row.queueReceipt && hash(group.members) === row.queueReceipt &&
+    hash(group.members.at(-1)) === hash(member);
+}
+
+function resumeSuffix(state, prior, members, now) {
+  const removed = prior.members.length - members.length;
+  if (removed <= 0 || hash(prior.members) !== prior.external ||
+      hash(prior.members.slice(removed)) !== hash(members)) {
+    throw new Refusal(409, 'This merge group was invalidated');
+  }
+  let waiting = false;
+  for (const [i, member] of prior.members.slice(0, removed).entries()) {
+    if (member.commit !== prior.members[i + 1].parent || !(member.expires > now)) {
+      throw new Refusal(409, 'Invalid merge queue prefix');
+    }
+    if (landedMember(state, member)) continue;
+    // The main ref can move before the closed webhook or its CI evidence.
+    // Keep an unadmitted check pending for tick, never infer a landing.
+    const row = state.requests[member.number];
+    const claim = state.queueClaims?.[member.number];
+    if (prior.admittedAt || claim?.key !== member.key || claim.revokedAt || row?.merged ||
+        !(validClaim(state, row, now) || row?.queueUnverified && row.head === member.head &&
+          row.receiptUntil > now)) throw new Refusal(409, 'Missing verified merge queue receipt');
+    waiting = true;
+  }
+  if (waiting) {
+    prior.prefixUntil ??= now + 10 * 60000;
+    if (now >= prior.prefixUntil) throw new Refusal(409, 'Merge queue receipt timed out');
+    return;
+  }
+  delete prior.prefixUntil;
+  return prior;
+}
+
 export function rememberGroup(state, entries, rows, at) {
   const tip = entries.at(-1);
   const groups = state.queueGroups ||= {};
@@ -86,10 +131,11 @@ export function rememberGroup(state, entries, rows, at) {
   const external = hash(members);
   const prior = groups[tip.commit];
   if (prior) {
-    if (prior.revokedAt || prior.retiredAt || prior.external !== external) {
+    if (prior.revokedAt || prior.retiredAt || prior.sha !== tip.commit ||
+        prior.number !== tip.number || prior.base !== tip.parent) {
       throw new Refusal(409, 'This merge group was invalidated');
     }
-    return prior;
+    return prior.external === external ? prior : resumeSuffix(state, prior, members, at);
   }
   return groups[tip.commit] = { number: tip.number, sha: tip.commit, base: tip.parent, members, external, at };
 }
@@ -100,7 +146,7 @@ export function currentGroup(state, evidence, now) {
     group.members.every(m => {
       const row = state.requests[m.number];
       const claim = state.queueClaims?.[m.number];
-      if (row?.merged === m.commit && row.queueReceipt) return true;
+      if (row?.merged) return landedMember(state, m);
       return claim?.key === m.key && !claim.revokedAt &&
         (validClaim(state, row, now) || row?.queueUnverified && row.head === m.head);
     });

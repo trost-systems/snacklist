@@ -142,14 +142,16 @@ export async function authorizeMergeGroup(read, graphql, write, group, commit = 
       row.head !== snapshots[i].head || state.queueClaims?.[row.number]?.revokedAt);
     if (missing) return { missing: missing.number };
     const evidence = rememberGroup(state, queued, members, now);
+    if (!evidence) return { waiting: true };
     // The Mac verifies this check before it starts a native job. Only a
     // single owner-approved PR can take that path. GitHub still requires
     // ci-ok, and the final receipt verifies the queue workflow again.
-    const early = native && members.length === 1 && members[0].status === 'approved';
+    const early = native && evidence.members.length === 1 && members[0].status === 'approved';
     if (ci === 'success' || early) evidence.admittedAt ||= now;
     return { members, evidence };
   });
   requireStack(!confirmed.missing, 'Missing release authorization for #' + confirmed.missing);
+  if (confirmed.waiting) return;
   const { members, evidence } = confirmed;
   const body = groupCheckBody(tip.groupSha, members, true);
   body.external_id = evidence.external;
