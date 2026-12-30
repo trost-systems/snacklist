@@ -153,6 +153,48 @@ delegation for an administration window and confirm sign-out, revoked
 credentials and intact protections before resuming. Store no passwords,
 recovery codes, deploy tokens or signing keys in a PR or test fixture.
 
+### Rehearse GitHub check delivery without merging
+
+Run this once from the owner's Mac after the replacement Lead key is
+verified, the old registration is revoked and Vercel has deployed the
+reviewed Guard from protected `main` through Git. Keep delegation disabled.
+Verify that the production alias serves the Git deployment, `/api/health`
+reports ready and an unsigned `/api/inbox` returns 401. Confirm the owner
+is signed into GitHub CLI on the Mac. Use a clean checkout of the current
+protected `main` with full history. Never run this from a PR checkout.
+The operator reads the local key at
+`~/Library/Application Support/SnacklistRelease/lead/app.pem`.
+Keep it owner-only, outside the checkout and off the shared machine.
+
+```sh
+node scripts/release/lead-rehearsal.mjs --send "$(git rev-parse HEAD)"
+```
+
+The receipt identifies the live commit from `/guard-revision.json`. If
+Vercel skipped later changes, the live commit must be an ancestor with
+identical Guard and rehearsal code. Guard's tracked `vercel-ignore.sh`
+must also confirm that the full range would skip a build, including shared
+assets and listing inputs. Missing history, a changed input or a moved
+tip stops the send. Check the Git deployment before retrying.
+
+The operator checks the entire App installation with a metadata token,
+revokes it, then requests Checks write only on Snacklist. It sends a
+single neutral check on the historical #995 merge and revokes that token
+even on an ambiguous response. Guard verifies the signed delivery, the
+deployed revision and the latest check directly with GitHub. It writes
+a create-only receipt under `lead-rehearsals/` in the private state
+repository. A receipt grants no authority and leaves `guard.json` alone.
+
+If the command stops after printing a marker, run
+`node scripts/release/lead-rehearsal.mjs --verify <marker>` within ten
+minutes. This reads the receipt and check again without using the private
+key. Do not retry the send on a timeout. If the receipt is missing, inspect
+the Guard App's completed `check_run` delivery and response, and confirm
+the revision at `/guard-revision.json`. Keep delegation off until delivery
+and the independent review checks both pass. If token cleanup failed,
+an otherwise valid receipt is insufficient. Verify revocation or wait for
+the installation token to expire before continuing.
+
 ## Stack authorization
 
 Follow the [native stack workflow](CI.md#native-github-stacks) for

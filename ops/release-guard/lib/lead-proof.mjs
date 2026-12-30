@@ -6,11 +6,9 @@ import { createHash, createPublicKey, verify } from 'node:crypto';
 import { installation, repoId, signedBody } from './github.mjs';
 import { green } from './ci.mjs';
 import { reserved } from './lead-reservation.mjs';
+import { latestLeadCheck, leadApp, leadCheck, leadInstallation, slug } from './lead-check.mjs';
 
-export const leadApp = 6461087;
-export const leadInstallation = 199284785;
-export const leadCheck = 'Snacklist Engineering Lead';
-const slug = 'snacklist-engineering-lead';
+export { checkIssuer, leadApp, leadCheck, leadInstallation } from './lead-check.mjs';
 const oid = value => typeof value === 'string' && /^(?!0{40}$)[a-f0-9]{40}$/.test(value);
 const hashed = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const valid = n => Number.isSafeInteger(n) && n > 0;
@@ -28,18 +26,6 @@ export function leadDelivery(raw, signature, secret) {
       run.app.slug !== slug || run.name !== leadCheck || !valid(run.id) || !oid(run.head_sha) ||
       run.status !== 'completed' || run.conclusion !== 'success') return;
   return { id: run.id, head: run.head_sha, external: run.external_id };
-}
-
-export function checkIssuer(app, installed, access) {
-  const permissions = { metadata: 'read', contents: 'read', 'pull_requests': 'read', checks: 'write' };
-  const exact = p => p && Object.keys(p).length === 4 &&
-    Object.entries(permissions).every(([key, value]) => p[key] === value);
-  return Boolean(app?.id === leadApp && app.slug === slug && app.owner?.id === 267752722 &&
-    app.client_id === 'Iv23lirgFnUD0LRTCciK' && exact(app.permissions) &&
-    installed?.id === leadInstallation && installed.app_id === leadApp && installed.account?.id === 267752722 &&
-    installed.target_type === 'Organization' && installed.repository_selection === 'selected' &&
-    installed.suspended_at === null && exact(installed.permissions) &&
-    access?.total_count === 1 && access.repositories?.length === 1 && access.repositories[0].id === repoId);
 }
 
 // Prefix-bound, per-layer challenge. An upper layer can't satisfy the
@@ -74,22 +60,13 @@ function cleanReview(row, challenge, key, now) {
   } catch { return false; }
 }
 
-async function currentCheck(read, row, challenge) {
+function currentCheck(read, row, challenge) {
   const event = challenge.delivery;
   if (!event || !valid(event.id) || event.head !== row.head || event.external !== challenge.binding ||
       challenge.issuer?.installation !== leadInstallation || challenge.issuer?.app !== leadApp ||
       challenge.issuer?.check !== event.id || challenge.issuer?.binding !== challenge.binding) return false;
-  const path = '/commits/' + row.head + '/check-runs?check_name=' + encodeURIComponent(leadCheck) + '&filter=all&per_page=100';
-  const [check, listing] = await Promise.all([read('/check-runs/' + event.id), read(path)]);
-  const matches = c => c.id === event.id && c.head_sha === row.head && c.name === leadCheck &&
-    c.app?.id === leadApp && c.app.slug === slug && c.status === 'completed' && c.conclusion === 'success' &&
-    c.external_id === challenge.binding;
-  if (!Array.isArray(listing?.check_runs) || listing.total_count !== listing.check_runs.length ||
-      !matches(check)) return false;
-  const runs = listing.check_runs.filter(c => c.app?.id === leadApp && c.name === leadCheck);
-  // A cancelled, failed or newly requested later check wins over old success.
-  return runs.every(c => valid(c.id) && c.id <= event.id) && runs.filter(matches).length === 1 &&
-    runs.filter(c => c.external_id === challenge.binding).length === 1;
+  return latestLeadCheck(read, { id: event.id, head: row.head, name: leadCheck,
+    external: challenge.binding, conclusion: 'success' });
 }
 
 // All inputs except the authenticated direct reads come from Guard's own
