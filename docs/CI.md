@@ -50,9 +50,17 @@ queue history again before accepting the result.
 
 The requeue keeps lint (including the new squash message), site, the Mac
 offer, `ci-ok` and Release Guard. The Android job records the original
-passing run and skips its setup and build. Of the two iOS jobs, only
-those still missing run again. Each must report a successful gate step
-or verify the Mac's signed result for this run before `ci-ok` can pass.
+passing run and skips its setup and build. GitHub schedules only the
+missing iOS jobs. The verified earlier pass covers just the named job.
+
+We keep the isolated Mac offer even when only one iOS job is missing.
+Otherwise that job would depend on the same scarce hosted runners.
+If the Mac claims the run, `qualify-mac.sh ios` repeats both gates,
+including the one that already passed. The worker signs a single success
+only if both pass. Each missing job must verify that signature on Linux
+for this merge group, run, attempt and exact commit or pass its own gate
+on a hosted Mac. Neither a skipped job nor a successful offer alone
+satisfies `ci-ok`.
 
 Another shortage can use the same evidence because CI checks the whole
 chain again, starting with the original full run. Each partial run must
@@ -1005,11 +1013,13 @@ for approval and pickup. Queue and main runs have two minutes. A PR
 can get one more two-minute offer on attempt two if GitHub Actions or
 Peter retries the offer. The Mac independently verifies the same tree,
 both original runner shortage annotations and the current approval.
-One missing job goes straight to hosted CI. An earlier attempt's proof
-never counts. A signed claim starts a separate 57-minute window for
-both simulator gates.
-An asleep, busy, unplugged, metered or resource-constrained Mac leaves both gates on
-`xcode-27`. So does any change the Mac cannot authorize. An unavailable
+A PR retry with one missing job goes straight to hosted CI. A requeued
+merge group starts a new run with its own offer. Receipts from earlier
+runs or attempts never count. A signed claim starts a separate 57-minute
+window for both simulator gates.
+
+An asleep, busy, unplugged, metered or resource-constrained Mac leaves
+the selected jobs on `xcode-27`. So does any change the Mac cannot authorize. An unavailable
 toolchain before testing sends the job back to hosted CI. Once tests
 start, failed tests and missing final evidence fail CI. Use GitHub's
 **Re-run failed jobs** to run on hosted Macs. This preserves the first
