@@ -14,6 +14,7 @@ const check = (paths, content = '+ordinary change') => {
 };
 const legal = 'ask_legal';
 test('safe internal documentation', () => assert.equal(check(['docs/engineering.md']), 'no_legal_review_needed'));
+test('bot merging documentation requires legal review', () => assert.equal(check(['docs/BOT_MERGING.md']), legal));
 test('section 1 path and both rename names', () => {
   assert.equal(check(['site/index.html']), legal);
   assert.equal(check(['site/old', 'internal/new']), legal);
@@ -48,7 +49,7 @@ test('Legal section 1 globs are in the shared policy', { skip: !existsSync('/wor
   const block = doc.match(/## 1\. Globs[\s\S]*?```text\n([\s\S]*?)```/);
   assert.ok(block);
   const globs = block[1].trim().split('\n');
-  assert.equal(globs.length, 138);
+  assert.equal(globs.length, 139);
   assert.deepEqual(legalPaths, globs);
 });
 
