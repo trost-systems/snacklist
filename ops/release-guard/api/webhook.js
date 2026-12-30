@@ -5,6 +5,7 @@ import { restrict } from '../lib/http.mjs';
 import { failedSubmission, reviewDeployment } from '../lib/submission.mjs';
 import { notify } from '../lib/notify.mjs';
 import { stopOwner } from '../lib/owner-rollout.mjs';
+import { recordRehearsal } from '../lib/lead-rehearsal.mjs';
 
 export const POST = restrict(async request => {
   const bytes = Buffer.from(await request.arrayBuffer());
@@ -16,7 +17,8 @@ export const POST = restrict(async request => {
   if (event !== 'ping' && payload.installation?.id !== installation) throw new Refusal(403, 'Wrong installation');
   // Events are hints. Reread the PR, its current files and CI before acting,
   // so duplicates and redeliveries cannot restore an older decision.
-  if (event === 'deployment_protection_rule') await reviewDeployment(payload);
+  if (enabled() && event === 'check_run') await recordRehearsal(payload);
+  else if (event === 'deployment_protection_rule') await reviewDeployment(payload);
   else if (enabled() && event === 'workflow_run' && payload.action === 'completed' &&
       payload.repository?.id === repoId && payload.workflow_run?.workflow_id === 461050580 &&
       payload.workflow_run.conclusion !== 'success') {
