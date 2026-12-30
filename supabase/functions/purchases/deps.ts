@@ -9,13 +9,18 @@ import type { PurchasesConfig } from './config.ts';
 import type { Deps, Ledger } from './handler.ts';
 import { hmacHex } from './revenuecat.ts';
 import { deleteDueCustomers, type Fetch } from './deletions.ts';
-import { fetchPromotional } from './promotional.ts';
+import {
+  fetchPromotional,
+  fetchSubscriptionAccess,
+  RevenueCatNotConfigured,
+} from './promotional.ts';
 import {
   claim,
   deletionDone,
   firstDelivery,
   lifecycle,
   promotional,
+  type ReadAccess,
   record,
   reinstate,
   revoke,
@@ -37,6 +42,11 @@ export function productionDeps(
   const fetchApi: Fetch = options.fetch ?? fetch;
   const webhook = config.webhook;
   const revenueCat = config.revenueCat;
+  // The local fake store has no corresponding RevenueCat subscription.
+  const readAccess: ReadAccess = config.local && !revenueCat ? null : (store, environment, id) => {
+    if (!revenueCat) throw new RevenueCatNotConfigured();
+    return fetchSubscriptionAccess(revenueCat, store, environment, id, fetchApi);
+  };
   /** The customer's promotional premium, read now (null without the API key). */
   const readPromotional = revenueCat
     ? (appUserId: string) => () => fetchPromotional(revenueCat, appUserId, fetchApi, new Date())
@@ -52,10 +62,11 @@ export function productionDeps(
       const result = await serviceDb().begin(async (tx) => {
         if (!await firstDelivery(tx, event.id, event.type)) return { first: false as const };
         const ledger: Ledger = {
-          record: async (p) => record(tx, p, await hmacHex(webhook!.tombstoneKey, p.transactionId)),
+          record: async (p) =>
+            record(tx, p, await hmacHex(webhook!.tombstoneKey, p.transactionId), readAccess),
           lifecycle: (c) => lifecycle(tx, c),
-          revoke: (r) => revoke(tx, r),
-          reinstate: (store, transactionId) => reinstate(tx, store, transactionId),
+          revoke: (r) => revoke(tx, r, readAccess),
+          reinstate: (r) => reinstate(tx, r, readAccess),
           promotional: (appUserId) => {
             // The handler answers 503 before this without the key.
             if (!readPromotional) throw new Error('REVENUECAT_SECRET_KEY is not set');

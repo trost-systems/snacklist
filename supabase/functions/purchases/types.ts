@@ -119,7 +119,7 @@ export interface SubscriptionState {
   billingIssue: boolean | null;
 }
 
-/** A refund: the store took [transactionId] back at [revokedAt]. */
+/** A refund or reversal names both the store charge and the original transaction. */
 export interface Refund {
   store: AppStore;
   transactionId: string;
@@ -129,5 +129,5 @@ export interface Refund {
   plan: Plan;
   environment: StoreEnvironment;
   purchasedAt: Date | null;
-  revokedAt: Date;
+  eventAt: Date;
 }

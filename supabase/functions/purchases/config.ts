@@ -7,11 +7,11 @@
 //     every delivery too.
 //   REVENUECAT_TOMBSTONE_HMAC_KEY: the key of the transactions' HMAC that outlives a purged
 //     purchase (purchase_tombstones).
-//   REVENUECAT_SECRET_KEY, REVENUECAT_PROJECT_ID: a v2 secret key and the project, for deleting
-//     the customers of deleted households (deletions.ts); without them that route does nothing.
+//   REVENUECAT_SECRET_KEY, REVENUECAT_PROJECT_ID: the v2 key and project for reading store
+//     subscriptions and promotional grants, and deleting customers after account deletion.
 //   REVENUECAT_DELETIONS_SECRET: what the daily workflow sends as x-deletions-secret; without it
 //     the deletion route answers 503 and deletes nothing (fail closed).
-// Without the first or the last the webhook answers 503 not_configured; the app's claim works.
+// Without the authorization value or tombstone key the webhook answers 503 not_configured; the app's claim works.
 import type { Env } from '../_shared/telemetry.ts';
 import { localStackUrl } from '../alexa/config.ts';
 import type { RevenueCatKey } from './deletions.ts';
@@ -29,7 +29,7 @@ export interface PurchasesConfig {
   local: boolean;
   /** Supabase's SB_REGION, logged per request: the webhook must run in Frankfurt (H-54). */
   region: string | null;
-  /** Null: the deletion route skips. */
+  /** Null: subscription reads return 503 and the deletion route skips. */
   revenueCat: RevenueCatKey | null;
   /** Null: the deletion route refuses every call (503). */
   deletionsSecret: string | null;
