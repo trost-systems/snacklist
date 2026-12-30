@@ -16,7 +16,7 @@ const dependabot = 49699333;
 const number = 10;
 const repo = { id: repoId };
 const branch = 't3/work';
-const activityPath = '/activity?per_page=100';
+const activityPath = '/activity?ref=refs%2Fheads%2Ft3%2Fwork&direction=desc&per_page=100';
 const zero = '0'.repeat(40);
 const mergeRef = '/git/ref/pull/10/merge';
 const comparePath = (base, tip, page = 1) => '/compare/' + base + '...' + tip + '?per_page=100&page=' + page;
@@ -58,7 +58,6 @@ function fixture(event = 'pull_request') {
   const ref = { ref: 'refs/heads/' + branch, object: { sha: head, type: 'commit' } };
   const activity = [
     { ref: ref.ref, 'activity_type': 'branch_creation', before: zero, after: head, actor: { id: owner, login: 'peter-trost' } },
-    { ref: 'refs/heads/main', 'activity_type': 'branch_creation', before: zero, after: main, actor: { id: owner } },
   ];
   const api = new Map([
     ['/actions/runs/100', run], ['/actions/runs/100/attempts/1/jobs?per_page=100', jobs],
@@ -118,7 +117,8 @@ test('a second PR offer needs fresh push evidence and two confirmed unassigned h
   f.run.triggering_actor.id = owner;
   assert.ok(await f.inspect());
   for (const change of [
-    g => g.run.triggering_actor.id = 1, g => g.run.run_attempt++, g => g.broker.run_attempt--,
+    g => g.run.actor.id = 1, g => g.run.triggering_actor.id = 1,
+    g => g.run.run_attempt++, g => g.broker.run_attempt--,
     g => g.prior[3].conclusion = 'success', g => g.prior[4].steps.push({ name: 'test' }),
     g => g.prior[3].runner_id++, g => g.prior[1].conclusion = 'failure', g => g.prior[2].head_sha = main,
     g => g.prior.pop(), g => g.annotation.message = 'cancelled', g => g.step.name = 'Offer native CI ' + main,
@@ -169,7 +169,8 @@ for (const [reason, change] of Object.entries({
   'fork run': f => f.run.head_repository = { id: 1 },
   'fork PR from a trusted account': f => f.pr.head.repo = { id: 1 },
   'wrong base repository': f => f.pr.base.repo = { id: 1 },
-  'third-party actor': f => f.run.actor.id = 1,
+  'third-party run actor': f => f.run.actor.id = 1,
+  'missing run actor ID': f => delete f.run.actor.id,
   'Dependabot actor': f => f.run.actor.id = dependabot,
   'Dependabot PR': f => f.pr.user = { id: dependabot, login: 'dependabot[bot]' },
   'matching login with the wrong ID': f => f.pr.user.id = 1,
@@ -192,6 +193,7 @@ for (const [reason, change] of Object.entries({
   'wrong protected branch': f => f.trunk.name = 'other',
   'invalid trunk revision': f => f.trunk.commit.sha = 'invalid',
   'retargeted PR': f => f.pr.base.ref = 'other',
+  'main as its own PR head': f => f.pr.head.ref = f.run.head_branch = f.run.pull_requests[0].head.ref = 'main',
   'stack layer': f => f.pr.stack = { number: 42 },
   'held': f => f.pr.labels.push({ name: 'do-not-merge' }),
   'draft': f => f.pr.draft = true,
@@ -275,7 +277,7 @@ test('missing refs deny authorization while transient API failures propagate', a
   }
 });
 
-test('trusted authors and pushers can mix across pushes, including rebases and multi-commit pushes', async () => {
+test('accepts trusted same-repo PRs, including rebases and multi-commit pushes', async () => {
   for (const [id, login] of [[owner, 'peter-trost'], [bot, 'petertrost-bot']]) {
     const f = fixture();
     f.pr.user = { id, login };
@@ -296,133 +298,64 @@ test('trusted authors and pushers can mix across pushes, including rebases and m
 
 test('a long branch history must reach creation and check earlier activity beyond the first page', async () => {
   const f = fixture();
-  const [creation, initial] = f.activity.splice(0);
+  const creation = f.activity.pop();
   for (let i = 1; i <= 100; i++) {
     const before = i.toString(16).padStart(40, '0');
     f.activity.push({ ref: f.ref.ref, 'activity_type': 'push', before, after: creation.after, actor: { id: owner } });
     creation.after = before;
   }
-  f.activity.push(creation, initial);
+  f.activity.push(creation);
   assert.ok(await f.inspect());
-  f.activity.splice(-1, 0, { ref: f.ref.ref, 'activity_type': 'branch_deletion', before: head,
-    after: zero, actor: { id: owner } });
-  assert.equal(await f.inspect(), undefined);
-  f.activity.splice(-2, 1);
   creation.actor.id = 1;
   assert.equal(await f.inspect(), undefined);
-  f.activity.length = 100;
+  f.activity.pop();
   assert.equal(await f.inspect(), undefined);
 });
 
-test('restoring a deleted branch cannot erase the original pusher or a gap in its history', async () => {
+test('only the latest lifetime of a deleted and recreated PR branch counts', async () => {
   for (const offered of [head, merge]) {
     const f = fixture();
     f.broker.steps[0].name = 'Offer native CI ' + offered;
+    const creation = f.activity[0];
     const first = '1'.repeat(40);
-    const previous = { ...f.activity[0], after: first, actor: { id: bot } };
-    const push = { ref: f.ref.ref, 'activity_type': 'push', before: first, after: head, actor: { id: dependabot } };
-    const deletion = { ref: f.ref.ref, 'activity_type': 'branch_deletion', before: head, after: zero, actor: { id: owner } };
-    f.activity.splice(1, 0, deletion, push, previous);
+    f.activity.push(
+      { ref: f.ref.ref, 'activity_type': 'branch_deletion', before: head, after: zero, actor: { id: owner } },
+      { ref: f.ref.ref, 'activity_type': 'push', before: first, after: head, actor: { id: dependabot } },
+      { ...creation, after: first, actor: { id: bot } },
+    );
+    assert.deepEqual(await f.inspect(), { ...job, sha: offered, number, tree });
+    f.activity[2].actor.id = owner;
+    creation.actor.id = dependabot;
     assert.equal(await f.inspect(), undefined);
-    push.actor.id = owner;
-    assert.ok(await f.inspect());
-    deletion.before = first;
-    assert.equal(await f.inspect(), undefined);
-    deletion.before = head;
-    f.activity.splice(3, 1);
+    // Without the recreation, the older lifetime cannot vouch for the live head.
+    f.activity.shift();
     assert.equal(await f.inspect(), undefined);
   }
 });
 
-test('a new trusted branch cannot import an untrusted tip or an interior commit from another ref', async () => {
+test('ignores activity on main and every other ref, even at the same SHA', async () => {
   const f = fixture();
-  const shared = '1'.repeat(40);
-  const other = '2'.repeat(40);
-  const origin = { ...f.activity[0], ref: 'refs/heads/dependabot/update', after: head, actor: { id: dependabot } };
-  f.activity.splice(1, 0, origin);
-  assert.equal(await f.inspect(), undefined);
-  f.pr.commits = 2;
-  f.api.set(comparePath(main, head), comparison(main, [shared, head]));
-  origin.after = shared;
-  assert.equal(await f.inspect(), undefined);
-  origin.after = other;
-  f.api.set(comparePath(main, other), comparison(main, [shared, other]));
-  assert.equal(await f.inspect(), undefined);
-  f.api.set(comparePath(main, other), comparison(main, [other]));
-  assert.ok(await f.inspect());
-  f.api.set(comparePath(main, other), undefined);
-  assert.equal(await f.inspect(), undefined);
-  origin.actor.id = bot;
-  origin.after = shared;
-  assert.ok(await f.inspect());
-});
-
-for (const [kind, offered] of [['direct head', head], ['merge', merge]]) {
-  for (const rewrite of ['force push', 'branch recreation']) {
-    test(`a ${kind} offer cannot reuse untrusted commits removed from main by a ${rewrite}`, async () => {
-      const shared = '1'.repeat(40);
-      const other = '2'.repeat(40);
-      // The old main tip can be the PR head, an earlier PR commit, or
-      // a different tip with the same untrusted commit below both tips.
-      for (const removed of [head, shared, other]) {
-        const f = fixture();
-        f.broker.steps[0].name = 'Offer native CI ' + offered;
-        f.pr.commits = 2;
-        f.api.set(comparePath(main, head), comparison(main, [shared, head]));
-        f.api.set(comparePath(main, other), comparison(main, [shared, other]));
-        const initial = f.activity[1];
-        const push = { ...initial, 'activity_type': 'push', before: main, after: removed, actor: { id: dependabot } };
-        const restore = rewrite === 'force push'
-          ? [{ ...initial, 'activity_type': 'force_push', before: removed }]
-          : [{ ...initial }, { ...initial, 'activity_type': 'branch_deletion', before: removed, after: zero }];
-        f.activity.splice(1, 0, ...restore, push);
-        assert.equal(await f.inspect(), undefined, removed);
-        push.actor.id = bot;
-        assert.deepEqual(await f.inspect(), { ...job, sha: offered, number, tree });
-      }
-    });
-  }
-}
-
-test('ordinary fast-forward pushes to main preserve trust and require a continuous history', async () => {
-  const f = fixture();
-  const first = '1'.repeat(40);
-  const next = '2'.repeat(40);
-  const initial = f.activity[1];
-  initial.after = first;
-  f.activity.splice(1, 0,
-    { ...initial, 'activity_type': 'push', before: next, after: main, actor: { id: bot } },
-    { ...initial, 'activity_type': 'push', before: first, after: next },
+  const creation = f.activity[0];
+  creation.after = main;
+  f.activity.unshift(
+    { ref: f.ref.ref, 'activity_type': 'push', before: main, after: head, actor: { id: bot } },
+    { ref: 'refs/heads/main', 'activity_type': 'push', before: main, after: head, actor: { id: dependabot } },
+    { ...creation, ref: f.ref.ref + '-other', after: head, actor: { id: dependabot } },
+    { ref: 'refs/tags/' + branch, 'activity_type': 'branch_deletion' },
   );
-  assert.ok(await f.inspect());
-  f.activity[2].actor = { id: dependabot };
-  f.api.set(comparePath(main, next), { ...comparison(main, [], next), status: 'behind' });
-  assert.ok(await f.inspect());
-  f.activity.splice(2, 1);
+  assert.deepEqual(await f.inspect(), { ...job, number, tree });
+  // Another ref's creation cannot fill in a missing creation on the PR ref.
+  creation.ref = 'refs/heads/main';
   assert.equal(await f.inspect(), undefined);
 });
 
-test('a later copy and old protected main commits do not taint a trusted creation', async () => {
+test('incomplete PR commit comparisons still fail closed', async () => {
   const f = fixture();
-  const old = '1'.repeat(40);
-  const origin = { ...f.activity[0], ref: 'refs/heads/another', after: old, actor: { id: dependabot } };
-  f.activity.splice(1, 0, origin);
-  f.api.set(comparePath(main, old), { ...comparison(main, [], old), status: 'behind' });
-  assert.ok(await f.inspect());
-  f.activity.unshift({ ...origin, 'activity_type': 'push', before: old, after: head });
-  assert.ok(await f.inspect());
-  f.activity.splice(1, 1);
-  assert.equal(await f.inspect(), undefined);
-});
-
-test('branch creation alone and incomplete commit comparisons cannot establish provenance', async () => {
-  const f = fixture();
-  const initial = f.activity.pop();
-  assert.equal(await f.inspect(), undefined);
-  f.activity.push(initial);
   f.pr.commits = 2;
   assert.equal(await f.inspect(), undefined);
   const first = '1'.repeat(40);
+  f.api.set(comparePath(main, head), comparison(main, [first, '2'.repeat(40)]));
+  assert.equal(await f.inspect(), undefined);
   const page = comparison(main, [first]);
   page.total_commits = 2;
   f.api.set(comparePath(main, head), page);
@@ -453,7 +386,10 @@ test('each push to the live PR branch needs a trusted numeric actor and a comple
     rows => rows[2].actor.id = 1, rows => rows[1].actor = null,
     rows => rows[1].actor = { login: 'peter-trost' }, rows => rows[2].before = main,
     rows => rows[0].after = main, rows => rows[1].ref = 'refs/heads/another',
+    rows => rows[1].actor.id = String(owner), rows => rows[1].activity_type = 'pr_merge',
     rows => rows[1].activity_type = 'branch_deletion', rows => rows[1].before = 'malformed',
+    rows => rows[1].before = zero, rows => rows[1].before = main,
+    rows => rows[2].activity_type = 'push', rows => rows[2].after = zero,
     rows => rows.splice(1, 1), rows => rows.pop(), rows => rows.length = 0,
   ]) {
     const rows = structuredClone(f.activity);

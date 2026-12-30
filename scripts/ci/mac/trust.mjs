@@ -41,48 +41,23 @@ export function offered(run, page) {
 }
 
 const zero = '0'.repeat(40);
-const trunkRef = 'refs/heads/main';
 
-// Git author and committer fields cannot identify the account that pushed.
-// Follow the repository's activity newest first, through every lifetime
-// of the branch. A creation joins the preceding deletion at the null SHA.
-async function trustedPushes(ref, head, base, commits, read) {
-  const activity = await read('/activity?per_page=100', { paginate: true });
-  if (!Array.isArray(activity) || activity.some(row => typeof row?.ref !== 'string' || !row.ref)) return false;
-  // An expired or truncated feed could hide a previous push under any name.
-  const first = activity.at(-1);
-  if (first?.ref !== trunkRef || first.activity_type !== 'branch_creation' ||
-      first.before !== zero || !sha(first.after) || first.after === zero) return false;
-  // Copying a commit after the PR push cannot have introduced it.
-  const live = activity.findIndex(row => row?.ref === ref);
-  if (live < 0 || head === zero) return false;
-  const expected = new Map([[ref, head]]);
-  const untrusted = new Set();
-  // Include main. Today's protections cannot rule out a past rewrite
-  // that removed an untrusted push from the base's ancestry.
-  for (const update of activity.slice(live)) {
-    const { before, after, activity_type: type } = update;
-    if (!sha(before) || !sha(after) || (before === zero) !== (type === 'branch_creation') ||
-        (after === zero) !== (type === 'branch_deletion') ||
-        expected.has(update.ref) && expected.get(update.ref) !== after) return false;
-    expected.set(update.ref, before);
-    if (update.ref === ref) {
-      if (!trustedIds.includes(update.actor?.id) ||
-          !['push', 'force_push', 'branch_creation', 'branch_deletion'].includes(type)) return false;
-    } else if (after !== zero && after !== base && !trustedIds.includes(update.actor?.id)) {
-      untrusted.add(after);
-    }
+// Only the live PR ref's current lifetime matters. GitHub identifies the
+// account that changed the ref, even for a force push or a batch of commits.
+async function trustedBranch(ref, head, read) {
+  const path = '/activity?ref=' + encodeURIComponent(ref) + '&direction=desc&per_page=100';
+  const activity = await read(path, { paginate: true });
+  if (!Array.isArray(activity)) return false;
+  let expected = head;
+  for (const row of activity) {
+    if (row?.ref !== ref) continue;
+    const { before, after, activity_type: type } = row;
+    if (after !== expected || !trustedIds.includes(row.actor?.id)) return false;
+    if (type === 'branch_creation') return before === zero;
+    if (!['push', 'force_push'].includes(type) || !sha(before) || before === zero) return false;
+    expected = before;
   }
-  for (const pending of expected.values()) if (pending !== zero) return false;
-
-  // A trusted ref creation can point at an existing commit. A push to
-  // another ref can also introduce a PR commit below that push's tip.
-  for (const other of untrusted) {
-    if (commits.has(other)) return false;
-    const diff = await changes(base, other, read);
-    if (!diff || !commits.isDisjointFrom(diff.commits)) return false;
-  }
-  return true;
+  return false;
 }
 
 // Compare immutable revisions. GitHub paginates the commits independently
@@ -93,8 +68,6 @@ async function changes(base, head, read) {
   for (let page = 1; ; page++) {
     const diff = await read('/compare/' + base + '...' + head + '?per_page=100&page=' + page);
     if (diff?.base_commit?.sha !== base || !sha(diff.merge_base_commit?.sha) || !Array.isArray(diff.commits)) return;
-    if (page === 1 && diff.status === 'behind' && diff.merge_base_commit.sha === head &&
-        diff.total_commits === 0 && !diff.commits.length) return { commits };
     if (!validId(diff.total_commits) || !diff.commits.length) return;
     if (page === 1) {
       total = diff.total_commits;
@@ -109,7 +82,7 @@ async function changes(base, head, read) {
     }
     if (commits.size >= total) break;
   }
-  if (commits.size === total && sha(tree)) return { commits, tree, fastForward: common === base };
+  if (commits.size === total && sha(tree)) return { count: total, tree, fastForward: common === base };
 }
 
 function mergeOf(commit, base, head) {
@@ -136,7 +109,8 @@ async function openPull(run, tip, main, read) {
   const pr = await read('/pulls/' + number);
   if (!trustedIds.includes(pr.user?.id) || pr.number !== number || pr.state !== 'open' || pr.draft !== false || pr.stack ||
       pr.base?.repo?.id !== repoId || pr.base.ref !== 'main' || pr.head?.repo?.id !== repoId ||
-      !sha(pr.head.sha) || typeof pr.head.ref !== 'string' || !pr.head.ref ||
+      !sha(pr.head.sha) || pr.head.sha === zero || typeof pr.head.ref !== 'string' ||
+      !pr.head.ref || pr.head.ref === 'main' ||
       pr.head.sha !== run.head_sha || pr.head.ref !== run.head_branch ||
       !Array.isArray(pr.labels) || pr.labels.some(l => l.name === 'do-not-merge')) return;
   const branch = pr.head.ref.split('/').map(encodeURIComponent).join('/');
@@ -151,9 +125,9 @@ async function openPull(run, tip, main, read) {
     const comparison = await read('/compare/' + base + '...' + main);
     if (!comparison || comparison.status !== 'ahead' && comparison.status !== 'identical') return;
   }
+  if (!await trustedBranch(ref.ref, head, read)) return;
   const diff = await changes(base, head, read);
-  if (!diff?.commits.has(head) || base === pr.base.sha && diff.commits.size !== pr.commits) return;
-  if (!await trustedPushes(ref.ref, head, base, diff.commits, read)) return;
+  if (!diff || base === pr.base.sha && diff.count !== pr.commits) return;
   if (direct ? tip.tree.sha === diff.tree : await verifiedMerge(number, tip, base, head, diff, read)) return number;
 }
 

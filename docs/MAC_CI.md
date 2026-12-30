@@ -8,6 +8,11 @@ listener, access to the signing key or credentials for this Mac.
 
 ## What can run
 
+The controller keeps third-party pull requests off the Mac. Workers run
+in isolated accounts. Only trusted actors can merge into protected
+`main`, so the controller trusts everything already on it. It never
+walks the activity history of `main` or any other branch besides the PR head.
+
 - The installed controller uses the operator's GitHub CLI login. Its
   permissions exceed what CI needs. Never run the installer or controller
   from an unreviewed checkout. The controller independently checks the
@@ -15,16 +20,22 @@ listener, access to the signing key or credentials for this Mac.
   require protected `main` with `ci-ok` from GitHub Actions (integration
   `15368`), deletion protection and a ban on non-fast-forward pushes.
   They need no Release Guard access or merge queue.
-- PRs must be open, ready for review and from this repository into `main`.
-  Stacks and PRs labelled `do-not-merge` stay on hosted CI. The author, original
-  run actor and everyone who pushed to the branch must be `peter-trost`
-  (`17020705`) or `petertrost-bot` (`341616691`). The controller uses numeric
-  IDs and follows the branch through force pushes, deletions and
-  restorations. It checks the full repository activity back to the
-  creation of `main` for earlier pushes under other branch names.
-  A push can include multiple commits. If any PR commit appeared in an
-  earlier untrusted push, or the history is incomplete, the run stays on
-  hosted CI.
+- A `pull_request` run needs an open, ready PR into `main`. Its head
+  repository ID must match this repository. Forks, stacks and PRs labelled
+  `do-not-merge` stay on hosted CI. The PR author, original run actor and
+  every actor on the current branch since its latest creation must have
+  one of two numeric GitHub IDs, `17020705` (peter-trost) or `341616691`
+  (petertrost-bot).
+- The controller requests activity for exactly `refs/heads/<PR head ref>`,
+  newest first. Starting at the verified live head SHA, each matching
+  event's `after` must equal the expected SHA. A `push` or `force_push`
+  sets the next expected SHA to its nonzero `before`. The chain is complete
+  only when it reaches a trusted `branch_creation` with an all-zero
+  `before`. The check stops there. Earlier lifetimes of the same name and
+  events on other refs are irrelevant, even if they share commits.
+  A missing creation, broken chain, intervening deletion, unexpected
+  event type, missing or untrusted actor ID, or API error leaves the
+  offer on hosted CI.
 - The offer must name the current PR head or a two-parent merge of that
   head into current `main` or an ancestor of it. If the head already
   includes the offered base, the merge tree must equal the head tree.
@@ -35,8 +46,8 @@ listener, access to the signing key or credentials for this Mac.
 - Pushes and scheduled runs on `main`, plus manual runs Peter starts on
   `main`, qualify only while both the run and offered SHA match its live
   protected tip. Merge groups cannot use the local Mac.
-- A PR gets ten minutes for initial pickup. If both hosted jobs never
-  acquire a runner, a single retry can offer them to the Mac again for
+- A PR gets ten minutes for initial pickup. If neither hosted job acquires
+  a runner, Peter or GitHub Actions can retry the same offer once for
   two minutes. The controller checks both shortage annotations and
   applies the same authorization checks as the initial offer. A partial
   failure stays on hosted CI.

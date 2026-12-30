@@ -92,8 +92,8 @@ test('a failed launchctl print cannot confirm an idle or unloaded service', t =>
   assert.equal(existsSync(unit), true);
 });
 
-test('a recheck refreshes repository activity and live refs, including after a failed lookup', async () => {
-  const activity = '/activity?per_page=100';
+test('a recheck refreshes every page of branch activity and live refs, including after a failed lookup', async () => {
+  const activity = '/activity?ref=refs%2Fheads%2Fwork&direction=desc&per_page=100';
   const compare = '/compare/' + 'a'.repeat(40) + '...' + 'b'.repeat(40) + '?per_page=100&page=1';
   const pages = [[{ id: 2 }], [{ id: 1 }]];
   const calls = [];
@@ -101,19 +101,20 @@ test('a recheck refreshes repository activity and live refs, including after a f
   const read = repositoryReader((path, ...args) => {
     calls.push([path, ...args]);
     if (offline) throw new Error('offline');
-    if (path === activity) return structuredClone(args.length ? pages : pages[0]);
+    if (path === activity) return structuredClone(pages);
     return { status: 'ahead' };
   });
   const updates = () => read(activity, { paginate: true });
   const all = [activity, '--paginate', '--slurp'];
   assert.deepEqual(await updates(), pages.flat());
+  pages.push([{ id: 0 }]);
   assert.deepEqual(await updates(), pages.flat());
   offline = true;
   await assert.rejects(updates(), /offline/);
   offline = false;
   pages.unshift([{ id: 3 }]);
   assert.deepEqual(await updates(), pages.flat());
-  assert.deepEqual(calls, [all, [activity], [activity], [activity], all]);
+  assert.deepEqual(calls, [all, all, all, all]);
   calls.length = 0;
   for (let i = 0; i < 2; i++) {
     await read(compare);

@@ -69,26 +69,22 @@ const gh = async (path, ...args) => JSON.parse((await exec('/opt/homebrew/bin/gh
   maxBuffer: (args.includes('--paginate') ? 32 : 8) * 1024 * 1024,
   env: { ...clean, HOME: homedir(), GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1' } })).stdout);
 
-// Rechecks during a run must still see new pushes. Refresh the newest
-// activity page every time and reuse the older pages only on an exact
-// match. Comparisons between two full commit IDs are immutable.
+// Refresh branch activity and live refs on every recheck. Only comparisons
+// between two full commit IDs are immutable.
 export function repositoryReader(request) {
-  let history;
   const comparisons = new Map();
   return async (path, { paginate = false } = {}) => {
     if (paginate) {
-      if (history?.path === path && isDeepStrictEqual(await request(path), history.first)) return history.rows;
       const pages = await request(path, '--paginate', '--slurp');
       if (!Array.isArray(pages) || !pages.length || !pages.every(p => Array.isArray(p) && p.length)) {
         throw new Error('Invalid activity');
       }
-      history = { path, first: pages[0], rows: pages.flat() };
-      return history.rows;
+      return pages.flat();
     }
     if (!/^\/compare\/[a-f0-9]{40}\.\.\.[a-f0-9]{40}\?per_page=100&page=\d+$/.test(path)) return request(path);
     if (!comparisons.has(path)) {
       const result = await request(path);
-      // Avoid retaining the patches for every historical push.
+      // Only the commit metadata is needed for tree verification.
       comparisons.set(path, { ...result, files: undefined });
     }
     return comparisons.get(path);
