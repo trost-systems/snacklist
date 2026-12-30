@@ -1273,23 +1273,21 @@ Release Guard deploys from Git on protected `main` through Vercel.
 Once the Git configuration lands on `main`, configure `snacklist-release-guard`
 in this order.
 
-1. In the Vercel dashboard, save the **Ignored Build Step** shown below.
-   **Do not connect Git until this step is saved.**
-
-   ```sh
-   test "$VERCEL_GIT_COMMIT_REF" = main || exit 0; exit 1
-   ```
-
-   Exit 0 skips every branch except `main`, including older branches like
-   `release` that lack `ignoreCommand`. Exit 1 builds `main`.
-2. Scope all Guard secrets to **Production** only and keep Git fork protection on.
-3. Then connect Git to `trost-systems/snacklist` with Root Directory
+1. Keep Git disconnected. Set the project-level `previewDeploymentsDisabled: true`
+   on `snacklist-release-guard` only, and verify that the project reports
+   `true`. This is the required control against Guard preview deployments:
+   a branch's `ignoreCommand` can override the dashboard **Ignored Build
+   Step**, including on older branches. Do not connect Git unless verification
+   succeeds. Leave the prototype project able to create previews.
+2. Scope all seven Guard variables to **Production** only and keep Git fork
+   protection on.
+3. Connect Git to `trost-systems/snacklist` with Root Directory
    `ops/release-guard`, Production Branch `main` and **Include files outside
    the root directory in the Build Step** enabled.
 
 Keep `git.deploymentEnabled` and `ignoreCommand` in Guard's `vercel.json` as
-additional safeguards. Only commits that set `ignoreCommand` override the
-dashboard step. Direct deploys are disabled.
+additional safeguards. A branch's `ignoreCommand` can override the dashboard
+step. Direct deploys are disabled.
 For settings changes, redeploy the reviewed `main` revision in Vercel.
 After each deployment, [check production health](DEPLOY.md#release-guard)
 and confirm `/api/health` reports `ready: true` and the intended mode.

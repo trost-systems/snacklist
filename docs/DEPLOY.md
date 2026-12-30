@@ -56,17 +56,15 @@ Exit 0 skips a build and exit 1 starts it.
 Once the Git configuration lands on protected `main`, configure the existing
 `peter-trost/snacklist-release-guard` project in this order.
 
-1. In the Vercel dashboard, save the **Ignored Build Step** shown below.
-   **Do not connect Git until this step is saved.**
-
-   ```sh
-   test "$VERCEL_GIT_COMMIT_REF" = main || exit 0; exit 1
-   ```
-
-   Exit 0 skips every branch except `main`, including older branches like
-   `release` that lack `ignoreCommand`. Exit 1 builds `main`.
-2. Scope all Guard secrets to **Production** only and keep Git fork protection on.
-3. Then connect Git to `trost-systems/snacklist` with Root Directory
+1. Keep Git disconnected. Set the project-level `previewDeploymentsDisabled: true`
+   on `snacklist-release-guard` only, and verify that the project reports
+   `true`. This is the required control against Guard preview deployments:
+   a branch's `ignoreCommand` can override the dashboard **Ignored Build
+   Step**, including on older branches. Do not connect Git unless verification
+   succeeds. Leave the prototype project able to create previews.
+2. Scope all seven Guard variables to **Production** only and keep Git fork
+   protection on.
+3. Connect Git to `trost-systems/snacklist` with Root Directory
    `ops/release-guard`, Production Branch `main` and **Include files outside
    the root directory in the Build Step** enabled.
 
@@ -76,8 +74,8 @@ always exits 2.
 
 Branch configuration can change in a PR. Never grant preview builds access
 to release credentials. Keep both safeguards in `vercel.json`.
-`git.deploymentEnabled` disables all branches except `main`. Only commits
-that set `ignoreCommand` override the dashboard step. Guard's command skips
+`git.deploymentEnabled` disables all branches except `main`. A branch's
+`ignoreCommand` can override the dashboard step. Guard's command skips
 any ref other than `main`, including a missing ref. On `main` it fetches
 the last successful deployment's commit if the shallow clone lacks it.
 A first deploy or a failed comparison always builds. Otherwise any of
@@ -102,8 +100,10 @@ links, prebuilt assets and unexpected file types or paths in `api/`, `lib/`
 and `public/`. Vercel serves only `public/` as static files and builds the
 `api/` functions separately. Tests stay outside both.
 
-The lint gate also runs Guard's unit tests. The browser check runs locally
-because the Vercel build lacks Playwright from `e2e/` and Chromium. With
+CI's lint gate (`scripts/gates/lint.sh`) runs Guard's unit tests. Existing CI
+does not run the Guard Playwright check `ops/release-guard/test/ui.mjs`. Run
+the browser check locally because the Vercel build lacks Playwright from `e2e/`
+and Chromium. With
 those, Ruby and ffmpeg installed, start in `ops/release-guard` in a clean
 checkout and run `npm ci --ignore-scripts`, `bash build.sh` and `node test/ui.mjs`.
 
