@@ -481,7 +481,7 @@ export function check(repoDir: string): string[] {
     // parsed permissions here, including missing or misplaced scope keys.
     if (file === '.github/workflows/production.yml') {
       const jobs = isRecord(doc['jobs']) ? doc['jobs'] : {};
-      const preflights = ['reconcile', 'review-quality'];
+      const preflights = ['reconcile'];
       for (const id of preflights) {
         const job = jobs[id];
         const scopes = isRecord(job) ? job['permissions'] : undefined;
@@ -508,7 +508,7 @@ export function check(repoDir: string): string[] {
         ) {
           problems.push(
             file +
-              ': only review-quality and reconcile may request security findings.',
+              ': only reconcile may request security findings.',
           );
         }
       }

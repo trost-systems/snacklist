@@ -2,7 +2,7 @@
 // a signed storage URL, or accept a run's head SHA as the uploaded SHA.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -85,30 +85,54 @@ export async function testedCandidate(runId, build, api, read = manifest) {
   const latest = ci.workflow_runs[0];
   check(latest && main(latest) && latest.head_sha === sha && latest.workflow_id === 393139098 &&
     latest.event === 'push' && latest.status === 'completed' && latest.conclusion === 'success', 'Missing green push CI');
-  return { version, build: source.build, sha, run: runId, attempt, purchases, ipa, aab, web, startup,
+  const candidate = { version, build: source.build, sha, run: runId, attempt, purchases, ipa, aab, web, startup,
     artifact: key, archive: bundle.digest.slice(7) };
+  const plan = JSON.parse(readFileSync(new URL('../../app/fastlane/store-listing.json', import.meta.url), 'utf8'));
+  if (['version', 'build', 'sha', 'run', 'attempt'].every(field => candidate[field] === plan[field])) {
+    candidate.listing = plan.sha256;
+  }
+  return candidate;
 }
 
-// The Production run is still waiting for the web smoke test at this point.
-// Trust only its post-store receipt, never a similarly named PR artifact.
-export async function webDescriptor(sha, api, read = manifest) {
-  check(/^[0-9a-f]{40}$/.test(sha), 'Invalid release revision');
-  const name = 'public-web-' + sha;
-  const { artifacts } = await api('/actions/artifacts?name=' + name + '&per_page=100');
-  for (const artifact of artifacts) {
-    if (artifact.name !== name || artifact.expired || !id(String(artifact.workflow_run?.id))) continue;
-    const run = await api('/actions/runs/' + artifact.workflow_run.id);
-    if (!main(run) || run.id !== artifact.workflow_run.id || run.workflow_id !== 461050580 ||
-        run.path !== '.github/workflows/production.yml' || run.event !== 'workflow_dispatch' ||
-        run.run_attempt !== 1 || ![17020705, 341616691].includes(run.actor?.id) ||
-        run.triggering_actor?.id !== run.actor.id) continue;
-    const receipt = await read(api, artifact, 'public-web.json');
-    check(receipt.sha === sha && id(receipt.artifact), 'Mismatched public web receipt');
-    const bundle = await api('/actions/artifacts/' + receipt.artifact);
-    check(bundle.expired === false && bundle.name === 'web-' + receipt.attempt &&
-      String(bundle.workflow_run?.id) === receipt.run && bundle.digest === 'sha256:' + receipt.archive,
-    'Staged web artifact changed');
-    return { ...receipt, download: await api('/actions/artifacts/' + receipt.artifact + '/zip') };
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+// Only Production reads Actions storage. Preserve the exact tarball sealed by
+// Release and verify both layers before making any bytes public.
+async function createPrerelease(c, api, tag, descriptor, run) {
+  const url = await api('/actions/artifacts/' + c.artifact + '/zip');
+  const response = await fetch(url, { signal: AbortSignal.timeout(90000), redirect: 'error' });
+  check(response.ok, 'Staged web artifact unavailable');
+  const zip = new Uint8Array(await response.arrayBuffer());
+  check(sha256(zip) === c.archive, 'GitHub artifact checksum mismatch');
+  const root = mkdtempSync(join(tmpdir(), 'web-release-'));
+  try {
+    writeFileSync(join(root, 'artifact.zip'), zip);
+    const bytes = execFileSync('unzip', ['-p', 'artifact.zip', 'web.tar.gz'], { cwd: root, maxBuffer: 256 * 1024 * 1024 });
+    check(sha256(bytes) === c.web, 'Web archive checksum mismatch');
+    writeFileSync(join(root, 'web.tar.gz'), bytes);
+    writeFileSync(join(root, 'web.json'), descriptor);
+    // gh uploads both assets to a draft before publishing the prerelease.
+    run('gh', ['release', 'create', tag, '--repo', 'trost-systems/snacklist', '--prerelease',
+      '--target', c.sha, '--title', 'Web ' + c.version + '+' + c.build, '--notes', c.sha,
+      'web.tar.gz', 'web.json'], { cwd: root, timeout: 120000 });
+  } finally { rmSync(root, { recursive: true, force: true }); }
+}
+
+// A retry may reuse a complete, identical release. Never replace a tag or
+// overwrite assets already serving a different build of the same commit.
+export async function publishWeb(c, api, run = execFileSync) {
+  const { sha, version, build, web, startup } = c;
+  const descriptor = JSON.stringify({ sha, version, build, web, startup });
+  const tag = 'web-' + sha;
+  const refs = await api('/git/matching-refs/tags/' + tag);
+  if (!refs.some(r => r.ref === 'refs/tags/' + tag)) await createPrerelease(c, api, tag, descriptor, run);
+  const ref = await api('/git/ref/tags/' + tag);
+  check(ref.object.type === 'commit' && ref.object.sha === sha, 'Unexpected web tag target');
+  const release = await api('/releases/tags/' + tag);
+  check(release.tag_name === tag && release.draft === false && release.prerelease === true &&
+    release.assets.length === 2, 'Expected a published web prerelease');
+  for (const [name, digest] of [['web.tar.gz', web], ['web.json', sha256(descriptor)]]) {
+    check(release.assets.some(a => a.name === name && a.state === 'uploaded' && a.digest === 'sha256:' + digest),
+      'Published asset differs from the tested build: ' + name);
   }
-  throw new Error('No verified Production receipt for this revision');
 }

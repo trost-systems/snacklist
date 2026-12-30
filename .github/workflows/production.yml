@@ -1,13 +1,6 @@
 # Direct publication uses the tested pair from one Release attempt.
-# The optional transition listener cannot select a direct operation.
 name: Production
 on:
-  workflow_run:
-    workflows: [Release]
-    types: [completed]
-    branches: [main]
-  repository_dispatch:
-    types: [snacklist-reconcile]
   workflow_dispatch:
     inputs:
       action:
@@ -24,8 +17,6 @@ on:
         description: Expected build number from that run
         type: string
         required: true
-  schedule:
-    - cron: "13,43 * * * *"
 
 permissions: {}
 
@@ -34,25 +25,15 @@ jobs:
     outputs:
       digest: ${{ steps.functions.outputs.digest }}
       candidate: ${{ steps.direct.outputs.candidate }}
-      review: ${{ steps.signals.outputs.review }}
-      submission: ${{ steps.signals.outputs.submission }}
-      delivery: ${{ steps.signals.outputs.delivery }}
-      rollout: ${{ steps.signals.outputs.rollout }}
     if: >-
-      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
-      ((vars.RELEASE_GUARD_ENABLED == 'true' && (github.event_name == 'schedule' ||
-       (github.event_name == 'workflow_run' && github.event.workflow_run.workflow_id == 393725273 &&
-        github.event.workflow_run.head_repository.id == 1429864759 &&
-        github.event.workflow_run.conclusion == 'success') ||
-       (github.event_name == 'repository_dispatch' && github.actor_id == '371076044'))) ||
-       (github.event_name == 'workflow_dispatch' && github.ref_protected && github.run_attempt == '1' &&
-        ((github.actor_id == '17020705' || github.actor_id == '341616691') && github.triggering_actor == github.actor)))
+      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.run_attempt == '1' &&
+      (github.actor_id == '17020705' || github.actor_id == '341616691') && github.triggering_actor == github.actor
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
       actions: read
-      id-token: write
     environment:
       name: ops
       deployment: false
@@ -62,367 +43,44 @@ jobs:
           persist-credentials: false
       - name: Verify the tested Release attempt and check its crash counts
         id: direct
-        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_RUN: ${{ inputs.release_run }}
           EXPECTED_BUILD: ${{ inputs.build }}
           DIRECT_ACTION: ${{ inputs.action }}
           POSTHOG_QUERY_API_KEY: ${{ secrets.POSTHOG_QUERY_API_KEY }}
-        run: node scripts/release/health.mjs direct
-      - name: Send only typed error counts to Release Guard
-        id: signals
-        if: github.event_name != 'workflow_dispatch'
-        env:
-          RELEASE_RUN: ${{ github.event.workflow_run.id }}
-          POSTHOG_QUERY_API_KEY: ${{ secrets.POSTHOG_QUERY_API_KEY }}
         run: node scripts/release/health.mjs
-      # Once both submissions are in flight, the guard can request only
-      # a status read. The job cannot request the release environment.
-      - uses: ./.github/actions/deno
-        if: steps.signals.outputs.observe == 'true'
-        with:
-          deno-version-file: .dvmrc
-          cache: 'false'
-      - name: Read the held builds without opening a Play edit
-        id: stores
-        if: steps.signals.outputs.observe == 'true'
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-        run: |
-          umask 077
-          deno run --frozen --config scripts/iap/deno.json --no-prompt \
-            --allow-env=ASC_KEY_ID,ASC_ISSUER_ID,ASC_KEY_P8,GOOGLE_PLAY_SERVICE_ACCOUNT_JSON \
-            --allow-net=api.appstoreconnect.apple.com,androidpublisher.googleapis.com,oauth2.googleapis.com \
-            scripts/iap/review_watch.ts < "$RUNNER_TEMP/review-target.json" > "$RUNNER_TEMP/review-snapshot.json"
-      - name: Report only the observed review states
-        if: always() && !cancelled() && steps.signals.outputs.observe == 'true'
-        env:
-          REVIEW_OUTCOME: ${{ steps.stores.outcome }}
-        run: node scripts/release/health.mjs observe
       - name: Require complete Supabase security and performance assessments
-        if: github.event_name != 'schedule' && inputs.action != 'cancel' && steps.signals.outputs.observe != 'true'
+        if: inputs.action != 'cancel'
         env:
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/release/quality.mjs advisors
       - name: Verify Premium is ready for public promotion
-        if: >-
-          (github.event_name == 'workflow_dispatch' && inputs.action != 'health' && inputs.action != 'cancel') ||
-          steps.signals.outputs.rollout != '' || steps.signals.outputs.delivery == 'true'
+        if: inputs.action != 'health' && inputs.action != 'cancel'
         env:
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/release/premium-readiness.mjs
       - name: Read the current production function inventory
         id: functions
-        if: github.event_name != 'schedule' && inputs.action != 'cancel' && steps.signals.outputs.observe != 'true'
+        if: inputs.action != 'cancel'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
         run: node scripts/release/edge-inventory.mjs
-  # The guard chooses the review lane only on an authenticated dispatch.
-  # This runner validates current main with no access to publisher credentials.
-  review-quality:
-    needs: health
-    if: >-
-      needs.health.outputs.submission == 'true' && needs.health.outputs.review == 'false' &&
-      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
-      github.event_name == 'repository_dispatch' && github.actor_id == '371076044' && github.run_attempt == '1'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 9
-    environment:
-      name: ops
-      deployment: false
-    permissions:
-      contents: read
-      actions: read
-      issues: read
-      security-events: read
-      vulnerability-alerts: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - id: plan
-        run: node scripts/release/production.mjs review-plan
-      - name: Require healthy main, current tests and no high or critical findings
-        env:
-          GH_TOKEN: ${{ github.token }}
-          LIVE_EDGE: ${{ needs.health.outputs.digest }}
-          LAUNCH_PRICES: ${{ steps.plan.outputs.launch_prices }}
-        run: node scripts/release/quality.mjs github
-      - uses: ./.github/actions/deno
-        with:
-          deno-version-file: .dvmrc
-          cache: 'false'
-      - name: Audit locked dependencies
-        run: scripts/release/security.sh
-      - name: Verify the deployed backend
-        env:
-          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-        run: scripts/smoke-remote.sh
-      - name: Propose bilingual notes against the verified previous release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/release/production.mjs review-preflight
-
-  # GitHub must request the custom protection rule for this job. The rule
-  # verifies the actual workflow blob and both upstream checks before use.
-  # Run only the independently pinned controller, never a PR or build ref.
-  submit-review:
-    needs: [health, review-quality]
-    if: >-
-      needs.health.outputs.delivery != 'true' &&
-      needs.health.outputs.submission == 'true' && needs.health.outputs.review == 'false' &&
-      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
-      github.event_name == 'repository_dispatch' && github.actor_id == '371076044' && github.run_attempt == '1'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    concurrency:
-      group: play-edits
-      cancel-in-progress: false
-    environment: store-review
-    permissions:
-      contents: write
-      id-token: write
-    steps:
-      - name: Authenticate the admitted job before any checkout
-        id: open
-        env:
-          REVIEW_CONTROLLER_SHA: ${{ vars.REVIEW_CONTROLLER_SHA }}
-        run: |
-          node --input-type=module <<'JS'
-          import { appendFileSync, writeFileSync } from 'node:fs';
-          import { join } from 'node:path';
-          const origin = 'https://snacklist-release-guard.vercel.app';
-          const env = process.env;
-          const url = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
-          url.searchParams.set('audience', origin);
-          const read = async (target, options) => {
-            const response = await fetch(target, { ...options, redirect: 'error', signal: AbortSignal.timeout(30000) });
-            if (!response.ok) throw new Error('Review access refused (' + response.status + ')');
-            return response.json();
-          };
-          const { value } = await read(url, { headers: { authorization: 'Bearer ' + env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
-          const { controller, candidate } = await read(origin + '/api/submission', {
-            method: 'POST', headers: { authorization: 'Bearer ' + value, 'content-type': 'application/json' },
-            body: JSON.stringify({ action: 'open' }),
-          });
-          if (typeof controller !== 'string' || !/^[a-f0-9]{40}$/.test(controller) ||
-              controller !== env.REVIEW_CONTROLLER_SHA) throw new Error('Invalid controller');
-          writeFileSync(join(env.RUNNER_TEMP, 'candidate.json'), JSON.stringify(candidate), { flag: 'wx', mode: 0o600 });
-          appendFileSync(env.GITHUB_OUTPUT, 'controller=' + controller + '\n');
-          JS
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ steps.open.outputs.controller }}
-          persist-credentials: false
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
-        with:
-          working-directory: app
-      - name: Install only locked dependencies
-        working-directory: app
-        run: |
-          bundle config set --local deployment true
-          bundle install --jobs 4
-      - name: Read the exact App Store version
-        working-directory: app
-        env:
-          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.REVIEW_API_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.REVIEW_ISSUER_ID }}
-          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.REVIEW_API_KEY_P8 }}
-          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
-          STORE_RESULT: ${{ runner.temp }}/apple.json
-        run: bundle exec fastlane ios publication
-      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
-        with:
-          workload_identity_provider: projects/1023711338330/locations/global/workloadIdentityPools/snacklist-review/providers/github-actions
-          service_account: play-review@family-groceries-ci.iam.gserviceaccount.com
-      - name: Verify Play production and the exact internal bundle
-        working-directory: app
-        env:
-          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
-          STORE_RESULT: ${{ runner.temp }}/play.json
-        run: bundle exec fastlane android publication
-      - name: Request at most one held submission
-        id: grant
-        run: node scripts/release/production.mjs submit-only
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: steps.grant.outputs.operation == 'submit-apple'
-        with:
-          ref: ${{ github.sha }}
-          path: reservation-controller
-          persist-credentials: false
-      - name: Reserve the tested Play bundle before Apple submission
-        if: steps.grant.outputs.operation == 'submit-apple'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          node --input-type=module <<'JS'
-          import { readFileSync } from 'node:fs';
-          import { github } from './reservation-controller/scripts/release/candidate.mjs';
-          import { setPlayReservation } from './reservation-controller/scripts/release/play-reservation.mjs';
-          const candidate = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/candidate.json', 'utf8'));
-          await setPlayReservation(github(process.env.GH_TOKEN), candidate, true);
-          JS
-      - name: Submit for manual App Store release
-        if: steps.grant.outputs.operation == 'submit-apple'
-        working-directory: app
-        env:
-          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.REVIEW_API_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.REVIEW_ISSUER_ID }}
-          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.REVIEW_API_KEY_P8 }}
-          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
-          STORE_RESULT: ${{ runner.temp }}/apple-action.json
-          PUBLICATION_GRANT: ${{ steps.grant.outputs.grant }}
-          STORE_ACTION: submit
-        run: bundle exec fastlane ios publication
-      - name: Submit for managed Play publication
-        if: steps.grant.outputs.operation == 'submit-play'
-        working-directory: app
-        env:
-          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
-          STORE_RESULT: ${{ runner.temp }}/play-action.json
-          PUBLICATION_GRANT: ${{ steps.grant.outputs.grant }}
-          STORE_ACTION: submit
-        run: bundle exec fastlane android publication
-
-  # Disabled unless the independent Guard has a pinned, rehearsed publisher
-  # and an explicit all-platform decision. This environment has its own
-  # deployment rule, controller pin, Apple key and Play identity.
-  approved-rollout:
-    needs: [health, review-quality]
-    if: >-
-      needs.health.outputs.delivery == 'true' &&
-      needs.health.outputs.submission == 'true' && needs.health.outputs.review == 'false' &&
-      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
-      github.event_name == 'repository_dispatch' && github.actor_id == '371076044' && github.run_attempt == '1'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    concurrency:
-      group: play-edits
-      cancel-in-progress: false
-    environment: approved-rollout
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Authenticate the admitted job before any checkout
-        id: open
-        env:
-          APPROVED_CONTROLLER_SHA: ${{ vars.APPROVED_CONTROLLER_SHA }}
-        run: |
-          node --input-type=module <<'JS'
-          import { appendFileSync, writeFileSync } from 'node:fs';
-          import { join } from 'node:path';
-          const origin = 'https://snacklist-release-guard.vercel.app';
-          const env = process.env;
-          const url = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
-          url.searchParams.set('audience', origin);
-          const read = async (target, options) => {
-            const response = await fetch(target, { ...options, redirect: 'error', signal: AbortSignal.timeout(30000) });
-            if (!response.ok) throw new Error('Automatic release access refused (' + response.status + ')');
-            return response.json();
-          };
-          const { value } = await read(url, { headers: { authorization: 'Bearer ' + env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
-          const { controller, candidate } = await read(origin + '/api/approved', {
-            method: 'POST', headers: { authorization: 'Bearer ' + value, 'content-type': 'application/json' },
-            body: JSON.stringify({ action: 'open' }),
-          });
-          if (typeof controller !== 'string' || !/^[a-f0-9]{40}$/.test(controller) ||
-              controller !== env.APPROVED_CONTROLLER_SHA) throw new Error('Invalid controller');
-          writeFileSync(join(env.RUNNER_TEMP, 'candidate.json'), JSON.stringify(candidate), { flag: 'wx', mode: 0o600 });
-          appendFileSync(env.GITHUB_OUTPUT, 'controller=' + controller + '\n');
-          JS
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ steps.open.outputs.controller }}
-          persist-credentials: false
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
-        with:
-          working-directory: app
-      - name: Install only locked dependencies
-        working-directory: app
-        run: |
-          bundle config set --local deployment true
-          bundle install --jobs 4
-      - name: Read the exact App Store version
-        working-directory: app
-        env:
-          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APPROVED_API_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APPROVED_ISSUER_ID }}
-          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APPROVED_API_KEY_P8 }}
-          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
-          STORE_RESULT: ${{ runner.temp }}/apple.json
-        run: bundle exec fastlane ios publication
-      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
-        with:
-          workload_identity_provider: projects/1023711338330/locations/global/workloadIdentityPools/snacklist-approved/providers/github-actions
-          service_account: play-approved@family-groceries-ci.iam.gserviceaccount.com
-      - name: Verify Play production and the exact internal bundle
-        working-directory: app
-        env:
-          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
-          STORE_RESULT: ${{ runner.temp }}/play.json
-        run: bundle exec fastlane android publication
-      - name: Verify both stores and request one pre-approved step
-        id: grant
-        run: node scripts/release/production.mjs deliver
-      - name: Release the approved Apple build after full Play publication
-        if: steps.grant.outputs.operation == 'release-apple'
-        working-directory: app
-        env:
-          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APPROVED_API_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APPROVED_ISSUER_ID }}
-          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APPROVED_API_KEY_P8 }}
-          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
-          STORE_RESULT: ${{ runner.temp }}/apple-action.json
-          PUBLICATION_GRANT: ${{ steps.grant.outputs.grant }}
-          STORE_ACTION: release
-        run: bundle exec fastlane ios publication
-      - name: Submit to standard Play publishing while Apple is holding the build
-        if: steps.grant.outputs.operation == 'submit-play'
-        working-directory: app
-        env:
-          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
-          STORE_RESULT: ${{ runner.temp }}/play-action.json
-          PUBLICATION_GRANT: ${{ steps.grant.outputs.grant }}
-          STORE_ACTION: submit
-        run: bundle exec fastlane android publication
-      - name: Confirm the public web build and reconcile the approved record
-        if: steps.grant.outputs.operation == 'web' || steps.grant.outputs.operation == 'record'
-        run: node scripts/release/production.mjs finish
 
   reconcile:
-    name: ${{ needs.health.outputs.rollout || 'reconcile' }}
     needs: health
     env:
-      ROLLOUT_LABEL: ${{ needs.health.outputs.rollout }}
       DIRECT_ACTION: ${{ inputs.action }}
     if: >-
-      !cancelled() && needs.health.result == 'success' &&
-      (needs.health.outputs.review == 'true' || (github.event_name == 'workflow_dispatch' && inputs.action != 'cancel')) &&
-      (needs.health.outputs.rollout == '' ||
-       (github.event_name == 'repository_dispatch' && github.actor_id == '371076044' && github.run_attempt == '1')) &&
-      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'workflow_run' && github.event.workflow_run.workflow_id == 393725273 &&
-        github.event.workflow_run.head_repository.id == 1429864759 &&
-        github.event.workflow_run.conclusion == 'success') ||
-       (github.event_name == 'repository_dispatch' && github.actor_id == '371076044') ||
-       (github.event_name == 'workflow_dispatch' && github.ref_protected && github.run_attempt == '1' &&
-        ((github.actor_id == '17020705' || github.actor_id == '341616691') && github.triggering_actor == github.actor)))
+      needs.health.result == 'success' && inputs.action != 'cancel' &&
+      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.run_attempt == '1' &&
+      (github.actor_id == '17020705' || github.actor_id == '341616691') && github.triggering_actor == github.actor
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 20
     concurrency:
       group: play-edits
       cancel-in-progress: false
@@ -430,7 +88,8 @@ jobs:
       name: release
       deployment: false
     permissions:
-      contents: read
+      contents: write
+      pull-requests: write
       actions: read
       issues: read
       security-events: read
@@ -448,43 +107,32 @@ jobs:
       - id: plan
         env:
           DIRECT_CANDIDATE: ${{ needs.health.outputs.candidate }}
-          RELEASE_RUN: ${{ github.event.workflow_run.id }}
         run: node scripts/release/production.mjs plan
-      - name: Fail closed if health monitoring is unavailable
-        if: steps.plan.outputs.active == 'true' && needs.health.result != 'success'
-        run: exit 1
       - name: Require healthy main, current tests and no high or critical findings
-        if: steps.plan.outputs.active == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           LIVE_EDGE: ${{ needs.health.outputs.digest }}
           LAUNCH_PRICES: ${{ steps.plan.outputs.launch_prices }}
         run: node scripts/release/quality.mjs github
       - uses: ./.github/actions/deno
-        if: steps.plan.outputs.active == 'true'
         with:
           deno-version-file: .dvmrc
           cache: 'false'
       - name: Audit locked dependencies
-        if: steps.plan.outputs.active == 'true'
         run: scripts/release/security.sh
       - name: Verify the deployed backend
-        if: steps.plan.outputs.active == 'true'
         env:
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
         run: scripts/smoke-remote.sh
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
-        if: steps.plan.outputs.active == 'true'
         with:
           working-directory: app
       - name: Install locked publication tools
-        if: steps.plan.outputs.active == 'true'
         working-directory: app
         run: |
           bundle config set --local deployment true
           bundle install --jobs 4
       - name: Read App Store Connect
-        if: steps.plan.outputs.active == 'true'
         working-directory: app
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -494,70 +142,19 @@ jobs:
           STORE_RESULT: ${{ runner.temp }}/apple.json
         run: bundle exec fastlane ios publication
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
-        if: steps.plan.outputs.active == 'true'
         with:
           workload_identity_provider: projects/1023711338330/locations/global/workloadIdentityPools/github/providers/family-groceries
           service_account: play-release@family-groceries-ci.iam.gserviceaccount.com
       - name: Read Play production and verify the bundle digest
-        if: steps.plan.outputs.active == 'true'
         working-directory: app
         env:
           CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
           STORE_RESULT: ${{ runner.temp }}/play.json
         run: bundle exec fastlane android publication
-      - name: Verify the owner review and both held builds with Guard
-        id: owner
-        if: steps.plan.outputs.active == 'true' && needs.health.outputs.rollout != ''
-        env:
-          QUALITY: passed
-        run: node scripts/release/production.mjs owner-rollout
-      - name: Wait for the operator to verify the whole Play batch and publish only the approved build
-        id: published
-        if: steps.owner.outcome == 'success'
-        timeout-minutes: 5
-        working-directory: app
-        env:
-          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
-          STORE_RESULT: ${{ runner.temp }}/play-wait.json
-          STORE_ACTION: inspect
-        run: |
-          bundle exec fastlane android wait_for_publication
-          jq -er 'if .state == "reported" then "reported=true"
-            elif .state == "managed" then "reported=false"
-            else error("Check Play publication") end' "$STORE_RESULT" >> "$GITHUB_OUTPUT"
-          if jq -e '.state == "managed"' "$STORE_RESULT" >/dev/null; then
-            echo "Play still holds the build. Read-only monitoring continues. No Apple release requested." >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Refresh the short-lived Google identity after waiting for Play
-        if: steps.published.outputs.reported == 'true'
-        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
-        with:
-          workload_identity_provider: projects/1023711338330/locations/global/workloadIdentityPools/github/providers/family-groceries
-          service_account: play-release@family-groceries-ci.iam.gserviceaccount.com
-      - name: Verify the exact Play production build is fully live
-        if: steps.published.outputs.reported == 'true'
-        working-directory: app
-        env:
-          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
-          STORE_RESULT: ${{ runner.temp }}/play-live.json
-          STORE_ACTION: inspect
-        run: bundle exec fastlane android publication
-      - name: Recheck the approved Apple build is still held
-        if: steps.published.outputs.reported == 'true'
-        working-directory: app
-        env:
-          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
-          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
-          STORE_RESULT: ${{ runner.temp }}/apple-ready.json
-          STORE_ACTION: inspect
-        run: bundle exec fastlane ios publication
       - id: qualify
-        if: steps.plan.outputs.active == 'true' && (needs.health.outputs.rollout == '' || steps.published.outputs.reported == 'true')
         env:
           QUALITY: passed
-          GH_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/release/production.mjs qualify
       # Take the hold before the first store write, even if its response is lost.
       - name: Reserve the tested Play bundle or clear a withdrawn submission
@@ -565,7 +162,7 @@ jobs:
           steps.qualify.outputs.operation == 'submit-apple' || steps.qualify.outputs.operation == 'submit-play' ||
           steps.qualify.outputs.operation == 'clear-reservation'
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           RESERVATION_OPERATION: ${{ steps.qualify.outputs.operation }}
         run: node scripts/release/production.mjs reservation
       - name: Submit for manual release or publish the reviewed Apple build
@@ -624,34 +221,19 @@ jobs:
         id: public
         if: steps.distributed.outputs.live == 'true'
         run: node scripts/release/production.mjs confirm-public
-      # Only direct dispatches issue this receipt. Vercel reads it from
-      # Actions before installing the matching staged archive.
-      - name: Bind the web deployment to both live stores
-        if: github.event_name == 'workflow_dispatch' && (steps.qualify.outputs.operation == 'web' || steps.public.outputs.verified == 'true')
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: public-web-${{ steps.plan.outputs.sha }}
-          path: ${{ runner.temp }}/public-web.json
-          retention-days: 90
-          if-no-files-found: error
-      - name: Promote web and propose the public record
-        if: github.event_name == 'workflow_dispatch' && (steps.qualify.outputs.operation == 'web' || steps.public.outputs.verified == 'true')
+      - name: Publish the sealed web prerelease, fast-forward release and propose the public record
+        if: steps.qualify.outputs.operation == 'web' || steps.public.outputs.verified == 'true'
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/release/production.mjs publish
-      - name: Verify web and propose the public record
-        if: >-
-          github.event_name != 'workflow_dispatch' &&
-          (steps.qualify.outputs.operation == 'web' || steps.qualify.outputs.operation == 'record' ||
-           steps.public.outputs.verified == 'true')
-        run: node scripts/release/production.mjs finish
-      - name: Report a blocked release without exposing provider output
-        if: failure() && github.event_name != 'workflow_dispatch' && steps.plan.outputs.active == 'true'
-        run: node scripts/release/production.mjs blocked
 
   cancel-reservation:
     needs: health
-    if: github.event_name == 'workflow_dispatch' && inputs.action == 'cancel' && needs.health.result == 'success'
+    if: >-
+      needs.health.result == 'success' && inputs.action == 'cancel' &&
+      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.run_attempt == '1' &&
+      (github.actor_id == '17020705' || github.actor_id == '341616691') && github.triggering_actor == github.actor
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
@@ -661,7 +243,7 @@ jobs:
       name: release
       deployment: false
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -669,7 +251,7 @@ jobs:
       - name: Release the selected build's Play reservation
         env:
           DIRECT_CANDIDATE: ${{ needs.health.outputs.candidate }}
-          GH_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           node --input-type=module <<'JS'
           import { github } from './scripts/release/candidate.mjs';

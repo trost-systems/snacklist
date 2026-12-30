@@ -10,11 +10,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { gateOf, loadGates, loadPending } from './changelog.mjs';
 import { smoke } from './web.mjs';
-import { github } from './candidate.mjs';
+import { github, publishWeb } from './candidate.mjs';
 import { setPlayReservation } from './play-reservation.mjs';
 
-const origin = 'https://snacklist-release-guard.vercel.app';
-const legacy = { version: '1.0.4', build: 1701, sha: 'b946f978ca7eac4d389c3318515b0d26a15a2d28', date: '2026-12-17' };
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
 const write = (file, value) => writeFileSync(file, JSON.stringify(value), { mode: 0o600 });
 const env = process.env;
@@ -26,25 +24,6 @@ const note = message => {
 };
 const output = (key, value) => appendFileSync(env.GITHUB_OUTPUT, key + '=' + value + '\n');
 
-export async function guard(body, target = 'publication', deadline = null) {
-  const timeout = ms => deadline ? AbortSignal.any([deadline, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
-  const request = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
-  request.searchParams.set('audience', origin);
-  const auth = await fetch(request, { headers: { Authorization: 'Bearer ' + env.ACTIONS_ID_TOKEN_REQUEST_TOKEN },
-    signal: timeout(12000), redirect: 'error' });
-  assert(auth.ok, 'Cannot authenticate this job');
-  const { value } = await auth.json();
-  assert(['signals', 'publication', 'submission', 'approved', 'health'].includes(target), 'Unknown guard service');
-  const internal = target === 'signals' && body.action === 'internal-play';
-  const response = await fetch(origin + '/api/' + target, {
-    method: internal ? 'GET' : 'POST', redirect: 'error', signal: timeout(55000),
-    headers: { Authorization: 'Bearer ' + value, 'Content-Type': 'application/json' },
-    body: internal ? undefined : JSON.stringify(body),
-  });
-  assert(response.ok, 'Release Guard declined ' + body.action + ' (' + response.status + ')');
-  return response.json();
-}
-
 function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();
 }
@@ -53,49 +32,11 @@ function run(file, ...args) {
   try { execFileSync(process.execPath, ['scripts/release/' + file + '.mjs', ...args], { stdio: 'pipe' }); }
   catch { throw new Error('Public ' + file + ' validation failed. Run the same command locally to inspect the draft.'); }
 }
-export function legacyEvidence(apple, play) {
-  return apple.live === legacy.version && apple.live_build === legacy.build && play.live_build === legacy.build;
-}
-
-export function prepare(c, apple, play, tmp) {
-  // The protected public job still checks both stores at the historical
-  // bridge, including when a later run sees the new version in one store.
-  return compose(c, tmp, legacyEvidence(apple, play) || (c.from === legacy.sha && c.identity && c.phase !== 'qualified'),
-    base => {
-      if (!c.phase || c.phase === 'qualified') {
-        assert(apple.live === base.version && apple.live_build === base.build && play.live_build === base.build,
-          'Store baseline differs from the public record');
-      }
-    });
-}
-
-// No store credentials in review-quality. Render only the proposed notes
-// against the guard's last known release. The isolated submission job must
-// independently confirm the baseline with live store reads before use.
-export function reviewEvidence(c, previous, tmp) {
-  return reviewPacket(c, previous, tmp).evidence;
-}
-
-export function reviewPacket(c, previous, tmp) {
-  const prior = previous || legacy;
-  const finish = c.appleFirst && ['release-apple', 'web', 'record'].includes(c.phase);
-  if (finish && c.phase === 'record' && c.recordDigest && json('releases/releases.json').releases.at(-1)?.sha === c.sha) {
-    // The guard independently verifies the landed record digest and origin.
-    assert(c.from === prior.sha, 'Record baseline changed');
-    return { evidence: { from: c.from, notes: c.notes, store: c.store, commits: [c.sha] }, files: {} };
-  }
-  const { evidence, changes } = compose(c, tmp, prior.sha === legacy.sha, base => {
-    assert(base.sha === prior.sha && base.version === prior.version && base.build === prior.build,
-      'Review baseline differs from the public record');
-  });
-  return { evidence, ...(finish && { files: changes }) };
-}
-
 const draftDigest = draft => createHash('sha256').update(JSON.stringify(draft)).digest('hex');
 
 // A store review can outlive a change to flags or the pending queue. Replay
 // only those two data files, never old code, a public ledger or a manual
-// override. Only Guard's exact, previously qualified draft can be recovered.
+// override. Require the exact digest of the previously qualified draft.
 function releaseDraft(c, root, tmp, draftFile) {
   if (existsSync(draftFile)) return json(draftFile);
   const generate = (source, out) => {
@@ -147,26 +88,16 @@ function releaseDraft(c, root, tmp, draftFile) {
   throw new Error('Cannot reproduce the qualified release notes. Check the original draft and store texts.');
 }
 
-function compose(c, tmp, bridge, verify) {
+export function compose(c, tmp) {
   assert(/^\d+\.\d+\.\d+$/.test(c.version) && Number.isSafeInteger(c.build) && /^[a-f0-9]{40}$/.test(c.sha),
     'Invalid release manifest');
   const root = mkdtempSync(join(tmp, 'record-'));
   cpSync('releases', root, { recursive: true });
   const file = join(root, 'releases.json');
-  const last = () => json(file).releases.at(-1);
-  const record = (target, extras = []) => run('record', 'add', '--file', file, '--main', 'HEAD',
-    '--version', target.version, '--sha', target.sha, '--build', String(target.build), ...extras);
-  if (last().version === '1.0.3') {
-    assert(bridge,
-      'Live Apple and Play builds must both confirm 1.0.4 build 1701 before backfilling the record');
-    record(legacy, ['--date', legacy.date]);
-  }
-  const base = last();
-  verify(base);
+  const base = json(file).releases.at(-1);
   git('merge-base', '--is-ancestor', base.sha, c.sha);
   git('merge-base', '--is-ancestor', c.sha, 'HEAD');
   const commits = git('rev-list', '--first-parent', '--reverse', base.sha + '..' + c.sha).split('\n');
-  const paths = git('diff', '--name-only', '--no-renames', base.sha, c.sha).split('\n');
   const draftFile = join(root, 'changelog', c.version + '.json');
   const draft = releaseDraft(c, root, tmp, draftFile);
   assert(draft.generated_from.sha === c.sha && draft.generated_from.previous_sha === base.sha,
@@ -175,23 +106,20 @@ function compose(c, tmp, bridge, verify) {
   if (c.identity) assert(c.from === base.sha && notes === c.notes && isDeepStrictEqual(draft.store, c.store),
     'The qualified baseline, notes or store texts changed');
   // A protected retry after Berlin midnight must reproduce the bound ledger.
-  record(c, c.recordDate ? ['--date', c.recordDate] : []);
+  run('record', 'add', '--file', file, '--main', 'HEAD', '--version', c.version,
+    '--sha', c.sha, '--build', String(c.build), ...(c.recordDate ? ['--date', c.recordDate] : []));
   const changes = {};
   for (const name of ['releases.json', 'changelog/pending.json',
-    ...[legacy.version, c.version].flatMap(v => ['changelog/' + v + '.json', 'changelog/' + v + '.override.md'])]) {
+    'changelog/' + c.version + '.json', 'changelog/' + c.version + '.override.md']) {
     const read = path => existsSync(path) ? readFileSync(path, 'utf8') : null;
     const updated = read(join(root, name));
     if (updated !== read(join('releases', name))) changes['releases/' + name] = updated;
   }
-  return {
-    evidence: { from: base.sha, commits, notes, store: draft.store,
-      exception: paths.some(name => /^(?:supabase\/migrations\/|app\/lib\/(?:purchases|session|household|consent)\/|scripts\/(?:release|iap)\/|ops\/|\.github\/workflows\/|site\/content\/legal\/)/.test(name)) },
-    store: draft.store, changes,
-  };
+  return { evidence: { from: base.sha, commits, notes, store: draft.store }, changes };
 }
 
 // Direct dispatch always runs the protected main controller. The dispatch
-// selects a tested build, never code to execute or an approval from Guard.
+// selects a tested build, never code to execute.
 const actions = ['health', 'submit', 'rollout', 'publish', 'reconcile'];
 function directPlan() {
   const c = JSON.parse(env.DIRECT_CANDIDATE);
@@ -205,9 +133,9 @@ function directPlan() {
     notes = draftDigest(base.changelog);
   } else {
     // The branch will run the install script at the candidate SHA.
-    assert(git('show', c.sha + ':scripts/release/web.mjs').includes('SNACKLIST_ACTIONS_READ_TOKEN'),
+    assert(git('show', c.sha + ':scripts/release/web.mjs').includes('https://github.com/trost-systems/snacklist/releases/download/web-'),
       'This build predates direct web installation. Use a fresh matched Release.');
-    const { evidence, changes } = compose(c, env.RUNNER_TEMP, false, () => {});
+    const { evidence, changes } = compose(c, env.RUNNER_TEMP);
     assert(evidence.from === base.sha && evidence.commits.at(-1) === c.sha, 'Invalid public release range');
     ({ store, notes } = evidence);
     write(dir('changes.json'), changes);
@@ -217,9 +145,7 @@ function directPlan() {
   // Fastlane compares this local digest again on every write.
   checkedSubmission({}, { step: 'submit-apple', store, identity });
   write(dir('candidate.json'), { ...build, checkedAt, store, notes, identity, recorded, from: base.sha });
-  output('active', true);
   output('launch_prices', true);
-  output('sha', c.sha);
   note('Checking ' + c.version + '+' + c.build + ' from Release ' + c.run + ', attempt ' + c.attempt + '.');
 }
 
@@ -262,15 +188,8 @@ export function directOperation(action, c, base, apple, play) {
   return 'wait';
 }
 
-function webReceipt(c, apple, play) {
-  freshHealth(c);
-  publicCheck(c, apple, play);
-  const { sha, version, build, run, attempt, artifact, archive, web, startup } = c;
-  write(dir('public-web.json'), { sha, version, build, run, attempt, artifact, archive, web, startup });
-}
-
-export async function verifyRecorded(c, api, verify = smoke) {
-  await setPlayReservation(api, c, false);
+export async function verifyRecorded(c, api, verify = smoke, action = 'reconcile') {
+  if (['reconcile', 'rollout', 'publish'].includes(action)) await setPlayReservation(api, c, false);
   await verify(c.sha, c.version, c.build, c.startup);
 }
 
@@ -285,11 +204,10 @@ async function directQualify() {
   if (play.state === 'managed') note('Play Console holds publication. Confirm the whole batch there before publishing.');
   if (operation === 'verify') {
     if (c.recorded) {
-      await verifyRecorded(c, github(env.GH_TOKEN));
+      await verifyRecorded(c, github(env.GH_TOKEN), smoke, env.DIRECT_ACTION);
     }
     return;
   }
-  if (operation === 'web') webReceipt(c, apple, play);
   if (['submit-apple', 'submit-play', 'release-apple'].includes(operation)) {
     listingProof(c);
     output('grant', c.identity);
@@ -306,113 +224,9 @@ async function reservation() {
     'Reserved Play internal for build ' + c.build + ' through store rollout.');
 }
 
-// The label is public display text, never an authorization. The Guard
-// verifies who approved this exact run and which candidate it covers.
-export function checkedRolloutLabel(label, context) {
-  const format = /^Publish Snacklist (?:0|[1-9]\d{0,9})(?:\.(?:0|[1-9]\d{0,9})){2}\+([1-9]\d{0,9}) \([a-f0-9]{12}\)$/;
-  const match = typeof label === 'string' && format.exec(label);
-  assert(match && Number(match[1]) <= 2100000000 && context.GITHUB_EVENT_NAME === 'repository_dispatch' &&
-    context.GITHUB_ACTOR_ID === '371076044' && context.GITHUB_RUN_ATTEMPT === '1' && !context.RELEASE_RUN,
-    'Invalid rollout request');
-  return label;
-}
-
-function checkCandidate(c, label) {
-  assert(c?.phase === 'submit-play' && typeof c.run === 'string' && /^[1-9]\d{0,16}$/.test(c.run) &&
-    [c.identity, c.notes].every(value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)) &&
-    typeof c.sha === 'string' && /^[a-f0-9]{40}$/.test(c.sha) &&
-    typeof c.version === 'string' && Number.isSafeInteger(c.build) &&
-    label === 'Publish Snacklist ' + c.version + '+' + c.build + ' (' + c.sha.slice(0, 12) + ')',
-    'Rollout does not match the reviewed candidate');
-}
-
-export async function plan(request = guard, sleep = delay) {
-  const input = { action: 'plan' };
-  if (env.RELEASE_RUN) input.run = env.RELEASE_RUN;
-  if (env.ROLLOUT_LABEL) input.rollout = checkedRolloutLabel(env.ROLLOUT_LABEL, env);
-  else input.refreshHealth = true;
-  let result = await request(input);
-  // The runner and standalone Guard deploy separately. An older Guard can
-  // return the in-flight build for a newer upload's completion event.
-  if (input.run && (result.candidate || result.waitForHealth) &&
-      (result.waitForHealth ?? result.candidate?.run) !== input.run) {
-    output('active', false);
-    return note('The completed internal build is no longer next in the release queue.');
-  }
-  if (Object.hasOwn(result, 'waitForHealth')) {
-    const run = result.waitForHealth;
-    assert(!input.rollout && typeof run === 'string' && /^[1-9]\d{0,16}$/.test(run), 'Invalid health check');
-    note('Refreshing crash counts after environment review. No store operation has started.');
-    const deadline = AbortSignal.timeout(120000);
-    for (let attempt = 0; attempt < 24; attempt++) {
-      await sleep(5000, undefined, { signal: deadline });
-      result = await request({ action: 'plan', waitForHealth: run }, 'publication', deadline);
-      if (!Object.hasOwn(result, 'waitForHealth')) break;
-      assert(result.waitForHealth === run, 'Health check changed');
-    }
-    assert(!Object.hasOwn(result, 'waitForHealth'), 'Timed out waiting for fresh crash counts');
-    assert(result.publication === true && result.candidate?.run === run, 'Release changed during health check');
-  }
-  const { candidate: c, publication, rollout } = result;
-  assert(rollout === input.rollout, 'Rollout mode changed');
-  if (rollout) {
-    assert(publication === true, 'Rollout is disabled');
-    checkCandidate(c, rollout);
-  }
-  output('active', Boolean(c));
-  if (!c) return note('No store candidate is waiting for work.');
-  assert(typeof c.purchases === 'boolean' && typeof c.launchPrices === 'boolean',
-    'Missing purchase settings on the verified candidate');
-  output('launch_prices', c.launchPrices);
-  write(dir('candidate.json'), c);
-  note('Checking ' + c.version + '+' + c.build + ' from ' + c.sha + '.');
-  if (!publication) note('Public writes are disabled.');
-}
-
-export async function ownerRollout(request = guard, render = prepare) {
-  const rollout = checkedRolloutLabel(env.ROLLOUT_LABEL, env);
-  const c = json(dir('candidate.json'));
-  checkCandidate(c, rollout);
-  const apple = json(dir('apple.json'));
-  const play = json(dir('play.json'));
-  assert(env.QUALITY === 'passed' && apple.state === 'ready' && play.state === 'managed' &&
-    typeof apple.live === 'string' && /^\d+\.\d+\.\d+$/.test(apple.live) && apple.live !== c.version &&
-    Number.isSafeInteger(apple.live_build) && apple.live_build > 0 && apple.live_build < c.build &&
-    (play.live_build === null || play.live_build === apple.live_build), 'Both approved builds must still be held');
-  const { evidence, changes } = render(c, apple, play, env.RUNNER_TEMP);
-  assert(evidence.notes === c.notes && evidence.from === c.from && isDeepStrictEqual(evidence.store, c.store),
-    'Rollout evidence changed');
-  const result = await request({ action: 'owner-rollout', run: c.run, identity: c.identity, rollout,
-    evidence, quality: true, snapshot: { apple, play }, notes: evidence.notes, ...listingProof(c) });
-  assert(isDeepStrictEqual(result, { accepted: true, identity: c.identity }), 'Rollout approval was not verified');
-  write(dir('changes.json'), changes);
-  write(dir('rollout.json'), { rollout, identity: c.identity, notes: c.notes, apple });
-  note('Guard verified the owner review. In Play Console → Publishing overview, check the entire batch. ' +
-    'Publish only Snacklist production ' + c.version + ' build ' + c.build +
-    (c.listing ? ' and the reviewed main listing text, screenshots, graphics and icon in en-US and de-DE' : '') +
-    '. Keep Managed publishing on. If anything differs, stop.');
-}
-
-async function afterPlay(c, request) {
-  const rollout = checkedRolloutLabel(env.ROLLOUT_LABEL, env);
-  checkCandidate(c, rollout);
-  const apple = json(dir('apple-ready.json'));
-  const play = json(dir('play-live.json'));
-  assert(env.QUALITY === 'passed' && json(dir('play-wait.json')).state === 'reported' &&
-    apple.state === 'ready' && play.state === 'live' && play.live_build === c.build &&
-    isDeepStrictEqual(json(dir('rollout.json')), { rollout, identity: c.identity, notes: c.notes, apple }),
-    'The approved Apple hold and full Play release must match');
-  const result = await request({ action: 'advance', identity: c.identity, quality: true, snapshot: { apple, play },
-    apple: apple.state, play: play.state, notes: c.notes, ...listingProof(c) });
-  assert(isDeepStrictEqual(result, { step: 'release-apple', identity: c.identity }), 'Unexpected Apple authorization');
-  output('operation', result.step);
-  output('grant', result.identity);
-}
-
-// Check the exact listing inventory on the admitted runner before consuming
-// a one-use submission grant. Fastlane checks it again before any edit.
+// Fastlane checks this same listing plan again before any edit.
 export function listingProof(c) {
-  const plan = json(new URL('../../ops/release-guard/lib/store-listing.json', import.meta.url));
+  const plan = json(new URL('../../app/fastlane/store-listing.json', import.meta.url));
   if (c.listing === undefined && (c.build !== plan.build || !c.identity)) return {};
   assert(typeof c.listing === 'string' && /^[a-f0-9]{64}$/.test(c.listing), 'Invalid store listing');
   assert(['version', 'build', 'run', 'attempt', 'sha'].every(key => c[key] === plan[key]) &&
@@ -422,61 +236,9 @@ export function listingProof(c) {
   return { listing: c.listing };
 }
 
-export async function qualify(request = guard) {
-  const c = json(dir('candidate.json'));
-  if (env.ROLLOUT_LABEL || existsSync(dir('rollout.json'))) return afterPlay(c, request);
-  const apple = json(dir('apple.json'));
-  const play = json(dir('play.json'));
-  note('Apple is ' + apple.state + ' and Google Play is ' + play.state + '.');
-  if (c.phase === 'record' && json('releases/releases.json').releases.at(-1)?.sha === c.sha) {
-    assert(apple.state === 'live' && play.state === 'live' && apple.live === c.version &&
-      apple.live_build === c.build && play.live_build === c.build, 'Public record differs from live stores');
-    await request({ action: 'record', identity: c.identity, files: {} });
-    return note('The verified public record has landed.');
-  }
-  const { evidence, store, changes } = prepare(c, apple, play, env.RUNNER_TEMP);
-  const checks = { quality: env.QUALITY === 'passed', snapshot: { apple, play } };
-  const { ready, identity } = await request({ action: 'offer', run: c.run, evidence, ...checks });
-  if (!ready) return note('Waiting for release authorization. No store write.');
-  write(dir('candidate.json'), { ...c, store, identity });
-  write(dir('changes.json'), changes);
-  const result = await request({ action: 'advance', identity, ...checks, ...listingProof(c),
-    apple: apple.state, play: play.state, notes: evidence.notes });
-  assert(['wait', 'blocked', 'submit-apple', 'submit-play', 'release-apple', 'web', 'record'].includes(result.step),
-    'Unknown release operation');
-  note('Next step is ' + result.step + '.');
-  output('operation', result.step);
-  if (result.identity) {
-    assert(result.identity === identity && /^[a-f0-9]{64}$/.test(identity), 'Unbound publication grant');
-    output('grant', identity);
-  }
-  if (result.step === 'blocked') throw new Error('Operator intervention required');
-}
-
-async function blocked() {
-  const c = json(dir('candidate.json'));
-  await guard({ action: 'blocked', run: c.run, superseded: env.SNACKLIST_SUPERSEDED_CHECKOUT === 'true' });
-}
-
-async function reviewPlan() {
-  const response = await guard({ action: 'review-plan' }, 'signals');
-  assert(typeof response.candidate?.launchPrices === 'boolean', 'Missing review candidate');
-  output('launch_prices', response.candidate.launchPrices);
-  write(dir('review.json'), response);
-}
-
-async function reviewPreflight() {
-  const { candidate: c, previous } = json(dir('review.json'));
-  const packet = reviewPacket(c, previous, env.RUNNER_TEMP);
-  const result = await guard({ action: 'review-preflight', run: c.run, ...packet, quality: true }, 'signals');
-  assert(result.prepared === true, 'Submission evidence was not accepted');
-}
-
 export function checkedSubmission(c, result) {
   assert(['wait', 'submit-apple', 'submit-play'].includes(result.step), 'This job may only submit for review');
   if (result.step === 'wait') return null;
-  if (c.appleFirst) assert(result.step === 'submit-apple' && c.phase === 'qualified' && c.identity,
-    'Only the initial Apple review belongs in this job');
   assert(typeof result.identity === 'string' && /^[a-f0-9]{64}$/.test(result.identity) &&
     (c.identity === undefined || c.identity === result.identity), 'Unexpected review identity');
   for (const store of ['app_store', 'play']) {
@@ -489,76 +251,20 @@ export function checkedSubmission(c, result) {
   return { ...c, identity: result.identity, store: result.store };
 }
 
-async function submitOnly() {
-  const c = json(dir('candidate.json'));
-  const snapshot = { apple: json(dir('apple.json')), play: json(dir('play.json')) };
-  const result = await guard({ action: 'submit', run: c.run, snapshot, ...listingProof(c) }, 'submission');
-  const approved = checkedSubmission(c, result);
-  if (!approved) return note('No submission granted. Check the private release inbox.');
-  write(dir('candidate.json'), approved);
-  output('operation', result.step);
-  output('grant', approved.identity);
-  note('Granted one held submission for ' + approved.version + '+' + approved.build + '.');
-}
-
-// Do not accept a generic grant, a changed identity or an operation
-// inconsistent with the two live inspections in this exact job.
-export function checkedDelivery(c, apple, play, result) {
-  assert(c.appleFirst && !c.appleFirst.challenge && c.appleFirst.at === c.approvedAt &&
-    Number.isSafeInteger(c.approvedAt) && c.status === 'approved' && !c.pausedAt &&
-    typeof c.identity === 'string' && /^[a-f0-9]{64}$/.test(c.identity) && result.identity === c.identity,
-  'Missing automatic release approval');
-  const step = result.step;
-  if (c.phase === 'submit-apple') {
-    assert(step === 'submit-play' && apple.state === 'ready' && play.state === 'absent',
-      'Apple must hold the approved build before Play submission');
-  } else if (c.phase === 'submit-play') {
-    assert(step === 'release-apple' && apple.state === 'ready' && play.state === 'live' && play.live_build === c.build,
-      'Play must serve the approved build before Apple release');
-  } else {
-    assert(['release-apple', 'web', 'record'].includes(c.phase) && step === (c.phase === 'record' ? 'record' : 'web'),
-      'Unexpected automatic release operation');
-    publicCheck(c, apple, play);
-  }
-  return step;
-}
-
-async function deliver() {
-  const c = json(dir('candidate.json'));
-  const apple = json(dir('apple.json'));
-  const play = json(dir('play.json'));
-  const result = await guard({ action: 'deliver', run: c.run, identity: c.identity,
-    snapshot: { apple, play }, ...listingProof(c) }, 'approved');
-  if (result.step === 'blocked') return note('Automatic publication paused. Inspect the private release inbox.');
-  const step = checkedDelivery(c, apple, play, result);
-  output('operation', step);
-  output('grant', c.identity);
-  note('Approved ' + step + ' for ' + c.version + '+' + c.build + '.');
-}
-
 export function publicCheck(c, apple, play) {
   assert(typeof c.identity === 'string' && /^[a-f0-9]{64}$/.test(c.identity) &&
     typeof c.notes === 'string' && /^[a-f0-9]{64}$/.test(c.notes) &&
     typeof c.version === 'string' && /^\d+\.\d+\.\d+$/.test(c.version) && Number.isSafeInteger(c.build) && c.build > 0 &&
     apple?.state === 'live' && apple.live === c.version && apple.live_build === c.build &&
     play?.state === 'live' && play.live_build === c.build, 'Both stores must serve the approved build');
-  return { action: 'confirm-public', identity: c.identity, notes: c.notes, quality: true, snapshot: { apple, play },
-    apple: apple.state, play: play.state, ...listingProof(c) };
+  listingProof(c);
 }
 
-async function confirmPublic() {
+function confirmPublic() {
   const c = json(dir('candidate.json'));
-  const apple = json(dir('apple-public.json'));
-  const play = json(dir('play-public.json'));
-  if (env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
-    webReceipt(c, apple, play);
-    output('verified', 'true');
-    return;
-  }
-  const result = await guard(publicCheck(c, apple, play));
-  assert(result.step === 'web' && result.identity === c.identity, 'Unexpected web authorization');
+  freshHealth(c);
+  publicCheck(c, json(dir('apple-public.json')), json(dir('play-public.json')));
   output('verified', 'true');
-  note('Both stores serve the approved build. Verifying web.');
 }
 
 async function verifyWeb(c) {
@@ -589,13 +295,15 @@ async function proposeRecord(api, c, files, main) {
   const prs = await api('/pulls?state=open&base=main&head=trost-systems:' + encodeURIComponent(branch));
   const base = await api('/git/commits/' + main);
   const next = await api('/git/trees', 'POST', { base_tree: base.tree.sha, tree });
-  if (prs.length) {
-    assert(prs.length === 1 && prs[0].head.repo.id === 1429864759, 'Ambiguous release record PR');
-    const prior = await api('/git/commits/' + prs[0].head.sha);
-    assert(prior.tree.sha === next.sha && prior.parents.length === 1 && prior.parents[0].sha === main,
+  const verifyPR = async pr => {
+    assert(pr.head.repo.id === 1429864759, 'Unexpected release record repository');
+    const head = await api('/git/commits/' + pr.head.sha);
+    assert(head.tree.sha === next.sha && head.parents.length === 1 && head.parents[0].sha === main,
       'Release record PR already contains different changes');
-    return prs[0].number;
-  }
+    return pr.number;
+  };
+  assert(prs.length <= 1, 'Ambiguous release record PR');
+  if (prs.length) return verifyPR(prs[0]);
   const ref = 'refs/heads/' + branch;
   const existing = (await api('/git/matching-refs/heads/' + branch)).find(r => r.ref === ref);
   if (existing) {
@@ -608,15 +316,17 @@ async function proposeRecord(api, c, files, main) {
   }
   const pr = await api('/pulls', 'POST', { base: 'main', head: branch, title,
     body: 'Verified both stores and production web for ' + c.sha + '.\n\n## Changelog\n\nnone' });
-  return pr.number;
+  return verifyPR(pr);
 }
 
-export async function publishDirect(c, apple, play, files, main, api, verify = verifyWeb) {
+export async function publishDirect(c, apple, play, files, main, api, verify = verifyWeb, stage = publishWeb) {
   freshHealth(c);
   publicCheck(c, apple, play);
   const release = async () => (await api('/git/ref/heads/release')).object.sha;
   const current = await release();
   assert(current === c.from || current === c.sha, 'Unexpected release branch tip');
+  await stage(c, api);
+  freshHealth(c);
   if (current !== c.sha) await api('/git/refs/heads/release', 'PATCH', { sha: c.sha, force: false });
   await verify(c);
   assert(await release() === c.sha, 'Release branch moved while verifying production web');
@@ -634,19 +344,9 @@ async function publish() {
   note('Verified production web. Release record PR #' + number + ' updates the mobile policy on merge.');
 }
 
-async function finish() {
-  const c = json(dir('candidate.json'));
-  await verifyWeb(c);
-  const result = c.appleFirst ? await guard({ action: 'record', identity: c.identity }, 'approved') :
-    await guard({ action: 'record', identity: c.identity, files: json(dir('changes.json')) });
-  note(result.number ? 'Release record PR #' + result.number + ' is passing through CI.' : 'Verified and recorded.');
-}
-
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const direct = { plan: directPlan, qualify: directQualify, reservation, 'confirm-public': confirmPublic, publish };
-  const transition = { plan, qualify, finish, deliver, reservation, blocked, 'owner-rollout': ownerRollout, 'review-plan': reviewPlan,
-    'review-preflight': reviewPreflight, 'submit-only': submitOnly, 'confirm-public': confirmPublic };
-  const call = (env.GITHUB_EVENT_NAME === 'workflow_dispatch' ? direct : transition)[process.argv[2]];
+  const call = direct[process.argv[2]];
   assert(typeof call === 'function', 'Unknown production operation');
   await call();
 }

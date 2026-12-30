@@ -331,7 +331,10 @@ Deno.test('unconfigured, the webhook answers 503; the status says so', async () 
   await expect(await w.handle('/test/event', { appUserId: HOME, transactionId: '1' }), 503);
   assertEquals(w.books.writes, 0);
   await expect(await world().handle(''), 200, { configured: true, api_configured: true });
-  await expect(await world({ reconcile: null }).handle(''), 200, { configured: true, api_configured: false });
+  await expect(await world({ reconcile: null }).handle(''), 200, {
+    configured: true,
+    api_configured: false,
+  });
 });
 
 Deno.test('the webhook takes only the configured Authorization value', async () => {

@@ -297,7 +297,7 @@ jobs:
         run: |
           git merge-base --is-ancestor "$SHA" "$GITHUB_SHA"
           for required in .fvmrc scripts/release/web-build.sh scripts/release/scan-web.sh app/fastlane/store_release.rb; do
-            git cat-file -e "$SHA:$required" || { echo "::error::This revision predates guarded releases."; exit 1; }
+            git cat-file -e "$SHA:$required" || { echo "::error::This revision lacks required release tools."; exit 1; }
           done
           if [[ $ANDROID == true ]]; then
             git cat-file -e "$SHA:scripts/release/private-aab.sh" || { echo "::error::This revision predates encrypted Android transfers."; exit 1; }

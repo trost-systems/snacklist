@@ -1,43 +1,20 @@
 // Read-only release preflight. Unknown or stale provider data must fail closed.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 import { requireReceipt } from './edge-inventory.mjs';
-import { guard } from './production.mjs';
 
 const required = (condition, reason) => { if (!condition) throw new Error(reason); };
-class WaitingForEvidence extends Error {
-  constructor(kind, message) {
-    super(message);
-    this.kind = kind;
-  }
-}
-
-// This signal can only retire the current preflight. The caller still fails
-// the job even on an unavailable or older Guard. Never send provider text.
-export async function reportWait(error, env = process.env, send = guard) {
-  if (error instanceof WaitingForEvidence && env.GITHUB_JOB === 'review-quality' &&
-      env.GITHUB_EVENT_NAME === 'repository_dispatch') {
-    try { await send({ action: 'review-defer', kind: error.kind }, 'signals'); }
-    catch { console.warn('Could not defer repeated qualification checks'); }
-  }
-  throw error;
-}
 const categories = ['actions', 'javascript-typescript', 'python', 'ruby'];
 
 // An analysis can finish on a newer main while the pinned checkout waits
 // for environment review. Never ignore it or fetch and run different code.
-export function evidenceChanges(sha, env = process.env, git = execFileSync) {
+export function evidenceChanges(sha, git = execFileSync) {
   try { git('git', ['merge-base', '--is-ancestor', sha, 'HEAD']); }
   catch {
-    if (env.GITHUB_JOB === 'reconcile' && env.GITHUB_EVENT_NAME === 'repository_dispatch' &&
-        env.GITHUB_RUN_ATTEMPT === '1' && !env.ROLLOUT_LABEL && env.GITHUB_ENV) {
-      // Only a constant reaches the job's final failure-reporting step.
-      appendFileSync(env.GITHUB_ENV, 'SNACKLIST_SUPERSEDED_CHECKOUT=true\n');
-    }
     throw new Error('Release evidence is outside this checkout. Start a fresh Production check on current main.');
   }
   const paths = git('git', ['diff', '--name-only', '--no-renames', '-z', sha, 'HEAD'], { encoding: 'utf8' });
@@ -91,10 +68,10 @@ export function securityGate({ analyses, alerts, dependabot, issues, nightly, de
   'An open high-priority issue blocks release');
   if (!(nightly?.conclusion === 'success' && nightly.workflow_id === 393139098 &&
       Date.parse(nightly.created_at) > now - 36 * 3600000)) {
-    throw new WaitingForEvidence('nightly', 'No recent successful full native and E2E run');
+    throw new Error('No recent successful full native and E2E run');
   }
   if (!(deploy?.head_sha === backend && deploy?.conclusion === 'success' && deploy.workflow_id === 393205042)) {
-    throw new WaitingForEvidence('backend', 'The backend deployment and its smoke tests have not succeeded');
+    throw new Error('The backend deployment and its smoke tests have not succeeded');
   }
 }
 
@@ -258,8 +235,7 @@ async function preflight() {
   const run = deployed.workflow_runs[0];
   required(Number.isSafeInteger(run.id) && Number.isSafeInteger(run.run_attempt), 'Missing deployment attempt');
   const receipt = await github('actions/runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs?per_page=100');
-  try { requireReceipt(backend, process.env.LIVE_EDGE, receipt.jobs); }
-  catch (error) { throw new WaitingForEvidence('backend', error.message); }
+  requireReceipt(backend, process.env.LIVE_EDGE, receipt.jobs);
   console.log('CodeQL, Dependabot, release blockers, nightly suite and live backend passed.');
 }
 
@@ -267,7 +243,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.argv[2] === 'dependencies') {
     const scanned = dependencyGate(JSON.parse(readFileSync(process.argv[3])), process.argv.slice(4));
     console.log(scanned + ' dependency records checked.');
-  } else if (process.argv[2] === 'github') await preflight().catch(error => reportWait(error));
+  } else if (process.argv[2] === 'github') await preflight();
   else if (process.argv[2] === 'advisors') {
     const [security, performance] = await advisors(process.env);
     console.log('Supabase advisors passed. Warnings to review in the dashboard (security, performance)', security, performance);

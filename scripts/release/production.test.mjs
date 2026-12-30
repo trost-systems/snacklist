@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
-import { checkedDelivery, checkedSubmission, directOperation, listingProof, prepare, publishDirect, verifyRecorded, reviewEvidence, reviewPacket } from './production.mjs';
-import { github, testedCandidate, webDescriptor } from './candidate.mjs';
+import { compose, directOperation, listingProof, publishDirect, verifyRecorded } from './production.mjs';
+import { github, testedCandidate } from './candidate.mjs';
 import { checkCandidateHealth, checkCrashes } from './health.mjs';
-import listing from '../../ops/release-guard/lib/store-listing.json' with { type: 'json' };
+import listing from '../../app/fastlane/store-listing.json' with { type: 'json' };
 
 test('a publisher validates the actual store files and the exact authorized target', () => {
   const { sha256, ...target } = listing;
@@ -58,14 +58,14 @@ test('a held release reproduces its exact review while main retires a flag and o
     'new\nde: Später.\nen: Later.\nflag: future\n\n' +
     'new\nde: Jetzt.\nen: Now.\nflag: visible');
   const candidate = { version: '2.0.0', build: base.build + 1, sha, recordDate: base.date };
-  const reviewed = reviewEvidence(candidate, base, tmp);
-  const row = { ...candidate, ...reviewed, identity: 'a'.repeat(64), phase: 'submit-play' };
-  const render = c => prepare(c, {}, {}, tmp);
+  const reviewed = compose(candidate, tmp).evidence;
+  const row = { ...candidate, ...reviewed, identity: 'a'.repeat(64) };
+  const render = c => compose(c, tmp);
   // A queued build can first qualify with newer pending notes than its SHA.
   const added = { ...old, flag: 'future', de: 'Neu.', en: 'Added.' };
   save(pending, { items: [old, added] });
   commit('Carry notes from the preceding release');
-  const later = reviewEvidence(candidate, base, tmp);
+  const later = compose(candidate, tmp).evidence;
   assert.notEqual(later.notes, reviewed.notes);
   assert.deepEqual(render(row).evidence, reviewed);
   gates({ future: off, visible: full });
@@ -75,8 +75,6 @@ test('a held release reproduces its exact review while main retires a flag and o
   commit('Open another feature for the next release');
 
   const { evidence, changes } = render(row);
-  assert.deepEqual(reviewPacket({ ...row, appleFirst: {} }, base, tmp), { evidence });
-  assert.deepEqual(reviewPacket({ ...row, appleFirst: {}, phase: 'release-apple' }, base, tmp), { evidence, files: changes });
   assert.deepEqual(evidence, reviewed);
   assert.deepEqual(render({ ...row, ...later }).evidence, later);
   assert.deepEqual(Object.keys(changes).sort(), ['releases/' + pending, 'releases/releases.json']);
@@ -84,40 +82,12 @@ test('a held release reproduces its exact review while main retires a flag and o
   assert.deepEqual(entry.changelog.store, reviewed.store);
   assert.deepEqual(entry.changelog.items.new.map(i => i.en), ['Now.']);
   assert.deepEqual(JSON.parse(changes['releases/' + pending]).items.map(i => i.en), ['Added.', 'Later.']);
-  assert.throws(() => reviewEvidence(candidate, base, tmp), /changelog validation failed/);
+  assert.throws(() => compose(candidate, tmp).evidence, /changelog validation failed/);
   assert.throws(() => render({ ...row, notes: '0'.repeat(64) }), /Cannot reproduce/);
   assert.throws(() => render({ ...row, store: {} }), /store texts changed/);
   gates({ future: full, visible: off });
   commit('Close a previously public gate');
   assert.throws(() => render(row), /record validation failed/);
-});
-
-test('a pinned automatic job verifies the exact phase and independent store reads before using a grant', () => {
-  const identity = 'a'.repeat(64);
-  const c = { identity, notes: 'b'.repeat(64), build: 1800, version: '2.0.0', status: 'approved',
-    appleFirst: { at: 100 }, approvedAt: 100 };
-  const held = { state: 'ready' };
-  const absent = { state: 'absent' };
-  const live = { state: 'live', live: c.version, 'live_build': c.build };
-  for (const [phase, apple, play, step] of [
-    ['submit-apple', held, absent, 'submit-play'], ['submit-play', held, live, 'release-apple'],
-    ['release-apple', live, live, 'web'], ['web', live, live, 'web'], ['record', live, live, 'record'],
-  ]) {
-    const row = { ...c, phase };
-    const grant = { identity, step };
-    assert.equal(checkedDelivery(row, apple, play, grant), step);
-    for (const other of ['submit-apple', 'submit-play', 'release-apple', 'wait', 'web', 'record'].filter(x => x !== step)) {
-      assert.throws(() => checkedDelivery(row, apple, play, { identity, step: other }));
-    }
-    for (const patch of [{ pausedAt: 2 }, { approvedAt: 99 }, { appleFirst: null }, { identity: 'changed' }]) {
-      assert.throws(() => checkedDelivery({ ...row, ...patch }, apple, play, grant));
-    }
-    assert.throws(() => checkedDelivery(row, { state: 'review' }, play, grant));
-    assert.throws(() => checkedDelivery(row, apple, { state: 'managed' }, grant));
-    if (play === live) assert.throws(() => checkedDelivery(row, apple, { ...play, 'live_build': 1799 }, grant));
-    if (apple === live) assert.throws(() => checkedDelivery(row, { ...apple, live: '1.0.0' }, play, grant));
-    assert.throws(() => checkedSubmission(row, { identity, step: 'submit-play' }), /initial Apple review/);
-  }
 });
 
 const base = { version: '1.0.8', build: 1760, sha: 'a'.repeat(40) };
@@ -177,6 +147,30 @@ test('direct dispatch accepts only the matched, purchase-enabled pair from a gre
   await assert.rejects(testedCandidate('../release', '1770', () => assert.fail()), /Supply/);
 });
 
+test('a matching tested candidate carries the listing digest into publication', async () => {
+  const f = releaseFixture();
+  const { sha256, ...target } = listing;
+  Object.assign(f.manifest, target);
+  f.run.id = Number(target.run);
+  f.run.run_attempt = Number(target.attempt);
+  f.ci.head_sha = target.sha;
+  for (const job of f.jobs) {
+    job.run_id = f.run.id;
+    job.run_attempt = f.run.run_attempt;
+    if (job.name.startsWith('Uploaded ')) job.name = 'Uploaded ' + target.sha;
+  }
+  const api = path => {
+    if (path === '/actions/runs/' + target.run) return f.run;
+    if (path.endsWith('/artifacts?per_page=100')) return { artifacts: f.artifacts };
+    if (path.endsWith('/jobs?per_page=100')) return { jobs: f.jobs };
+    if (path.startsWith('/compare/')) return { status: 'ahead' };
+    if (path.startsWith('/actions/workflows/')) return { workflow_runs: [f.ci] };
+    assert.fail(path);
+  };
+  const candidate = await testedCandidate(target.run, String(target.build), api, () => f.manifest);
+  assert.deepEqual(listingProof({ ...candidate, identity: 'qualified' }), { listing: sha256 });
+});
+
 test('direct health rejects malformed data and crashes on the selected build', () => {
   const row = ['issue', '1.0.9+1770', 'ios', 5, 1, '', 0, 'Other', 1790000000, 0];
   assert.throws(() => checkCrashes([row], c), /crashes/);
@@ -234,6 +228,7 @@ test('branch promotion rechecks both live builds, smoke precedes the ledger PR a
   let release = base.sha;
   const reservations = [{ ref: 'refs/tags/play-internal-hold/1770', object: { type: 'commit', sha: c.sha } }];
   const prs = [];
+  let proposedHead = 'bad';
   const writes = [];
   const api = (path, method, body) => {
     if (method) writes.push(path);
@@ -269,50 +264,40 @@ test('branch promotion rechecks both live builds, smoke precedes the ledger PR a
     assert.equal(path, '/pulls');
     assert.equal(body.base, 'main');
     assert.match(body.body, /## Changelog\n\nnone/);
-    prs.push({ number: 12, head: { repo, sha: 'commit' } });
+    prs.push({ number: 12, head: { repo, sha: proposedHead } });
     return prs[0];
   };
+  const stage = (target, client) => {
+    assert.equal(target, candidate);
+    assert.equal(client, api);
+    writes.push('assets');
+  };
   const publish = (apple, play, verify, target = candidate) =>
-    publishDirect(target, apple, play, files, main.head_sha, api, verify);
+    publishDirect(target, apple, play, files, main.head_sha, api, verify, stage);
   for (const bad of [held, absent, { ...live, live_build: base.build }, { ...live, state: 'reported' }]) {
     await assert.rejects(publish(live, bad, assert.fail), /Both stores/);
     await assert.rejects(publish(bad, live, assert.fail), /Both stores/);
   }
   await assert.rejects(publish(live, live, assert.fail, { ...candidate, checkedAt: 1 }), /stale/);
+  await assert.rejects(publishDirect(candidate, live, live, files, main.head_sha, api, assert.fail,
+    () => { throw new Error('asset mismatch'); }), /asset mismatch/);
   assert.deepEqual(writes, []);
   await assert.rejects(publish(live, live, () => { throw new Error('stale web'); }), /stale web/);
-  assert.deepEqual(writes, ['/git/refs/heads/release']);
+  assert.deepEqual(writes, ['assets', '/git/refs/heads/release']);
   assert.equal(reservations.length, 1);
   const verify = () => { assert.equal(release, c.sha); writes.push('smoke'); };
+  await assert.rejects(publish(live, live, verify), /PR already contains different changes/);
+  assert.equal(reservations.length, 1);
+  prs.pop();
+  proposedHead = 'commit';
   assert.equal(await publish(live, live, verify), 12);
   assert.equal(reservations.length, 0);
   assert.equal(await publish(live, live, verify), 12);
-  assert.deepEqual(writes, ['/git/refs/heads/release', 'smoke', '/git/trees', '/git/commits', '/git/refs', '/pulls',
-    '/git/refs/tags/play-internal-hold/1770', 'smoke', '/git/trees']);
+  const proposal = ['assets', 'smoke', '/git/trees', '/git/commits', '/git/refs', '/pulls'];
+  assert.deepEqual(writes, ['assets', '/git/refs/heads/release', ...proposal, ...proposal,
+    '/git/refs/tags/play-internal-hold/1770', 'assets', 'smoke', '/git/trees']);
   prs[0].head.sha = 'bad';
   await assert.rejects(publish(live, live, verify), /PR already contains different changes/);
-});
-
-test('the installer accepts only a direct Production receipt for the exact Release archive', async () => {
-  const run = { ...main, event: 'workflow_dispatch', actor: { id: 341616691 }, triggering_actor: { id: 341616691 },
-    id: 11, workflow_id: 461050580, run_attempt: 1, path: '.github/workflows/production.yml' };
-  const descriptor = { name: 'public-web-' + c.sha, workflow_run: { id: 11 }, expired: false };
-  const bundle = { workflow_run: { id: 102 }, expired: false, name: 'web-2', digest: 'sha256:' + archive };
-  const download = 'https://results.blob.core.windows.net/signed';
-  const api = path => ({
-    ['/actions/artifacts?name=' + descriptor.name + '&per_page=100']: { artifacts: [descriptor] },
-    '/actions/runs/11': run, '/actions/artifacts/123': bundle, '/actions/artifacts/123/zip': download,
-  })[path] ?? assert.fail(path);
-  const load = () => webDescriptor(c.sha, api, () => c);
-  assert.deepEqual(await load(), { ...c, download });
-  run.event = 'pull_request';
-  await assert.rejects(load(), /No verified/);
-  run.event = 'workflow_dispatch';
-  run.triggering_actor.id++;
-  await assert.rejects(load(), /No verified/);
-  run.triggering_actor.id--;
-  bundle.digest = 'sha256:' + '0'.repeat(64);
-  await assert.rejects(load(), /changed/);
 });
 
 test('a GitHub artifact redirect cannot send credentials to an untrusted host', async t => {
@@ -337,6 +322,15 @@ test('a recorded release clears its matching reservation even when smoke fails',
   await assert.rejects(verifyRecorded(candidate, api, async () => { throw new Error('smoke failed'); }));
   assert.equal(held, false);
   await verifyRecorded(candidate, api, async () => {});
+});
+
+test('recorded release health verifies web without deleting the Play reservation', async () => {
+  const candidate = { build: 1770, sha: 'a'.repeat(40), version: '1.0.9' };
+  let verified = false;
+  await verifyRecorded(candidate, () => assert.fail('health must not access reservations'), async () => {
+    verified = true;
+  }, 'health');
+  assert.equal(verified, true);
 });
 
 test('cancellation bypasses crash checks while promotion still requires them', async () => {

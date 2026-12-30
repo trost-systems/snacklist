@@ -8,7 +8,7 @@ require "json"
 # No remote input can select a branch, a local path or a different build.
 class ListingPackage
   ROOT = File.expand_path("../..", __dir__)
-  PLAN = JSON.parse(File.read(File.join(ROOT, "ops/release-guard/lib/store-listing.json"))).freeze
+  PLAN = JSON.parse(File.read(File.join(__dir__, "store-listing.json"))).freeze
   LOCALES = %w[de-DE en-US].freeze
   COPY = { "Apple" => %w[name subtitle description keywords promotional_text],
            "Play" => %w[title short_description full_description] }.freeze
