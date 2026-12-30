@@ -110,8 +110,19 @@ queue_output() {
   echo 'process.exit(1)' >scripts/ci/queue-reuse.mjs &&
   [[ "$(queue_output "$base")" == "$expected" ]] &&
   : >"$tmp/queue-results" &&
-  echo 'process.exit(0)' >scripts/ci/queue-reuse.mjs &&
+  echo 'console.log("pr")' >scripts/ci/queue-reuse.mjs &&
   [[ "$(queue_output "$base")" == "${all_on//true/false}" ]] &&
+  for passed in ios ios-storekit none; do
+    : >"$tmp/queue-results"
+    echo "console.log('123:$passed')" >scripts/ci/queue-reuse.mjs
+    off="${all_on//true/false}"
+    [[ "$(queue_output "$base")" == "${off/native=false/native=true}android_from=123 reused_ios=$passed " ]] || exit 1
+  done &&
+  for response in 'console.log("123:other")' 'console.log("123:ios"); process.exit(1)' ''; do
+    : >"$tmp/queue-results"
+    echo "$response" >scripts/ci/queue-reuse.mjs
+    [[ "$(queue_output "$base")" == "$expected" ]] || exit 1
+  done &&
   : >"$tmp/queue-results" &&
   [[ "$(queue_output '')" == "$all_on" ]]
 ) || fail "queue reuse must preserve PR range, group fallback, lint and site"
@@ -271,11 +282,13 @@ asks_of() {
     $0 == job { on = 1; next }
     on && /^ {0,2}[^ #]/ { exit }
     on && job == "  flutter:" && /^        part: / { next }
-    # Only the two Mac jobs have a second dependency. Their routing
-    # expression and proof input are pinned in release/workflow_test.ts.
+    # release/workflow_test.ts pins the Android reuse step, the Mac
+    # routing and the exact per-job exceptions on verified requeues.
+    on && job == "  android:" && /^      ANDROID_FROM: / { next }
     on && (job == "  ios:" || job == "  ios-storekit:") {
       if ($0 == "    needs: [changes, mac]") { print "    needs: changes"; next }
       if (/^    runs-on: / || /^          MAC_CI_PROOF: /) next
+      sub(/ && needs\.changes\.outputs\.reused_ios != .ios(-storekit)?.$/, "")
     }
     on
   ' "$ci" \

@@ -40,7 +40,7 @@ function fixture() {
   const root = '/actions/workflows/393139098/runs?event=';
   const responses = new Map([
     ['/pulls/950', pr], ['/git/commits/' + head, revision],
-    [root + 'merge_group&branch=' + encodeURIComponent(branch) + '&per_page=2', groups],
+    [root + 'merge_group&branch=' + encodeURIComponent(branch) + '&per_page=100', groups],
     [root + 'pull_request&head_sha=' + head + '&per_page=100', runs],
     ['/actions/runs/100/attempts/1/jobs?per_page=100', result],
   ]);
@@ -55,6 +55,134 @@ function fixture() {
 
 test('one fresh identical range reuses a complete successful PR and ignores an older draft run', async () => {
   assert.equal(await fixture().check(), 100);
+});
+
+function shortage(job, responses) {
+  Object.assign(job, { 'runner_id': 0, steps: [], labels: ['xcode-27'], conclusion: 'cancelled' });
+  const rows = [{ 'annotation_level': 'failure',
+    message: 'The job was not acquired by Runner of type hosted even after multiple attempts' }];
+  responses.set('/check-runs/' + job.id + '/annotations?per_page=100', rows);
+  return rows;
+}
+
+function requeue(...shortages) {
+  const f = fixture();
+  const macs = ['ios', 'ios-storekit'];
+  const prior = shortages.map((missing, i) => {
+    const sha = (5 + i).toString().repeat(40);
+    const run = { ...f.group, id: 80 + i, 'run_number': 40 + i, 'head_sha': sha,
+      'created_at': new Date(now - (10 - i) * 600000).toISOString(), status: 'completed', conclusion: 'failure' };
+    const commit = { ...structuredClone(f.revision), sha };
+    const basic = ['changes', 'lint', 'site', 'mac', 'ci-ok', 'android'];
+    const selected = i ? [...basic, ...macs, 'db', 'deno', 'flutter', 'web-prod', 'e2e', 'fastlane', 'emails'] :
+      [...names, 'mac'];
+    const jobs = selected.map((name, j) => ({
+      id: run.id * 100 + j, name, 'head_sha': sha, 'run_attempt': 1, 'run_id': run.id, status: 'completed',
+      conclusion: name === 'ci-ok' ? 'failure' :
+        i && !basic.includes(name) && !shortages[i - 1].includes(name) ? 'skipped' : 'success',
+    }));
+    const job = name => jobs.find(j => j.name === name);
+    job('ci-ok').steps = [{ name: 'Run exit 1', conclusion: 'failure' }];
+    for (const name of ['android', ...macs]) {
+      if (job(name).conclusion !== 'success') continue;
+      job(name).runner_id = 72;
+      const step = i && name === 'android' ? 'Reuse Android from queue run 80' : 'Run scripts/gates/' + name + '.sh';
+      job(name).steps = [{ name: step, conclusion: 'success' }];
+    }
+    const annotations = missing.map(name => shortage(job(name), f.responses));
+    const page = { jobs, 'total_count': jobs.length };
+    f.responses.set('/git/commits/' + sha, commit);
+    f.responses.set('/actions/runs/' + run.id + '/attempts/1/jobs?per_page=100', page);
+    return { run, commit, job, page, annotations };
+  });
+  f.groups.workflow_runs.push(...prior.map(p => p.run).reverse());
+  f.groups.total_count += prior.length;
+  return { ...f, prior };
+}
+
+test('only proven native passes carry over to a fresh queue commit with the same parent and tree', async () => {
+  for (const [missing, reusedIos] of [[['ios'], 'ios-storekit'], [['ios-storekit'], 'ios'], [['ios', 'ios-storekit'], 'none']]) {
+    const f = requeue(missing);
+    // A branch behind main can produce the same two queue trees.
+    f.revision.parents[0].sha = 'a'.repeat(40);
+    f.revision.tree.sha = head;
+    assert.deepEqual(await f.check(), { androidFrom: 80, reusedIos });
+  }
+});
+
+test('repeated shortages recheck all groups and retain a Mac that passed on a later entry', async () => {
+  const both = ['ios', 'ios-storekit'];
+  for (const chain of [[both, both], [['ios'], ['ios']], [both, ['ios-storekit'], ['ios-storekit']]]) {
+    const reusedIos = both.find(name => !chain.at(-1).includes(name)) ?? 'none';
+    assert.deepEqual(await requeue(...chain).check(), { androidFrom: 80, reusedIos });
+  }
+  for (const index of [0, 1]) {
+    for (const change of [
+      p => p.commit.tree.sha = head, p => p.commit.parents[0].sha = head, p => p.commit.parents.push({ sha: head }),
+      p => p.commit.sha = head, p => p.run.run_attempt++, p => p.run.path = 'other.yml',
+      p => p.run.workflow_id++, p => p.run.repository = { id: 1 }, p => p.run.head_repository = { id: 1 },
+      p => p.run.head_branch = branch.replace('950', '951'), p => p.run.event = 'pull_request',
+      p => p.run.status = 'waiting', p => p.run.conclusion = 'cancelled', p => p.run.conclusion = 'success',
+      p => p.run.created_at = new Date(now - 86400000).toISOString(), p => p.page.total_count++,
+      p => p.job('ci-ok').conclusion = 'success', p => p.job('ci-ok').steps[0].name = 'Setup',
+      p => p.job('lint').conclusion = 'failure',
+      p => p.job('site').conclusion = 'skipped', p => p.job('mac').conclusion = 'cancelled',
+      p => p.job('android').steps[0].name += ' stale', p => p.job('android').conclusion = 'skipped',
+      p => p.job('ios').runner_id = 85, p => p.job('ios').steps.push({}), p => p.job('ios').run_id++,
+      p => p.job('ios').head_sha = head, p => p.job('ios').run_attempt++, p => p.job('ios').conclusion = 'failure',
+      p => p.annotations[0][0].message = 'Manually cancelled', p => p.annotations[0].push({}),
+      p => { p.page.jobs.pop(); p.page.total_count--; },
+    ]) {
+      const f = requeue(['ios'], ['ios']);
+      change(f.prior[index]);
+      assert.equal(await f.check(), undefined, index + ': ' + change);
+    }
+  }
+});
+
+test('a failed or missing gate or ambiguous history cannot fall through to a green PR', async () => {
+  for (const change of [
+    f => f.env.GITHUB_RUN_ATTEMPT = '2', f => f.group.run_attempt++, f => f.group.id++,
+    f => f.group.run_number = 40, f => f.groups.total_count++, f => f.prior[0].run.head_sha = tip,
+    f => f.prior[0].run.id = f.group.id, f => f.prior[0].job('e2e (1)').conclusion = 'failure',
+    f => f.prior[0].job('e2e (3)').conclusion = 'skipped', f => f.prior[0].job('ios').steps[0].conclusion = 'skipped',
+    f => f.prior[0].job('ios').conclusion = 'failure', f => f.prior[0].job('ios').runner_id = 0,
+    f => f.prior[0].job('ios').conclusion = 'skipped', f => f.selection = all.replace('native=true', 'native=false'),
+  ]) {
+    const f = requeue(['ios-storekit']);
+    change(f);
+    assert.equal(await f.check(), undefined, String(change));
+  }
+  const f = requeue(['ios', 'ios-storekit'], ['ios']);
+  f.prior[1].job('ios-storekit').conclusion = 'skipped';
+  assert.equal(await f.check(), undefined);
+  assert.equal(await requeue(['ios'], ['ios-storekit']).check(), undefined);
+  assert.equal(await requeue([]).check(), undefined);
+});
+
+test('a superseding attempt or API error invalidates the plan before any gates are skipped', async () => {
+  const f = requeue(['ios']);
+  const read = f.read;
+  let first = true;
+  f.read = path => {
+    if (path.includes('event=merge_group')) {
+      if (!first) {
+        const latest = structuredClone(f.groups);
+        latest.workflow_runs[1].run_attempt++;
+        return latest;
+      }
+      first = false;
+    }
+    return read(path);
+  };
+  assert.equal(await f.check(), undefined);
+  f.read = path => {
+    if (path.includes('/annotations')) throw new Error('GitHub read failed');
+    return read(path);
+  };
+  // The CLI catches failed reads and exits nonzero. ci-changes-test.sh
+  // exercises the workflow's fallback on that exit status.
+  await assert.rejects(f.check(), /GitHub read failed/);
 });
 
 function recovered(attempt = 3, missing = ['ios-storekit']) {
@@ -74,12 +202,7 @@ function recovered(attempt = 3, missing = ['ios-storekit']) {
       job.run_attempt = i;
       job.id += i * 100;
       if (job.name === 'ci-ok') job.conclusion = 'failure';
-      if (!missing.includes(job.name)) continue;
-      Object.assign(job, { 'runner_id': 0, steps: [], labels: ['xcode-27'], conclusion: 'cancelled' });
-      const rows = [{ 'annotation_level': 'failure',
-        message: 'The job was not acquired by Runner of type hosted even after multiple attempts' }];
-      annotations.push(rows);
-      f.responses.set('/check-runs/' + job.id + '/annotations?per_page=100', rows);
+      if (missing.includes(job.name)) annotations.push(shortage(job, f.responses));
     }
     f.responses.set(root + i, run);
     f.responses.set(root + i + '/jobs?per_page=100', page);

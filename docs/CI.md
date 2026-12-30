@@ -36,9 +36,31 @@ exact runner shortage annotation. Only those jobs and the failed `ci-ok`
 may be missing a pass among the selected jobs. The final attempt must
 cover every selected job, including successful iOS and StoreKit test steps
 on assigned runners. CI checks again that no newer run replaced it.
-This adds no automatic retries. A test failure, manual cancellation,
-stack, changed base, repeated queue entry, incomplete result or API error
-keeps normal group checks.
+Only the first queue entry can use the PR result.
+
+If GitHub removes a group after a hosted Mac shortage and Release Guard
+requeues it, CI compares the queue commits directly. The new commit must
+have the same sole parent and tree as every earlier entry on that PR's
+queue ref. Each run must be a first attempt of this repository's CI
+workflow from the past 24 hours. Every earlier run must have failed only
+on unassigned `ios` or `ios-storekit` jobs and `ci-ok`. CI checks the exact
+GitHub annotations, complete job lists, all selected gates and shards,
+and the successful native gate steps on assigned runners. It reads the
+queue history again before accepting the result.
+
+The requeue keeps lint (including the new squash message), site, the Mac
+offer, `ci-ok` and Release Guard. The Android job records the original
+passing run and skips its setup and build. Of the two iOS jobs, only
+those still missing run again. Each must report a successful gate step
+or verify the Mac's signed result for this run before `ci-ok` can pass.
+
+Another shortage can use the same evidence because CI checks the whole
+chain again, starting with the original full run. Each partial run must
+identify that Android pass, independently confirm its own shortage and
+account for every outstanding iOS job. A skip alone proves nothing.
+A test failure, manual cancellation, changed range, stack, stale or
+incomplete history, or API error keeps the normal checks for the range.
+This adds no automatic retries.
 
 On changes that need Flutter but skip both browser and native jobs, the
 four free browser slots run `checks` (localizations, formatting, analysis
@@ -387,8 +409,8 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   documentation: ci.yml doesn't run them, and the `lint` gate (actionlint,
   shellcheck, `check-gates.sh`) checks them.
 
-A skipped job counts as passed for `ci-ok`. A failed or cancelled one fails
-it.
+A failed or cancelled job fails `ci-ok`. A skipped native gate needs
+proof of an earlier pass whenever the range selected it.
 
 ## Main and the nightly run (job 308)
 
@@ -934,7 +956,8 @@ tools and retries what is still downloaded.
 ## Runner images
 
 When native tests are selected, `ci-ok` requires a successful step result
-from Android, iOS and StoreKit. A Mac that never starts cannot provide one.
+from Android, iOS and StoreKit or the verified queue evidence above for
+each reused gate. A Mac that never starts cannot provide a pass.
 If GitHub explicitly reports that no hosted Mac acquired a job, the
 [recovery workflow](../.github/workflows/native-recovery.yml) can retry
 that job and its dependents once. When neither Mac starts on a PR with
@@ -944,8 +967,9 @@ current main push or nightly, the first attempt and every job result.
 It reads only GitHub metadata and the recovery script from protected main.
 It skips stale revisions, forks, holds, manual runs, merge groups,
 deliberate cancellations and failures inside tests. A second shortage
-requires inspection. See [internal builds](RELEASE.md#failures) for the
-separate signing rules.
+in that recovery workflow requires inspection. Merge groups use fresh
+queue entries with the history checks above. See
+[internal builds](RELEASE.md#failures) for the separate signing rules.
 
 On an assigned Mac both iOS gates run Flutter's simulator configuration
 before compiling. If Flutter reports missing Xcode build settings with

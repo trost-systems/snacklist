@@ -540,12 +540,15 @@ Deno.test('queue reuse only skips duplicate gates and keeps an independent CI ro
   const filter = steps.find(s => s.id === 'filter')?.run;
   assert(filter?.includes("git show -s --format='%P %T' HEAD"));
   assert(filter);
-  assertEquals(filter.match(/node scripts\/ci\/queue-reuse\.mjs[^;]*/g), [
+  assertEquals(filter.match(/node scripts\/ci\/queue-reuse\.mjs[^;)]*/g), [
     'node scripts/ci/queue-reuse.mjs',
     'node scripts/ci/queue-reuse.mjs --main-batch >&2',
   ]);
   const group = filter.split('merge_group)')[1]?.split(';;')[0];
-  assert(group?.includes('if node scripts/ci/queue-reuse.mjs; then'));
+  assert(group?.includes(`plan="$(node scripts/ci/queue-reuse.mjs)" || plan=''`));
+  for (const key of ['android_from', 'reused_ios']) {
+    assertEquals(jobs.changes?.outputs?.[key], '${{ steps.filter.outputs.' + key + ' }}');
+  }
   assert(!group?.includes('reuse=true'));
   const push = filter.split('push)')[1]?.split(';;')[0];
   assert(push?.includes('elif node scripts/ci/queue-reuse.mjs --main-batch >&2; then'));
@@ -560,14 +563,29 @@ Deno.test('selected native jobs prove the actual gate ran before ci-ok can pass'
   const jobs = read('ci');
   const stop = jobs['ci-ok']?.steps[0];
   assert(stop);
-  assert(stop?.if?.includes("needs.changes.outputs.native != 'false'"));
+  assertEquals(stop.if?.replace(/\s+/g, ' '), [
+    "contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||",
+    "needs.changes.result != 'success' || (needs.changes.outputs.native != 'false' &&",
+    "((needs.android.outputs.tested != 'success' && needs.android.outputs.reused != 'success') ||",
+    "(needs.ios.outputs.tested != 'success' && needs.changes.outputs.reused_ios != 'ios') ||",
+    "(needs.ios-storekit.outputs.tested != 'success' && needs.changes.outputs.reused_ios != 'ios-storekit')))",
+  ].join(' '));
   assertEquals(stop.run, 'exit 1');
   for (const job of ['android', 'ios', 'ios-storekit']) {
     assertEquals(jobs[job]?.outputs?.tested, job === 'android' ? '${{ steps.native.outcome }}' :
       "${{ runner.os == 'Linux' && steps.proof.outcome || steps.native.outcome }}");
     assertEquals(jobs[job]?.steps.find(s => s.id === 'native')?.run, 'scripts/gates/' + job + '.sh');
-    assert(stop.if?.includes('needs.' + job + ".outputs.tested != 'success'"));
   }
+  const android = jobs.android;
+  assert(android);
+  assertEquals(android.env?.ANDROID_FROM, '${{ needs.changes.outputs.android_from }}');
+  assertEquals(android.outputs?.reused, '${{ steps.reuse.outcome }}');
+  assertEquals(android.steps[0], {
+    name: 'Reuse Android from queue run ${{ env.ANDROID_FROM }}',
+    id: 'reuse', if: "env.ANDROID_FROM != ''",
+    run: 'test "$GITHUB_EVENT_NAME" = merge_group && test "$GITHUB_RUN_ATTEMPT" = 1',
+  });
+  for (const step of android.steps.slice(1)) assertEquals(step.if, "env.ANDROID_FROM == ''");
 });
 
 Deno.test('the Mac supplies a signed result only, with hosted gates for missing or stale proofs', () => {
@@ -601,7 +619,7 @@ Deno.test('the Mac supplies a signed result only, with hosted gates for missing 
     const job = jobs[name];
     assert(job);
     assertEquals(job.needs, ['changes', 'mac']);
-    assertEquals(job.if, "needs.changes.outputs.native == 'true'");
+    assertEquals(job.if, "needs.changes.outputs.native == 'true' && needs.changes.outputs.reused_ios != '" + name + "'");
     assertEquals(job['runs-on'],
       "${{ needs.mac.outputs.attempt == github.run_attempt && needs.mac.outputs.proof != '' && 'ubuntu-24.04' || 'xcode-27' }}");
     assertEquals(job.steps[0]?.with, {
