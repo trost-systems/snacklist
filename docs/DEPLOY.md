@@ -41,6 +41,101 @@ The guides site waits for this workflow: a site build of a push that ran it
 goes live only after the run has passed all three steps (see "Guides site"
 below). The workflow itself waits for nothing.
 
+## Vercel deploys from Git
+
+Peter's decision VD1 (2026-12-30) requires Vercel's own Git integration
+for the website, web app, MCP proxy, prototypes and Release Guard.
+Do not deploy these projects directly with the CLI or a connector.
+Do not add a GitHub Actions workflow for Vercel deploys or a `VERCEL_TOKEN`.
+Keep Vercel's system environment variables exposed to the build so the
+ignore commands can read the Git ref and `VERCEL_GIT_PREVIOUS_SHA`.
+Exit 0 skips a build and exit 1 starts it.
+
+### Release Guard
+
+Once the Git configuration lands on protected `main`, configure the existing
+`peter-trost/snacklist-release-guard` project in this order.
+
+1. Keep Git disconnected. Set the project-level `previewDeploymentsDisabled: true`
+   on `snacklist-release-guard` only, and verify that the project reports
+   `true`. This is the required control against Guard preview deployments:
+   a branch's `ignoreCommand` can override the dashboard **Ignored Build
+   Step**, including on older branches. Do not connect Git unless verification
+   succeeds. Leave the prototype project able to create previews.
+2. Scope all seven Guard variables to **Production** only and keep Git fork
+   protection on.
+3. Connect Git to `trost-systems/snacklist` with Root Directory
+   `ops/release-guard`, Production Branch `main` and **Include files outside
+   the root directory in the Build Step** enabled.
+
+The Git connection replaces the local team and project ID checks and the
+CLI deploy. Direct Guard deploys are disabled. `scripts/release/deploy-guard.sh`
+always exits 2.
+
+Branch configuration can change in a PR. Never grant preview builds access
+to release credentials. Keep both safeguards in `vercel.json`.
+`git.deploymentEnabled` disables all branches except `main`. A branch's
+`ignoreCommand` can override the dashboard step. Guard's command skips
+any ref other than `main`, including a missing ref. On `main` it fetches
+the last successful deployment's commit if the shallow clone lacks it.
+A first deploy or a failed comparison always builds. Otherwise any of
+these changes triggers a build.
+
+- Guard sources, configuration or tests under `ops/release-guard/`
+- The listing generator, Fastlane metadata, store media or brand avatar
+- Site fonts and licences, design tokens or web app icons
+- Release helpers, `.fvmrc` or the CI, review gate and rollout gate workflows
+  read by the unit tests
+
+Vercel runs `npm ci --ignore-scripts`, `npm audit --omit=dev --audit-level=high`
+and `npm test`. Ruby verifies the listing against its reviewed digest and
+generates the gallery with ffmpeg. If ffmpeg is missing, the build verifies
+the pinned Linux download's SHA-256 before unpacking it. The build copies
+the shared assets and writes only the public commit SHA from
+`VERCEL_GIT_COMMIT_SHA` to `public/guard-revision.json`.
+
+Git supplies tracked sources and `.vercelignore` excludes `.env*`. The build
+checks for untracked inputs when the Git index is available. It rejects
+links, prebuilt assets and unexpected file types or paths in `api/`, `lib/`
+and `public/`. Vercel serves only `public/` as static files and builds the
+`api/` functions separately. Tests stay outside both.
+
+CI's lint gate (`scripts/gates/lint.sh`) runs Guard's unit tests. Existing CI
+does not run the Guard Playwright check `ops/release-guard/test/ui.mjs`. Run
+the browser check locally because the Vercel build lacks Playwright from `e2e/`
+and Chromium. With
+those, Ruby and ffmpeg installed, start in `ops/release-guard` in a clean
+checkout and run `npm ci --ignore-scripts`, `bash build.sh` and `node test/ui.mjs`.
+
+After each Git deployment, run the production health check manually.
+
+```sh
+curl -fsS https://snacklist-release-guard.vercel.app/api/health | jq -e '.ready == true'
+```
+
+### Protected prototype previews
+
+Connect `family-groceries-design` to the repository with Root Directory
+`prototypes`, Production Branch `main` and Deployment Protection on for
+previews. Create a `prototype/<name>` branch for each prototype. Put its
+static entry point at `prototypes/index.html` and its assets alongside it.
+Vercel serves this directory directly. In `prototypes/vercel.json`, the
+[`git.deploymentEnabled` rules](https://vercel.com/docs/project-configuration/git-configuration)
+disable all branches with `**` and enable `prototype/*`. A matching `true`
+rule wins. The first preview checks `prototypes/` for changes since the
+branch's merge base with `main`, fetching history if needed. Later pushes
+compare with the last successful deployment. Unchanged files skip the
+build. If the comparison commit is unavailable,
+Vercel builds. Use the protected preview URL and never promote a prototype
+to production.
+
+### Retired Nexus
+
+`hummlist-nexus` has been dormant since 2026-12-02. Its Hetzner publisher
+is retired. Leave it disconnected. Both `cron.sh` and `publish.sh --deploy`
+refuse deployment with exit 2. Run `nexus/scripts/publish.sh` without
+arguments for a local build.
+
 ## Web app
 
 The Git-linked Vercel project `peter-trost/family-groceries` accepts
@@ -58,8 +153,9 @@ has the sequence and recovery steps.
 
 `scripts/vercel-ignore.sh` skips other Git branches. A production release
 always consumes the approved archive, even if the source change is small.
-`scripts/vercel.sh` accepts only the production branch, downloads the exact
-artifact through the guard, verifies the archive and version, uploads
+`scripts/vercel.sh` runs `node scripts/release/web.mjs install` in production
+only on `release`. It downloads the exact artifact through the guard,
+verifies the archive and version, uploads
 source maps when configured and removes the maps before serving the app.
 The staging job injects chunk IDs before the startup test. The installer
 checks the digest of every served asset again after removing the maps.
@@ -84,25 +180,28 @@ allow list, which has `https://preview.app.hummlist.com/**`. The phone apps'
 invite links point at `https://app.snacklist.app` (`APP_URL`, since job 174);
 Hummlist builds keep `https://app.hummlist.com`.
 
-## Guides site: snacklist.app from every push to main
+## Guides site on snacklist.app
 
 The Vercel project `hummlist-site` (Root Directory `site`, `site/vercel.json`)
-builds the site from every push to `main`: the landing pages `/de` and `/en` (where `/`
-redirects by `Accept-Language`), the guides, the changelog and the legal pages. A push to `main` is its production
-deployment and goes live on `https://snacklist.app`
-(`www.snacklist.app` redirects to it; `hummlist.com`, and through it
-`www.hummlist.com` and `hummlist-site.vercel.app`, 308 to it by the host rules
-in `site/vercel.json`) without a manual step. When the push also runs
-**Supabase deploy**, the site goes live only after that run (below). Since job 174
-the pages name snacklist.app as canonical (`siteUrl` in `site/config.json`). Every other
-branch skips the build since 2026-11-09, so check a
-site change locally with `npm run build` in `site/`.
+builds from `main` if `site/` or any of the inputs below has changed since
+the last successful deployment. This publishes the landing pages
+`/de` and `/en` (where `/` redirects by `Accept-Language`), the guides, the
+changelog and the legal pages on `https://snacklist.app`. The host rules
+redirect `www.snacklist.app`, `hummlist.com`, `www.hummlist.com` and
+`hummlist-site.vercel.app` there. The pages name snacklist.app as canonical
+(`siteUrl` in `site/config.json`). All other branches skip the build, so
+check a site change locally with `npm run build` in `site/`.
 
-The build reads two files outside `site/`, so the project setting "Include
-files outside the root directory in the Build Step" must stay on: the release
-record `releases/releases.json` and `app/pubspec.yaml`. Their version decides
-which guides and sections production shows (`site/README.md`, "Live
-version"). Without them the build fails and the last deployment stays live.
+Keep **Include files outside the root directory in the Build Step** on.
+Each of these inputs can trigger a build on its own.
+
+- `releases/releases.json` and `app/pubspec.yaml` determine which versioned
+  guides and sections production shows (`site/README.md`, "Live version").
+- `releases/flags.json` controls holds and the public API rollout.
+- `docs/store/BRAND_LIVE.md` controls the assistant listing card.
+- `docs/api/openapi.yaml` is published when the public API is on.
+- Production validates drafts in `releases/changelog/*.json` even though
+  it hides them. The build ignores `pending.json` and `rewords.json`.
 
 A public release changes what the site shows through the same path: the
 **Public release record** workflow commits the new entry to `main`
@@ -168,13 +267,34 @@ it, the sign is `GitHub answered 403` with `remaining 0` in the build log. A wai
 the team's concurrent build slots, so an app or MCP proxy build may queue
 behind it for those minutes.
 
-Check the gate without Vercel (it only reads GitHub):
+To check the gate locally, set `LIVE_SHA` to the last successful site's
+commit and run this from a checkout of the proposed `main` revision.
 
 ```bash
 cd site
-VERCEL_GIT_COMMIT_REF=main VERCEL_GIT_COMMIT_SHA=<sha> VERCEL_GIT_PREVIOUS_SHA=<sha>^ \
-  node scripts/supabase-gate.mjs; echo "exit $?"   # 1 builds, 2 stays off production
+VERCEL_GIT_COMMIT_REF=main VERCEL_GIT_PREVIOUS_SHA="$LIVE_SHA" \
+  node scripts/supabase-gate.mjs; echo "exit $?"   # 0 skips, 1 builds, 2 fails closed
 ```
+
+The gate skips unchanged site inputs before polling GitHub. For changed
+inputs it checks all commits since the live deployment, including pushes
+that skipped a site build, and follows run pages to find the covering push.
+A successful newer backend run supersedes earlier failures. If a later
+backend change has no run yet, the gate waits for it; the search limit fails
+closed. A first deployment without a previous SHA checks the current commit.
+
+## MCP and API proxy
+
+Keep `hummlist-mcp` linked with Root Directory `mcp-proxy`, production
+from `main` and branch previews enabled. The `ignoreCommand` in
+`mcp-proxy/vercel.json` supersedes the dashboard's `HEAD^` comparison.
+Production and previews skip when `mcp-proxy/` matches the last successful
+deployment. On a first preview with no previous SHA, the comparison uses
+the branch's merge base with `main`. The command fetches a missing
+`origin/main` and deepens the preview history if needed. The first
+production deployment always builds. An unavailable comparison commit
+is fetched at depth one; if the fetch fails, the build starts. The prototype
+ignore command uses the same fetch fallback for a missing previous SHA.
 
 ## Smoke test
 

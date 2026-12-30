@@ -1,3 +1,4 @@
 .vercel
 .env*
 public/assets/
+public/guard-revision.json

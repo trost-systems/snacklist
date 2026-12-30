@@ -419,12 +419,13 @@ original bundle and the Play batch is clear. Stop if the version is
 unavailable, another edit exists or the digest differs. Never substitute
 the latest internal version for the approved one.
 
-Deploy Guard from the reviewed checkout with ffmpeg available. Its static
-preview uses the public media and text in that checkout. A pinned
-`store-review` controller must also contain the exact reviewed plan and
-publisher. Verify the controller, main CI, app-specific store permissions
-and Play publishing mode before authorizing a submission. Do not mix in
-manual console edits or run the standalone Play text uploader.
+Check that Guard's Git deployment from reviewed `main` shows the approved
+gallery. Vercel builds it with Ruby and ffmpeg from the public media and
+text in that revision. A pinned `store-review` controller must also contain
+the exact reviewed plan and publisher. Verify the controller, main CI,
+app-specific store permissions and Play publishing mode before authorizing
+a submission. Do not mix in manual console edits or run the standalone
+Play text uploader.
 For listing changes, verify **Manage store presence** for the `play-review`
 account on Snacklist. Before the first submission the job reads the Play
 listing and image inventory, then abandons the edit. A successful read
@@ -1268,11 +1269,30 @@ numeric identities can exchange a token. A manual privileged workflow can
 be rerun only by its original operator. Verify changes with a read-only
 `play-listing.yml` preflight on main.
 
-The standalone Vercel project `snacklist-release-guard` has no Git deployment
-hook. From a reviewed checkout, link `ops/release-guard` to that project
-and use `scripts/release/deploy-guard.sh --deploy`. The script checks the team
-and project IDs, installs the locked packages, audits and tests, then deploys
-the guard only. Keep the GitHub App installation limited to the public project
+Release Guard deploys from Git on protected `main` through Vercel.
+Once the Git configuration lands on `main`, configure `snacklist-release-guard`
+in this order.
+
+1. Keep Git disconnected. Set the project-level `previewDeploymentsDisabled: true`
+   on `snacklist-release-guard` only, and verify that the project reports
+   `true`. This is the required control against Guard preview deployments:
+   a branch's `ignoreCommand` can override the dashboard **Ignored Build
+   Step**, including on older branches. Do not connect Git unless verification
+   succeeds. Leave the prototype project able to create previews.
+2. Scope all seven Guard variables to **Production** only and keep Git fork
+   protection on.
+3. Connect Git to `trost-systems/snacklist` with Root Directory
+   `ops/release-guard`, Production Branch `main` and **Include files outside
+   the root directory in the Build Step** enabled.
+
+Keep `git.deploymentEnabled` and `ignoreCommand` in Guard's `vercel.json` as
+additional safeguards. A branch's `ignoreCommand` can override the dashboard
+step. Direct deploys are disabled.
+For settings changes, redeploy the reviewed `main` revision in Vercel.
+After each deployment, [check production health](DEPLOY.md#release-guard)
+and confirm `/api/health` reports `ready: true` and the intended mode.
+
+Keep the GitHub App installation limited to the public project
 and the private state repository. The latter must stay private with Actions
 disabled. Changes use the previous blob SHA for concurrency. Private Git
 history retains the audit trail after older closed entries are compacted.
