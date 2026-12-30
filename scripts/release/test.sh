@@ -609,4 +609,5 @@ if [[ $failures -gt 0 ]]; then
   echo "release tests: $failures failed" >&2
   exit 1
 fi
+node --test "$here/legal-check.test.mjs"
 echo "release tests: all passed"
