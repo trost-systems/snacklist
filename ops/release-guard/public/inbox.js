@@ -494,6 +494,18 @@ function playChecklist(article, ticket, approve, appleSent) {
 
 function actionCard(row, kind) {
   const article = document.createElement('article');
+  if (row.kind === 'queue') {
+    const link = text('a', 'View PR #' + row.number + ' ↗');
+    link.href = 'https://github.com/trost-systems/snacklist/pull/' + row.number;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    const withdrawing = row.reason === 'withdraw';
+    article.append(text('h2', 'PR #' + row.number + (withdrawing ? ' · Check the queue' : ' · Unverified merge')),
+      text('p', withdrawing ? 'Guard withdrew authorization but could not confirm removal. Check the queue now.' :
+        'GitHub reported a merge that Guard could not match to the approved revision and checks. Inspect the commit on main.'),
+      link, button('Mark seen', () => submit({ action: 'acknowledge', kind, identity: row.identity })));
+    return article;
+  }
   if (row.kind === 'workflow') {
     const scope = {
       both: 'One review covers TestFlight, Play internal and staged web. Public release stays separate.',

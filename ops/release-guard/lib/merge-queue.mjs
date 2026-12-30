@@ -2,9 +2,11 @@
 // every PR in that synthetic group, and only while each still has a valid
 // owner decision for its current contribution.
 import { appId, change, checkName, origin, Refusal, repoId } from './github.mjs';
-import { digest, observe, sha, validNumber } from './policy.mjs';
+import { digest, observe, sha, validNumber, samePull } from './policy.mjs';
 import { cleared, readDiff, requireStack } from './stack.mjs';
 import { green } from './ci.mjs';
+import { currentGroup, rememberGroup } from './queue-evidence.mjs';
+import { groupCI } from './queue-ci.mjs';
 import { reviewHash } from '../public/review-link.js';
 
 const tipPattern = /^refs\/heads\/gh-readonly-queue\/main\/pr-([1-9]\d*)-([a-f0-9]{40})$/;
@@ -113,35 +115,64 @@ export async function authorizeMergeGroup(read, graphql, write, group, commit = 
     requireStack(fresh.head === entry.head && fresh.open && !fresh.hold, 'Queue member changed');
     snapshots.push(fresh);
   }
+  let native = false;
   for (const fresh of snapshots) {
-    requireStack(await green(read, fresh.head), 'Missing trusted ci-ok for #' + fresh.number);
+    requireStack(await green(read, fresh.head, undefined, fresh, jobs => {
+      native ||= jobs.some(job => job.name === 'mac' && job.head_sha === fresh.head && job.conclusion === 'success');
+    }), 'Missing trusted ci-ok for #' + fresh.number);
   }
-  const [existing, main, latest] = await Promise.all([
+  const [existing, main, latest, ci] = await Promise.all([
     read('/commits/' + tip.groupSha + '/check-runs?check_name=' +
       encodeURIComponent(checkName) + '&filter=latest&per_page=100'),
     read('/git/ref/heads/main'), queueMembers(graphql, tip.number),
+    groupCI(read, { sha: tip.groupSha, number: tip.number, base: tip.base }),
   ]);
+  requireStack(ci !== 'invalid', 'Missing trusted merge queue CI');
   requireStack(main.object?.sha === queued[0].parent, 'Merge queue no longer starts on main');
   requireStack(digest(queued) === digest(latest), 'Merge queue changed');
+  for (const fresh of snapshots) {
+    requireStack(samePull(await read('/pulls/' + fresh.number), fresh), 'Queue member changed');
+  }
   // Confirm all decisions against one state revision. A lower approval may
   // have been revoked while inspecting a later entry.
-  const members = await commit('Confirm merge group through #' + tip.number, state => {
+  const confirmed = await commit('Confirm merge group through #' + tip.number, state => {
     const now = Date.now();
-    return snapshots.map(fresh => {
-      const row = observe(state, fresh, now);
-      requireStack(cleared(row) && row.contentKey === fresh.contentKey && row.head === fresh.head,
-        'Missing release authorization for #' + fresh.number);
-      return row;
-    });
+    const members = snapshots.map(fresh => observe(state, fresh, now));
+    const missing = members.find((row, i) => !cleared(row) || row.contentKey !== snapshots[i].contentKey ||
+      row.head !== snapshots[i].head || state.queueClaims?.[row.number]?.revokedAt);
+    if (missing) return { missing: missing.number };
+    const evidence = rememberGroup(state, queued, members, now);
+    // The Mac verifies this check before it starts a native job. Only a
+    // single owner-approved PR can take that path. GitHub still requires
+    // ci-ok, and the final receipt verifies the queue workflow again.
+    const early = native && members.length === 1 && members[0].status === 'approved';
+    if (ci === 'success' || early) evidence.admittedAt ||= now;
+    return { members, evidence };
   });
+  requireStack(!confirmed.missing, 'Missing release authorization for #' + confirmed.missing);
+  const { members, evidence } = confirmed;
   const body = groupCheckBody(tip.groupSha, members, true);
+  body.external_id = evidence.external;
+  if (!evidence.admittedAt) {
+    body.status = 'in_progress';
+    delete body.conclusion;
+    body.output = { title: 'Waiting for merge queue CI',
+      summary: 'Guard will recheck every member when the queue workflow finishes.' };
+  }
   const current = existing.check_runs?.find(c => c.app?.id === appId && c.name === checkName);
-  if (current?.external_id === body.external_id && current.conclusion === 'success') return members;
-  if (current && (current.status === 'in_progress' || current.conclusion)) {
+  if (current?.external_id === body.external_id && current.status === body.status &&
+      (current.conclusion ?? undefined) === body.conclusion) return members;
+  if (current && (current.status === 'in_progress' || body.conclusion)) {
     await write('/check-runs/' + current.id, 'PATCH', body);
   } else {
     await write('/check-runs', 'POST', { head_sha: tip.groupSha, ...body });
   }
+  // A withdrawal may have raced the GitHub request. The caller replaces
+  // the green check with a failure if this optimistic write lost the race.
+  const currentDecision = await commit('Verify queue check for #' + tip.number, state =>
+    currentGroup(state, evidence, Date.now()) ||
+    state.requests[tip.number]?.queueReceipt === evidence.external);
+  requireStack(currentDecision, 'Merge group authorization was withdrawn');
   return members;
 }
 

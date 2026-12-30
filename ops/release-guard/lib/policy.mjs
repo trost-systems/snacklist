@@ -1,10 +1,20 @@
 import { createHash } from 'node:crypto';
 import { unsafePath } from './repair.mjs';
 import { bot, owner, repoId, Refusal } from './github.mjs';
+import { guardQueue, revokeQueue } from './queue-evidence.mjs';
 
 export const sha = value => /^[a-f0-9]{40}$/.test(value || '');
 export const validNumber = value => Number.isSafeInteger(value) && value > 0;
 export const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+export const labelsKey = pull => digest((pull.labels || []).map(l => [l.id, l.name]).sort());
+
+export function samePull(pull, item) {
+  return pull?.number === item.number && pull.state === 'open' && !pull.stack && !pull.draft &&
+    pull.base?.repo?.id === repoId && pull.base.ref === 'main' && pull.base.sha === item.base &&
+    pull.head?.sha === item.head && pull.head.ref === item.branch && pull.user?.id === item.author &&
+    digest(pull.title) === item.titleDigest && digest(pull.body || '') === item.description &&
+    labelsKey(pull) === item.labelsKey;
+}
 const ordinary = /^(?:app\/(?:lib\/(?:list|trip|tips|design|more|review|settings|guides|log)\/[\w/-]+\.dart|lib\/l10n\/app_localizations(?:_(?:de|en))?\.dart|test\/[\w./-]+\.dart|l10n\/app_(?:de|en)\.arb)|docs\/[\w/-]+\.md|site\/content\/(?:guides|landing)\/[\w./-]+\.(?:md|yml)|e2e\/tests\/[\w/-]+\.spec\.ts|\.cursor\/skills\/verify-(?:snacklist|family-groceries)\/features\/[\w-]+\.md)$/;
 export function isOrdinary(path) {
   return ordinary.test(path) && !unsafePath.test(path) && !path.includes('..');
@@ -66,6 +76,7 @@ export function snapshot(pull, files, layer) {
   return {
     ...raw, identity: digest(raw), contentKey, titleDigest: digest(raw.title), title: raw.title.slice(0, 180),
     paths: paths.slice(0, 30),
+    labelsKey: labelsKey(pull),
     // Group reminders when only the base tip moves under the same head.
     // Approvals use contentKey instead; a new head is a new reminder.
     noticeKey: digest({ ...raw, base: undefined, additions: pull.additions,
@@ -165,6 +176,11 @@ export function observe(state, s, now, sender) {
   const sameContent = Boolean(previous && previous.status !== 'closed' && previous.contentKey === s.contentKey);
   const legacyUpgrade = Boolean(previous && previous.status !== 'closed' && same && !previous.contentKey);
   if (grant && policy.source === grant.origin && s.open) grant.pull = s.number;
+  if (policy.status === 'authorized' && grant && policy.source === grant.origin) policy.grantId = grant.id;
+  const stop = state.queueStops?.[s.number];
+  if (stop?.head === s.head && ['authorized', 'approved'].includes(policy.status)) {
+    Object.assign(policy, { status: 'pending', attention: ['Queue evidence changed'] });
+  }
   const pending = policy.status === 'pending';
   const keepNotice = pending && previous?.status === 'pending' &&
     (same || s.noticeKey && previous.noticeKey === s.noticeKey);
@@ -193,12 +209,17 @@ export function observe(state, s, now, sender) {
     state.requests[s.number] = { number: s.number, head: s.head, status: 'closed',
       identity: unchanged ? previous.identity : s.identity, contentKey: s.contentKey,
       noticeKey: s.noticeKey, previous: unchanged ? previous.previous || previous.status : 'closed',
+      ...(previous?.queueUnverified && { queueUnverified: true, receiptUntil: previous.receiptUntil }),
       ...(unchanged && { approvedBy: previous.approvedBy, approvedAt: previous.approvedAt,
         receiptUntil: previous.receiptUntil }),
       // Repeated close deliveries must not transplant a receipt to another revision.
       ...(unchanged && previous.merged &&
         { merged: previous.merged, mergedAt: previous.mergedAt }) };
-  } else state.requests[s.number] = item;
+    if (s.draft) revokeQueue(state, s.number, now);
+  } else {
+    state.requests[s.number] = item;
+    guardQueue(state, item, now);
+  }
   return item;
 }
 
@@ -211,6 +232,7 @@ export function revokeSession(state, id, now) {
   const grant = liveSessions(state, now).find(g => g.id === id);
   if (!grant) throw new Refusal(409, 'Session closed or already merged');
   grant.revoked = true;
+  revokeQueue(state, grant.pull, now);
   const item = state.requests[grant.pull];
   if (item && ['approved', 'authorized'].includes(item.status)) {
     // The operator who stopped the session has already seen this revision.
@@ -226,11 +248,13 @@ export function revokeSession(state, id, now) {
 export function decide(state, fresh, decision, identity, now) {
   const row = state.requests[fresh.number];
   if (!row || row.status !== 'pending' || !fresh.open || fresh.hold ||
-      row.identity !== identity || identity !== fresh.identity) {
+      row.identity !== identity || identity !== fresh.identity || row.labelsKey !== fresh.labelsKey) {
     throw new Refusal(409, 'The change or decision has moved. Refresh and review the current revision.');
   }
   if (decision === 'acknowledge') row.seen = now;
   else if (decision === 'approve') {
+    if (state.queueClaims?.[fresh.number]?.revokedAt) throw new Refusal(409, 'Wait for queue withdrawal');
+    delete state.queueStops?.[fresh.number];
     delete row.mergeFailure;
     row.status = 'approved';
     row.approvedBy = owner;
