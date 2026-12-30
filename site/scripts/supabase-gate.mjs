@@ -1,5 +1,5 @@
-// Vercel's ignoreCommand for the site: a production build on main waits until the push-triggered
-// supabase-deploy run covering the new site has succeeded, so the site never announces functions
+// Vercel's ignoreCommand for the site: when site inputs change on main, wait until a push-triggered
+// supabase-deploy covers the backend changes since the live site, so the site never announces functions
 // that are not live yet. Runs in site/ before `npm ci`: Node builtins and git only.
 // Exit codes are Vercel's: 1 builds, 0 skips, anything else is an ERROR (the live site stays).
 import process from 'node:process';
@@ -18,7 +18,22 @@ const POLL_MS = 30_000;
 const GRACE_MS = 90_000;
 const LIMIT_MS = 25 * 60_000;
 const FETCH_TIMEOUT_MS = 15_000;
+const RUNS_PER_PAGE = 50;
+const MAX_RUN_PAGES = 1000 / RUNS_PER_PAGE; // GitHub caps filtered workflow searches at 1,000 runs.
 const EXIT = { skip: 0, build: 1, fail: 2 };
+// Paths start at the repository root even when Vercel runs the command in site/.
+const SITE_PATHS = [
+  ':(top)site',
+  ':(top)releases/releases.json',
+  ':(top)app/pubspec.yaml',
+  ':(top)releases/flags.json',
+  ':(top)docs/store/BRAND_LIVE.md',
+  ':(top)docs/api/openapi.yaml',
+  // Production validates drafts even though it hides them. Match draftFileNames in releases.mjs.
+  ':(top,glob)releases/changelog/*.json',
+  ':(top,exclude)releases/changelog/pending.json',
+  ':(top,exclude)releases/changelog/rewords.json',
+];
 
 // Match the ordered includes/excludes used by the backend workflow.
 const testFiles = 'supabase/functions/**/*_test.ts';
@@ -63,6 +78,8 @@ export function planFromGit(git, head, previous, remote) {
         `the live site's commit ${short(previous)} is not an ancestor of ${short(head)} within ${DEEPEN_STEPS.reduce((a, b) => a + b, 10)} commits; check supabase-deploy for the commits in between, then Redeploy with the Ignore Build Step off`,
       );
     }
+    // Compare the two trees before walking the full range for backend changes.
+    if (!git(['diff', '--name-only', previous, head, '--', ...SITE_PATHS])) return null;
     range = git(['rev-list', '--reverse', `${previous}..${head}`]).split('\n').filter(Boolean);
   }
   if (range.at(-1) !== head) range.push(head);
@@ -71,9 +88,27 @@ export function planFromGit(git, head, previous, remote) {
       .split('\n')
       .some((file) => file && touchesDeploy(file)),
   );
-  const message = git(['log', '-1', '--format=%B', head]).toLowerCase();
-  const headTriggers = triggering.includes(head) && !SKIP_MARKERS.some((m) => message.includes(m)) && !SKIP_TRAILER.test(message);
-  return { head, range, triggering, headTriggers };
+  const skipped = triggering.filter((sha) => {
+    const message = git(['log', '-1', '--format=%B', sha]).toLowerCase();
+    return SKIP_MARKERS.some((m) => message.includes(m)) || SKIP_TRAILER.test(message);
+  });
+  const headTriggers = triggering.includes(head) && !skipped.includes(head);
+  return { head, range, triggering, skipped, headTriggers };
+}
+
+// Each deploy ships the whole functions tree. Walk backwards in commit order, including a
+// multi-commit push's site-only tip. Only triggers newer than the latest run remain uncovered.
+function coverage(plan, runs) {
+  const triggering = new Set(plan.triggering);
+  const missing = [];
+  const first = plan.range.indexOf(plan.triggering[0]);
+  for (let i = plan.range.length - 1; i >= first; i--) {
+    const sha = plan.range[i];
+    const run = runs.find((r) => r.sha === sha); // Newest attempt for this SHA comes first.
+    if (run) return { run, missing };
+    if (triggering.has(sha)) missing.push(sha);
+  }
+  return { run: null, missing };
 }
 
 export function decide(plan, runs, elapsedMs, { graceMs, limitMs }) {
@@ -82,20 +117,20 @@ export function decide(plan, runs, elapsedMs, { graceMs, limitMs }) {
     return { action: 'fail', reason: `timed out after ${Math.round(elapsedMs / 60_000)} min; Redeploy in Vercel once supabase-deploy is green` };
   }
   if (runs === null) return { action: 'wait', reason: 'GitHub API unavailable' };
-  let newest;
-  for (const run of runs) {
-    const index = plan.range.indexOf(run.sha);
-    if (index >= 0 && (newest === undefined || index > plan.range.indexOf(newest.sha))) newest = run;
+  const { run, missing } = coverage(plan, runs);
+  // A later backend push needs its own deploy regardless of how the older run ended.
+  const required = missing.find((sha) => sha === plan.head ? plan.headTriggers : run && !plan.skipped?.includes(sha));
+  if (required) return { action: 'wait', reason: `supabase-deploy for ${short(required)} not created yet` };
+  if (run) {
+    const what = `supabase-deploy for ${short(run.sha)} ${run.url}`;
+    if (run.status !== 'completed') return { action: 'wait', reason: `${what} is ${run.status}` };
+    if (run.conclusion !== 'success') {
+      return { action: 'fail', reason: `${what} ended ${run.conclusion}; Redeploy in Vercel once supabase-deploy is green` };
+    }
+    if (missing.length === 0) return { action: 'build', reason: `${what} succeeded` };
   }
-  if (plan.headTriggers && newest?.sha !== plan.head) return { action: 'wait', reason: `supabase-deploy for ${short(plan.head)} not created yet` };
-  if (newest) {
-    const what = `supabase-deploy for ${short(newest.sha)} ${newest.url}`;
-    if (newest.status !== 'completed') return { action: 'wait', reason: `${what} is ${newest.status}` };
-    if (newest.conclusion === 'success') return { action: 'build', reason: `${what} succeeded` };
-    return { action: 'fail', reason: `${what} ended ${newest.conclusion}; Redeploy in Vercel once supabase-deploy is green` };
-  }
-  if (elapsedMs < graceMs) return { action: 'wait', reason: `no supabase-deploy run yet for ${plan.triggering.map(short).join(', ')}` };
-  return { action: 'build', reason: `no supabase-deploy run started for ${plan.triggering.map(short).join(', ')} (skipped or not pushed alone)` };
+  if (elapsedMs < graceMs) return { action: 'wait', reason: `no supabase-deploy run yet for ${missing.map(short).join(', ')}` };
+  return { action: 'build', reason: `no supabase-deploy run started for ${missing.map(short).join(', ')} (skipped or not pushed alone)` };
 }
 
 const short = (sha) => sha.slice(0, 8);
@@ -104,8 +139,8 @@ const short = (sha) => sha.slice(0, 8);
 // back off (a rate limit's reset or Retry-After), else 0.
 const repoPath = (env) => `${env.VERCEL_GIT_REPO_OWNER || 'trost-systems'}/${env.VERCEL_GIT_REPO_SLUG || 'snacklist'}`;
 
-async function fetchRuns(fetch, env, log, now) {
-  const url = `https://api.github.com/repos/${repoPath(env)}/actions/workflows/supabase-deploy.yml/runs?event=push&branch=main&per_page=50`;
+async function fetchRuns(fetch, env, log, now, page) {
+  const url = `https://api.github.com/repos/${repoPath(env)}/actions/workflows/supabase-deploy.yml/runs?event=push&branch=main&per_page=${RUNS_PER_PAGE}&page=${page}`;
   const headers = { accept: 'application/vnd.github+json', 'user-agent': 'snacklist-site-supabase-gate' };
   if (env.GITHUB_ACTIONS_READ_TOKEN) headers.authorization = `Bearer ${env.GITHUB_ACTIONS_READ_TOKEN}`;
   try {
@@ -128,6 +163,25 @@ async function fetchRuns(fetch, env, log, now) {
   }
 }
 
+async function pollRuns(plan, read, now, start, searched) {
+  const runs = [];
+  if (plan.triggering.length === 0) return { runs, waitMs: 0 };
+  for (let page = 1; page <= MAX_RUN_PAGES; page++) {
+    const result = await read(page);
+    if (result.runs === null || now() - start >= LIMIT_MS) return result;
+    runs.push(...result.runs);
+    // Any commit since the latest trigger can be the covering push's tip.
+    const { run, missing } = coverage(plan, runs);
+    if (!missing.length || result.runs.length < RUNS_PER_PAGE || result.runs.some(({ sha }) => searched.has(sha))) {
+      // Refresh the matching run on the next poll, but don't rescan older pages.
+      const boundary = run ?? runs[0];
+      if (boundary) searched.add(boundary.sha);
+      return { runs, waitMs: 0 };
+    }
+  }
+  throw new Error('GitHub run history truncated before reaching the site deployment range');
+}
+
 export async function main({ env, git, fetch, now, sleep, log }) {
   try {
     const ref = env.VERCEL_GIT_COMMIT_REF ?? '';
@@ -137,11 +191,20 @@ export async function main({ env, git, fetch, now, sleep, log }) {
       return EXIT.skip;
     }
     const head = env.VERCEL_GIT_COMMIT_SHA || git(['rev-parse', 'HEAD']).trim();
-    const plan = planFromGit(git, head, env.VERCEL_GIT_PREVIOUS_SHA, `https://github.com/${repoPath(env)}.git`);
+    const previous = env.VERCEL_GIT_PREVIOUS_SHA;
+    const plan = planFromGit(git, head, previous, `https://github.com/${repoPath(env)}.git`);
+    if (plan === null) {
+      log('supabase-gate: skipping, site inputs unchanged since the last successful deployment');
+      return EXIT.skip;
+    }
     const start = now();
+    const read = (page) => fetchRuns(fetch, env, log, now, page);
+    // The live site may have no deploy run. A push at or before it also ends the search.
+    const searched = new Set(previous && plan.triggering.length
+      ? git(['rev-list', '--max-count=50', previous]).trim().split('\n') : []);
     let lastReason;
     for (;;) {
-      const { runs, waitMs } = plan.triggering.length === 0 ? { runs: [], waitMs: 0 } : await fetchRuns(fetch, env, log, now);
+      const { runs, waitMs } = await pollRuns(plan, read, now, start, searched);
       const elapsed = now() - start;
       const verdict = decide(plan, runs, elapsed, { graceMs: GRACE_MS, limitMs: LIMIT_MS });
       if (verdict.reason !== lastReason) log(`supabase-gate: ${verdict.action}: ${verdict.reason}`);

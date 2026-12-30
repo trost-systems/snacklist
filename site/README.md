@@ -499,9 +499,12 @@ Delete the marker when Peter has approved that text.
 
 ## Vercel
 
-Every push to `main` is a production deployment and goes live on snacklist.app; other branches
-build nothing (`ignoreCommand`). When the push also runs **Supabase deploy**, `scripts/supabase-gate.mjs`
-holds the build until that run has succeeded and leaves the live site up if it fails
+Vercel builds snacklist.app from `main` when `site/` or any of its
+[external inputs](../docs/DEPLOY.md#guides-site-on-snacklistapp) changes.
+Other branches skip the build. For backend changes since the last successful
+site deployment, `scripts/supabase-gate.mjs` waits for the newest **Supabase deploy**
+run covering those changes. Its success supersedes earlier failures.
+A failure or timeout leaves the live site up
 (`docs/DEPLOY.md`, "The site waits for Supabase deploy"). When a public release is recorded, the
 **Public release record** workflow pushes the record to `main`, and that build shows the content
 of the new version (`docs/DEPLOY.md`, "Guides site").
