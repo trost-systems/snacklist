@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the app, MCP and prototype ignore commands in a Vercel-like clone: depth 10, so
+# Tests the app, Guard, MCP and prototype ignore commands in a Vercel-like clone: depth 10, so
 # an older VERCEL_GIT_PREVIOUS_SHA is missing, as on the release pushes of 2026-11-10 that ended in
 # ERROR (job 180). Exit 0 skips the build, 1 builds; any other code fails the deployment. Run by the
 # lint gate.
@@ -28,8 +28,10 @@ before_docs="$(commit app/test/main_test.dart 1)"
 commit docs/after.md 1 >/dev/null
 git clone -q --depth 10 --branch release "file://$tmp/origin" "$tmp/clone"
 git -C "$tmp/clone" cat-file -e "$outside^{commit}" 2>/dev/null && fail "the clone should not hold $outside"
-mkdir -p "$tmp/clone/scripts" "$tmp/clone/mcp-proxy" "$tmp/clone/prototypes"
+guard=ops/release-guard
+mkdir -p "$tmp/clone/scripts" "$tmp/clone/$guard" "$tmp/clone/mcp-proxy" "$tmp/clone/prototypes"
 cp "$REPO_ROOT/scripts/vercel-ignore.sh" "$tmp/clone/scripts/"
+cp "$REPO_ROOT/$guard/vercel-ignore.sh" "$tmp/clone/$guard/"
 cp "$REPO_ROOT/mcp-proxy/vercel-ignore.sh" "$tmp/clone/mcp-proxy/"
 cp "$REPO_ROOT/prototypes/vercel-ignore.sh" "$tmp/clone/prototypes/"
 
@@ -55,6 +57,26 @@ for path in .fvmrc scripts/flutter-version.sh vercel.json scripts/vercel.sh scri
   expect 1 release "$base" "release builds when $path changed"
 done
 
+jq -e '.git.deploymentEnabled == {"**": false, "main": true}' \
+  "$REPO_ROOT/$guard/vercel.json" >/dev/null || fail "only main should deploy Guard"
+expect 0 "" "" "missing ref skips" "$guard"
+expect 0 job/test "" "first preview skips" "$guard"
+expect 1 main "" "first deployment builds" "$guard"
+expect 1 main 0123456789abcdef0123456789abcdef01234567 "unknown previous commit builds" "$guard"
+before_guard="$(git -C "$tmp/clone" rev-parse HEAD)"
+for path in "$guard"/{api/tick.js,vercel.json,test/stack.test.mjs} \
+  app/fastlane/listing_package.rb app/fastlane/metadata/de-DE/name.txt marketing/store-listings/alt.json \
+  design/brand/market/lettering/symbol/avatar-512.png site/public/fonts/{test.woff2,OFL-test.txt} \
+  site/public/tokens.css app/web/icons/{apple-touch-icon,Icon-192,Icon-512}.png \
+  scripts/release/{after-merge,prove-repair,repair-worker,stack}.mjs .fvmrc \
+  .github/workflows/{ci,review-gate,rollout-gate}.yml; do
+  base="$(git -C "$tmp/clone" rev-parse HEAD)"
+  commit "$path" change "$tmp/clone" >/dev/null
+  expect 1 main "$base" "builds when $path alone changed" "$guard"
+done
+expect 0 release "$before_guard" "Guard changes on release skip" "$guard"
+expect 0 job/test "$before_guard" "Guard changes on a preview branch skip" "$guard"
+
 expect 1 main "" "first deployment builds" mcp-proxy
 expect 0 main "$outside" "fetches an unchanged previous commit outside the clone" mcp-proxy
 expect 1 main 0123456789abcdef0123456789abcdef01234567 "unknown previous commit builds" mcp-proxy
@@ -68,6 +90,8 @@ expect 0 prototype/demo "" "first prototype preview skips unrelated changes agai
 expect 1 main "" "first production deployment builds even with main available" mcp-proxy
 proxy="$(commit mcp-proxy/public/en.html change "$tmp/clone")"
 after_proxy="$(commit docs/after.md change "$tmp/clone")"
+expect 1 main "$before_guard" "Guard input changed before HEAD" "$guard"
+expect 0 main "$before_proxy" "proxy and docs alone skip" "$guard"
 expect 0 main "$proxy" "docs alone skip" mcp-proxy
 expect 1 main "$before_proxy" "proxy changed before HEAD" mcp-proxy
 expect 1 job/test "" "first proxy preview builds for a change before HEAD" mcp-proxy
@@ -109,17 +133,21 @@ for project in mcp-proxy prototypes; do
 done
 
 # Each project must fetch its own missing previous commit, including for changed trees.
-for project in mcp-proxy prototypes; do
+for project in mcp-proxy prototypes "$guard"; do
+  ref=prototype/demo
+  if [[ $project == "$guard" ]]; then ref=main; fi
   git clone -q --depth 1 --branch release "file://$tmp/origin" "$tmp/fetch-$project"
   mkdir -p "$tmp/fetch-$project/$project"
   cp "$REPO_ROOT/$project/vercel-ignore.sh" "$tmp/fetch-$project/$project/"
   git -C "$tmp/fetch-$project" cat-file -e "$outside^{commit}" 2>/dev/null && fail "$project: previous commit should be missing"
-  expect 0 prototype/demo "$outside" "fetches an unchanged previous tree" "$project" "$tmp/fetch-$project"
+  expect 0 "$ref" "$outside" "fetches an unchanged previous tree" "$project" "$tmp/fetch-$project"
+  git -C "$tmp/fetch-$project" cat-file -e "$outside^{commit}" || fail "$project: previous commit was not fetched"
   git clone -q --depth 1 --branch release "file://$tmp/origin" "$tmp/changed-$project"
   mkdir -p "$tmp/changed-$project/$project"
   cp "$REPO_ROOT/$project/vercel-ignore.sh" "$tmp/changed-$project/$project/"
   commit "$project/change.txt" change "$tmp/changed-$project" >/dev/null
-  expect 1 prototype/demo "$outside" "fetched previous tree differs" "$project" "$tmp/changed-$project"
+  expect 1 "$ref" "$outside" "fetched previous tree differs" "$project" "$tmp/changed-$project"
+  git -C "$tmp/changed-$project" cat-file -e "$outside^{commit}" || fail "$project: previous commit was not fetched"
 done
 
 ((failures == 0)) || exit 1

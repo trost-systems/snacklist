@@ -43,12 +43,75 @@ below). The workflow itself waits for nothing.
 
 ## Vercel deploys from Git
 
-Peter's decision G2b (2026-12-30) requires Vercel's own Git integration
-for the site, MCP proxy and prototype projects. Direct CLI and connector deploys are banned for these projects.
+Peter's decision VD1 (2026-12-30) requires Vercel's own Git integration
+for the website, web app, MCP proxy, prototypes and Release Guard.
+Do not deploy these projects directly with the CLI or a connector.
 Do not add a GitHub Actions workflow for Vercel deploys or a `VERCEL_TOKEN`.
 Keep Vercel's system environment variables exposed to the build so the
 ignore commands can read the Git ref and `VERCEL_GIT_PREVIOUS_SHA`.
 Exit 0 skips a build and exit 1 starts it.
+
+### Release Guard
+
+Once the Git configuration lands on protected `main`, configure the existing
+`peter-trost/snacklist-release-guard` project in this order.
+
+1. In the Vercel dashboard, save the **Ignored Build Step** shown below.
+   **Do not connect Git until this step is saved.**
+
+   ```sh
+   test "$VERCEL_GIT_COMMIT_REF" = main || exit 0; exit 1
+   ```
+
+   Exit 0 skips every branch except `main`, including older branches like
+   `release` that lack `ignoreCommand`. Exit 1 builds `main`.
+2. Scope all Guard secrets to **Production** only and keep Git fork protection on.
+3. Then connect Git to `trost-systems/snacklist` with Root Directory
+   `ops/release-guard`, Production Branch `main` and **Include files outside
+   the root directory in the Build Step** enabled.
+
+The Git connection replaces the local team and project ID checks and the
+CLI deploy. Direct Guard deploys are disabled. `scripts/release/deploy-guard.sh`
+always exits 2.
+
+Branch configuration can change in a PR. Never grant preview builds access
+to release credentials. Keep both safeguards in `vercel.json`.
+`git.deploymentEnabled` disables all branches except `main`. Only commits
+that set `ignoreCommand` override the dashboard step. Guard's command skips
+any ref other than `main`, including a missing ref. On `main` it fetches
+the last successful deployment's commit if the shallow clone lacks it.
+A first deploy or a failed comparison always builds. Otherwise any of
+these changes triggers a build.
+
+- Guard sources, configuration or tests under `ops/release-guard/`
+- The listing generator, Fastlane metadata, store media or brand avatar
+- Site fonts and licences, design tokens or web app icons
+- Release helpers, `.fvmrc` or the CI, review gate and rollout gate workflows
+  read by the unit tests
+
+Vercel runs `npm ci --ignore-scripts`, `npm audit --omit=dev --audit-level=high`
+and `npm test`. Ruby verifies the listing against its reviewed digest and
+generates the gallery with ffmpeg. If ffmpeg is missing, the build verifies
+the pinned Linux download's SHA-256 before unpacking it. The build copies
+the shared assets and writes only the public commit SHA from
+`VERCEL_GIT_COMMIT_SHA` to `public/guard-revision.json`.
+
+Git supplies tracked sources and `.vercelignore` excludes `.env*`. The build
+checks for untracked inputs when the Git index is available. It rejects
+links, prebuilt assets and unexpected file types or paths in `api/`, `lib/`
+and `public/`. Vercel serves only `public/` as static files and builds the
+`api/` functions separately. Tests stay outside both.
+
+The lint gate also runs Guard's unit tests. The browser check runs locally
+because the Vercel build lacks Playwright from `e2e/` and Chromium. With
+those, Ruby and ffmpeg installed, start in `ops/release-guard` in a clean
+checkout and run `npm ci --ignore-scripts`, `bash build.sh` and `node test/ui.mjs`.
+
+After each Git deployment, run the production health check manually.
+
+```sh
+curl -fsS https://snacklist-release-guard.vercel.app/api/health | jq -e '.ready == true'
+```
 
 ### Protected prototype previews
 
