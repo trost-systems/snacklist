@@ -19,18 +19,20 @@ function signed(event) {
   return leadDelivery(raw, signature, secret);
 }
 
-function setup() {
+function setup({ proofs = ['independent-codex', 'reproduced-npm-lock'],
+  digest = proofs.includes('reproduced-npm-lock') ? '2'.repeat(64) : undefined, signedDigest = digest } = {}) {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   const reviewer = publicKey.export({ type: 'spki', format: 'der' }).toString('base64url');
   const policy = 'c'.repeat(40);
   const c = { nonce: 'n'.repeat(43), issued: now - 1000, expires: now + 60000, direction: 'dependabot' };
   const row = { number: 42, head, branch, author, base: 'b'.repeat(40), route: 'dependabot',
-    digest: 'd'.repeat(64), created: now - 4000, legal: [], manual: [], proofs: ['independent-codex', 'reproduced-pub-lock'] };
+    digest: 'd'.repeat(64), created: now - 4000, legal: [], manual: [], proofs, upgrades: digest ? { npmDigest: digest } : {} };
   const report = { mode: 'report-only', outcome: 'needs-evidence', layers: [row] };
   c.binding = proofBinding(report.layers, 42, policy, c);
   const reviewedAt = now - 500;
-  const message = reviewMessage(c.binding, reviewedAt, row.proofs);
+  const message = reviewMessage(c.binding, reviewedAt, row.proofs, signedDigest);
   c.review = { reviewedAt, signature: sign(null, Buffer.from(message), privateKey).toString('base64url') };
+  if (signedDigest !== undefined) c.review.npmDigest = signedDigest;
   const check = { id: 223, name: leadCheck, app: { id: leadApp, slug }, 'head_sha': head, status: 'completed',
     conclusion: 'success', 'external_id': c.binding };
   const event = { installation: { id: installation }, action: 'completed', repository: { id: repoId }, 'check_run': check };
@@ -99,6 +101,8 @@ test('read-only diagnostics require fresh independent review, clean CI, current 
     f => { f.c.nonce = 'w'.repeat(43); },
     f => { f.c.direction = 'maintenance'; },
     f => { f.c.review.reviewedAt++; },
+    f => { delete f.c.review.npmDigest; },
+    f => { f.row.upgrades.npmDigest = f.c.review.npmDigest = '9'.repeat(64); },
     f => { f.c.review = { status: 'clean' }; },
     f => { delete f.c.review; },
     f => { f.row.proofs.push('targeted-review'); },
@@ -124,6 +128,19 @@ test('read-only diagnostics require fresh independent review, clean CI, current 
     edit(f);
     assert((await inspectProofs(f.report, f.state, f.read, now)).length, String(edit));
   }
+});
+
+test('a signature over requirements alone, another lock or unsupported machine evidence cannot clear a report', async () => {
+  for (const signedDigest of [null, '4'.repeat(64), '']) {
+    const { report, state, read } = setup({ signedDigest });
+    assert.deepEqual(await inspectProofs(report, state, read, now), ['independent-review']);
+  }
+  for (const proof of ['reproduced-pub-lock', 'reproduced-widgetbook-lock', 'unchanged-pub-licenses', 'regression-before-after']) {
+    const { report, state, read } = setup({ proofs: ['independent-codex', proof] });
+    assert.deepEqual(await inspectProofs(report, state, read, now), ['missing-execution-evidence']);
+  }
+  const { report, state, read } = setup({ proofs: ['independent-codex'], signedDigest: '4'.repeat(64) });
+  assert.deepEqual(await inspectProofs(report, state, read, now), ['independent-review', 'missing-execution-evidence']);
 });
 
 test('a restack changes the child challenge and an upper approval cannot cover its parent', () => {

@@ -526,6 +526,7 @@ fi
 # --- record.mjs -----------------------------------------------------------------------------
 node --test "$here/record.test.mjs" >"$tmp/record.log" 2>&1 || fail "record.test.mjs"$'\n'"$(cat "$tmp/record.log")"
 node --test "$here/loc.test.mjs" >"$tmp/loc.log" 2>&1 || fail "loc.test.mjs"$'\n'"$(cat "$tmp/loc.log")"
+node --test "$here/lead-npm.test.mjs" >"$tmp/lead-npm.log" 2>&1 || fail "lead-npm.test.mjs"$'\n'"$(cat "$tmp/lead-npm.log")"
 
 # --- changelog.mjs and gates/changelog.sh -----------------------------------------------------
 node --test "$here/changelog.test.mjs" >"$tmp/changelog.log" 2>&1 || fail "changelog.test.mjs"$'\n'"$(cat "$tmp/changelog.log")"

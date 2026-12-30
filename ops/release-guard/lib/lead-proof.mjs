@@ -41,21 +41,26 @@ export function proofBinding(layers, number, policy, challenge) {
     challenge.direction, challenge.assignment, challenge.nonce, challenge.issued, challenge.expires]);
 }
 
-export function reviewMessage(binding, reviewedAt, proofs) {
-  return JSON.stringify(['snacklist/independent-codex/v1', binding, reviewedAt,
-    'scope-confirmed', 'no-must-fix', 'no-legal-conditions', proofs]);
+export function reviewMessage(binding, reviewedAt, proofs, npmDigest) {
+  return JSON.stringify(['snacklist/independent-codex/v2', binding, reviewedAt,
+    'scope-confirmed', 'no-must-fix', 'no-legal-conditions', proofs, npmDigest ?? null]);
 }
 
 function cleanReview(row, challenge, key, now) {
   try {
-    const { signature, reviewedAt } = challenge.review;
+    const { signature, reviewedAt, npmDigest } = challenge.review;
+    if (!row.proofs.includes('independent-codex')) return false;
+    if (row.proofs.includes('reproduced-npm-lock')) {
+      if (row.route !== 'dependabot' || typeof npmDigest !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(npmDigest) || npmDigest !== row.upgrades?.npmDigest) return false;
+    } else if (npmDigest !== undefined || row.upgrades?.npmDigest !== undefined) return false;
     if (!valid(reviewedAt) || reviewedAt < challenge.issued || reviewedAt > now ||
         typeof key !== 'string' || !/^[a-zA-Z0-9_-]{59}$/.test(key) ||
         typeof signature !== 'string' || !/^[a-zA-Z0-9_-]{86}$/.test(signature)) return false;
     const pub = createPublicKey({ key: Buffer.from(key, 'base64url'), format: 'der', type: 'spki' });
     return pub.asymmetricKeyType === 'ed25519' &&
       pub.export({ format: 'der', type: 'spki' }).toString('base64url') === key &&
-      verify(null, Buffer.from(reviewMessage(challenge.binding, reviewedAt, row.proofs)),
+      verify(null, Buffer.from(reviewMessage(challenge.binding, reviewedAt, row.proofs, npmDigest)),
         pub, Buffer.from(signature, 'base64url'));
   } catch { return false; }
 }
@@ -94,6 +99,11 @@ export async function inspectProofs(report, state, read, now) {
       continue;
     }
     if (lead.holds?.[n] || lead.holds?.[row.head]) gaps.add('legal-hold');
+    // A reviewer signing a list of requirements cannot substitute for
+    // running the checks. Keep these routes closed until they have receipts.
+    if (row.route === 'posthog' || (row.route === 'dependabot' && !row.proofs.includes('reproduced-npm-lock')) ||
+        row.proofs.some(name => ['reproduced-pub-lock', 'reproduced-widgetbook-lock',
+          'unchanged-pub-licenses', 'regression-before-after'].includes(name))) gaps.add('missing-execution-evidence');
     if (state.workers?.[lead.reviewer] || !cleanReview(row, c, lead.reviewer, now)) gaps.add('independent-review');
     try {
       if (!await green(read, row.head, undefined, row)) gaps.add('ci');

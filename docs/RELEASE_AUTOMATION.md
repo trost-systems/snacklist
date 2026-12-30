@@ -115,7 +115,7 @@ execute code from a PR or write release state. Guard's live authorization
 path and both required checks are unchanged. A PR decision never permits
 an internal Mac job or a store or web rollout.
 
-Run `node --test ops/release-guard/test/lead-*.test.mjs` for the
+Run `node --test ops/release-guard/test/lead-*.test.mjs scripts/release/lead-npm.test.mjs` for the
 offline policy, identity, stack and negative cases. Run
 `node scripts/release/lead-replay.mjs` from the repository root with
 full history and the four original PR heads available locally. Fetch a
@@ -131,6 +131,23 @@ the landed commits. It never attributes an approval to an old PR.
 | #973 | Workflow changes stay with the owner. The Legal inventory also covers several of these workflows. |
 | #974 | Supabase and a test edit cannot qualify as a routine dependency bump. |
 | Isolated Playwright patch from #930 | Ordinary dependency scope. Reproduce the lockfile and obtain independent review before considering delegation. |
+
+Add `--reproduce-npm` to the replay to test the isolated Playwright
+update against the public npm registry. The default replay stays offline.
+Use a trusted checkout with current `origin/main`, Node 24 and its bundled
+npm. The helper starts from the two original files on protected main,
+requests only the proposed versions of existing development dependencies
+and disables install scripts. It uses a fresh directory, home and cache,
+then compares both output files byte for byte and removes the directory.
+An error, timeout or mismatch stops the rehearsal.
+
+The independent reviewer must derive the digest from the reproduced files
+and sign it with the exact revision challenge. Guard compares that signed
+value with its own digest of the proposed manifest and lockfile. A digest
+alone grants nothing. The replay has no signing key. Live reviewer signing
+and delegation remain disabled. Pub, Widgetbook, license and regression
+checks still need their own execution receipts. A signature listing those
+requirements cannot clear them.
 
 Use the protected controller's complete Legal inventory and inspect both
 names for moves. Never apply the inbox's short file preview as a policy.
