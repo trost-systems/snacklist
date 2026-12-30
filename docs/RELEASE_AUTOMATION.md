@@ -74,6 +74,14 @@ from the inbox card before enqueue. It binds the ordered entries to the
 temporary commit and the Guard check. A gap, changed membership, failed
 PR run or native stack blocks the group.
 
+If earlier PRs merge while the last PR is testing, GitHub can remove them
+from the queue without changing the commit under test. Guard keeps the
+original check and its full membership only when every removed PR has a
+verified receipt for that exact head, squash commit and parent, and every
+remaining entry still matches in order. It waits up to ten minutes for
+delayed receipts before failing the check. The queue must still start at
+current `main` and pass CI on the original commit.
+
 Guard normally waits for the queue's own CI run before confirming the
 group. A single owner-approved native PR may get the group check first so
 the Mac can verify it before accepting work. Both required checks still

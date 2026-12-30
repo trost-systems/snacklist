@@ -7,7 +7,7 @@ import { groupCI } from '../lib/queue-ci.mjs';
 import { invalidateClaims, leaveQueue, withdraw } from '../lib/withdraw.mjs';
 import { notices, fallbackNotice, reserveNotices } from '../lib/notify.mjs';
 import { reviewSignal } from '../lib/attention.mjs';
-import { stopChangedDelivery } from '../lib/pulls.mjs';
+import { retirePull, stopChangedDelivery } from '../lib/pulls.mjs';
 
 const now = Date.parse('2026-12-30T00:00:00Z');
 const hash = n => String(n).repeat(40);
@@ -32,6 +32,78 @@ function grouped() {
   const b = rememberGroup(state, entries, [lower, upper], now);
   return { state, a, b };
 }
+
+function land(state, group) {
+  const p = { ...pull(group.number), state: 'closed', merged: true, 'merge_commit_sha': group.sha,
+    'merged_at': new Date(now + 1000).toISOString() };
+  group.admittedAt = now;
+  retirePull(state, snapshot(p, files), p, now + 1001, undefined, group.external);
+  assert.equal(state.requests[group.number].queueReceipt, group.external);
+}
+
+function resume(state, group, count, at = now + 2000) {
+  const entries = group.members.slice(count);
+  return rememberGroup(state, entries, entries.map(m => state.requests[m.number]), at);
+}
+
+test('two earlier PRs can land together or one at a time without replacing the tip evidence', () => {
+  for (const together of [true, false]) {
+    const { state, a, b } = grouped();
+    const third = snapshot(pull(5), files);
+    observe(state, third, now);
+    decide(state, third, 'approve', third.identity, now);
+    const c = rememberGroup(state, [...b.members, { number: 5, commit: hash(6), parent: b.sha }],
+      [state.requests[1], state.requests[2], state.requests[5]], now);
+    const original = structuredClone(c);
+    land(state, a);
+    if (!together) assert.equal(resume(state, c, 1), c);
+    land(state, b);
+    assert.equal(resume(state, c, 2), c);
+    assert.deepEqual(c, original);
+    assert(currentGroup(state, c, now + 2000));
+    land(state, c);
+  }
+});
+
+test('a shorter queue never covers a different claim, changed parent or unverified lower receipt', () => {
+  for (const change of [
+    ({ state }) => { delete state.requests[1].queueReceipt; },
+    ({ state }) => { state.requests[1].queueUnverified = true; },
+    ({ state }) => { state.requests[1].head = hash(8); },
+    ({ state }) => { state.requests[1].merged = hash(8); },
+    ({ state }) => { state.requests[1].hold = true; },
+    ({ state }) => { state.requests[1].source = 'external'; },
+    ({ state }) => { state.requests[1].approvedBy = owner; },
+    ({ state }) => { state.queueClaims[2].at++; },
+    ({ a }) => { delete a.admittedAt; },
+    ({ a }) => { delete a.retiredAt; },
+    ({ a }) => { a.revokedAt = now; },
+    ({ a }) => { a.members[0].head = hash(8); },
+    ({ a }) => { a.base = hash(8); },
+    ({ b }) => { b.external = hash(7); },
+    ({ b }) => { b.members[0].key = hash(8); },
+    ({ b }) => { b.members[1].parent = hash(8); },
+    ({ b }) => { b.revokedAt = now; },
+    ({ b }) => { b.retiredAt = now; },
+  ]) {
+    const fixture = grouped();
+    const { state, a, b } = fixture;
+    land(state, a);
+    change(fixture);
+    assert.throws(() => resume(state, b, 1), /invalidated|receipt/, String(change));
+    assert(!b.admittedAt);
+  }
+});
+
+test('a missing landing has a bounded wait and cannot outlive revocation', () => {
+  const { state, b } = grouped();
+  assert.equal(resume(state, b, 1, now), undefined);
+  assert.equal(resume(state, b, 1, now + 9 * 60000), undefined);
+  assert.throws(() => resume(state, b, 1, now + 10 * 60000), /timed out/);
+  revokeSession(state, 'one', now + 10 * 60000);
+  assert.throws(() => resume(state, b, 1), /invalidated/);
+  assert(!b.admittedAt);
+});
 
 test('revoking a lower grant withdraws all groups and keeps the original evidence', () => {
   const { state, a, b } = grouped();
