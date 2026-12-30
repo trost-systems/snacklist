@@ -11,36 +11,39 @@ listener, access to the signing key or credentials for this Mac.
 - The installed controller uses the operator's GitHub CLI login. Its
   permissions exceed what CI needs. Never run the installer or controller
   from an unreviewed checkout. The controller checks protected main,
-  repository and workflow IDs, the running job, and the private Guard
-  record independently of the workflow.
-- Only a single, current, same-repo revision from Peter, the development
-  bot or official Dependabot can qualify. Check the Guard link against the
-  actual diff before approving. The controller checks the original pending
-  and approved records in Guard's signed history for the same PR, head,
-  base and review identity. A prior approval carried across a rebase can
-  still allow a merge. It cannot authorize execution on the Mac.
+  repository and workflow IDs and the running job independently of the
+  workflow. Queue and main runs also check the private Guard record.
+- Open, non-draft, non-stack PRs by Peter or the development bot can run
+  from this repository without Guard approval or a limit on commits. The
+  live branch must still match the PR head. The offered commit may be that
+  head or a two-parent merge whose second parent is the head and whose first
+  parent is current main or an ancestor of it. Queue and main runs retain
+  their Guard approval and single-revision checks, including signed decision
+  history; those paths also accept eligible official Dependabot changes.
 - A PR gets ten minutes for initial pickup. If both hosted jobs never
   acquire a runner, a single retry can offer them to the Mac again for
   two minutes. The controller checks both shortage annotations and
-  requires the same approval. A partial failure stays on hosted CI.
+  applies the same authorization checks as the initial offer. A partial
+  failure stays on hosted CI.
 - Each launchd socket accepts connections only from the installing user.
   The corresponding service verifies the peer and runs as a hidden
   non-admin account with no login shell. It accepts a tree ID, size and
   public source archive. It cannot run commands named by callers.
-- The controller exports the approved Git tree using local objects in an
+- The controller exports the verified Git tree using local objects in an
   empty bare repo. It ignores operator working files, hooks and Git config.
   If the objects are missing, it fetches the GitHub archive for that SHA.
   The helper verifies the full tree and the checksums of the installed
-  test drivers. Guard is checked again before executing project code,
-  during the tests and before reporting success.
+  test drivers. Authorization is checked again before executing project code,
+  during the tests and before reporting success. PR authorization uses the
+  live GitHub PR and refs; queue and main authorization also checks Guard.
 - Each account has its own SDK, package caches and simulator data.
   Each checkout and temporary directory is fresh. The three accounts
   cannot traverse the operator's home or one another's homes. They receive
   no operator environment, GitHub token or store credentials.
-- Approved code uses normal macOS networking and Apple's standard Swift
+- Authorized code uses normal macOS networking and Apple's standard Swift
   protections. It can reach local services, readable shared drives and
   other resources accessible to its account. Its caches persist. Only
-  approve trusted code and dependencies. Keep all test input synthetic.
+  run trusted code and dependencies. Keep all test input synthetic.
   Signing and store uploads stay on GitHub.
 
 ## Install from a reviewed revision

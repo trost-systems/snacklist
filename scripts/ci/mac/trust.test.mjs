@@ -24,7 +24,7 @@ function fixture(event = 'pull_request') {
   const landed = !queue && event !== 'pull_request';
   const group = 'gh-readonly-queue/main/pr-10-' + main;
   const sha = landed ? main : merge;
-  const pr = { number, user: { id: owner }, base: { repo, ref: 'main', sha: main },
+  const pr = { number, user: { id: owner, login: 'peter-trost' }, base: { repo, ref: 'main', sha: main },
     head: { repo, ref: branch, sha: head }, draft: false, state: 'open', labels: [], commits: 1, 'merge_commit_sha': merge };
   const run = { id, 'workflow_id': workflow, path: '.github/workflows/ci.yml', 'run_attempt': 1,
     actor: { id: owner }, 'head_sha': landed || queue ? sha : head, status: 'in_progress', event,
@@ -62,13 +62,14 @@ function fixture(event = 'pull_request') {
   const api = new Map([
     ['/actions/runs/100', run], ['/actions/runs/100/attempts/1/jobs?per_page=100', jobs],
     ['/branches/main', trunk], ['/rules/branches/main?per_page=100', rules], ['/pulls/10', pr],
+    ['/git/ref/heads/' + branch, { ref: 'refs/heads/' + branch, object: { sha: head, type: 'commit' } }],
     ['/git/commits/' + sha, tip], ['/git/commits/' + head, revision], ['/git/ref/heads/' + group, ref],
     ['/commits/' + merge + '/check-runs?check_name=Snacklist%20release%20authorization&filter=all&per_page=2',
       { 'total_count': 1, 'check_runs': [check] }],
   ]);
   const inspect = () => authorize(id, path => {
     assert.ok(api.has(path), 'unexpected read ' + path);
-    return api.get(path);
+    return Promise.resolve(api.get(path));
   }, () => state, now);
   return { api, inspect, pr, run, broker, row, state, trunk, checks, rules, tip, revision, ref, check, jobs,
     history, change, before, after };
@@ -100,14 +101,12 @@ test('a second PR offer needs a fresh decision check and two confirmed unassigne
   assert.deepEqual(await f.inspect(), { ...job, attempt: 2, number, tree });
   f.run.triggering_actor.id = owner;
   assert.ok(await f.inspect());
-  f.row.hold = true;
-  assert.equal(await f.inspect(), undefined);
   for (const change of [
     g => g.run.triggering_actor.id = 1, g => g.run.run_attempt++, g => g.broker.run_attempt--,
     g => g.prior[3].conclusion = 'success', g => g.prior[4].steps.push({ name: 'test' }),
     g => g.prior[3].runner_id++, g => g.prior[1].conclusion = 'failure', g => g.prior[2].head_sha = main,
     g => g.prior.pop(), g => g.annotation.message = 'cancelled', g => g.step.name = 'Offer native CI ' + main,
-    g => g.step.conclusion = 'skipped', g => g.after.head = main, g => g.row.status = 'pending',
+    g => g.step.conclusion = 'skipped',
   ]) {
     const wrong = retry();
     change(wrong);
@@ -115,7 +114,7 @@ test('a second PR offer needs a fresh decision check and two confirmed unassigne
   }
 });
 
-for (const event of ['pull_request', 'merge_group', 'push', 'schedule', 'workflow_dispatch']) {
+for (const event of ['merge_group', 'push', 'schedule', 'workflow_dispatch']) {
   test('accepts a single owner-approved ' + event + ' on current protected main', async () => {
     const result = await fixture(event).inspect();
     assert.deepEqual(result, { ...job, event, number, tree, sha: ['pull_request', 'merge_group'].includes(event) ? merge : main });
@@ -135,27 +134,6 @@ for (const event of ['pull_request', 'merge_group', 'push', 'schedule', 'workflo
   });
 }
 
-test('immutable decision evidence never substitutes for the current authorization', async () => {
-  const f = fixture();
-  f.history.unshift({ ...f.change, sha: '0'.repeat(40) });
-  assert.ok(await f.inspect());
-  f.history.splice(0);
-  assert.ok(await f.inspect());
-  f.row.hold = true;
-  assert.equal(await f.inspect(), undefined);
-  f.row.hold = false;
-  f.row.identity = 'f'.repeat(64);
-  assert.equal(await f.inspect(), undefined);
-});
-
-test('a same-repo bot still needs explicit owner approval', async () => {
-  const f = fixture();
-  f.run.actor.id = f.pr.user.id = f.row.author = 341616691;
-  assert.ok(await f.inspect());
-  f.row.status = 'authorized';
-  assert.equal(await f.inspect(), undefined);
-});
-
 function dependency(event) {
   const f = fixture(event);
   f.pr.user = { id: 49699333, login: 'dependabot[bot]', type: 'Bot' };
@@ -169,7 +147,7 @@ function dependency(event) {
   return f;
 }
 
-for (const event of ['pull_request', 'merge_group', 'push']) {
+for (const event of ['merge_group', 'push']) {
   test('official Dependabot needs an owner-approved same-repo revision on ' + event, async () => {
     const f = dependency(event);
     assert.ok(await f.inspect());
@@ -189,15 +167,6 @@ for (const event of ['pull_request', 'merge_group', 'push']) {
   });
 }
 
-test('a dependency branch alone cannot turn another author into Dependabot', async () => {
-  const f = dependency('pull_request');
-  f.row.author = f.pr.user.id = owner;
-  assert.equal(await f.inspect(), undefined);
-  const pending = dependency('pull_request');
-  pending.row.status = 'authorized';
-  assert.equal(await pending.inspect(), undefined);
-});
-
 for (const [reason, change] of Object.entries({
   'foreign workflow': f => f.run.workflow_id++,
   'altered path': f => f.run.path = 'build.yml',
@@ -205,7 +174,6 @@ for (const [reason, change] of Object.entries({
   'fork run': f => f.run.head_repository = { id: 1 },
   'fork PR even if the owner approved it': f => f.pr.head.repo = { id: 1 },
   'external contributor': f => f.row.author = f.pr.user.id = 1,
-  'other sender': f => f.run.actor.id = 1,
   'PR target': f => f.run.event = 'pull_request_target',
   'manual rerun': f => f.run.run_attempt++,
   'cancelled': f => f.run.status = 'completed',
@@ -225,24 +193,85 @@ for (const [reason, change] of Object.entries({
   'draft': f => f.pr.draft = true,
   'closed': f => f.pr.state = 'closed',
   'moved branch': f => f.pr.head.sha = main,
-  'new base': f => f.trunk.commit.sha = head,
-  'different merge result': f => f.pr.merge_commit_sha = head,
   'additional parent': f => f.tip.parents.push({ sha: head }),
-  'other tree': f => f.tip.tree.sha = main,
-  'unverified lower layer': f => f.revision.parents[0].sha = merge,
-  'pending': f => f.row.status = 'pending',
-  'rejected': f => f.row.status = 'rejected',
-  'held in Guard': f => f.row.hold = true,
-  'missing owner': f => delete f.row.approvedBy,
-  'bot approval': f => f.row.approvedBy = 341616691,
-  'approval for another head': f => f.row.head = main,
-  'approval expired': f => f.row.approvedAt = now - 72 * 3600000,
-  'future approval': f => f.row.approvedAt = now + 1,
-  'missing Guard record': f => delete f.state.requests[number],
 })) test('rejects ' + reason, async () => {
   const f = fixture();
   change(f);
   assert.equal(await f.inspect(), undefined);
+});
+
+test('a regenerated merge ref remains valid after main advances, but a moved branch does not', async () => {
+  const f = fixture();
+  const newer = 'f'.repeat(40);
+  f.trunk.commit.sha = newer;
+  f.pr.base.sha = newer;
+  f.pr.merge_commit_sha = 'e'.repeat(40);
+  f.api.set('/compare/' + main + '...' + newer, { status: 'ahead' });
+  assert.deepEqual(await f.inspect(), { ...job, number, tree });
+  f.pr.head.sha = newer;
+  f.api.get('/git/ref/heads/' + branch).object.sha = newer;
+  assert.equal(await f.inspect(), undefined);
+});
+
+test('missing refs deny authorization while transient API failures propagate', async () => {
+  for (const path of ['/git/ref/heads/' + branch, '/compare/' + main + '...' + 'f'.repeat(40)]) {
+    const f = fixture();
+    f.trunk.commit.sha = 'f'.repeat(40);
+    const inspect = error => authorize(id, requested => {
+      if (requested === path) throw error;
+      assert.ok(f.api.has(requested), 'unexpected read ' + requested);
+      return f.api.get(requested);
+    }, () => f.state, now);
+    for (const error of [{ status: 404 }, { stderr: 'gh: Not Found (HTTP 404)\n' }]) {
+      assert.equal(await inspect(error), undefined);
+    }
+    for (const error of [{ status: 503 }, { status: 403 }, new Error('network error')]) {
+      await assert.rejects(inspect(error), rejected => rejected === error);
+    }
+  }
+});
+
+test('trusted authors and multiple commits need no Guard decision', async () => {
+  for (const [id, login] of [[owner, 'peter-trost'], [341616691, 'petertrost-bot']]) {
+    const f = fixture();
+    f.pr.user = { id, login };
+    f.pr.commits = 7;
+    f.state.requests = {};
+    assert.deepEqual(await f.inspect(), { ...job, number, tree });
+  }
+});
+
+test('merge base must be an ancestor of live main and head must match the live branch', async () => {
+  const base = 'e'.repeat(40);
+  const path = '/compare/' + base + '...' + main;
+  const f = fixture();
+  f.tip.parents[0].sha = base;
+  f.pr.base.sha = base;
+  f.api.set(path, { status: 'ahead' });
+  assert.ok(await f.inspect());
+  for (const status of ['behind', 'diverged']) {
+    f.api.set(path, { status });
+    assert.equal(await f.inspect(), undefined);
+  }
+  for (const change of [
+    g => g.tip.parents[1].sha = main,
+    g => g.api.set('/git/ref/heads/' + branch, undefined),
+    g => g.api.get('/git/ref/heads/' + branch).object.sha = main,
+    g => g.api.get('/git/ref/heads/' + branch).ref = 'refs/heads/other',
+    g => delete g.api.get('/git/ref/heads/' + branch).object.type,
+    g => g.pr.user.login = 'someone-else',
+    g => g.pr.head.repo = null,
+  ]) {
+    const wrong = fixture();
+    change(wrong);
+    assert.equal(await wrong.inspect(), undefined);
+  }
+});
+
+test('accepts an offered direct PR head and binds its tree', async () => {
+  const f = fixture();
+  f.broker.steps[0].name = 'Offer native CI ' + head;
+  assert.deepEqual(await f.inspect(), { ...job, sha: head, number, tree });
 });
 
 test('queue must still be a single live checked revision', async () => {
