@@ -9,6 +9,7 @@ import process from 'node:process';
 import { matchesLegalPath, legalPaths } from '../../ops/release-guard/lib/lead-legal-paths.mjs';
 import { inspectDependencies } from '../../ops/release-guard/lib/lead-dependencies.mjs';
 import { reviewScope } from '../../ops/release-guard/lib/lead-scope.mjs';
+import { reproduceNpm } from './lead-npm.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
 const files = (...args) => git(...args).split('\0').filter(Boolean);
@@ -28,12 +29,14 @@ const records = [
   [974, '8d696ef52497660a7634a0770f7ffcfb68cea7be', '88ef9696a165d58a636c66b3f13918c213a77a8f',
     'dependabot/pub/app/pub-minor-599b1a5d0a', 'Build(deps): bump the pub-minor group in /app with 2 updates'],
 ];
-const bodies = process.argv[2] === '--bodies' ? JSON.parse(readFileSync(0, 'utf8')) : null;
+const flags = process.argv.slice(2);
+assert(flags.every(flag => ['--bodies', '--reproduce-npm'].includes(flag)), 'Unknown replay option');
+const bodies = flags.includes('--bodies') ? JSON.parse(readFileSync(0, 'utf8')) : null;
 const summary = [];
 // A *synthetic* control extracted from the original #930 graph. Isolate
 // the ordinary test-runner patch from the other two direct upgrades.
 // No PR, check, CI run or actor is attributed to this subset.
-function runnerOnly(entries) {
+function runnerOnly(entries, base) {
   const subset = entries.map(file => {
     const before = JSON.parse(file.before);
     const after = JSON.parse(file.after);
@@ -52,7 +55,12 @@ function runnerOnly(entries) {
   assert.equal(graph.targeted, false);
   assert.equal(graph.updates.length, 3);
   assert.deepEqual(graph.proofs, ['reproduced-npm-lock']);
-  console.log('Synthetic test-runner-only control passed scope triage. Lock reproduction and independent review still required.');
+  if (flags.includes('--reproduce-npm')) {
+    assert.equal(reproduceNpm(base, subset), graph.npmDigest);
+    console.log('Reproduced both Playwright-only files from protected history. Independent review still required.');
+  } else {
+    console.log('Synthetic test-runner-only control passed scope triage. Lock reproduction and independent review still required.');
+  }
 }
 for (const [number, landed, head, branch, title] of records) {
   const parent = git('rev-parse', landed + '^').trim();
@@ -75,7 +83,7 @@ for (const [number, landed, head, branch, title] of records) {
       added: lines.filter(line => line.startsWith('+')).map(line => line.slice(1)),
       removed: lines.filter(line => line.startsWith('-')).map(line => line.slice(1)) };
   });
-  if (number === 930) runnerOnly(entries);
+  if (number === 930) runnerOnly(entries, parent);
   const body = bodies ? bodies[number] : '';
   assert(typeof body === 'string');
   const commits = Number(git('rev-list', '--count', base + '..' + head));

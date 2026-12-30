@@ -1,5 +1,6 @@
 // Conservative version-only diffs for Snacklist's two Dependabot ecosystems.
 // Unknown formats are manual. Nothing below installs or executes a dependency.
+import { createHash } from 'node:crypto';
 import { isDeepStrictEqual as same } from 'node:util';
 
 const pub = 'app/pubspec.yaml';
@@ -12,6 +13,14 @@ const sensitive = /purchas|revenue.?cat|billing|payment|in.app|paywall|stripe|an
 const numeric = /^(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})$/;
 const check = ok => { if (!ok) throw new Error('Unsupported or ambiguous dependency delta'); };
 const object = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+
+// Guard derives the expected value from the complete verified blobs. The
+// independent reviewer derives its value from npm's actual output files.
+export function npmDigest(manifestText, lockText) {
+  return createHash('sha256').update(JSON.stringify([
+    'snacklist/npm-reproduction/v1', manifestText, lockText,
+  ])).digest('hex');
+}
 
 function version(notes, name, from, to) {
   check(numeric.test(from) && numeric.test(to));
@@ -121,6 +130,7 @@ function npmUpdates(files, result) {
   }
   check(!direct.size);
   result.proofs.add('reproduced-npm-lock');
+  if (!result.legal.size) result.npmDigest = npmDigest(files.get(npm).after, files.get(npmLock).after);
 }
 
 // The protected manifest supplies the structure. Permit replacements of
@@ -216,5 +226,5 @@ export function inspectDependencies(changes) {
     // invalid or incomplete lock graphs. Do not rely on the PR title.
     result.legal.add('unverified-dependencies');
   }
-  return { updates: result.updates, legal: [...result.legal], proofs: [...result.proofs], targeted: result.targeted };
+  return { ...result, legal: [...result.legal], proofs: [...result.proofs] };
 }
