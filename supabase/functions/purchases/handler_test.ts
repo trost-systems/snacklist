@@ -106,7 +106,9 @@ class Books implements Ledger {
     });
   }
 
-  reinstate(store: string, tx: string): Promise<boolean> {
+  reinstate(
+    { store, transactionId: tx }: { store: string; transactionId: string },
+  ): Promise<boolean> {
     this.writes++;
     const row = this.rows.get(`${store}:${tx}`);
     if (!row?.revoked) return Promise.resolve(false);

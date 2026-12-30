@@ -134,10 +134,9 @@ Deno.test('monthly keeps the store period, including Play base plan and grace da
   }
 });
 
-Deno.test('a refund identifies the charge separately from the original subscription', () => {
+Deno.test('refunds and reversals carry both store charge and original subscription identity', () => {
   for (const transaction_id of ['t2', null]) {
-    const a = action('CANCELLATION', { transaction_id, cancel_reason: 'CUSTOMER_SUPPORT' });
-    assertEquals(a.do === 'revoke' && a.refund, {
+    const refund = {
       store: 'apple',
       transactionId: 't1',
       periodTransactionId: transaction_id,
@@ -145,8 +144,13 @@ Deno.test('a refund identifies the charge separately from the original subscript
       plan: 'yearly',
       environment: 'Production',
       purchasedAt: new Date(NOW.getTime() - 165 * day),
-      revokedAt: NOW,
+      eventAt: NOW,
+    } as const;
+    assertEquals(action('CANCELLATION', { transaction_id, cancel_reason: 'CUSTOMER_SUPPORT' }), {
+      do: 'revoke',
+      refund,
     });
+    assertEquals(action('REFUND_REVERSED', { transaction_id }), { do: 'reinstate', refund });
   }
 });
 
@@ -239,8 +243,7 @@ Deno.test('SUBSCRIPTION_EXTENDED moves the end; SUBSCRIPTION_PAUSED keeps premiu
   });
 });
 
-Deno.test('REFUND_REVERSED reinstates; TRANSFER, PRODUCT_CHANGE and others write nothing', () => {
-  assertEquals(action('REFUND_REVERSED'), { do: 'reinstate', store: 'apple', transactionId: 't1' });
+Deno.test('TRANSFER, PRODUCT_CHANGE and others write nothing', () => {
   for (
     const type of [
       'TRANSFER',

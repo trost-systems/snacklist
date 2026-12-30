@@ -6,7 +6,7 @@
 // binds, and the claim's rate limit holds. The session check is the shared auth.ts
 // (auth_test.ts); here a resolver stands in for it. The db gate sets FG_DB_TEST=1 and
 // SUPABASE_DB_URL; without them this is skipped.
-import { assertEquals, assertRejects } from '@std/assert';
+import { assertEquals, assertObjectMatch, assertRejects } from '@std/assert';
 import postgres from 'postgres';
 import { CONSENT_TEXT_VERSION } from '../_shared/consent_version.ts';
 import { asUser } from '../_shared/db.ts';
@@ -780,17 +780,35 @@ Deno.test({
             POSTHOG_HOST: 'https://eu.i.posthog.com',
           })[k],
       });
-      const handler = createHandler(productionDeps(
-        {
-          webhook: { authorization: AUTH, signingSecret: null, tombstoneKey: TOMBSTONE_KEY },
-          local: true,
-          region: null,
-          revenueCat: null,
-          deletionsSecret: null,
-        },
-        telemetry,
-        { authenticate: () => Promise.resolve(peter) },
-      ));
+      // RevenueCat's v2 subscription search can resolve an earlier transaction to
+      // today's state. Different store products may belong to separate subscriptions.
+      const access = new Map<string, boolean>();
+      const asked: string[] = [];
+      const fetch = (url: string) => {
+        const id = new URL(url).searchParams.get('store_subscription_identifier') ?? '';
+        asked.push(id);
+        const items = ['app_store', 'play_store'].map((store) => ({
+          store,
+          ownership: 'purchased',
+          environment: 'sandbox',
+          gives_access: access.get(id),
+          entitlements: { items: [{ lookup_key: 'premium' }] },
+        }));
+        return Promise.resolve(Response.json({ items, next_page: null }));
+      };
+      const withKey = (configured: boolean) =>
+        createHandler(productionDeps(
+          {
+            webhook: { authorization: AUTH, signingSecret: null, tombstoneKey: TOMBSTONE_KEY },
+            local: false,
+            region: null,
+            revenueCat: configured ? { secretKey: 'sk_integration', projectId: 'projtest' } : null,
+            deletionsSecret: null,
+          },
+          telemetry,
+          { authenticate: () => Promise.resolve(peter), fetch },
+        ));
+      const handler = withKey(true);
       const tx = crypto.randomUUID();
       const monthly = 'com.snacklist.app.monthly';
       const yearly = 'com.snacklist.app.yearly';
@@ -867,9 +885,42 @@ Deno.test({
         assertEquals((await mine()).subscriber, false);
         assertEquals(await deliver('RENEWAL'), 'restored');
         assertEquals((await mine()).billing_issue, false);
-        assertEquals(
-          await deliver('CANCELLATION', { cancelReason: 'CUSTOMER_SUPPORT' }),
-          'revoked',
+        await t.step(
+          'no v2 key or unusable response leaves access and the delivery id untouched',
+          async () => {
+            const refund = testEvent({
+              type: 'CANCELLATION',
+              appUserId: peter.userId,
+              transactionId: tx,
+              productId: `${monthly}:monthly`,
+            }, now);
+            if (!refund) throw new Error('no refund event');
+            const id = (refund.event as { id: string }).id;
+            ids.push(id);
+            const retry = (handle: typeof handler) =>
+              handle(
+                new Request('http://local/functions/v1/purchases/revenuecat/webhook', {
+                  method: 'POST',
+                  headers: { authorization: AUTH },
+                  body: JSON.stringify(refund),
+                }),
+              );
+            for (const [handle, status] of [[withKey(false), 503], [handler, 502]] as const) {
+              const res = await retry(handle);
+              assertEquals(res.status, status);
+              await res.body?.cancel();
+              assertEquals(
+                (await sql`select id from public.revenuecat_events where id = ${id}`).length,
+                0,
+              );
+              assertEquals(await own(peter), [['yearly', monthly, true, 30]]);
+            }
+            access.set(tx, false);
+            assertEquals(await (await retry(handler)).json(), { status: 'revoked' });
+            const calls = asked.length;
+            assertEquals(await (await retry(handler)).json(), { status: 'duplicate' });
+            assertEquals(asked.length, calls);
+          },
         );
         assertEquals(await own(peter), []);
         assertEquals(events(), [
@@ -881,6 +932,7 @@ Deno.test({
           ['purchase_renewed', 'monthly'],
           ['purchase_refunded', 'monthly'],
         ]);
+        access.set(tx, true);
         assertEquals(await deliver('REFUND_REVERSED'), 'reinstated');
         assertEquals(await own(peter), [['yearly', monthly, true, 30]]);
 
@@ -918,131 +970,191 @@ Deno.test({
           assertEquals(current, { product_id: yearly, auto_renew: true });
         });
 
-        const checkRefund = async (
-          appUserId: string,
-          refundProduct: string,
-          order: 'before' | 'after',
-          { from = monthly, to = yearly, migrated = false, reuseId = false } = {},
-        ) => {
-          const original = {
-            ...apple,
-            productId: to,
-            appUserId,
-            transactionId: crypto.randomUUID(),
-          };
-          const first = {
-            transaction_id: original.transactionId,
-            purchased_at_ms: now.getTime() - 6000,
-          };
-          const next = {
-            transaction_id: reuseId ? first.transaction_id : crypto.randomUUID(),
-            purchased_at_ms: now.getTime() - 4000,
-          };
-          assertEquals(
-            await deliver('INITIAL_PURCHASE', {
-              ...original,
-              productId: from,
-              eventAgoMs: 5000,
-            }, first),
-            'granted',
-          );
-          if (migrated) {
-            // Legacy rows can have only the original purchased_at and the last event.
-            await sql`update public.purchases set period_started_at = null, period_event_at = state_at
-              where transaction_id = ${original.transactionId}`;
-          }
-
-          // The refund is issued after the switch, even when it reaches us first.
-          const refundRenewal = refundProduct === to;
-          const refund = () =>
-            deliver(
-              'CANCELLATION',
-              { ...original, productId: refundProduct, eventAgoMs: 1000 },
-              refundRenewal ? next : first,
-            );
-          const renew = () => deliver('RENEWAL', { ...original, eventAgoMs: 3000 }, next);
-          const before = telemetry.queued.length;
-          if (order === 'before') {
-            assertEquals(await refund(), 'revoked');
-            assertEquals(await renew(), refundRenewal ? 'revoked' : 'restored');
-          } else {
-            assertEquals(await renew(), 'restored');
-            assertEquals(await refund(), refundRenewal ? 'revoked' : 'unchanged');
-          }
-          assertEquals(await refund(), 'unchanged');
-
-          const personal = appUserId === peter.userId;
-          const expires = new Date(now.getTime() + (to === monthly ? 30 : 365) * 86_400_000);
-          const price = to === monthly ? '3.99' : '9.99';
-          const current = async () => {
-            const [row] = await sql`select p.product_id, p.latest_transaction_id, p.price,
-                p.purchased_at, p.period_started_at,
-                p.revoked_at, u.expires_at as personal, h.expires_at as household
+        for (
+          const [owner, appUserId] of Object.entries({
+            user: peter.userId,
+            household: peter.householdId,
+          })
+        ) {
+          const entitlement = async (id: string) => {
+            const rows = await sql`select p.product_id, p.latest_transaction_id,
+              coalesce(u.user_id, h.household_id) as owner, coalesce(u.expires_at, h.expires_at) as expiry
               from public.purchases p
               left join public.user_entitlements u on u.purchase_id = p.id
               left join public.entitlements h on h.purchase_id = p.id
-              where p.transaction_id = ${original.transactionId}`;
-            return row;
+              where p.transaction_id = ${id}`;
+            return rows[0];
           };
-          const sale = {
-            product_id: to,
-            latest_transaction_id: next.transaction_id,
-            purchased_at: new Date(first.purchased_at_ms),
-            period_started_at: new Date(next.purchased_at_ms),
-            price,
-          };
-          const active = {
-            ...sale,
-            revoked_at: null,
-            personal: personal ? expires : null,
-            household: personal ? null : expires,
-          };
-          if (refundRenewal) {
-            assertEquals(await current(), {
-              ...sale,
-              revoked_at: new Date(now.getTime() - 1000),
-              personal: null,
-              household: null,
-            });
-            if (personal) {
-              // Never report the prior plan's price for an unseen renewal.
-              const refunds = telemetry.queued.slice(before).filter((e) =>
-                e.event === 'purchase_refunded'
-              );
-              assertEquals(refunds.length, 1);
-              const props = refunds[0]?.properties as Record<string, unknown>;
-              assertEquals([props.product_id, props.price], [
-                to,
-                order === 'before' ? undefined : Number(price),
-              ]);
-            }
-            assertEquals(await deliver('REFUND_REVERSED', original, next), 'reinstated');
-          }
-          assertEquals(await current(), active);
-        };
+          const initial = () => ({
+            ...apple,
+            appUserId,
+            transactionId: crypto.randomUUID(),
+            eventAgoMs: 6000,
+          });
 
-        for (
-          const [owner, id] of Object.entries({ user: peter.userId, household: peter.householdId })
-        ) {
-          for (const order of ['before', 'after'] as const) {
-            await t.step(
-              `${owner}: Monthly refund ${order} Yearly renewal`,
-              () => checkRefund(id, monthly, order),
-            );
-            await t.step(
-              `${owner}: Yearly refund ${order} Yearly renewal`,
-              () => checkRefund(id, yearly, order),
-            );
-            await t.step(
-              `${owner}: migrated Yearly refund ${order} Monthly renewal`,
-              () => checkRefund(id, yearly, order, { from: yearly, to: monthly, migrated: true }),
-            );
-            await t.step(
-              `${owner}: Monthly refund ${order} Monthly renewal reusing the Yearly ID`,
-              () => checkRefund(id, monthly, order, { from: yearly, to: monthly, reuseId: true }),
-            );
-          }
+          await t.step(
+            `${owner}: same-product renewal reuses the id after the prior refund arrived first`,
+            async () => {
+              const first = initial();
+              const id = first.transactionId;
+              assertEquals(await deliver('INITIAL_PURCHASE', first), 'granted');
+              access.set(id, false);
+              assertEquals(
+                await deliver('CANCELLATION', { ...first, eventAgoMs: 1000 }, {
+                  purchased_at_ms: now.getTime() - 6000,
+                }),
+                'revoked',
+              );
+              assertEquals((await entitlement(id))?.owner, null);
+              // The newer *charge* predates the refund event. Both report the same transaction id.
+              access.set(id, true);
+              assertEquals(
+                await deliver('RENEWAL', { ...first, eventAgoMs: 3000, expiresInDays: 730 }),
+                'restored',
+              );
+              assertEquals(await entitlement(id), {
+                owner: appUserId,
+                product_id: yearly,
+                latest_transaction_id: id,
+                expiry: new Date(now.getTime() + 730 * 86_400_000),
+              });
+              assertEquals(
+                await deliver('CANCELLATION', { ...first, eventAgoMs: 1000 }, {
+                  purchased_at_ms: now.getTime() - 6000,
+                }),
+                'unchanged',
+              );
+            },
+          );
+
+          await t.step(
+            `${owner}: a legacy subscription's intermediate refund preserves its latest renewal`,
+            async () => {
+              const first = initial();
+              const id = first.transactionId;
+              const middle = crypto.randomUUID();
+              const latest = crypto.randomUUID();
+              // The schema on main has only purchased_at (the original date) and the latest id.
+              // Use main's record functions directly, without any new webhook logic.
+              const record = owner === 'user'
+                ? sql`public.purchase_record_user`
+                : sql`public.purchase_record`;
+              const hmac = await hmacHex(TOMBSTONE_KEY, id);
+              for (const [i, charge] of [id, middle, latest].entries()) {
+                await sql`select ${record}('apple', ${id}, ${charge}, ${hmac}, ${yearly},
+                'premium', 'yearly', 'Sandbox', now() - (3 - ${i}::int) * interval '1 year',
+                9.99, 'EUR', 'DE', ${appUserId}::uuid, now() - (3 - ${i}::int) * interval '1 day',
+                now() + interval '30 days', true, false)`;
+              }
+              const before = await entitlement(id);
+              assertEquals(before?.owner, appUserId);
+              assertEquals(before?.latest_transaction_id, latest);
+              access.set(middle, false);
+              access.set(latest, true);
+              const count = telemetry.queued.length;
+              assertEquals(
+                await deliver('CANCELLATION', first, {
+                  transaction_id: middle,
+                  purchased_at_ms: now.getTime() - 2 * 365 * 86_400_000,
+                }),
+                'unchanged',
+              );
+              assertEquals(asked.at(-1), latest);
+              assertEquals(await entitlement(id), before);
+              assertEquals(telemetry.queued.length, count);
+            },
+          );
+
+          await t.step(
+            `${owner}: reversing an old refund cannot lift an independent refund after a switch`,
+            async () => {
+              const first = initial();
+              const id = first.transactionId;
+              const renewed = { ...first, productId: monthly, eventAgoMs: 3000 };
+              const next = { transaction_id: crypto.randomUUID() };
+              assertEquals(await deliver('INITIAL_PURCHASE', first), 'granted');
+              access.set(id, false);
+              assertEquals(await deliver('CANCELLATION', first), 'revoked');
+              access.set(next.transaction_id, true);
+              assertEquals(await deliver('RENEWAL', renewed, next), 'restored');
+              assertEquals((await entitlement(id))?.product_id, monthly);
+              access.set(next.transaction_id, false);
+              assertEquals(await deliver('CANCELLATION', renewed, next), 'revoked');
+              access.set(id, true);
+              assertEquals(await deliver('REFUND_REVERSED', first), 'unchanged');
+              assertEquals(asked.at(-1), next.transaction_id);
+              assertEquals((await entitlement(id))?.owner, null);
+              access.set(next.transaction_id, true);
+              assertEquals(await deliver('REFUND_REVERSED', renewed, next), 'reinstated');
+              assertEquals((await entitlement(id))?.owner, appUserId);
+            },
+          );
+
+          await t.step(
+            `${owner}: a refunded switch stays revoked when its renewal comes late`,
+            async () => {
+              const first = initial();
+              const id = first.transactionId;
+              const renewed = { ...first, productId: monthly, eventAgoMs: 3000 };
+              const next = { transaction_id: crypto.randomUUID() };
+              assertEquals(await deliver('INITIAL_PURCHASE', first), 'granted');
+              access.set(id, false);
+              access.set(next.transaction_id, false);
+              assertEquals(
+                await deliver('CANCELLATION', { ...renewed, eventAgoMs: 1000 }, next),
+                'revoked',
+              );
+              assertEquals(await deliver('RENEWAL', renewed, next), 'revoked');
+              assertEquals((await entitlement(id))?.owner, null);
+              access.set(next.transaction_id, true);
+              assertEquals(await deliver('REFUND_REVERSED', renewed, next), 'reinstated');
+              assertEquals(await entitlement(id), {
+                owner: appUserId,
+                product_id: monthly,
+                latest_transaction_id: next.transaction_id,
+                expiry: new Date(now.getTime() + 30 * 86_400_000),
+              });
+            },
+          );
         }
+
+        const noSaleDetails = {
+          price: undefined,
+          price_in_purchased_currency: undefined,
+          currency: undefined,
+          country_code: undefined,
+        };
+        await t.step('a cancellation without sale details keeps them for the refund', async () => {
+          const purchase = { ...apple, transactionId: crypto.randomUUID() };
+          assertEquals(
+            await deliver('INITIAL_PURCHASE', purchase, { price_in_purchased_currency: 24.99 }),
+            'granted',
+          );
+          const cancel = { ...purchase, cancelReason: 'UNSUBSCRIBE' };
+          assertEquals(await deliver('CANCELLATION', cancel, noSaleDetails), 'updated');
+          access.set(purchase.transactionId, false);
+          const refund = { ...purchase, cancelReason: 'CUSTOMER_SUPPORT' };
+          assertEquals(await deliver('CANCELLATION', refund, noSaleDetails), 'revoked');
+          assertObjectMatch(telemetry.queued.at(-1) ?? {}, {
+            event: 'purchase_refunded',
+            properties: { product_id: yearly, price: 24.99, currency: 'EUR', country: 'DE' },
+          });
+        });
+
+        await t.step('a different charge or product cannot inherit the old sale', async () => {
+          for (const change of [{ transaction_id: crypto.randomUUID() }, { product_id: monthly }]) {
+            const purchase = { ...apple, transactionId: crypto.randomUUID() };
+            assertEquals(await deliver('INITIAL_PURCHASE', purchase), 'granted');
+            const cancel = { ...purchase, cancelReason: 'UNSUBSCRIBE' };
+            assertEquals(
+              await deliver('CANCELLATION', cancel, { ...noSaleDetails, ...change }),
+              'updated',
+            );
+            const [sale] = await sql`select price, currency, country from public.purchases
+              where transaction_id = ${purchase.transactionId}`;
+            assertEquals(sale, { price: null, currency: null, country: null });
+          }
+        });
 
         await t.step('only the current charge can refund a renewed Yearly plan', async () => {
           const current = {
@@ -1053,11 +1165,14 @@ Deno.test({
             await deliver('RENEWAL', { ...apple, eventAgoMs: 4000 }, {
               ...current,
               price_in_purchased_currency: 12.99,
+              currency: 'CHF',
+              country_code: 'CH',
             }),
             'restored',
           );
           // Replaying the old charge must not change which transaction can be refunded.
           assertEquals(await deliver('RENEWAL', { ...apple, eventAgoMs: 20000 }), 'restored');
+          access.set(current.transaction_id, true);
           const refund = { ...apple, eventAgoMs: 1000 };
           const before = telemetry.queued.length;
           assertEquals(
@@ -1072,15 +1187,18 @@ Deno.test({
             'unchanged',
           );
           assertEquals(telemetry.queued.length, before);
+          access.set(current.transaction_id, false);
           assertEquals(await deliver('CANCELLATION', refund, current), 'revoked');
-          const event = telemetry.queued.at(-1);
-          const props = event?.properties as Record<string, unknown>;
-          assertEquals([event?.event, props.product_id, props.premium_source, props.price], [
-            'purchase_refunded',
-            yearly,
-            'yearly',
-            12.99,
-          ]);
+          assertObjectMatch(telemetry.queued.at(-1) ?? {}, {
+            event: 'purchase_refunded',
+            properties: {
+              product_id: yearly,
+              premium_source: 'yearly',
+              price: 12.99,
+              currency: 'CHF',
+              country: 'CH',
+            },
+          });
         });
 
         await t.step('a Monthly cancellation can arrive before its renewal', async () => {
@@ -1121,6 +1239,7 @@ Deno.test({
             auto_renew: false,
             expires_at: new Date(now.getTime() + 30 * 86_400_000),
           });
+          access.set(period.transaction_id, false);
           assertEquals(
             await deliver('CANCELLATION', { ...monthlyApple, eventAgoMs: 2000 }, period),
             'revoked',

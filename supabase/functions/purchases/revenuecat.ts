@@ -26,9 +26,8 @@ export type Refusal =
   | 'entitlement';
 
 /** A subscription's new state from a lifecycle event, for a transaction we may know. */
-export interface Lifecycle {
-  store: AppStore;
-  transactionId: string;
+export interface Lifecycle extends Sale {
+  latestTransactionId: string;
   eventAt: Date;
   state: SubscriptionState;
 }
@@ -50,10 +49,8 @@ export type Action =
     notify: Extract<PurchaseLifecycleEvent, 'purchase_cancelled' | 'purchase_expired'> | null;
     /** The App User ID when it is a uuid; the consent lookup decides if it is a user. */
     appUserId: string | null;
-    sale: Sale;
   }
-  | { do: 'revoke'; refund: Refund }
-  | { do: 'reinstate'; store: AppStore; transactionId: string }
+  | { do: 'revoke' | 'reinstate'; refund: Refund }
   /**
    * A promotional grant of premium changed (store PROMOTIONAL: granted, extended, revoked or
    * expired). The event is only the trigger: the customer's promotional premium is read from
@@ -208,10 +205,9 @@ function actionOf(type: string, f: Record<string, unknown>, now: Date): Action {
     graceEndsAt: millis(f.grace_period_expiration_at_ms),
   };
 
-  if (type === 'REFUND_REVERSED') return { do: 'reinstate', store, transactionId };
-  if (type === 'CANCELLATION' && isRefund(f, product.plan)) {
+  if (type === 'REFUND_REVERSED' || (type === 'CANCELLATION' && isRefund(f, product.plan))) {
     return {
-      do: 'revoke',
+      do: type === 'REFUND_REVERSED' ? 'reinstate' : 'revoke',
       refund: {
         store,
         transactionId,
@@ -220,7 +216,7 @@ function actionOf(type: string, f: Record<string, unknown>, now: Date): Action {
         plan: product.plan,
         environment,
         purchasedAt: fields.purchasedAt,
-        revokedAt: fields.eventAt,
+        eventAt: fields.eventAt,
       },
     };
   }
@@ -251,14 +247,13 @@ function actionOf(type: string, f: Record<string, unknown>, now: Date): Action {
     return {
       do: 'lifecycle',
       change: {
-        store,
-        transactionId,
+        ...sale,
+        latestTransactionId: fields.latestTransactionId,
         eventAt: fields.eventAt,
         state: lifecycleStates[type](fields),
       },
       notify,
       appUserId: appUserIdOf(f),
-      sale,
     };
   }
   // Family Sharing is off for all products (scripts/iap/product.ts); a shared copy is no sale.
