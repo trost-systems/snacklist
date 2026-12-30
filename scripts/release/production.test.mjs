@@ -313,13 +313,13 @@ test('a GitHub artifact redirect cannot send credentials to an untrusted host', 
 test('a recorded release clears its matching reservation even when smoke fails', async () => {
   const candidate = { build: 1770, sha: 'a'.repeat(40), version: '1.0.9' };
   let held = true;
-  const api = async (path, method) => {
+  const api = (path, method) => {
     if (path === '/git/matching-refs/tags/play-internal-hold') return held
       ? [{ ref: 'refs/tags/play-internal-hold/1770', object: { type: 'commit', sha: candidate.sha } }] : [];
     assert.equal(method, 'DELETE');
     held = false;
   };
-  await assert.rejects(verifyRecorded(candidate, api, async () => { throw new Error('smoke failed'); }));
+  await assert.rejects(verifyRecorded(candidate, api, () => Promise.reject(new Error('smoke failed'))));
   assert.equal(held, false);
   await verifyRecorded(candidate, api, async () => {});
 });
@@ -327,14 +327,14 @@ test('a recorded release clears its matching reservation even when smoke fails',
 test('recorded release health verifies web without deleting the Play reservation', async () => {
   const candidate = { build: 1770, sha: 'a'.repeat(40), version: '1.0.9' };
   let verified = false;
-  await verifyRecorded(candidate, () => assert.fail('health must not access reservations'), async () => {
+  await verifyRecorded(candidate, () => assert.fail('health must not access reservations'), () => {
     verified = true;
   }, 'health');
   assert.equal(verified, true);
 });
 
 test('cancellation bypasses crash checks while promotion still requires them', async () => {
-  const unavailable = async () => { throw new Error('crash data unavailable'); };
+  const unavailable = () => Promise.reject(new Error('crash data unavailable'));
   await checkCandidateHealth('cancel', {}, unavailable);
   await assert.rejects(checkCandidateHealth('submit', {}, unavailable), /crash data unavailable/);
 });

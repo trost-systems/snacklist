@@ -133,7 +133,7 @@ function directPlan() {
     notes = draftDigest(base.changelog);
   } else {
     // The branch will run the install script at the candidate SHA.
-    assert(git('show', c.sha + ':scripts/release/web.mjs').includes('https://github.com/trost-systems/snacklist/releases/download/web-'),
+    assert(git('show', c.sha + ':scripts/release/web.mjs').includes('async function asset(sha, name, timeout) {'),
       'This build predates direct web installation. Use a fresh matched Release.');
     const { evidence, changes } = compose(c, env.RUNNER_TEMP);
     assert(evidence.from === base.sha && evidence.commits.at(-1) === c.sha, 'Invalid public release range');
