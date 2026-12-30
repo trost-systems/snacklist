@@ -23,6 +23,11 @@ inputs=(
   ../../design/brand/market/lettering/symbol/avatar-512.png
   ../../site/public/{fonts,tokens.css} ../../app/web/icons
 )
+# Older revisions lack this helper. Still check a dangling symlink.
+rehearsal=../../scripts/release/lead-rehearsal.mjs
+if [[ -e $rehearsal || -L $rehearsal ]]; then
+  inputs+=("$rehearsal")
+fi
 unexpected=$(find "${inputs[@]}" ! -type d ! -type f -print -quit)
 if [[ -n $unexpected || -e public/assets || -e public/guard-revision.json ]]; then
   echo "Unexpected link or prebuilt Guard files in source." >&2

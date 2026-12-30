@@ -14,5 +14,5 @@ fi
 git diff --quiet "$previous" HEAD -- ops/release-guard \
   app/fastlane/listing_package.rb app/fastlane/metadata marketing/store-listings \
   design/brand/market/lettering/symbol/avatar-512.png site/public/fonts site/public/tokens.css app/web/icons \
-  scripts/release/{after-merge,prove-repair,repair-worker,stack}.mjs .fvmrc \
+  scripts/release/{after-merge,lead-rehearsal,prove-repair,repair-worker,stack}.mjs .fvmrc \
   .github/workflows/{ci,review-gate,rollout-gate}.yml || exit 1

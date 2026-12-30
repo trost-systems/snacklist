@@ -68,12 +68,19 @@ for path in "$guard"/{api/tick.js,vercel.json,test/stack.test.mjs} \
   app/fastlane/listing_package.rb app/fastlane/metadata/de-DE/name.txt marketing/store-listings/alt.json \
   design/brand/market/lettering/symbol/avatar-512.png site/public/fonts/{test.woff2,OFL-test.txt} \
   site/public/tokens.css app/web/icons/{apple-touch-icon,Icon-192,Icon-512}.png \
-  scripts/release/{after-merge,prove-repair,repair-worker,stack}.mjs .fvmrc \
+  scripts/release/{after-merge,lead-rehearsal,prove-repair,repair-worker,stack}.mjs .fvmrc \
   .github/workflows/{ci,review-gate,rollout-gate}.yml; do
   base="$(git -C "$tmp/clone" rev-parse HEAD)"
   commit "$path" change "$tmp/clone" >/dev/null
   expect 1 main "$base" "builds when $path alone changed" "$guard"
 done
+rehearsal=scripts/release/lead-rehearsal.mjs
+base="$(git -C "$tmp/clone" rev-parse HEAD)"
+changed="$(commit "$rehearsal" change "$tmp/clone")"
+expect 1 main "$base" "builds when $rehearsal is modified" "$guard"
+git -C "$tmp/clone" rm -q -- "$rehearsal"
+git -C "$tmp/clone" -c user.name=t -c user.email=t@t commit -q -m "remove $rehearsal"
+expect 1 main "$changed" "builds when $rehearsal is removed" "$guard"
 expect 0 release "$before_guard" "Guard changes on release skip" "$guard"
 expect 0 job/test "$before_guard" "Guard changes on a preview branch skip" "$guard"
 
