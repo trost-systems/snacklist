@@ -1,4 +1,4 @@
-// Read-only after both store submissions. This job never opens a Play edit,
+// Read-only during store review. This job never opens a Play edit,
 // requests a release, follows a redirect, or passes provider data to a log.
 import { appAppleId, ascTokens } from './apple_product.ts';
 import { packageName, playAccessToken, type ServiceAccount } from './google_product.ts';
@@ -9,9 +9,10 @@ export interface Target {
   notes: { de: string; en: string };
   awaitingPlay?: boolean;
   awaitingApple?: boolean;
+  deferPlay?: boolean;
 }
 type Apple = 'review' | 'ready' | 'blocked' | 'processing' | 'reported';
-type Play = 'review' | 'managed' | 'absent' | 'blocked' | 'reported';
+type Play = 'review' | 'managed' | 'absent' | 'blocked' | 'reported' | 'deferred';
 interface Snapshot {
   apple: Apple;
   play: Play;
@@ -309,7 +310,7 @@ function reader(store: Reader, token: string, request: typeof fetch): Get {
 export async function inspect(
   target: Target,
   apple: string,
-  play: string,
+  play: string | (() => Promise<string>),
   request = fetch,
   refreshPlay?: () => Promise<string>,
 ): Promise<Snapshot> {
@@ -322,9 +323,17 @@ export async function inspect(
   }
   const selection = { ...target, notes: { ...target.notes } };
   const readPlay = (token: string) => playReview(selection, reader('Play', token, request));
+  const iosRead = appleReview(selection, reader('Apple', apple, request));
+  // Only a still-held Apple review can skip both Google calls. Approval
+  // must be paired with a fresh Play read in this very job.
+  if (
+    selection.deferPlay === true && !selection.awaitingApple && !selection.awaitingPlay &&
+    await iosRead === 'review'
+  ) return { apple: 'review', play: 'deferred' };
+  const initial = typeof play === 'string' ? Promise.resolve(play) : play();
   const [ios, android] = await Promise.allSettled([
-    appleReview(selection, reader('Apple', apple, request)),
-    readPlay(play),
+    iosRead,
+    initial.then(readPlay),
   ]);
   // An access denial or a mismatch on one store must not be hidden by
   // a faster network failure on the other one.
@@ -352,7 +361,7 @@ export async function inspect(
   if (!refreshPlay || a === 'blocked') throw p;
   if (import.meta.main) console.error('Play HTTP 401. Confirming once with a fresh token.');
   const fresh = await refreshPlay();
-  if (fresh === play) throw new ReadFailure('Play', 'unchanged OAuth token');
+  if (fresh === await initial) throw new ReadFailure('Play', 'unchanged OAuth token');
   return { apple: a, play: await readPlay(fresh) };
 }
 
@@ -400,7 +409,7 @@ async function tokens(env: Env, request: typeof fetch) {
     await new Promise((resolve) => setTimeout(resolve, 1100));
     return await issue();
   };
-  return { apple: await token(), play: await issue(), refreshPlay };
+  return { apple: await token(), play: issue, refreshPlay };
 }
 
 export async function monitor(
@@ -411,8 +420,9 @@ export async function monitor(
   let credentials = false;
   try {
     const { apple, play, refreshPlay } = await tokens(env, request);
+    const bearer = target.deferPlay === true ? play : await play();
     credentials = true;
-    return await inspect(target, apple, play, request, refreshPlay);
+    return await inspect(target, apple, bearer, request, refreshPlay);
   } catch (error) {
     unverified(error);
     const failure = readFailure(error) ?? (credentials ? 'invalid' : 'access');
@@ -473,7 +483,7 @@ export async function access(
   if (!validInput(version, build)) return { apple: false, play: false };
   try {
     const { apple, play } = await tokens(env, request);
-    return await checkAccess(version, build, apple, play, request);
+    return await checkAccess(version, build, apple, await play(), request);
   } catch (error) {
     unverified(error);
     return { apple: false, play: false };

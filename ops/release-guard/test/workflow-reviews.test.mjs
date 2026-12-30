@@ -143,6 +143,22 @@ test('only the queued preflight failure waits behind the selected listing review
   assert.equal(visibleReview(state, failure), true);
 });
 
+test('a completed release retires its own stale checkout alert with an empty queue', () => {
+  const last = { run: '617', sha: 'a'.repeat(40), build: 1756 };
+  const failure = { kind: 'failure', status: 'pending', run: last.run, build: last.build };
+  const state = { last, releases: { 617: { ...last, status: 'complete', phase: 'complete' } },
+    incidents: { 'blocked-617': failure, 'blocked-618': { ...failure, run: '618' } } };
+  for (const patch of [{ phase: 'record' }, { status: 'pending' }, { sha: 'other' }, { build: 1757 }]) {
+    const copy = structuredClone(state);
+    Object.assign(copy.releases[617], patch);
+    retireFailures(copy);
+    assert.equal(copy.incidents['blocked-617'].status, 'pending');
+  }
+  retireFailures(state);
+  assert.equal(failure.status, 'resolved');
+  assert.equal(state.incidents['blocked-618'].status, 'pending');
+});
+
 test('a replaced preflight alert retires without clearing a live failure, CI alert or crash', () => {
   const failure = run => ({ status: 'pending', kind: 'failure', run, build: Number(run) });
   const state = { incidents: { 'blocked-11': failure('11'), 'blocked-12': failure('12'),

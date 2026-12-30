@@ -147,6 +147,47 @@ Deno.test('the two review orders require the exact manual, held pair', async () 
   }
 });
 
+Deno.test('Apple-first polls skip Google OAuth and the track GET only during a verified review', async () => {
+  const f = fixture();
+  const waiting = { ...target, deferPlay: true };
+  let issues = 0;
+  const issue = () => {
+    issues++;
+    return Promise.resolve('play-read');
+  };
+  const read = (input = waiting) => inspect(input, 'apple-read', issue, f.request);
+  assertEquals(await read(), { apple: 'review', play: 'deferred' });
+  assertEquals(issues, 0);
+  assertEquals(f.reads.length, 3);
+  assertEquals(f.reads.filter((p) => p.includes('/tracks/')), []);
+  for (const other of [{ awaitingPlay: true }, { awaitingApple: true }, { deferPlay: false }]) {
+    assertEquals(await read({ ...waiting, ...other }), { apple: 'review', play: 'review' });
+  }
+  f.build.attributes.version = '1716';
+  assertEquals((await read()).apple, 'blocked');
+  f.build.attributes.version = '1717';
+  f.apple.attributes.appVersionState = 'PENDING_DEVELOPER_RELEASE';
+  assertEquals(await read(), { apple: 'ready', play: 'review' });
+  f.releases.pop();
+  assertEquals(await read(), { apple: 'ready', play: 'absent' });
+  assertEquals(issues, 6);
+  assertEquals(f.reads.filter((p) => p.includes('/tracks/')).length, 6);
+  await assertRejects(
+    () =>
+      inspect(
+        waiting,
+        'apple-read',
+        issue,
+        (url, opts) =>
+          String(url).includes('/tracks/')
+            ? Promise.resolve(new Response(null, { status: 403 }))
+            : f.request(url, opts),
+      ),
+    Error,
+    'HTTP 403',
+  );
+});
+
 Deno.test('a different, automatically released or rejected Apple submission stops the watch', async () => {
   const changes: ((f: ReturnType<typeof fixture>) => void)[] = [
     (f) => f.apple.attributes.platform = 'TV_OS',

@@ -8,7 +8,7 @@ import { appId, change, github, installation, owner, repo, repoId, Refusal } fro
 import { matchesRehearsal, rehearsalPath, rolloutPath } from './review-gate.mjs';
 import { requireProtection, environment } from './protection.mjs';
 import { healthy } from './signals.mjs';
-import { blocked, clearBlocked } from './attention.mjs';
+import { blocked, clearBlocked, retryCheckout } from './attention.mjs';
 import { heldByPlay, requestPlayCheck, rolloutAllowed } from './rollout.mjs';
 import { advance, candidate, liveMode, offer, planWork, verifyObservation } from './publication.mjs';
 import { appleFirstAllowed, appleFirstController, deliveryDue, matchesPolicy, pauseAppleFirst } from './approval.mjs';
@@ -81,18 +81,37 @@ export function reserveSubmission(s, who, now) {
   return true;
 }
 
+// Only an unopened preflight for the very same owner-approved scope can
+// take the early retry. Every new job needs its own protected admission.
+function unopened(s, task) {
+  if (!['reserved', 'prepared'].includes(task.stage) || s.active !== task.run) return false;
+  const row = planWork(s, task.run);
+  if (!row?.appleFirst || !appleFirstAllowed(row) || task.subject !== subject(row) ||
+      Boolean(task.delivery) !== deliveryDue(row)) return false;
+  const pin = task.delivery ? appleFirstController() : controller();
+  return pin && pin.sha === task.controller?.sha && pin.env === task.controller.env && pin.rule === task.controller.rule;
+}
+
+function retryPreflight(s, task, run, main) {
+  if (s.incidents['blocked-' + task.run]?.job !== task.job ||
+      !unopened(s, task) || !expected(run, task.job, task.head)) return;
+  retryCheckout(s, task.run, { sha: run.head_sha, 'event_name': run.event, 'actor_id': String(run.actor.id),
+    'run_id': String(run.id), 'run_attempt': String(run.run_attempt) }, main);
+}
+
 // A signed GitHub completion can ask for investigation or backoff only.
 // In particular it must never replay a store write after a lost response.
-export function failedSubmission(s, run, now) {
+export function failedSubmission(s, run, now, main) {
   const task = s.submission;
   if (!task || task.stage === 'failed' || task.job !== String(run.id) || task.head !== run.head_sha ||
       run.workflow_id !== 461050580 || run.event !== 'repository_dispatch' || run.actor?.id !== 371076044 ||
       run.head_repository?.id !== repoId || run.head_branch !== 'main' || run.run_attempt !== 1 ||
       !['failure', 'timed_out', 'cancelled', 'action_required'].includes(run.conclusion)) return false;
+  blocked(s, task.run, task.job, now);
+  if (main && run.conclusion === 'failure') retryPreflight(s, task, run, main);
   task.stage = 'failed';
   delete task.evidence;
   delete task.files;
-  blocked(s, task.run, task.job, now);
   return true;
 }
 
@@ -109,11 +128,15 @@ function waitingJob(page, run) {
 }
 
 // A missed or refused protection webhook otherwise leaves GitHub waiting
-// for days. Reject only our own expired reservation, never a release gate.
+// for days. Reject only our own expired or superseded reservation, never
+// the owner-reviewed release environment or a job that has started.
 export async function expireSubmission(s, now, read, client = github, update = change) {
   const task = s.submission;
   if (!liveMode() || !task || !['prepared', 'admitted', 'expired'].includes(task.stage) ||
-      !(now - task.at >= duration) || !/^[1-9]\d{0,15}$/.test(task.job)) return false;
+      !Number.isSafeInteger(task.at) || task.at <= 0 || !(now >= task.at) || !/^[1-9]\d{0,15}$/.test(task.job)) return false;
+  const main = unopened(s, task) ? (await read('/commits/main')).sha : undefined;
+  const moved = /^(?!0{40}$)[a-f0-9]{40}$/.test(main || '') && main !== task.head;
+  if (!moved && now - task.at < duration) return false;
   const pin = task.delivery ? appleFirstController() : controller();
   if (!pin || task.controller.env !== pin.env || task.controller.rule !== pin.rule) return false;
   const root = '/actions/runs/' + task.job;
@@ -124,18 +147,22 @@ export async function expireSubmission(s, now, read, client = github, update = c
   if (waitingJob(page, run)?.name !== (task.delivery ? delivery : 'submit-review')) return false;
   const retired = await update('Expire a missed store-review admission', data => {
     const t = data.submission;
-    if (t?.job !== task.job || t.head !== task.head || t.at !== task.at || t.stage !== task.stage ||
+    if (t?.job !== task.job || t.run !== task.run || t.head !== task.head || t.at !== task.at || t.stage !== task.stage ||
+        t.subject !== task.subject || t.delivery !== task.delivery || t.controller.sha !== task.controller.sha ||
         t.controller.env !== pin.env || t.controller.rule !== pin.rule) return false;
+    if (moved && !unopened(data, t)) return false;
+    blocked(data, t.run, t.job, now);
+    if (moved) retryPreflight(data, t, run, main);
     t.stage = 'expired';
     delete t.evidence;
     delete t.files;
-    blocked(data, t.run, t.job, now);
     return true;
   });
   if (!retired) return false;
   const reply = await client('deployment');
   await reply(root + '/deployment_protection_rule', 'POST', {
-    'environment_name': task.delivery ? delivery : target, state: 'rejected', comment: 'Submission checks expired. Run fresh checks.',
+    'environment_name': task.delivery ? delivery : target, state: 'rejected',
+    comment: moved ? 'Main advanced. Guard will repeat the checks.' : 'Submission checks expired. Run fresh checks.',
   });
   return true;
 }

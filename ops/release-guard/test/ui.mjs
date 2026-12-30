@@ -451,6 +451,10 @@ try {
     await page.getByText(/Waiting for Apple review/).waitFor();
     assert.equal(await page.getByText(/Keep both stores on hold|Open Play Console|Waiting for Play submission/).count(), 0);
     assert.equal(await page.getByRole('button', { name: 'Pause release' }).count(), 1);
+    progress[0].observed.play = 'deferred';
+    await page.reload();
+    await page.getByText(/Play · waiting for Apple/).waitFor();
+    assert.equal(await page.getByText(/Keep both stores on hold|Open Play Console|Waiting for Play submission/).count(), 0);
     Object.assign(progress[0], { phase: 'submit-play', observed: { apple: 'ready', play: 'reported', at: Date.now() } });
     await page.reload();
     await page.getByText(/Checking the full Play rollout/).waitFor();
