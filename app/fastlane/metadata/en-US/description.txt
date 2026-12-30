@@ -17,10 +17,10 @@ Once you’ve opened your list, you can add, edit and check off items offline. S
 Snacklist has no ads. Pick a color for your list. Everyone else keeps their own.
 
 SNACKLIST PREMIUM (OPTIONAL IN-APP PURCHASE)
-Snacklist Premium comes as a yearly subscription, a monthly subscription or a one-time purchase (Lifetime). All include the same features.
+Snacklist Premium comes as a yearly subscription or a one-time purchase (Lifetime, with the same features as the yearly plan).
 The list itself does not need Premium.
 
-Snacklist Premium subscription: the yearly subscription first runs for 1 year, the monthly subscription for 1 month. After that the subscription renews automatically until you cancel. Payment is charged to your Apple account when you confirm the purchase and at each renewal. You can cancel at any time; Premium then stays active until the end of the paid period. You can manage and cancel the subscription in your Apple account's subscription settings. Lifetime is a one-time purchase, not a subscription.
+Snacklist Premium Yearly: term 1 year. The subscription renews automatically for another year unless you cancel it at least 24 hours before the end of the term. Payment is charged to your Apple account when you confirm the purchase and at each renewal. You can manage and cancel the subscription in your Apple account's subscription settings. Lifetime is a one-time purchase, not a subscription.
 
 Privacy policy: https://snacklist.app/en/privacy
 Terms of Use: https://snacklist.app/en/terms
