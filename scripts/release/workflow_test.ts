@@ -1,5 +1,8 @@
+import { data, Evaluator, Lexer, Parser } from '@actions/expressions';
 import { assert, assertEquals } from '@std/assert';
 import { parse } from '@std/yaml';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { confirm, message, repoId } from '../ci/mac/receipt.mjs';
 import { deployPaths } from './quality.mjs';
 
 interface Step {
@@ -540,12 +543,15 @@ Deno.test('queue reuse only skips duplicate gates and keeps an independent CI ro
   const filter = steps.find(s => s.id === 'filter')?.run;
   assert(filter?.includes("git show -s --format='%P %T' HEAD"));
   assert(filter);
-  assertEquals(filter.match(/node scripts\/ci\/queue-reuse\.mjs[^;]*/g), [
+  assertEquals(filter.match(/node scripts\/ci\/queue-reuse\.mjs[^;)]*/g), [
     'node scripts/ci/queue-reuse.mjs',
     'node scripts/ci/queue-reuse.mjs --main-batch >&2',
   ]);
   const group = filter.split('merge_group)')[1]?.split(';;')[0];
-  assert(group?.includes('if node scripts/ci/queue-reuse.mjs; then'));
+  assert(group?.includes(`plan="$(node scripts/ci/queue-reuse.mjs)" || plan=''`));
+  for (const key of ['android_from', 'reused_ios']) {
+    assertEquals(jobs.changes?.outputs?.[key], '${{ steps.filter.outputs.' + key + ' }}');
+  }
   assert(!group?.includes('reuse=true'));
   const push = filter.split('push)')[1]?.split(';;')[0];
   assert(push?.includes('elif node scripts/ci/queue-reuse.mjs --main-batch >&2; then'));
@@ -560,14 +566,29 @@ Deno.test('selected native jobs prove the actual gate ran before ci-ok can pass'
   const jobs = read('ci');
   const stop = jobs['ci-ok']?.steps[0];
   assert(stop);
-  assert(stop?.if?.includes("needs.changes.outputs.native != 'false'"));
+  assertEquals(stop.if?.replace(/\s+/g, ' '), [
+    "contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||",
+    "needs.changes.result != 'success' || (needs.changes.outputs.native != 'false' &&",
+    "((needs.android.outputs.tested != 'success' && needs.android.outputs.reused != 'success') ||",
+    "(needs.ios.outputs.tested != 'success' && needs.changes.outputs.reused_ios != 'ios') ||",
+    "(needs.ios-storekit.outputs.tested != 'success' && needs.changes.outputs.reused_ios != 'ios-storekit')))",
+  ].join(' '));
   assertEquals(stop.run, 'exit 1');
   for (const job of ['android', 'ios', 'ios-storekit']) {
     assertEquals(jobs[job]?.outputs?.tested, job === 'android' ? '${{ steps.native.outcome }}' :
       "${{ runner.os == 'Linux' && steps.proof.outcome || steps.native.outcome }}");
     assertEquals(jobs[job]?.steps.find(s => s.id === 'native')?.run, 'scripts/gates/' + job + '.sh');
-    assert(stop.if?.includes('needs.' + job + ".outputs.tested != 'success'"));
   }
+  const android = jobs.android;
+  assert(android);
+  assertEquals(android.env?.ANDROID_FROM, '${{ needs.changes.outputs.android_from }}');
+  assertEquals(android.outputs?.reused, '${{ steps.reuse.outcome }}');
+  assertEquals(android.steps[0], {
+    name: 'Reuse Android from queue run ${{ env.ANDROID_FROM }}',
+    id: 'reuse', if: "env.ANDROID_FROM != ''",
+    run: 'test "$GITHUB_EVENT_NAME" = merge_group && test "$GITHUB_RUN_ATTEMPT" = 1',
+  });
+  for (const step of android.steps.slice(1)) assertEquals(step.if, "env.ANDROID_FROM == ''");
 });
 
 Deno.test('the Mac supplies a signed result only, with hosted gates for missing or stale proofs', () => {
@@ -601,7 +622,7 @@ Deno.test('the Mac supplies a signed result only, with hosted gates for missing 
     const job = jobs[name];
     assert(job);
     assertEquals(job.needs, ['changes', 'mac']);
-    assertEquals(job.if, "needs.changes.outputs.native == 'true'");
+    assertEquals(job.if, "needs.changes.outputs.native == 'true' && needs.changes.outputs.reused_ios != '" + name + "'");
     assertEquals(job['runs-on'],
       "${{ needs.mac.outputs.attempt == github.run_attempt && needs.mac.outputs.proof != '' && 'ubuntu-24.04' || 'xcode-27' }}");
     assertEquals(job.steps[0]?.with, {
@@ -615,6 +636,70 @@ Deno.test('the Mac supplies a signed result only, with hosted gates for missing 
     for (const step of job.steps.slice(2)) assertEquals(step.if, "runner.os == 'macOS'");
   }
 });
+
+// Exercise the workflow's own conditions and outputs with GitHub's expression evaluator.
+function evaluate(source: string | undefined, context: Record<string, unknown>): string {
+  assert(source);
+  const tokens = new Lexer(source.replace(/^\$\{\{|\}\}$/g, '')).lex().tokens;
+  const expression = new Parser(tokens, Object.keys(context), []).parse();
+  const values: unknown = JSON.parse(JSON.stringify(context), data.reviver);
+  assert(values instanceof data.Dictionary);
+  return new Evaluator(expression, values).evaluate().coerceString();
+}
+
+for (const [missing, reused] of [['ios', 'ios-storekit'], ['ios-storekit', 'ios']] as const) {
+  Deno.test(`requeue reusing ${reused} requires ${missing} to pass or verify this run's Mac receipt for ci-ok`, () => {
+    const jobs = read('ci');
+    const run = { id: 101, attempt: 1, event: 'merge_group', sha: 'a'.repeat(40) };
+    const github = { 'repository_id': String(repoId), 'event_name': run.event, 'run_attempt': String(run.attempt) };
+    const needs = {
+      changes: { result: 'success', outputs: { native: 'true', 'reused_ios': reused } },
+      android: { result: 'success', outputs: { reused: 'success' } },
+      [reused]: { result: 'skipped', outputs: {} },
+    };
+    const job = jobs[missing];
+    assert(job);
+    const offer = jobs.mac?.steps.find(s => s.id === 'offer');
+    assertEquals(evaluate(jobs.mac?.if, { needs }), 'true');
+    assertEquals(evaluate(offer?.if, { needs, github, steps: { source: { outcome: 'success' } } }), 'true');
+    assertEquals(evaluate(jobs[reused]?.if, { needs }), 'false');
+    assertEquals(evaluate(job.if, { needs }), 'true');
+
+    const keys = generateKeyPairSync('ed25519');
+    const signed = (id: number, state: string) =>
+      sign(null, message({ ...run, id }, state), keys.privateKey).toString('base64url');
+    const verify = (proof: string) => {
+      try {
+        confirm(run, keys.publicKey, proof);
+        return 'success';
+      } catch {
+        return 'failure';
+      }
+    };
+    const stop = jobs['ci-ok']?.steps[0]?.if;
+    const blocked = (native: string, proof?: string) => {
+      const mac = { result: 'success', outputs: proof ? { attempt: String(run.attempt), proof } : {} };
+      const context = { needs: { ...needs, mac }, github };
+      // A receipt in mac.outputs alone cannot cover an absent or skipped job.
+      assertEquals(evaluate(stop, context), 'true');
+      assertEquals(evaluate(stop, { needs: { ...context.needs, [missing]: { result: 'skipped', outputs: {} } } }), 'true');
+      const label = evaluate(job['runs-on'], context);
+      assertEquals(label, proof ? 'ubuntu-24.04' : 'xcode-27');
+      const tested = evaluate(job.outputs?.tested, {
+        runner: { os: label === 'xcode-27' ? 'macOS' : 'Linux' },
+        steps: { native: { outcome: native }, proof: { outcome: proof ? verify(proof) : 'skipped' } },
+      });
+      // Even a green job must supply a successful step outcome.
+      return evaluate(stop, { needs: { ...context.needs, [missing]: { result: 'success', outputs: { tested } } } });
+    };
+    assertEquals(blocked('skipped'), 'true');
+    assertEquals(blocked('failure'), 'true');
+    assertEquals(blocked('success'), 'false');
+    assertEquals(blocked('skipped', signed(run.id - 1, 'success')), 'true');
+    assertEquals(blocked('skipped', signed(run.id, 'failure')), 'true');
+    assertEquals(blocked('skipped', signed(run.id, 'success')), 'false');
+  });
+}
 
 Deno.test('runner recovery has one protected script and cannot check out a PR or access deployments', () => {
   const path = new URL('../../.github/workflows/native-recovery.yml', import.meta.url);
