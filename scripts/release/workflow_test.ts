@@ -612,9 +612,8 @@ Deno.test('the Mac supplies a signed result only, with hosted gates for missing 
   assertEquals(offer?.name, 'Offer native CI ${{ github.sha }}');
   assert(offer?.if?.includes("steps.source.outcome == 'success'"));
   assert(offer?.if?.includes('github.event.pull_request.head.repo.id == 1429864759'));
-  assert(offer?.if?.includes('github.event.pull_request.user.id == 49699333'));
-  assert(offer?.if?.includes("github.event.pull_request.user.login == 'dependabot[bot]'"));
-  assert(offer?.if?.includes("startsWith(github.event.pull_request.head.ref, 'dependabot/')"));
+  assert(offer?.if?.includes("contains(fromJSON('[17020705,341616691]'), github.event.pull_request.user.id)"));
+  assert(!offer?.if?.includes('dependabot'));
   assertEquals(offer?.run, 'node scripts/ci/mac/receipt.mjs offer');
   assertEquals(offer?.env, { GH_TOKEN: '${{ github.token }}', MAC_CI_KEY: '${{ vars.SNACKLIST_MAC_CI_KEY }}' });
   assert(jobs['ci-ok']?.needs?.includes('mac'));
