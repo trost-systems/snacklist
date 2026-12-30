@@ -995,13 +995,13 @@ policy change always needs review, even during a session with a grant.
    The guides and policy use the **site** project at `snacklist.app`.
    When automatic domain assignment is off, a ready production build is
    staged. After the protected record PR merges, verify the site deployment
-   for that merge SHA and its changelog and policy. Promote only that deployment
-   under the release approval. Verify the public policy's build, version and
+   for that merge SHA and its changelog and policy. Only an authorized Actions
+   job may promote that deployment. Verify the public policy's build, version and
    date against the merged record. Leave the domain assignment setting intact.
 
    For an emergency pause, set `SNACKLIST_PAUSE_UPDATES=1` on the **site**
-   project and redeploy the current public site revision. Promote that build
-   if staged. Check that `https://snacklist.app/data/mobile-releases.json`
+   project and use the protected Actions path for that site revision,
+   including any staged promotion. Check that `https://snacklist.app/data/mobile-releases.json`
    returns `"paused": true` with the same version history. Retry on the
    affected phone. To resume, remove the variable, repeat the deployment
    and promotion steps and verify that the public policy returns `"paused": false`.
@@ -1215,14 +1215,50 @@ numeric identities can exchange a token. A manual privileged workflow can
 be rerun only by its original operator. Verify changes with a read-only
 `play-listing.yml` preflight on main.
 
-The standalone Vercel project `snacklist-release-guard` has no Git deployment
-hook. From a reviewed checkout, link `ops/release-guard` to that project
-and use `scripts/release/deploy-guard.sh --deploy`. The script checks the team
-and project IDs, installs the locked packages, audits and tests, then deploys
-the guard only. Keep the GitHub App installation limited to the public project
+Keep the GitHub App installation limited to the public project
 and the private state repository. The latter must stay private with Actions
 disabled. Changes use the previous blob SHA for concurrency. Private Git
 history retains the audit trail after older closed entries are compacted.
+
+### Deploying Release Guard
+
+Only [Deploy Release Guard](../.github/workflows/deploy-guard.yml) can
+publish the standalone project. Leave its Vercel Git integration off.
+From a clean checkout of the exact reviewed main commit, run
+`scripts/release/deploy-guard.sh --rehearse`. After the rehearsal passes,
+use `scripts/release/deploy-guard.sh --deploy` for the same revision.
+Both commands only dispatch GitHub Actions. A changed tip requires a
+fresh dispatch. Neither operation approves an app release or changes mode.
+
+The package job exports the committed server, inbox and approved public
+gallery, runs the audit and tests, then checks the exact successful main
+push CI attempt. The one-day public artifact must never contain local
+settings or credentials. The separate publishing job shares the store
+writer lock, verifies the archive ID and digest, rechecks main and CI,
+and exchanges its GitHub identity for a short-lived Vercel credential.
+Rehearsal stops at the project identity check. After deployment verify
+health, the revision on the public alias and a 401 for a signed-out inbox.
+If verification fails, inspect the active deployment before retrying.
+
+Commission once after review with the team's
+[Vercel CLI OIDC policy](https://vercel.com/docs/cli/oidc). Inspect the
+effective permissions and exact project after creation. Provision no
+repository secret or reusable owner token. Never widen the scope for a
+failed rehearsal. Use the following policy on the owner account.
+
+```sh
+vercel oidc-policies create --scope peter-trost --app vercel-cli \
+  --name snacklist-guard-from-main --project prj_gHXc6MFAn3zUkXiyGJFj5Hrg4YiG \
+  --issuer https://token.actions.githubusercontent.com \
+  --claim aud=https://snacklist-release-guard.vercel.app/deploy \
+  --claim repository_id=1429864759 --claim repository_owner_id=267752722 \
+  --claim workflow_ref=trost-systems/snacklist/.github/workflows/deploy-guard.yml@refs/heads/main \
+  --claim ref=refs/heads/main --claim event_name=workflow_dispatch \
+  --claim actor_id=17020705 --claim run_attempt=1 --claim runner_environment=github-hosted \
+  --command deploy
+```
+
+### Operating modes
 
 - `GUARD_MODE=gate` runs the PR checks, decisions and qualification while
   public store and web writes stay disabled. `ship` additionally permits
@@ -1247,9 +1283,9 @@ history retains the audit trail after older closed entries are compacted.
 - For a failed preflight, fix the provider or push a reviewed correction.
   `gh workflow run production.yml --ref main` asks for a fresh observation.
   It grants no permission. A stale manifest requires a new green build.
-- For web recovery use Vercel Instant Rollback on `family-groceries`, verify
-  the production domain, then undo the rollback once a corrected candidate
-  is ready. Never force-push `release`. Keep additive migrations in place,
+- For web recovery use a reviewed Actions recovery job or a corrected
+  candidate and verify the production domain. Never force-push `release`.
+  Keep additive migrations in place,
   roll functions back using [DEPLOY.md](DEPLOY.md), disable affected feature
   flags where safe and ship a new mobile build for store regressions.
 - A missing inbox, invalid OIDC identity or unavailable private repository

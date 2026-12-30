@@ -6,6 +6,20 @@ keeps the free project from pausing. Nightly backups and restores are in
 [`BACKUP.md`](BACKUP.md). Releases of the apps are in
 [`RELEASE.md`](RELEASE.md).
 
+## Deployment authority
+
+Start every deployment through a reviewed GitHub Actions workflow. This
+includes the mobile apps and web, site, proxy, backend and Release Guard.
+Operator tools can dispatch a workflow and inspect the result. Do not
+use a workstation publish command, provider redeploy button or ad hoc hook.
+Recover through a reviewed rollback workflow or a protected fix on main.
+
+The [Guard workflow](RELEASE_AUTOMATION.md#deploying-release-guard)
+is separate from store publication. During the transition, the site,
+proxy and app still have their original Vercel Git connections described
+below. Replace each automatic trigger only after verifying its Actions
+replacement and provider gates. Never run both routes for the same revision.
+
 ## Deploy
 
 Every push to `main` that touches deployment files in `supabase/**`,
@@ -74,9 +88,9 @@ force-push, delete it or waive `ci-ok`. After deployment, verify
 `/release.json`, `/version.json`, the two `.well-known` associations and
 the bootstrap. A failed origin check prevents the release record.
 
-Use Instant Rollback on the last known good Vercel deployment for an
-emergency. Verify the app origin and undo the rollback once a corrected
-candidate is ready. Do not rewind the Git branch.
+Use the protected release path for a corrective build in an emergency.
+Verify the app origin. Do not rewind the Git branch or manually promote
+an older web build independently of the stores.
 
 Sign-in on the preview: Google and Apple go through the Supabase redirect
 flow ([`AUTH.md`](AUTH.md)), so the only setting is the hosted redirect
@@ -123,8 +137,8 @@ before the build:
   of ERROR builds, say), the gate fetches more history from GitHub, up to
   850 commits. If it still cannot reach that commit, it exits 2: checking
   only this commit would skip an earlier commit whose run failed. Check
-  **Supabase deploy** for the commits in between, then Redeploy with the
-  Ignore Build Step off.
+  **Supabase deploy** for the commits in between. Restore the missing
+  evidence before retrying through Actions. Keep the gate enabled.
 - None of them touches the workflow's paths (`DEPLOY_PATHS` in the script;
   a site test keeps it equal to `on.push.paths`): the site builds at once.
   This is the case for a site-only push.
@@ -146,17 +160,11 @@ for anything. A commit whose message has a skip-CI marker (or the
 `skip-checks: true` trailer) starts no run; the gate then waits 90 s for one
 and builds.
 
-When a mixed push and a site-only push behind it both wait on the same run,
-both open when it turns green, about 30 s apart at most. If the older one
-finished last and took the domains, the next push corrects it; or promote the
-newer deployment in Vercel.
-
-After a failed run, the site of that commit stays off production. Fix
-forward: the next push's run succeeds and its site carries both changes. If
-the run is rerun green instead, select **Redeploy** on the ERROR deployment
-in the Vercel project `hummlist-site` (keep "Use project's Ignore Build
-Step" on), and the gate passes. To publish a site past a failing Supabase
-deploy on purpose, Redeploy with that box off.
+When two pushes wait on the same backend run, check that the latest
+approved site revision owns the domains. After a failed run, the site
+of that commit stays off production. Fix forward on main and verify
+the green backend receipt before retrying through Actions. Keep the
+backend check in place throughout.
 
 The gate calls the GitHub API without a token (60 requests per hour per
 address; a normal deploy needs about 10, and a spent limit makes the gate

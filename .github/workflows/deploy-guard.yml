@@ -1,0 +1,159 @@
+# Owner-dispatched on protected main, separate from releasing a Snacklist build.
+name: Deploy Release Guard
+run-name: Guard ${{ inputs.operation }} · ${{ github.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Reviewed 40-character main commit
+        required: true
+        type: string
+      operation:
+        description: Rehearse verifies access without deploying
+        required: true
+        type: choice
+        default: rehearse
+        options: [rehearse, deploy]
+
+permissions: {}
+
+jobs:
+  package:
+    if: >-
+      github.repository_id == '1429864759' && github.event_name == 'workflow_dispatch' &&
+      github.actor_id == '17020705' && github.triggering_actor == github.actor &&
+      github.run_attempt == '1' && github.ref == 'refs/heads/main' && github.ref_protected &&
+      inputs.revision == github.sha && (inputs.operation == 'rehearse' || inputs.operation == 'deploy')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact: ${{ steps.bundle.outputs.artifact-id }}
+      digest: ${{ steps.pack.outputs.digest }}
+      ci: ${{ steps.source.outputs.ci }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prepare the reviewed listing gallery and test browser
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          npm ci --prefix e2e --ignore-scripts --no-fund --no-audit
+          e2e/node_modules/.bin/playwright install --only-shell chromium
+      - id: pack
+        name: Export only committed Guard code and approved public assets
+        run: |
+          bash scripts/release/package-guard.sh "$RUNNER_TEMP/guard.tar"
+          echo "digest=$(sha256sum "$RUNNER_TEMP/guard.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          tar -xf "$RUNNER_TEMP/guard.tar" -C ops/release-guard
+      - name: Audit and test the packaged code and inbox
+        working-directory: ops/release-guard
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
+          npm test
+          node test/ui.mjs
+      - id: source
+        name: Require protected main CI and avoid displacing a pending publisher
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ inputs.revision }}
+        run: node scripts/release/guard-source.mjs
+      - id: bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guard-${{ github.sha }}
+          path: ${{ runner.temp }}/guard.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: package
+    if: >-
+      github.repository_id == '1429864759' && github.event_name == 'workflow_dispatch' &&
+      github.actor_id == '17020705' && github.triggering_actor == github.actor &&
+      github.run_attempt == '1' && github.ref == 'refs/heads/main' && github.ref_protected &&
+      inputs.revision == github.sha && (inputs.operation == 'rehearse' || inputs.operation == 'deploy')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    # Serialize the short deployment with all three store writers.
+    concurrency:
+      group: play-edits
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      VERCEL_PROJECT_ID: prj_gHXc6MFAn3zUkXiyGJFj5Hrg4YiG
+      VERCEL_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Require the package job's exact artifact
+        env:
+          ARTIFACT: ${{ needs.package.outputs.artifact }}
+          EXPECTED: ${{ needs.package.outputs.digest }}
+        run: |
+          [[ $ARTIFACT =~ ^[1-9][0-9]*$ && $EXPECTED =~ ^[0-9a-f]{64}$ ]]
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/incoming
+      - name: Verify the tested archive and pinned Linux CLI without npm or checkout
+        env:
+          EXPECTED: ${{ needs.package.outputs.digest }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          printf '%s  incoming/guard.tar\n' "$EXPECTED" | sha256sum --check
+          mkdir guard
+          tar -xf incoming/guard.tar -C guard --no-same-owner
+          jq -e --arg sha "$GITHUB_SHA" '.sha == $sha' guard/public/guard-revision.json
+          curl -fsS --proto '=https' --retry 3 --max-time 90 -o vc.tgz \
+            https://registry.npmjs.org/@vercel/vc-native-linux-x64/-/vc-native-linux-x64-69.5.1.tgz
+          echo '17b984e7c6fd7e421c80eb5e06147a0fc25260e872ee116878a122bcc361137f  vc.tgz' | sha256sum --check
+          tar -xzf vc.tgz package/bin/vercel
+      - name: Reject stale source or a superseded CI run after waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ inputs.revision }}
+          CI_RECEIPT: ${{ needs.package.outputs.ci }}
+        run: |
+          [[ $REVISION == "$GITHUB_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/branches/main" |
+            jq -e --arg sha "$GITHUB_SHA" '.protected == true and .commit.sha == $sha'
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/393139098/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=100" |
+            jq -e --arg sha "$GITHUB_SHA" --arg ci "$CI_RECEIPT" '.total_count == (.workflow_runs | length) and
+              (.workflow_runs | max_by(.run_number) | .head_sha == $sha and .status == "completed" and
+              .conclusion == "success" and "\(.id)/\(.run_attempt)" == $ci)'
+      - uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a
+        with:
+          team: team_IudIeLeFCx8U5zncDHnUOczr
+          audience: https://snacklist-release-guard.vercel.app/deploy
+      - name: Confirm the standalone project with the short-lived token
+        working-directory: ${{ runner.temp }}/guard
+        run: |
+          "$RUNNER_TEMP/package/bin/vercel" project inspect snacklist-release-guard --non-interactive --json |
+            jq -e --arg expected "$VERCEL_PROJECT_ID" '.id == $expected and .name == "snacklist-release-guard" and (.rootDirectory // ".") == "."'
+      - name: Deploy Guard only
+        if: inputs.operation == 'deploy'
+        working-directory: ${{ runner.temp }}/guard
+        run: |
+          "$RUNNER_TEMP/package/bin/vercel" deploy --prod --yes --non-interactive --project "$VERCEL_PROJECT_ID" \
+            --meta "snacklistSource=$GITHUB_SHA" --meta "snacklistRun=$GITHUB_RUN_ID"
+      - name: Check health, public source marker and owner authentication
+        if: inputs.operation == 'deploy'
+        run: |
+          base=https://snacklist-release-guard.vercel.app
+          curl -fsS --retry 3 --max-time 25 "$base/api/health" | jq -e '.ready == true'
+          curl -fsS --retry 3 --max-time 25 "$base/guard-revision.json?run=$GITHUB_RUN_ID" | jq -e --arg sha "$GITHUB_SHA" '.sha == $sha'
+          [[ $(curl -sS --max-time 25 -o /dev/null -w '%{http_code}' "$base/api/inbox") == 401 ]]

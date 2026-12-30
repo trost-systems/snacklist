@@ -9,6 +9,11 @@ Use [the current business guide](docs/FOCUS.md) for priorities and tradeoffs.
 The immediate goal is to cover running costs by making Snacklist worth
 using repeatedly and paying for. Existing permissions and release rules apply.
 
+Use reviewed GitHub Actions workflows for deployments of the app, website,
+Release Guard and all hosted services. Never deploy from a workstation,
+bot, dashboard or integration outside that path. If a target lacks a workflow,
+prepare the protected workflow first. See [the deployment runbook](docs/DEPLOY.md).
+
 ## Layout
 
 - `app/`: the Flutter app. `lib/list/` is the list feature (model, cubit,
