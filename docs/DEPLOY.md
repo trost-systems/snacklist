@@ -294,7 +294,10 @@ the branch's merge base with `main`. The command fetches a missing
 `origin/main` and deepens the preview history if needed. The first
 production deployment always builds. An unavailable comparison commit
 is fetched at depth one; if the fetch fails, the build starts. The prototype
-ignore command uses the same fetch fallback for a missing previous SHA.
+ignore command uses the same fetch fallback for a missing previous SHA. These
+commands and Guard fetch from `origin` when present, otherwise from the public
+GitHub repository identified by Vercel's repository owner and slug (defaulting
+to `trost-systems/snacklist`).
 
 ## Smoke test
 

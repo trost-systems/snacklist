@@ -4,10 +4,15 @@ set -uo pipefail
 [[ ${VERCEL_GIT_COMMIT_REF:-} == main ]] || exit 0
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 
+# Vercel checkouts may not have a configured remote.
+remote=origin
+if ! git remote get-url origin >/dev/null 2>&1; then
+  remote="https://github.com/${VERCEL_GIT_REPO_OWNER:-trost-systems}/${VERCEL_GIT_REPO_SLUG:-snacklist}.git"
+fi
 previous="${VERCEL_GIT_PREVIOUS_SHA:-}"
 [[ $previous =~ ^[0-9a-f]{40}$ ]] || exit 1
 if ! git cat-file -e "$previous^{commit}" 2>/dev/null; then
-  git fetch --quiet --no-tags --depth=1 origin "$previous" || exit 1
+  git fetch --quiet --no-tags --depth=1 "$remote" "$previous" || exit 1
 fi
 
 # The unit tests also load release helpers, the SDK pin and workflow fixtures.
