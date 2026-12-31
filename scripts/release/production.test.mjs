@@ -153,6 +153,8 @@ test('a matching tested candidate carries the listing digest into publication', 
   Object.assign(f.manifest, target);
   f.run.id = Number(target.run);
   f.run.run_attempt = Number(target.attempt);
+  f.artifacts[0].name = 'candidate-' + target.attempt;
+  f.artifacts[1].name = 'web-' + target.attempt;
   f.ci.head_sha = target.sha;
   for (const job of f.jobs) {
     job.run_id = f.run.id;
