@@ -65,9 +65,9 @@ class PublicStoreTest < Minitest::Test
     @client = GoogleClient.new
   end
 
-  def apple(action = "inspect")
+  def apple(action = "inspect", iap_ids: [])
     PublicStore.apple(Apple.new([@version, @live]), version: "1.0.5", build: 1702, action: action,
-                     notes: { "app_store" => { "de" => "Ein Fix", "en" => "A fix" } })
+                     notes: { "app_store" => { "de" => "Ein Fix", "en" => "A fix" } }, iap_ids: iap_ids)
   end
 
   def play(state = nil, action = "inspect", extras: [], upload: nil, package: nil)
@@ -201,15 +201,16 @@ class PublicStoreTest < Minitest::Test
     def add_app_store_version_to_review_items(app_store_version_id:) = self.version_id = app_store_version_id
     def submit_for_review = self.submitted = true
   end
-  ReviewApp = Struct.new(:id, :version, :submission) do
-    def get_ready_review_submission(platform:) = nil
+  ReviewApp = Struct.new(:id, :version, :submission, :live, :ready) do
+    def get_ready_review_submission(platform:) = ready ? submission : nil
+    def get_in_progress_review_submission(platform:) = nil
     def create_review_submission(platform:) = submission
-    def get_app_store_versions(**) = [version]
+    def get_app_store_versions(**) = [version, live].compact
   end
 
-  def with_draft_response(body, status: 200, &block)
+  def with_draft_response(body, status: 200, id: "v5", &block)
     lookup = lambda do |app_store_version_id:|
-      assert_equal "v5", app_store_version_id
+      assert_equal id, app_store_version_id
       Spaceship::ConnectAPI::Response.new(status: status, body: body)
     end
     Spaceship::ConnectAPI.stub(:get_build, lookup, &block)
@@ -266,7 +267,7 @@ class PublicStoreTest < Minitest::Test
     app = ReviewApp.new("app", v, review)
     target = Struct.new(:id, :version, :app_version, :processing_state, :expired)
                    .new("b8", "1702", "1.0.5", "VALID", false)
-    item = Struct.new(:app_store_version).new(v)
+    items = Spaceship::ConnectAPI::Response.new(status: 200, body: page(review_item("appStoreVersion", v.id)))
     Spaceship::ConnectAPI::Build.stub(:all, [target]) do
       # On retry even an equal build number must not replace another build ID.
       other = { "type" => "builds", "id" => "b9", "attributes" => { "version" => "1702" } }
@@ -277,7 +278,7 @@ class PublicStoreTest < Minitest::Test
         assert_nil review.submitted
         assert_equal [nil, nil], locales.map(&:whats_new)
       end
-      Spaceship::ConnectAPI::ReviewSubmissionItem.stub(:all, [item]) do
+      Spaceship::ConnectAPI.stub(:get_review_submission_items, items) do
         with_draft_response({ "data" => nil }) do
           Spaceship::ConnectAPI.stub(:post_app_store_version, nil) do
             PublicStore.submit_apple(app, nil, "1.0.5", 1702, texts)
@@ -293,6 +294,448 @@ class PublicStoreTest < Minitest::Test
     target.expired = true
     Spaceship::ConnectAPI::Build.stub(:all, [target]) do
       assert_raises(RuntimeError) { PublicStore.submit_apple(app, v, "1.0.5", 1702, texts) }
+    end
+  end
+
+  MONTHLY = "3c419966-b5d6-42aa-b981-fc64fc252bd4"
+  YEARLY = "2e262e8c-3936-4ae2-9bea-115122b99ecb"
+  APPROVED = "49e8af11-bd6e-4c47-b516-33e123f29c5f"
+  BOTH = "subscription:6854010581,subscription:6832759834"
+
+  def publication_inputs(ids, action: "submit", play: false)
+    notes = { "app_store" => { "en" => "A fix", "de" => "Ein Fix" } }
+    candidate = { version: "1.0.10", build: 1803, identity: "a" * 64, store: notes }
+    env = { "CANDIDATE_FILE" => "candidate.json" }
+    env.merge!("STORE_ACTION" => action, "PUBLICATION_GRANT" => candidate[:identity]) unless action == "inspect"
+    env["IAP_IDS"] = ids if ids
+    ENV.stub(:fetch, env.method(:fetch)) do
+      File.stub(:read, JSON.generate(candidate)) { PublicStore.inputs(play: play) }
+    end
+  end
+
+  def test_only_apple_inspection_and_submit_validate_the_optional_allowlist
+    %w[inspect submit].each do |action|
+      [nil, ""].each { |ids| assert_empty publication_inputs(ids, action: action).fetch(:iap_ids) }
+      ["123", "other:123", "subscription:", "iap:0", "iap:01", "iap:-1", "iap:1/versions", "iap:1,",
+       "subscription:1, iap:2", "subscription:1,,iap:2", "subscription:1,subscription:1", "subscription:1,iap:1",
+       "iap:1@", "iap:1@v1@v2", "iap:1@v 1", "subscription:1@v1,subscription:1@v2", "iap:1,subscription:1@v1"].each do |ids|
+        assert_raises(RuntimeError, ids) { publication_inputs(ids, action: action) }
+      end
+      refute publication_inputs("invalid", action: action, play: true).key?(:iap_ids)
+    end
+    refute publication_inputs("invalid", action: "release").key?(:iap_ids)
+  end
+
+  # Keep the real Tunes parameter builder and Spaceship pagination. Replace
+  # only the HTTP calls so a wrong path, include or JSON body fails the test.
+  class ReviewClient < Spaceship::ConnectAPI::APIClient
+    attr_reader :posts, :submission_states
+
+    def initialize(pages, items)
+      @pages = pages
+      @items = items
+      @posts = []
+    end
+
+    def get(path, params = nil)
+      if path == "v1/reviewSubmissions/new/items"
+        raise "Missing includes" unless params == { include: "appStoreVersion,subscriptionVersion,inAppPurchaseVersion" }
+
+        body = @items.shift
+      else
+        if path == "v1/apps/app/reviewSubmissions"
+          raise "Missing version" unless params[:include] == "appStoreVersionForReview"
+          raise "Wrong platform" unless params.dig(:filter, :platform) == "IOS"
+
+          @submission_states = params.dig(:filter, :state)
+        end
+        body = @pages.fetch(path)
+        body = body.shift if body.is_a?(Array)
+        body = body.call if body.respond_to?(:call)
+      end
+      # Spaceship returns nil for an empty HTTP 200, including {}.
+      handle_response(Faraday::Response.new(status: 200, body: body))
+    end
+
+    def post(path, body, tries:)
+      raise "Unexpected review write" unless path == "v1/reviewSubmissionItems" && tries == 1
+
+      posts << JSON.parse(body.to_json)
+    end
+  end
+
+  def review_item(name, id, state: "READY_FOR_REVIEW")
+    { "type" => "reviewSubmissionItems", "id" => "item-#{id}", "attributes" => { "state" => state },
+      "relationships" => { name => { "data" => { "type" => "#{name}s", "id" => id } } } }
+  end
+
+  def purchase_row(id, version, state, type: "subscriptionVersions")
+    { "type" => type, "id" => id, "attributes" => { "version" => version, "state" => state } }
+  end
+
+  def page(*rows)
+    { "data" => rows, "links" => { "self" => "current" } }
+  end
+
+  def subscription_pages
+    { "v1/subscriptions/6854010581/versions" => page(purchase_row(MONTHLY, 1, "PREPARE_FOR_SUBMISSION")),
+      "v1/subscriptions/6832759834/versions" => page(purchase_row(APPROVED, 1, "APPROVED"),
+                                                     purchase_row(YEARLY, 2, "PREPARE_FOR_SUBMISSION")) }
+  end
+
+  def with_review_client(pages, items, &block)
+    @tunes = ReviewClient.new(pages, items)
+    client = Spaceship::ConnectAPI::Client.new
+    client.tunes_request_client = @tunes
+    Spaceship::ConnectAPI.stub(:client, client, &block)
+  end
+
+  def submit_review(ids, final:, staged: nil, pages: subscription_pages)
+    @review = Review.new("new")
+    items = [staged, final].compact.map { |data| data.is_a?(Array) ? page(*data) : data }
+    target = Struct.new(:id, :version, :app_version, :processing_state, :expired).new("b8", "1803", "1.0.10", "VALID", false)
+    app_staged = staged && items.first.fetch("data").any? do |item|
+      item.dig("relationships", "appStoreVersion", "data", "id") == "v10"
+    end
+    selected = { "type" => "builds", "id" => "b8", "attributes" => { "version" => "1803" } } if app_staged
+    locales = app_staged ? @version.texts : [LocalText.new("en-US"), LocalText.new("de-DE")]
+    @draft = DraftVersion.new("v10", "1.0.10", "PREPARE_FOR_SUBMISSION", "MANUAL", app_staged ? target : nil, locales)
+    app = ReviewApp.new("app", @draft, @review, @live, !staged.nil?)
+    options = publication_inputs(ids)
+    with_review_client(pages, items) do
+      Spaceship::ConnectAPI::Build.stub(:all, [target]) do
+        with_draft_response({ "data" => selected }, id: @draft.id) { PublicStore.apple(app, **options) }
+      end
+    end
+  end
+
+  def expected_post(item)
+    submission = { "data" => { "type" => "reviewSubmissions", "id" => "new" } }
+    { "data" => { "type" => "reviewSubmissionItems",
+                  "relationships" => item.fetch("relationships").merge("reviewSubmission" => submission) } }
+  end
+
+  def test_empty_allowlist_reuses_only_the_staged_app_without_purchase_reads_or_writes
+    app = review_item("appStoreVersion", "v10")
+    submit_review("", staged: [app.except("attributes")], final: [app.merge("attributes" => {})], pages: {})
+    assert @review.submitted
+    assert_nil @review.version_id
+    assert_empty @tunes.posts
+  end
+
+  def test_empty_allowlist_counts_removed_purchases_at_staging_and_before_submit
+    app = review_item("appStoreVersion", "v10")
+    removed = review_item("subscriptionVersion", APPROVED, state: "REMOVED")
+    error = assert_raises(RuntimeError) { submit_review("", staged: [app, removed], final: [app], pages: {}) }
+    assert_equal "Another item is staged for review", error.message
+    refute @review.submitted
+    error = assert_raises(RuntimeError) { submit_review("", staged: [app], final: [app, removed], pages: {}) }
+    assert_equal "Submission scope changed", error.message
+    refute @review.submitted
+  end
+
+  def test_submits_only_the_monthly_and_yearly_drafts_with_the_app
+    monthly = review_item("subscriptionVersion", MONTHLY)
+    yearly = review_item("subscriptionVersion", YEARLY)
+    app = review_item("appStoreVersion", "v10")
+    removed = review_item("subscriptionVersion", APPROVED, state: "REMOVED")
+    result = submit_review(BOTH, staged: [removed], final: [yearly, removed, app, monthly])
+    assert_equal "review", result[:state]
+    assert @review.submitted
+    assert_equal "v10", @review.version_id
+    assert_equal [expected_post(monthly), expected_post(yearly)], @tunes.posts
+  end
+
+  def test_staged_subscription_alone_does_not_skip_app_setup_or_include_yearly
+    monthly = review_item("subscriptionVersion", MONTHLY)
+    submit_review("subscription:6854010581", staged: [monthly], final: [monthly, review_item("appStoreVersion", "v10")])
+    assert @review.submitted
+    assert_equal "v10", @review.version_id
+    assert_equal "b8", @draft.build.id
+    assert_empty @tunes.posts
+  end
+
+  def test_retry_reuses_staged_app_and_subscription_and_adds_only_missing_iap
+    pages = subscription_pages
+    draft = purchase_row("p1", 1, "READY_FOR_REVIEW", type: "inAppPurchaseVersions")
+    pages["v2/inAppPurchases/123/versions"] = page(draft)
+    staged = [review_item("appStoreVersion", "v10"), review_item("subscriptionVersion", MONTHLY)]
+    purchase = review_item("inAppPurchaseVersion", "p1")
+    submit_review("subscription:6854010581,iap:123", staged: staged, final: staged + [purchase], pages: pages)
+    assert @review.submitted
+    assert_nil @review.version_id
+    assert_equal [expected_post(purchase)], @tunes.posts
+  end
+
+  def test_both_purchase_kinds_must_match_their_pinned_drafts_before_writes_and_on_revalidation
+    app = review_item("appStoreVersion", "v10")
+    items = [app, review_item("subscriptionVersion", MONTHLY), review_item("inAppPurchaseVersion", "p1")]
+    path = "v2/inAppPurchases/123/versions"
+    draft = page(purchase_row("p1", 1, "READY_FOR_REVIEW", type: "inAppPurchaseVersions"))
+    pages = subscription_pages.merge(path => draft)
+    ids = "subscription:6854010581@#{MONTHLY},iap:123@p1"
+    submit_review(ids, final: items, pages: pages)
+    assert @review.submitted
+
+    [ids.sub(MONTHLY, YEARLY), ids.sub("p1", "p2")].each do |wrong|
+      error = assert_raises(RuntimeError) { submit_review(wrong, final: items, pages: pages) }
+      assert_match(/pinned version/, error.message)
+      assert_nil @draft.build
+      assert_empty @tunes.posts
+      refute @review.submitted
+    end
+
+    replacement = page(purchase_row("p2", 2, "READY_FOR_REVIEW", type: "inAppPurchaseVersions"))
+    pages[path] = [draft, replacement]
+    error = assert_raises(RuntimeError) { submit_review(ids, final: items, pages: pages) }
+    assert_match(/pinned version/, error.message)
+    refute @review.submitted
+  end
+
+  def test_inspection_and_submit_retries_require_one_matching_submission_and_exact_active_scope
+    removed = review_item("subscriptionVersion", YEARLY, state: "REMOVED")
+    path = "v1/apps/app/reviewSubmissions"
+    purchase_path = "v1/subscriptions/6854010581/versions"
+    cases = [
+      ["WAITING_FOR_REVIEW", "WAITING_FOR_REVIEW", "WAITING_FOR_REVIEW", "review"],
+      ["IN_REVIEW", "IN_REVIEW", "IN_REVIEW", "review"],
+      ["ACCEPTED", "IN_REVIEW", "ACCEPTED", "review"],
+      ["PENDING_DEVELOPER_RELEASE", "COMPLETING", "ACCEPTED", "ready"],
+      ["PENDING_DEVELOPER_RELEASE", "COMPLETE", "APPROVED", "ready"],
+      ["PENDING_APPLE_RELEASE", "COMPLETE", "APPROVED", "processing"],
+      ["PROCESSING_FOR_DISTRIBUTION", "COMPLETE", "APPROVED", "processing"],
+      ["PROCESSING_FOR_APP_STORE", "COMPLETE", "APPROVED", "processing"],
+      ["READY_FOR_DISTRIBUTION", "COMPLETE", "APPROVED", "live"],
+      ["READY_FOR_SALE", "COMPLETE", "APPROVED", "live"]
+    ]
+    cases.product(%w[inspect submit]).each do |(state, review_state, purchase_state, result), action|
+      @version.app_version_state = state
+      item_state = result == "review" ? "READY_FOR_REVIEW" : purchase_state
+      app = review_item("appStoreVersion", @version.id, state: item_state)
+      monthly = review_item("subscriptionVersion", MONTHLY, state: item_state)
+      submission = { "type" => "reviewSubmissions", "id" => "new",
+                     "attributes" => { "state" => review_state, "platform" => "IOS" },
+                     "relationships" => { "appStoreVersionForReview" => app.dig("relationships", "appStoreVersion") } }
+      purchase = purchase_row(MONTHLY, 1, purchase_state)
+      pages = { path => page(submission), purchase_path => page(purchase) }
+      valid = page(monthly, removed, app).merge("included" => [purchase])
+      filter = result == "review" ? "WAITING_FOR_REVIEW,IN_REVIEW" : "COMPLETING,COMPLETE"
+      ids = publication_inputs("subscription:6854010581", action: action).fetch(:iap_ids)
+      pinned = publication_inputs("subscription:6854010581@#{MONTHLY}", action: action).fetch(:iap_ids)
+      [ids, pinned].each do |allowlist|
+        with_review_client(pages, [valid]) { assert_equal result, apple(action, iap_ids: allowlist)[:state] }
+        assert_equal filter, @tunes.submission_states
+        assert_empty @tunes.posts
+        wrong = review_item("subscriptionVersion", YEARLY)
+        [page(app), page(monthly), page(app, wrong), page(app, monthly, review_item("appEvent", "other")),
+         page(app, monthly, monthly.merge("id" => "duplicate"))].each do |items|
+          with_review_client(pages, [items]) do
+            error = assert_raises(RuntimeError) { apple(action, iap_ids: allowlist) }
+            assert_equal "Submission scope changed", error.message
+          end
+        end
+      end
+      wrong_pin = publication_inputs("subscription:6854010581@#{YEARLY}", action: action).fetch(:iap_ids)
+      with_review_client(pages, [valid]) do
+        error = assert_raises(RuntimeError) { apple(action, iap_ids: wrong_pin) }
+        assert_match(/pinned version/, error.message)
+      end
+      if review_state == "COMPLETE"
+        pending = page(purchase_row(MONTHLY, 1, "IN_REVIEW"))
+        with_review_client(pages.merge(purchase_path => pending), [valid]) do
+          error = assert_raises(RuntimeError) { apple(action, iap_ids: pinned) }
+          assert_equal "Expected one submitted version for subscription:6854010581", error.message
+        end
+      end
+      link = review_item("appStoreVersion", "other").dig("relationships", "appStoreVersion")
+      other = submission.merge("relationships" => { "appStoreVersionForReview" => link })
+      unresolved = submission.merge("attributes" => { "state" => "UNRESOLVED_ISSUES", "platform" => "IOS" })
+      [page, page(other), page(unresolved), page(submission.except("relationships")),
+       page(submission, submission.merge("id" => "other"))].each do |rows|
+        with_review_client(pages.merge(path => rows), [valid]) do
+          error = assert_raises(RuntimeError) { apple(action, iap_ids: ids) }
+          assert_equal "Expected one review submission for this app version", error.message
+        end
+      end
+      with_review_client({}, []) { assert_equal result, apple(action)[:state] }
+      assert_equal 0, @version.requests
+    end
+  end
+
+  def test_review_scope_is_read_after_the_last_purchase_lookup
+    final = page(review_item("appStoreVersion", "v10"), review_item("subscriptionVersion", MONTHLY),
+                 review_item("subscriptionVersion", YEARLY))
+    pages = subscription_pages
+    path = "v1/subscriptions/6832759834/versions"
+    draft = pages.fetch(path)
+    pages[path] = [draft, lambda do
+      final.fetch("data") << review_item("appEvent", "other")
+      draft
+    end]
+    error = assert_raises(RuntimeError) { submit_review(BOTH, final: final, pages: pages) }
+    assert_equal "Submission scope changed", error.message
+    refute @review.submitted
+  end
+
+  def test_final_purchase_read_requires_the_same_single_draft_for_each_id
+    items = [review_item("appStoreVersion", "v10"), review_item("subscriptionVersion", MONTHLY),
+             review_item("subscriptionVersion", YEARLY)]
+    path = "v1/subscriptions/6832759834/versions"
+    replacement = purchase_row("different", 3, "READY_FOR_REVIEW")
+    [page(purchase_row(YEARLY, 2, "APPROVED")), page(replacement),
+     page(purchase_row(YEARLY, 2, "READY_FOR_REVIEW"), replacement)].each do |changed|
+      pages = subscription_pages
+      pages[path] = [pages.fetch(path), changed]
+      assert_raises(RuntimeError) { submit_review(BOTH, final: items, pages: pages) }
+      assert_empty pages.fetch(path)
+      assert_equal 2, @tunes.posts.size
+      refute @review.submitted
+    end
+  end
+
+  def test_staged_and_final_items_reject_a_visible_non_draft_purchase_version
+    purchase = review_item("inAppPurchaseVersion", "p1")
+    app = review_item("appStoreVersion", "v10")
+    draft = purchase_row("p1", 1, "READY_FOR_REVIEW", type: "inAppPurchaseVersions")
+    stale = page(purchase).merge("included" => [draft.merge("attributes" => { "state" => "IN_REVIEW" })])
+    pages = { "v2/inAppPurchases/123/versions" => page(draft), "next-items" => stale }
+    assert_raises(RuntimeError) { submit_review("iap:123", staged: stale, final: [app, purchase], pages: pages) }
+    assert_nil @draft.build
+    assert_empty @tunes.posts
+    final = page(app).merge("links" => { "next" => "next-items" })
+    assert_raises(RuntimeError) { submit_review("iap:123", final: final, pages: pages) }
+    refute @review.submitted
+  end
+
+  def test_unexpected_staged_items_stop_before_writes
+    monthly = review_item("subscriptionVersion", MONTHLY)
+    [["", monthly], [BOTH, review_item("subscriptionVersion", APPROVED)], [BOTH, review_item("appStoreVersion", "other")],
+     [BOTH, review_item("appEvent", MONTHLY)], [BOTH, review_item("inAppPurchaseVersion", MONTHLY)]].each do |ids, item|
+      error = assert_raises(RuntimeError) { submit_review(ids, staged: [item], final: []) }
+      assert_equal "Another item is staged for review", error.message
+      assert_nil @draft.build
+      assert_nil @review.version_id
+      refute @review.submitted
+      assert_empty @tunes.posts
+    end
+  end
+
+  def test_final_scope_rejects_missing_extra_duplicate_or_unidentified_items
+    app = review_item("appStoreVersion", "v10")
+    monthly = review_item("subscriptionVersion", MONTHLY)
+    duplicate = monthly.merge("id" => "another-item")
+    mixed = monthly.merge("relationships" => monthly["relationships"].merge(app["relationships"]))
+    [[app], [monthly], [app, monthly, duplicate], [app, monthly, review_item("appEvent", "other")],
+     [app, mixed], [app, monthly, duplicate.except("relationships")]].each do |items|
+      error = assert_raises(RuntimeError) { submit_review("subscription:6854010581", final: items) }
+      assert_equal "Submission scope changed", error.message
+      refute @review.submitted
+    end
+  end
+
+  def test_review_items_require_a_known_state_when_purchases_are_allowlisted
+    app = review_item("appStoreVersion", "v10")
+    monthly = review_item("subscriptionVersion", MONTHLY)
+    [app.except("attributes"), app.merge("attributes" => {}), app.merge("attributes" => { "state" => "UNKNOWN" })].each do |item|
+      error = assert_raises(RuntimeError) { submit_review("subscription:6854010581", final: [item, monthly]) }
+      assert_equal "Cannot verify Apple reviewSubmissionItems", error.message
+      refute @review.submitted
+    end
+  end
+
+  def test_removed_review_items_need_distinct_ids_across_pages
+    app = review_item("appStoreVersion", "v10")
+    removed = review_item("subscriptionVersion", APPROVED, state: "REMOVED")
+    first = { "data" => [app, removed], "links" => { "next" => "next-items" }, "meta" => { "paging" => { "total" => 3 } } }
+    [removed, removed.except("id"), removed.merge("id" => "")].each do |item|
+      error = assert_raises(RuntimeError) { submit_review("", final: first, pages: { "next-items" => page(item) }) }
+      assert_equal "Cannot verify Apple reviewSubmissionItems", error.message
+      refute @review.submitted
+    end
+  end
+
+  def test_final_scope_checks_active_items_on_page_two_with_included_resources
+    app = review_item("appStoreVersion", "v10")
+    monthly = review_item("subscriptionVersion", MONTHLY)
+    yearly = review_item("subscriptionVersion", YEARLY, state: "REMOVED")
+    [app, monthly, yearly].each do |item|
+      %w[appStoreVersion subscriptionVersion inAppPurchaseVersion].each do |name|
+        item["relationships"][name] ||= { "data" => nil }
+      end
+    end
+    first = { "data" => [app, monthly], "links" => { "next" => "next-items" }, "meta" => { "paging" => { "total" => 3 } },
+              "included" => [{ "type" => "appStoreVersions", "id" => "v10", "attributes" => { "versionString" => "1.0.10" } },
+                             purchase_row(MONTHLY, 1, "PREPARE_FOR_SUBMISSION")] }
+    pages = subscription_pages
+    related = purchase_row(YEARLY, 2, "APPROVED")
+    pages["next-items"] = page(yearly).merge("included" => [related])
+    submit_review("subscription:6854010581", final: first, pages: pages)
+    assert @review.submitted
+
+    yearly["attributes"]["state"] = "READY_FOR_REVIEW"
+    related["attributes"]["state"] = "PREPARE_FOR_SUBMISSION"
+    error = assert_raises(RuntimeError) { submit_review("subscription:6854010581", final: first, pages: pages) }
+    assert_equal "Submission scope changed", error.message
+    refute @review.submitted
+  end
+
+  def test_final_scope_rejects_incomplete_pages_even_when_all_expected_items_are_present
+    items = [review_item("appStoreVersion", "v10"), review_item("subscriptionVersion", MONTHLY)]
+    pages = subscription_pages.merge("empty" => {}, "malformed" => page.merge("data" => nil),
+                                     "short" => page.merge("meta" => { "paging" => { "total" => 3 } }),
+                                     "no-links" => { "data" => [] })
+    [{}, { "links" => { "next" => "no-links" } }, { "links" => { "next" => "empty" } },
+     { "links" => { "next" => "malformed" } }, { "links" => { "next" => "short" } },
+     { "links" => {}, "meta" => { "paging" => { "total" => 3 } } },
+     { "links" => {}, "meta" => { "paging" => { "limit" => 2, "nextCursor" => "more" } } }].each do |extra|
+      error = assert_raises(RuntimeError) do
+        submit_review("subscription:6854010581", final: extra.merge("data" => items), pages: pages)
+      end
+      assert_equal "Cannot verify Apple reviewSubmissionItems", error.message
+      refute @review.submitted
+    end
+  end
+
+  def test_incomplete_purchase_versions_stop_before_writes_even_with_one_draft
+    [["subscription", "v1/subscriptions", "subscriptionVersion"],
+     ["iap", "v2/inAppPurchases", "inAppPurchaseVersion"]].each do |kind, path, name|
+      draft = purchase_row("p1", 2, "READY_FOR_REVIEW", type: "#{name}s")
+      approved = purchase_row("p0", 1, "APPROVED", type: "#{name}s")
+      items = [review_item("appStoreVersion", "v10"), review_item(name, "p1")]
+      first = { "data" => [draft, approved], "links" => { "next" => "next-page" }, "meta" => { "paging" => { "total" => 3 } } }
+      cases = [
+        [first.except("links", "meta"), {}],
+        [first.merge("links" => {}), {}],
+        [page(draft, approved).merge("meta" => { "paging" => { "limit" => 2, "nextCursor" => "more" } }), {}],
+        [first, {}],
+        [first, page(approved)],
+        [first, page(approved.except("id"))],
+        [first, page(approved.merge("id" => ""))]
+      ]
+      cases.each do |page, second|
+        pages = { "#{path}/123/versions" => page, "next-page" => second }
+        error = assert_raises(RuntimeError) { submit_review("#{kind}:123", final: items, pages: pages) }
+        assert_equal "Cannot verify Apple #{name}s", error.message
+        assert_nil @draft.build
+        assert_empty @tunes.posts
+        refute @review.submitted
+      end
+    end
+  end
+
+  def test_missing_or_ambiguous_draft_across_pages_stops_before_writes
+    path = "v1/subscriptions/6832759834/versions"
+    missing = subscription_pages
+    missing.fetch(path).fetch("data").pop
+    ambiguous = subscription_pages
+    ambiguous.fetch(path)["links"] = { "next" => "next-page" }
+    ambiguous["next-page"] = page(purchase_row("other", 3, "READY_FOR_REVIEW"))
+    [missing, ambiguous].each do |pages|
+      error = assert_raises(RuntimeError) { submit_review(BOTH, final: [], pages: pages) }
+      assert_equal "Expected one draft version for subscription:6832759834", error.message
+      assert_nil @draft.build
+      refute @review.submitted
+      assert_empty @tunes.posts
     end
   end
 
