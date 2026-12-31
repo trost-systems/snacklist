@@ -207,13 +207,13 @@ function add(argv) {
   const dir = join(dirname(file), 'changelog');
   const draftFile = opts.changelog ? resolve(opts.changelog) : join(dir, `${version}.json`);
   const draftLabel = opts.changelog ?? `${dirname(fileLabel)}/changelog/${version}.json`;
-  const override = loadOverride(dir, version);
+  const gates = loadGates(join(dirname(file), 'flags.json'));
+  const override = loadOverride(dir, version, gates);
   if (override?.status === 'draft') {
     const why = `${override.label} says "status: draft": its launch text is not approved yet. Peter approves it by removing that line`;
     if (!opts['dry-run']) refuse(`${why}; until then ${version} can't be recorded as a public release`);
     console.warn(`warning: ${why}; without --dry-run this refuses`);
   }
-  const gates = loadGates(join(dirname(file), 'flags.json'));
   const pendingBefore = loadPending(dir).items;
   let changelog;
   let draft = null;
@@ -222,7 +222,7 @@ function add(argv) {
     if (draft.version !== version) refuse(`${draftLabel} is the changelog of ${draft.version}, not ${version}`);
     const stale = staleStoreTexts(draft, version, override);
     if (stale.length) refuse(`${staleMessage(draftLabel, stale, version, override)} (edited after the store command?)`);
-    const closed = closedInPublic(draft, gates);
+    const closed = closedInPublic(draft, gates, override);
     if (closed.length) refuse(`${draftLabel} would publish what is held back; redraft it with --force (or fix releases/flags.json):\n  ${closed.join('\n  ')}`);
     // A draft collected elsewhere or past the release would drop or repeat items.
     if (!isAncestor(draft.generated_from.sha, sha)) {

@@ -148,12 +148,12 @@ An item with a closed hold of its own may name another hold's word (the
 integration lock's item, `hold: integration-lock`, names Premium): it stays
 back until both holds are released.
 
-What a draft or an override would publish is checked again, in the
-changelog gate and in `record.mjs`: every item's gate must still be open, and
-no title or store text may mention a held word. A flag set back to `partial`
-after the draft, an item moved out of `held` by hand, or an override that
-names Alexa fails with the reason. Redraft with `--force` after fixing
-`flags.json`.
+The changelog gate and `record.mjs` check what a draft or an override would
+publish. Every item's gate must still be open. Titles and store texts can
+mention held words only with explicit permission in the
+[override](#override-job-40). If a flag goes back to `partial` after the
+draft or someone moves an item out of `held` by hand, the check explains
+why it failed. Redraft with `--force` after fixing `flags.json`.
 
 Two kinds of flags, two places (job 44). Runtime toggles in the app are
 PostHog feature flags, read through `Analytics.flags.isOn(key)`
@@ -222,7 +222,7 @@ title: Welcome to Snacklist
 One text for both stores.
 ```
 
-- `## de` and `## en` are both required. Each starts with a `title:` line,
+- `## de` and `## en` are required in that order. Each starts with a `title:` line,
   the headline on snacklist.app and in the draft.
 - Then comes one text for both stores, or a `### play` and an
   `### app_store` block (both, not just one). One text must fit Play's 500.
@@ -232,6 +232,11 @@ One text for both stores.
   fails, with its length.
 - A `# ` heading and HTML comments are allowed. A `status: draft` line
   before `## de` marks the text as not approved.
+- To mention a held word, add one line before `## de`, for example
+  `allow-held-words: premium-launch`. List one or more distinct hold keys
+  from `releases/flags.json`, separated by commas. The exception covers
+  only this version's exact override titles and store texts. Other holds
+  still apply, and all holds still apply to items.
 
 `draft` and `store` take the title and both store texts from the override.
 The items stay as collected, and snacklist.app lists them under the title.
