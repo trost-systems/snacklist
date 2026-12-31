@@ -85,6 +85,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
       - uses: ./.github/actions/db-setup
         with:
           supabase-cli-version: ${{ env.SUPABASE_CLI_VERSION }}
@@ -100,6 +102,8 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
       - uses: ./.github/actions/e2e-setup
         with:
           supabase-cli-version: ${{ env.SUPABASE_CLI_VERSION }}

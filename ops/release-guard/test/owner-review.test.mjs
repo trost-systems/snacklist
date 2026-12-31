@@ -172,6 +172,7 @@ function held() {
     ipa: '1'.repeat(64), aab: '2'.repeat(64), startup: '3'.repeat(64), web: '4'.repeat(64), archive: '5'.repeat(64),
     notes, observed: { at, apple: 'ready', play: 'managed' }, phase: 'submit-play', attemptedAt: at - 600000,
     probe: { job: '40001000000', done: true }, pushed: at, seen: at, fallback: at, lease: at, reminded: at };
+  row.verification = '40000000707:1:' + row.sha;
   const state = { schema: 1, active: row.run, last: prior, releases: { [row.run]: row },
     requests: {}, incidents: {}, health: { checked: ['1.0.6+1717'], at, issues: 0 } };
   const input = { action: 'owner-rollout', run: row.run, identity: row.identity, quality: true, notes, rollout: label,

@@ -16,7 +16,10 @@ function setup(event = 'pull_request') {
     'run_attempt': 1, repository: repo, 'head_repository': repo, 'head_sha': sha,
     'head_branch': event === 'pull_request' ? pr.head.ref : 'main', 'pull_requests': [pr] };
   const names = internal ?
-    ['ios', 'select', 'plan', 'Internal ' + sha + ' both true', 'android-build', 'android', 'web', 'report', 'Uploaded ...'] :
+    ['ios', 'select', 'plan', 'Internal ' + sha + ' both true', 'android-build', 'android', 'web', 'report',
+      ...['changes', 'lint', 'db', 'deno', 'site', 'emails', 'flutter (full)', 'web-prod',
+        'e2e (1)', 'e2e (2)', 'e2e (3)', 'e2e (4)', 'fastlane', 'android', 'mac', 'ios', 'ios-storekit', 'ci-ok']
+        .map(job => 'Verify ' + sha + ' / ' + job), 'Uploaded ' + sha] :
     ['ios', 'ios-storekit', 'changes', 'lint', 'android', 'ci-ok'];
   const jobs = names.map((name, i) => ({ id: i + 10, 'run_id': 123, 'run_attempt': 1, status: 'completed',
     name, 'head_sha': sha, conclusion: name.startsWith('Uploaded') ? 'skipped' : name === 'ci-ok' ? 'failure' : 'success' }));
@@ -94,6 +97,11 @@ test('only an automatic matched internal run can start over, never a partial rer
   assert.equal(await create().check(), '/actions/runs/123/rerun');
   for (const change of [
     f => { f.jobs.at(-1).conclusion = 'success'; }, f => { f.jobs[3].name = 'Internal ' + sha + ' ios true'; },
+    f => { f.jobs.at(-2).name = 'Verify ' + 'b'.repeat(40) + ' / ci-ok'; },
+    f => { f.jobs.at(-2).conclusion = 'skipped'; }, f => { f.jobs.at(-2).run_attempt++; },
+    f => { Object.assign(f.jobs.at(-3), missed); },
+    f => { f.jobs.splice(8, 18); f.page.total_count = f.jobs.length; },
+    f => { f.jobs.push({ ...f.jobs[1], name: 'other', id: 900 }); f.page.total_count++; },
     f => { f.jobs[0].steps = [{ name: 'Upload' }]; }, f => { f.jobs[5].conclusion = 'failure'; },
     f => { f.jobs[4].conclusion = 'skipped'; }, f => { f.jobs[5].conclusion = 'success'; },
     f => { f.jobs[5].runner_id = 7; }, f => { f.jobs[5].steps = [{ name: 'Authenticate' }]; },

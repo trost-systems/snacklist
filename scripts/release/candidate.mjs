@@ -51,7 +51,7 @@ async function manifest(api, artifact, name) {
   } finally { rmSync(root, { recursive: true, force: true }); }
 }
 
-export async function testedCandidate(runId, build, api, read = manifest) {
+export async function testedCandidate(runId, build, api, read = manifest, action = 'health') {
   check(id(runId) && id(build), 'Supply a Release run ID and tested build number');
   const root = '/actions/runs/' + runId;
   const run = await api(root);
@@ -75,11 +75,20 @@ export async function testedCandidate(runId, build, api, read = manifest) {
     [ipa, aab, web, startup].every(hex) && id(key) && String(bundle.id) === key &&
     /^sha256:[a-f0-9]{64}$/.test(bundle.digest), 'Expected the tested purchase-enabled build and matching web artifact');
   const { jobs } = await api(root + '/attempts/' + attempt + '/jobs?per_page=100');
-  for (const name of ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + sha]) {
+  const required = ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + sha];
+  // Only this in-flight pair predates verification. Keep the pin independent
+  // of the listing plan, which moves to later builds. Cancellation cannot publish.
+  const inFlight = runId === '52875532823' && attempt === '1' && version === '1.0.10' &&
+    source.build === 1803 && sha === 'a41abb388d79a6ae6d0ac6d00be8ff0e2996b2a9';
+  if (action !== 'cancel' && (!inFlight || jobs.some(j => j.name?.startsWith('Verify ')))) {
+    required.push('Verify ' + sha + ' / ci-ok');
+  }
+  for (const name of required) {
     const matches = jobs.filter(j => j.name === name);
     const job = matches[0];
     check(matches.length === 1 && job.conclusion === 'success' && job.run_id === run.id &&
-      job.run_attempt === run.run_attempt && job.head_sha === run.head_sha, 'Missing successful job from this Release attempt');
+      job.run_attempt === run.run_attempt && job.head_sha === run.head_sha,
+    'Missing successful job from this Release attempt: ' + name);
   }
   const bound = await api('/compare/' + sha + '...' + run.head_sha + '?per_page=1');
   check(['ahead', 'identical'].includes(bound.status), 'Release SHA is outside its workflow revision');
@@ -87,6 +96,7 @@ export async function testedCandidate(runId, build, api, read = manifest) {
   const latest = ci.workflow_runs[0];
   check(latest && main(latest) && latest.head_sha === sha && latest.workflow_id === 393139098 &&
     latest.event === 'push' && latest.status === 'completed' && latest.conclusion === 'success', 'Missing green push CI');
+  if (action === 'cancel') return { sha, build: source.build };
   const candidate = { version, build: source.build, sha, run: runId, attempt, purchases, ipa, aab, web, startup,
     artifact: key, archive: bundle.digest.slice(7) };
   const plan = JSON.parse(readFileSync(new URL('../../app/fastlane/store-listing.json', import.meta.url), 'utf8'));

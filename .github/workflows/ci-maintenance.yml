@@ -1,0 +1,74 @@
+# Keep writes out of CI, including when Release calls it with a read-only token.
+name: CI maintenance
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  # Job 13: GitHub never turns a schedule back on that it disabled for 60 days of inactivity, so
+  # every push to main re-enables the keepalive (docs/DEPLOY.md, Keepalive). Job 13b: and the
+  # nightly backup (docs/BACKUP.md). Restore Release only after inactivity.
+  # A manually disabled Release is a deliberate hold, including for stack merges.
+  keepalive-schedule:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow enable keepalive.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: gh workflow enable backup.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: |
+          state="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml" --jq .state)"
+          if [[ "$state" == disabled_inactivity ]]; then
+            gh workflow enable release.yml --repo "$GITHUB_REPOSITORY"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: gh workflow enable feedback-digest-watch.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Job 308: a red nightly run keeps one open issue, like backup.yml (scheduled runs mail whoever
+  # last edited the cron line); the next green nightly closes it.
+  nightly-report:
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.workflow_id == 393139098 &&
+      github.event.workflow_run.head_repository.id == 1429864759 && github.repository_id == '1429864759' &&
+      github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_TITLE: 'Nightly CI failed on main'
+      RESULT: ${{ github.event.workflow_run.conclusion }}
+      NIGHTLY_SHA: ${{ github.event.workflow_run.head_sha }}
+      NIGHTLY_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - run: |
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$NIGHTLY_ID"
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --author 'github-actions[bot]' --state open --limit 500 --json number,title \
+            --jq 'map(select(.title == env.ISSUE_TITLE))[0].number // empty')
+          if [ "$RESULT" = success ]; then
+            [ -z "$open" ] || gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "Nightly run $run is green again."
+          else
+            body="Nightly run $run on $NIGHTLY_SHA failed: every gate ran on main, native ones included. docs/CI.md, section Main and the nightly run, says what to do."
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "$body"
+            fi
+          fi

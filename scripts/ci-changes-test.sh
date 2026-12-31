@@ -67,30 +67,38 @@ echo x >README.md
 git add README.md && git commit -qm docs
 expected="$("$REPO_ROOT/scripts/ci-changes.sh" "$base" HEAD | tr '\n' ' ')"
 git clone -q --depth=2 "file://$tmp/repo" "$tmp/push"
-# Exercise the exact workflow step. A green top PR cannot cover a batch.
-# The batch verifier must independently confirm coverage on the final SHA.
+# Exercise the exact workflow step. A main push checks the immutable tip
+# and leaves the full suite to Release, regardless of push depth or reuse.
 ci="$REPO_ROOT/.github/workflows/ci.yml"
 push_step="$(awk '/^            push\)$/ {show=1; next} show && /^              ;;$/ {exit} show' "$ci")"
 cp "$REPO_ROOT/scripts/ci-changes.sh" "$tmp/push/scripts/"
-mkdir -p "$tmp/push/scripts/ci"
-batch_script="$tmp/push/scripts/ci/queue-reuse.mjs"
-echo 'process.exit(1)' > "$batch_script"
-printf '%s\n' '#!/bin/sh' 'echo reuse=true' > "$tmp/push/scripts/ci-main-reuse.sh"
-chmod +x "$tmp/push/scripts/ci-main-reuse.sh"
 push_step_output() {
-  BEFORE="$1" GITHUB_SHA="$(git rev-parse HEAD)" GITHUB_OUTPUT=/dev/null bash -euo pipefail -c "$push_step" | tr '\n' ' '
+  BEFORE="$1" GITHUB_SHA="$2" GITHUB_OUTPUT=/dev/null bash -euo pipefail -c "$push_step" | tr '\n' ' '
 }
 (
   cd "$tmp/push" &&
-  [[ "$(push_step_output "$reader")" == "reuse=true "* ]] &&
+  tip="$(git rev-parse HEAD)" &&
+  [[ "$(push_step_output "$reader" "$tip")" == "${all_on//true/false}" ]] &&
+  [[ "$(push_step_output "$base" "$tip")" == "${all_on//true/false}" ]] &&
+  ! push_step_output "$base" "$reader" &&
   [[ "$(git rev-parse --is-shallow-repository)" == true ]] &&
-  [[ "$(push_step_output "$base")" == "reuse=false $expected" && $expected != "$all_on" ]] &&
-  printf 'process.exit(process.argv[2] === "--main-batch" && process.env.BEFORE === "%s" ? 0 : 1)\n' "$base" > "$batch_script" &&
-  [[ "$(push_step_output "$base")" == "reuse=true ${all_on//true/false}" ]]
-) || fail "a shallow main push must select the whole stack"
+  [[ "$(push_gates "$base")" == "$expected" && $expected != "$all_on" ]]
+) || fail "main push guards must check the tip and never select expensive gates"
+
+# A reusable workflow inherits the caller's event and GITHUB_SHA. The explicit
+# candidate must win and match HEAD before requesting the complete suite.
+candidate_step="$(sed -n '/^          if \[\[ -n ".CANDIDATE_SHA"/,/^          fi$/p' "$ci")"
+(
+  cd "$tmp/push" &&
+  export GITHUB_SHA="$reader" GITHUB_OUTPUT=/dev/null &&
+  tip="$(git rev-parse HEAD)" &&
+  [[ "$(CANDIDATE_SHA="$tip" bash -eo pipefail -c "$candidate_step" | tr '\n' ' ')" == "$all_on" ]] &&
+  ! CANDIDATE_SHA="$reader" bash -eo pipefail -c "$candidate_step" &&
+  ! CANDIDATE_SHA=main bash -eo pipefail -c "$candidate_step"
+) || fail "candidate verification must select all gates at the exact SHA"
 
 # Run the workflow's actual PR and queue branches. A lookup error must
-# leave the original range intact. Queue reuse never sets main's reuse=true.
+# leave the original range intact.
 pr_step="$(awk '/^            pull_request\)$/ {show=1; next} show && /^              ;;$/ {exit} show' "$ci")"
 queue_step="$(awk '/^            merge_group\)$/ {show=1; next} show && /^              ;;$/ {exit} show' "$ci")"
 queue_output() {
@@ -299,12 +307,6 @@ for switch in $everything; do
   grep -qxF "      $switch: \${{ steps.filter.outputs.$switch }}" "$ci" \
     || fail "ci.yml's changes job no longer hands on the filter's '$switch' as its output '$switch'"
 done
-grep -qxF "      reuse: \${{ steps.filter.outputs.reuse }}" "$ci" \
-  || fail "ci.yml's changes job no longer hands on scripts/ci-main-reuse.sh's 'reuse' as its output 'reuse'"
-# Job 308: a reused main push turns every switch off.
-# shellcheck disable=SC2086 # one word per switch
-all_off="$(printf '%s=false\\n' $everything)"
-grep -qF "printf '$all_off'" "$ci" || fail "ci.yml's reused main push does not print every switch ($everything) as false"
 # The ci.yml job that runs a gate's script (check-gates.sh: exactly one).
 job_of() {
   awk -v gate="$1" '/^  [a-zA-Z0-9_-]+:$/ { job = substr($1, 1, length($1) - 1) }
@@ -318,9 +320,7 @@ for file in "$REPO_ROOT"/scripts/gates/*.sh; do
   [[ -n $job ]] || { fail "no ci.yml job runs scripts/gates/$gate.sh"; continue; }
   asks="$(asks_of "$job")"
   want=""
-  [[ -z $asks ]] && want="heavy stack app" # the job does not ask the filter
-  # Job 308: runs for every change, but not on a push to main that reuses its PR's run: lint, site.
-  [[ $asks == "    needs: changes"$'\n'"    if: needs.changes.outputs.reuse != 'true'" ]] && want="heavy stack app"
+  [[ $asks == "    needs: changes" ]] && want="heavy stack app" # lint and site on every PR
   for switch in $everything; do
     [[ $asks == "    needs: changes"$'\n'"    if: needs.changes.outputs.$switch == 'true'" ]] || continue
     want="heavy stack app"
@@ -337,11 +337,10 @@ for file in "$REPO_ROOT"/scripts/gates/*.sh; do
     [[ -z $path ]] || expect_at_least "$want" "$path"
   done < <(grep -vE '^ *#' "$file" | grep -oE 'REPO_ROOT/scripts/[A-Za-z0-9_./-]+' | sed 's|^REPO_ROOT/||' | sort -u)
 done
-# Each job runs on the switch whose paths its gates read (docs/CI.md, Jobs and gates); "reuse"
-# runs for every change but a reused main push (job 308). Moving db and e2e to app would skip them
-# for a migration-only PR.
-job_switches="lint reuse
-site reuse
+# Each job runs on the switch whose paths its gates read. Lint and site
+# run on every PR and merge group. workflow_test.ts checks the push exception.
+job_switches="lint always
+site always
 deno heavy
 db db
 e2e stack
@@ -354,7 +353,7 @@ ios native
 ios-storekit native"
 while read -r job switch; do
   want="    needs: changes"$'\n'"    if: needs.changes.outputs.$switch == 'true'"
-  [[ $switch == reuse ]] && want="    needs: changes"$'\n'"    if: needs.changes.outputs.reuse != 'true'"
+  [[ $switch == always ]] && want="    needs: changes"
   [[ "$(asks_of "$job")" == "$want" ]] || fail "the $job job no longer runs on '$switch', it asks: $(asks_of "$job")"
 done <<<"$job_switches"
 for file in "$REPO_ROOT"/scripts/gates/*.sh; do
@@ -447,7 +446,7 @@ got="$("$REPO_ROOT/scripts/ci-changes.sh" "$before" HEAD | tr '\n' ' ')"
 
 # Exercise the exact schedule repair step against a fake API. A merge to
 # main must never override a manual signing and publication hold.
-workflow="$REPO_ROOT/.github/workflows/ci.yml"
+workflow="$REPO_ROOT/.github/workflows/ci-maintenance.yml"
 repair="$(sed -n '/^          state=.*actions\/workflows\/release.yml/,/^          fi$/p' "$workflow")"
 [[ "$(grep -c 'gh workflow enable release.yml' "$workflow")" == 1 ]] || fail 'unexpected release enablement'
 cat >"$tmp/gh" <<'GH'

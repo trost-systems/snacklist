@@ -58,6 +58,7 @@ for (const [inline, github, afterPlay] of scenarios) test('signed main → revie
   let failure;
   const other = '9'.repeat(40);
   const moves = [];
+  let verificationJob;
   const run = { 'workflow_id': 393725273, id: Number(manifest.run), path: '.github/workflows/release.yml',
     'run_attempt': 1, 'head_sha': sha, 'head_repository': { id: repoId }, repository: { id: repoId },
     'head_branch': 'main', event: 'workflow_run', status: 'completed', conclusion: 'success' };
@@ -153,7 +154,7 @@ for (const [inline, github, afterPlay] of scenarios) test('signed main → revie
     if (method !== 'GET') log.push(method + ' ' + route);
     if (route === '/actions/runs/912301') return json(run);
     if (route === '/actions/runs/912301/jobs') return json({
-      jobs: ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + sha].map(name => ({ name,
+      jobs: ['plan', verificationJob, 'ios', 'android-build', 'android', 'web', 'Uploaded ' + sha].map(name => ({ name,
         'run_id': run.id, 'run_attempt': run.run_attempt, 'head_sha': run.head_sha, conclusion: 'success' })),
     });
     if (route === '/actions/runs/912301/artifacts') return json({ artifacts: [
@@ -235,6 +236,10 @@ for (const [inline, github, afterPlay] of scenarios) test('signed main → revie
   await send(plan, 403, 'release', { ref: 'refs/heads/feature' });
   assert.equal(seq, 0);
   await send({ rows: [], run: manifest.run }, 403, 'ops');
+  verificationJob = 'Verify ' + '0'.repeat(40) + ' / ci-ok';
+  await send(plan, 409);
+  assert.equal(data.queued, undefined);
+  verificationJob = 'Verify ' + sha + ' / ci-ok';
   const internal = await send({ rows: [], run: manifest.run }, 200, 'ops', { 'event_name': 'workflow_run' });
   assert.equal(internal.requestReview, false);
   assert.equal(data.queued.sha, sha);
@@ -248,6 +253,10 @@ for (const [inline, github, afterPlay] of scenarios) test('signed main → revie
     play: { state: play, 'live_build': play === 'live' ? build : 1701 },
   });
   const offer = { action: 'offer', run: manifest.run, evidence, quality: true, snapshot: snapshot('draft', 'absent') };
+  const receipt = data.queued.verification;
+  delete data.queued.verification;
+  await send(offer, 409);
+  data.queued.verification = receipt;
   await send({ ...offer, quality: false }, 409);
   await send({ ...offer, snapshot: snapshot('ready', 'absent') }, 409);
   const mismatch = snapshot('draft', 'absent');

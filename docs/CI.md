@@ -17,8 +17,7 @@ A Dart reverse-import report explains potential impact without discarding
 tests based solely on the graph.
 Missing history, unsafe edits and unknown combinations keep broad coverage.
 Merge groups compare their complete base-to-head range. The nightly run
-covers the full stack and both native projects. A reused main result
-must match the PR's actual workflow, event, successful conclusion and SHA.
+and each confirmed Release build cover the full stack and both native projects.
 
 For a single direct PR on `main`, the first queue run can reuse the
 expensive jobs from a successful PR run less than 24 hours old. The
@@ -94,9 +93,9 @@ still holds a runner for its setup, so the small gates share jobs:
 
 | Job | Gates | Runs when |
 | --- | --- | --- |
-| `lint` | `gitleaks`, `changelog` (non-Dependabot PRs and all merge groups), `lint` | always, but a reused `main` push (job 308) |
+| `lint` | `gitleaks`, `changelog` (non-Dependabot PRs, merge groups and Release candidates), `lint` | every run, with just gitleaks and workflow checks on main pushes |
 | `deno` | `functions`, `nexus`, `fg-cli` | `heavy` |
-| `site` | `site`, `site-agent` | always, but a reused `main` push |
+| `site` | `site`, `site-agent` | every run except main pushes |
 | `db` | database | `db` |
 | `e2e` (4 shards) | browser and sync | `stack` |
 | `flutter`, `web-prod` | their own | `app` |
@@ -398,8 +397,8 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   `design/tokens/`, `design/brand/market/foundations/`, `site/public/email/` or its gate script changed.
 - A change to `ci.yml`, `.github/actions/`, `.fvmrc`, `scripts/flutter-version.sh`,
   `scripts/ci-changes.sh`, `scripts/lib.sh` or `scripts/e2e-summary.sh` runs
-  everything, as does a nightly or manual run. A push to `main` mostly runs
-  nothing ([Main and the nightly run](#main-and-the-nightly-run-job-308)).
+  everything, as does a nightly, manual or candidate run. Main pushes run
+  the guards ([Main and the nightly run](#main-and-the-nightly-run-job-308)).
 - A gate's own script (`scripts/gates/<gate>.sh`) is code: it runs the heavy,
   stack and app gates and its own job, but `android`, `ios` and `ios-storekit` only when it is theirs.
   Until job 221 any gate script ran everything. That rule, applied to the
@@ -424,36 +423,17 @@ proof of an earlier pass whenever the range selected it.
 
 ## Main and the nightly run (job 308)
 
-On a push to `main`, the `changes` job checks how many commits landed.
-One commit with the previous tip as its sole parent can reuse the queue
-or direct PR run. A batch needs separate evidence for every commit.
+On every push to `main`, `changes` checks the pushed SHA. The `lint` job
+runs gitleaks, actionlint, gate wiring and workflow hardening. `ci-ok`
+requires both jobs to pass. The same guards cover a single merge, a stack,
+a queue batch and a rerun. PR and merge group selection stays upstream.
 
-- **Merge queue.** `scripts/ci-main-reuse.sh` first looks for the newest
-  `merge_group` CI run on the exact commit. The repository, workflow,
-  queue branch and parent must match. The run and its `changes`, `lint`
-  and `ci-ok` jobs must have succeeded. A failed or incomplete group
-  forces fresh checks even when the original PR passed.
-- **Direct PR.** Without a queue run, the merged PR must target `main`,
-  have the same tree and single parent, and have a green `ci-ok` from its
-  latest CI run.
-- **Queue batch.** On the first protected push attempt, two to five
-  consecutive squash commits can reuse CI. Each must have one successful
-  first-attempt queue run from the past 24 hours on its exact parent,
-  passing changes, lint, site and `ci-ok` jobs and a successful Release
-  Guard check from the expected app. The final commit must also have
-  passed every job selected for the **whole push**, including each shard.
-  If a native edit lands below a docs change and the last queue run
-  skipped iOS, the push runs native checks again. A stack without
-  individual queue runs always takes the normal path.
-- **Select gates for the whole push.** When CI cannot reuse a run,
-  `scripts/ci-changes.sh --main-push`
-  compares the previous tip from GitHub's push event with the checked-out
-  commit. A native change in the bottom layer still runs Android, iOS and
-  StoreKit. A shallow checkout can fetch up to 32 preceding commits at
-  that exact tip. Missing history, a merge commit in the range, an invalid
-  base or an empty diff selects every gate.
+[`ci-maintenance.yml`](../.github/workflows/ci-maintenance.yml) runs
+`keepalive-schedule` on each main push and handles the nightly issue
+after scheduled CI completes. Keeping both writes separate lets Release
+call CI with read-only permissions. Supabase still deploys independently
+on qualifying main pushes.
 
-Reused pushes run `changes`, `keepalive-schedule` and `ci-ok`.
 Every night at 01:17 UTC (`schedule`) CI runs every gate on `main`'s tip,
 `android`, `ios` and `ios-storekit` included. That is where a flaky e2e test,
 a runner image that moved, or a native break that no PR's paths showed comes
@@ -464,20 +444,28 @@ repeats is a bug on `main`, fixed by a PR like any other. Start a nightly run
 by hand with `gh workflow run ci.yml --ref main` (the same jobs, but no
 issue).
 
-The Release workflow ships as before: it starts when the push run on `main`
-concludes, and a reused run concludes `success` like a full one
-(`docs/RELEASE.md`). Its iOS and Android jobs build and sign the app
-themselves, so a native build break still stops the upload. A nightly run
-does not start a release (`plan` takes green push runs only), and its no-op
-Release run queues alone, like the one after a red push run, so neither
-replaces a pending one that ships.
-`scripts/e2e-durations.sh` reads the shards' times from the nightly runs
-first, since reused pushes have no e2e results. Caches: branch runs restore
-`main`'s entries, which a reused push no longer writes. After a cache key
-changes (a Flutter bump, a lockfile, a new NDK), PRs run cold until the next
-nightly run, or a manual run on `main`, has saved the new entry.
-A manual run on `main` has its own concurrency group per run, like the
-nightly one, so neither cancels the other.
+Release (`scripts/release/plan.sh`) and Production (`candidate.mjs`) require
+green push CI on the exact candidate SHA. When the confirmed plan says
+`ship=true`, Release passes that SHA to `ci.yml`. Every verification checkout uses it,
+including the selector, all four browser shards and both hosted simulator
+jobs. Release checks the merged changelog with the queue parser. After
+the secret scan, the lint runner pins its local `origin/main` to the
+candidate's first parent for migration, import and icon comparisons.
+The full run must pass before any build can start. See
+[Release verification](RELEASE.md#candidate-verification) for retries.
+
+Production (`quality.mjs`) also requires the latest completed nightly on
+main to be green and less than 36 hours old. That run can cover a different
+commit. A nightly run or failed push queues its own no-op Release run so
+it cannot displace a pending upload.
+
+`scripts/e2e-durations.sh` reads shard times from nightly runs first.
+Main pushes have no e2e results. After a cache key changes, a full run on
+main can populate the new entry for PRs.
+
+Only ready PR runs share a concurrency group, one per PR. A newer run
+cancels the older one. Drafts, merge groups, main pushes, nightly and
+manual runs each use their own run ID so even pending runs stay separate.
 
 ## The e2e budget (job 309)
 
@@ -590,7 +578,7 @@ focus) and `webkit` (the timings). The web build is `--wasm`, so Chromium runs
 the wasm app; `tests/wasm-boot.spec.ts` also boots the JS fallback. WebKit
 runs on GitHub Actions only: it does not start on the Mac runner.
 
-The second nightly shard runs `tests/perf.spec.ts` separately in Chromium
+On nightly and Release runs, shard two runs `tests/perf.spec.ts` separately in Chromium
 after its other browsers stop. It checks JS and Wasm on a 200-item list,
 with separate reports ending in `-performance`. A failure blocks the
 nightly result that production requires. Reproduce the same checks with
@@ -973,7 +961,7 @@ If GitHub explicitly reports that no hosted Mac acquired a job, the
 that job and its dependents once. When neither Mac starts on a PR with
 a successful local offer, it retries the offer with both dependent
 jobs. Otherwise it retries the missing hosted jobs. It checks the current same-repository PR or the
-current main push or nightly, the first attempt and every job result.
+current nightly, the first attempt and every job result.
 It reads only GitHub metadata and the recovery script from protected main.
 It skips stale revisions, forks, holds, manual runs, merge groups,
 deliberate cancellations and failures inside tests. A second shortage
@@ -1016,7 +1004,7 @@ can get one more two-minute offer on attempt two if GitHub Actions or
 Peter retries the offer. The Mac independently verifies the same tree,
 and both original runner shortage annotations.
 A PR retry with one missing job goes straight to hosted CI. Merge
-groups cannot use the local Mac. Receipts from earlier
+groups and Release verification use hosted Macs. Receipts from earlier
 runs or attempts never count. A signed claim starts a separate 57-minute
 window for both simulator gates.
 

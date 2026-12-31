@@ -310,10 +310,30 @@ jobs:
           fi
           node scripts/release/allocation.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
-  ios:
-    needs: [select, plan, notes]
+  # The workflow revision can be newer than the commit selected for upload.
+  # Keep the exact SHA in the job name for the same-attempt publication check.
+  verify:
+    name: Verify ${{ needs.plan.outputs.sha }}
+    needs: [select, plan]
     if: >-
       needs.plan.outputs.ship == 'true' && needs.plan.outputs.attempt == github.run_attempt
+      && needs.plan.outputs.sha != '' && needs.plan.outputs.sha == needs.select.outputs.sha
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+      statuses: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      candidate_sha: ${{ needs.plan.outputs.sha }}
+
+  ios:
+    needs: [select, plan, notes, verify]
+    if: >-
+      needs.plan.outputs.ship == 'true' && needs.plan.outputs.attempt == github.run_attempt
+      && needs.verify.result == 'success' && needs.verify.outputs.verified_sha != ''
+      && needs.verify.outputs.verified_sha == needs.plan.outputs.sha
       && needs.plan.outputs.sha == needs.select.outputs.sha && needs.select.outputs.platform != 'android'
     runs-on: xcode-27
     timeout-minutes: 115
@@ -408,9 +428,11 @@ jobs:
         run: bundle exec fastlane ios wait_processing
 
   android-build:
-    needs: [select, plan, notes]
+    needs: [select, plan, notes, verify]
     if: >-
       needs.plan.outputs.ship == 'true' && needs.plan.outputs.attempt == github.run_attempt
+      && needs.verify.result == 'success' && needs.verify.outputs.verified_sha != ''
+      && needs.verify.outputs.verified_sha == needs.plan.outputs.sha
       && needs.plan.outputs.sha == needs.select.outputs.sha && needs.select.outputs.platform != 'ios'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -603,9 +625,11 @@ jobs:
           if [[ $RELEASE_UPLOAD == true ]]; then echo "uploaded=true" >> "$GITHUB_OUTPUT"; fi
 
   web:
-    needs: [select, plan, notes]
+    needs: [select, plan, notes, verify]
     if: >-
       needs.plan.outputs.ship == 'true' && needs.plan.outputs.attempt == github.run_attempt
+      && needs.verify.result == 'success' && needs.verify.outputs.verified_sha != ''
+      && needs.verify.outputs.verified_sha == needs.plan.outputs.sha
       && needs.plan.outputs.sha == needs.select.outputs.sha && needs.select.outputs.platform == 'both' && needs.plan.outputs.refresh == 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -715,7 +739,7 @@ jobs:
 
   # Not after a red or foreign CI run (select skipped by its `if`): there is nothing to report.
   report:
-    needs: [select, notes, plan, ios, android-build, android, web, uploaded]
+    needs: [select, notes, plan, verify, ios, android-build, android, web, uploaded]
     if: always() && needs.select.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -742,9 +766,15 @@ jobs:
           REASON: ${{ needs.plan.outputs.reason || needs.select.outputs.reason }}
           SHA: ${{ needs.select.outputs.sha }}
           PLAN: ${{ needs.select.result != 'success' && needs.select.result || needs.notes.result == 'failure' && 'failure' || needs.plan.result }}
+          VERIFY: ${{ needs.plan.outputs.ship == 'true' && (needs.verify.result != 'success' || !needs.verify.outputs.verified_sha || needs.verify.outputs.verified_sha != needs.plan.outputs.sha) && 'failure' || 'skipped' }}
           IOS: ${{ needs.plan.outputs.ship == 'true' && needs.ios.result || 'skipped' }}
           ANDROID: ${{ needs.android-build.result != 'success' && needs.android-build.result || needs.android.result }}
           ANDROID_UPLOADED: ${{ needs.android.outputs.uploaded }}
           UPLOADED: ${{ needs.uploaded.result }}
           WEB: ${{ needs.web.result }}
-        run: scripts/release/report.sh apply
+        run: |
+          scripts/release/report.sh apply
+          if [[ $VERIFY == failure ]]; then
+            echo "::error::Missing successful CI for the confirmed candidate. Rerun the whole Release workflow."
+            exit 1
+          fi

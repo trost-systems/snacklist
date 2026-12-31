@@ -47,9 +47,15 @@ function isolated(run, jobs) {
     // The Android build must pass, but its upload depends on TestFlight.
     // If Play started at all, this is not an isolated runner shortage.
     const play = jobs.find(j => j.name === 'android');
-    if (!['select', 'Internal ' + run.head_sha + ' both true', 'plan', 'android-build', 'web', 'report'].every(passed) ||
+    const verification = 'Verify ' + run.head_sha + ' / ';
+    const required = ['select', 'Internal ' + run.head_sha + ' both true', 'plan', 'android-build', 'web', 'report',
+      ...['changes', 'lint', 'db', 'deno', 'site', 'emails', 'flutter (full)', 'web-prod',
+        'e2e (1)', 'e2e (2)', 'e2e (3)', 'e2e (4)', 'fastlane', 'android', 'mac', 'ios', 'ios-storekit', 'ci-ok']
+        .map(name => verification + name)];
+    // The only other jobs are the unassigned signer and the two skipped uploads.
+    if (!required.every(passed) || jobs.length !== required.length + 3 ||
         play?.conclusion !== 'skipped' || play.runner_id !== null || !Array.isArray(play.steps) || play.steps.length ||
-        jobs.length !== 9 || !jobs.some(j => j.name.startsWith('Uploaded ') && j.conclusion === 'skipped')) return [];
+        !jobs.some(j => j.name === 'Uploaded ' + run.head_sha && j.conclusion === 'skipped')) return [];
   } else if (!passed('changes') || !passed('lint') || !passed('android')) return [];
   const missing = [];
   for (const job of jobs) {

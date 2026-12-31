@@ -9,6 +9,12 @@ set -euo pipefail
 source "$(dirname "$0")/../lib.sh"
 cd "$REPO_ROOT"
 node scripts/release/changelog.mjs drafts
+if [[ -n ${CANDIDATE_SHA:-} ]]; then
+  # A release checks a merged squash. Use the queue's parser for that one
+  # commit, including its gate keys and any repeated PR template.
+  base="$(git rev-parse --verify HEAD^1)"
+  exec node scripts/release/changelog.mjs queue --base "$base" --sha "$CANDIDATE_SHA"
+fi
 if [[ ${GITHUB_EVENT_NAME:-} == merge_group ]]; then
   base="$(jq -er '.merge_group.base_sha' "$GITHUB_EVENT_PATH")"
   exec node scripts/release/changelog.mjs queue --base "$base" --sha "$GITHUB_SHA"

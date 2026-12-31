@@ -16,6 +16,8 @@ interface Step {
   with?: Record<string, string | boolean>;
 }
 interface Job {
+  uses?: string;
+  with?: Record<string, string>;
   'runs-on'?: string;
   name?: string;
   outputs?: Record<string, string>;
@@ -131,7 +133,7 @@ Deno.test('all internal jobs depend on one green selection and use only testing 
     const env = job.environment;
     assertEquals(typeof env === 'string' ? env : env?.name, 'internal');
     if (id === 'plan') continue;
-    assertEquals(job.needs, id === 'android' ? ['select', 'plan', 'android-build', 'ios'] : ['select', 'plan', 'notes']);
+    assertEquals(job.needs, id === 'android' ? ['select', 'plan', 'android-build', 'ios'] : ['select', 'plan', 'notes', 'verify']);
     assert(job.if?.includes("needs.plan.outputs.ship == 'true'"));
     assert(job.if?.includes('needs.plan.outputs.attempt == github.run_attempt'));
     assert(job.if?.includes('needs.plan.outputs.sha == needs.select.outputs.sha'));
@@ -329,7 +331,7 @@ Deno.test('dispatch checks the matched release, health, Premium and backend befo
 
 Deno.test('only an explicit Android-only build can upload without a successful TestFlight job', () => {
   const jobs = read('release');
-  assertEquals(jobs['android-build']?.needs, ['select', 'plan', 'notes']);
+  assertEquals(jobs['android-build']?.needs, ['select', 'plan', 'notes', 'verify']);
   assertEquals(jobs.android?.if?.replace(/\s+/g, ' '), [
     "needs.select.result == 'success' && needs.plan.result == 'success' && !cancelled()",
     "&& needs.plan.outputs.ship == 'true' && needs.plan.outputs.attempt == github.run_attempt",
@@ -508,6 +510,176 @@ Deno.test('web continuation repeats only inspections after releasing Apple and n
   }
 });
 
+const ci = parse(Deno.readTextFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url))) as {
+  on: { push: object; schedule: object; workflow_call: object };
+  permissions: Record<string, string>;
+  concurrency: { group: string; 'cancel-in-progress': string };
+  jobs: Record<string, Job>;
+};
+
+Deno.test('only ready runs of the same PR can displace one another', () => {
+  const { concurrency } = ci;
+  const group = (event: string, id: number, ref: string, draft = false) => {
+    const github = {
+      workflow: 'CI', 'event_name': event, 'run_id': String(id), ref,
+      sha: event === 'pull_request' ? String(id).repeat(40) : 'a'.repeat(40),
+      event: event === 'pull_request' ? { 'pull_request': { draft } } : {},
+    };
+    assertEquals(evaluate(concurrency['cancel-in-progress'], { github }), String(event === 'pull_request' && !draft));
+    return evaluate(concurrency.group, { github });
+  };
+  const pr = 'refs/pull/42/merge';
+  const ready = group('pull_request', 1, pr);
+  assertEquals(group('pull_request', 2, pr), ready);
+  assert(group('pull_request', 3, 'refs/pull/43/merge') !== ready);
+  assert(group('pull_request', 4, pr, true) !== ready);
+  for (const event of ['push', 'schedule', 'workflow_dispatch', 'merge_group']) {
+    assert(group(event, 5, 'refs/heads/main') !== group(event, 6, 'refs/heads/main'));
+  }
+});
+
+Deno.test('Release keeps push CI on main and Production gets a full nightly run', () => {
+  assertEquals(ci.on.push, { branches: ['main'] });
+  assertEquals(ci.on.schedule, [{ cron: '17 1 * * *' }]);
+  const filter = ci.jobs.changes?.steps.find(s => s.id === 'filter')?.run;
+  assert(filter?.includes('*) scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT" ;;'));
+});
+
+Deno.test('main pushes run only the guards, with schedule repair and nightly reporting isolated from verification', () => {
+  const { jobs } = ci;
+  const github = { 'event_name': 'push', 'repository_id': String(repoId) };
+  const outputs = { heavy: 'false', stack: 'false', app: 'false', native: 'false', fastlane: 'false', emails: 'false', db: 'false' };
+  const needs = { changes: { result: 'success', outputs } };
+  for (const [id, job] of Object.entries(jobs)) {
+    if (id === 'ci-ok' || id === 'lint' || id === 'changes') continue;
+    assertEquals(evaluate(job.if, { github, needs, inputs: {} }), 'false', id);
+  }
+  assertEquals(jobs.lint?.needs, 'changes');
+  assertEquals(jobs.lint?.if, undefined);
+  assert(jobs.lint?.steps.some(s => s.run === 'scripts/gates/gitleaks.sh' && !s.if));
+  const command = jobs.lint?.steps.find(s => s.run?.startsWith('scripts/gates/lint.sh '))?.run;
+  const mode = command?.slice('scripts/gates/lint.sh '.length);
+  assertEquals(evaluate(mode, { github, inputs: {} }), '--push-guards');
+  for (const event of ['workflow_run', 'workflow_dispatch', 'schedule', 'pull_request', 'merge_group']) {
+    assertEquals(evaluate(mode, { github: { 'event_name': event }, inputs: {} }), '');
+  }
+  const file = new URL('../../.github/workflows/ci-maintenance.yml', import.meta.url);
+  const maintenance = parse(Deno.readTextFileSync(file)) as { on: object; permissions: object; jobs: Record<string, Job> };
+  assertEquals(maintenance.on, { push: ci.on.push, workflow_run: { workflows: ['CI'], types: ['completed'], branches: ['main'] } });
+  assertEquals(maintenance.permissions, {});
+  const repair = maintenance.jobs['keepalive-schedule'];
+  assertEquals(repair?.if, "github.event_name == 'push'");
+  assertEquals(repair?.permissions, { actions: 'write' });
+  const report = maintenance.jobs['nightly-report'];
+  assertEquals(report?.permissions, { issues: 'write' });
+  for (const event of ['push', 'workflow_dispatch', 'pull_request', 'schedule']) {
+    const run = { event, 'workflow_id': 393139098, 'head_repository': { id: repoId }, conclusion: 'failure' };
+    const context = { github: { ...github, 'event_name': 'workflow_run', event: { 'workflow_run': run } } };
+    assertEquals(evaluate(report?.if, context), String(event === 'schedule'));
+    run.head_repository.id++;
+    assertEquals(evaluate(report?.if, context), 'false');
+  }
+});
+
+Deno.test('Release calls the complete suite read-only at the planned SHA, never offering it to the private Mac', () => {
+  const { verify } = read('release');
+  assert(verify);
+  assertEquals(verify.needs, ['select', 'plan']);
+  assertEquals(verify.name, 'Verify ${{ needs.plan.outputs.sha }}');
+  assertEquals(verify.uses, './.github/workflows/ci.yml');
+  assertEquals(verify.with, { candidate_sha: '${{ needs.plan.outputs.sha }}' });
+  assert(!('secrets' in verify));
+  assertEquals(ci.on.workflow_call, {
+    inputs: { candidate_sha: { required: true, type: 'string' } },
+    outputs: { verified_sha: { value: '${{ jobs.ci-ok.outputs.verified_sha }}' } },
+  });
+  assertEquals(ci.jobs['ci-ok']?.outputs, { verified_sha: '${{ steps.verified.outputs.sha }}' });
+  assertEquals(ci.jobs['ci-ok']?.steps.at(-1), {
+    id: 'verified', if: "inputs.candidate_sha != ''", env: { SHA: '${{ inputs.candidate_sha }}' },
+    run: 'echo "sha=$SHA" >> "$GITHUB_OUTPUT"',
+  });
+  assertEquals(ci.jobs.e2e?.steps.find(s => s.run?.includes('scripts/gates/e2e.sh'))?.env?.FG_RELEASE_VERIFY,
+    "${{ inputs.candidate_sha != '' }}");
+  assertEquals(ci.jobs.changes?.steps.find(s => s.id === 'filter')?.env?.CANDIDATE_SHA, '${{ inputs.candidate_sha }}');
+  assert(Object.values(verify.permissions).every(scope => scope === 'read'));
+  const inputs = { 'candidate_sha': 'a'.repeat(40) };
+  const github = { sha: 'b'.repeat(40), 'run_attempt': '1' };
+  for (const [id, job] of Object.entries(ci.jobs)) {
+    assert(!job.environment && !JSON.stringify(job).includes('secrets.'), id);
+    for (const [scope, permission] of Object.entries(job.permissions ?? ci.permissions)) {
+      assertEquals(permission, 'read', id);
+      assertEquals(verify.permissions[scope], 'read', scope);
+    }
+    if (id === 'ci-ok') continue;
+    const checkouts = job.steps.filter(s => s.uses?.startsWith('actions/checkout@'));
+    assertEquals(checkouts.length, 1, id);
+    const ref = checkouts[0]?.with?.ref;
+    assert(typeof ref === 'string');
+    assertEquals(evaluate(ref, { inputs, github }), inputs.candidate_sha, id);
+    assertEquals(evaluate(ref, { inputs: {}, github }), github.sha, id);
+  }
+  const vars = { 'SNACKLIST_MAC_CI_KEY': 'present' };
+  assertEquals(evaluate(ci.jobs.mac?.steps[0]?.if, { inputs, github, vars }), 'false');
+});
+
+Deno.test('missing jobs or queue reuse cannot satisfy full verification', () => {
+  const rollup = ci.jobs['ci-ok'];
+  assert(rollup && Array.isArray(rollup.needs));
+  const inputs = { 'candidate_sha': 'a'.repeat(40) };
+  const needs = Object.fromEntries(rollup.needs.map(id =>
+    [id, { result: 'success', outputs: { tested: 'success', native: 'true' } }]));
+  for (const event of ['schedule', 'workflow_dispatch', 'workflow_run']) {
+    const github = { 'event_name': event };
+    const blocked = (jobs: object) => rollup.steps.filter(s => s.run === 'exit 1').some(s =>
+      evaluate(s.if, { inputs: event === 'workflow_run' ? inputs : {}, github, needs: jobs }) === 'true');
+    assert(!blocked(needs));
+    for (const id of rollup.needs) {
+      assert(blocked({ ...needs, [id]: undefined }), id);
+      assert(blocked({ ...needs, [id]: { result: 'skipped' } }), id);
+    }
+    assert(blocked({ ...needs, android: { result: 'success', outputs: { reused: 'success' } } }));
+  }
+});
+
+Deno.test('every shipping plan requires a successful matching verification before any build', () => {
+  const jobs = read('release');
+  const sha = 'a'.repeat(40);
+  const other = 'b'.repeat(40);
+  const select = { outputs: { sha, platform: 'both' } };
+  const plan = { outputs: { sha, attempt: '2', ship: 'true', refresh: 'false' } };
+  const github = { 'run_attempt': '2', sha: other };
+  const verify = { result: 'success', outputs: { 'verified_sha': sha } };
+  const needs = { select, plan, verify };
+  assertEquals(evaluate(jobs.verify?.if, { needs, github }), 'true');
+  for (const patch of [{ ship: 'false' }, { attempt: '1' }, { sha: other }, { sha: '' }]) {
+    const stale = { ...needs, plan: { outputs: { ...plan.outputs, ...patch } } };
+    assertEquals(evaluate(jobs.verify?.if, { needs: stale, github }), 'false');
+  }
+  for (const id of ['ios', 'android-build', 'web']) {
+    assertEquals(evaluate(jobs[id]?.if, { needs, github }), 'true');
+    for (const proof of [undefined, { ...verify, result: 'failure' }, { ...verify, result: 'skipped' },
+      { ...verify, result: 'cancelled' }, { result: 'success', outputs: {} },
+      { result: 'success', outputs: { 'verified_sha': other } }]) {
+      const context = { github, needs: { ...needs, verify: proof } };
+      assertEquals(evaluate(jobs[id]?.if, context), 'false', id);
+      assertEquals(evaluate(jobs.report?.steps.at(-1)?.env?.VERIFY, context), 'failure');
+    }
+  }
+});
+
+Deno.test('a non-native change skips all platform runners and ci-ok still rejects failed checks', () => {
+  const { jobs } = ci;
+  const needs = { changes: { result: 'success', outputs: { native: 'false' } } };
+  const platforms = ['android', 'mac', 'ios', 'ios-storekit'];
+  for (const name of platforms) assertEquals(evaluate(jobs[name]?.if, { needs }), 'false');
+  const skipped = Object.fromEntries(platforms.map(name => [name, { result: 'skipped' }]));
+  const stop = jobs['ci-ok']?.steps[0]?.if;
+  for (const result of ['success', 'failure', 'cancelled']) {
+    assertEquals(evaluate(stop, { needs: { ...needs, ...skipped, lint: { result } } }), String(result !== 'success'));
+  }
+  assertEquals(evaluate(stop, { needs: { ...skipped, changes: { result: 'success', outputs: {} } } }), 'true');
+});
+
 Deno.test('merge groups validate the whole changelog range even for a dependency bump', () => {
   const { lint } = read('ci');
   assert(lint);
@@ -516,6 +688,11 @@ Deno.test('merge groups validate the whole changelog range even for a dependency
   const check = lint.steps.find(s => s.run === 'scripts/gates/changelog.sh');
   assert(check?.if?.includes("github.event_name == 'merge_group' || (github.event_name == 'pull_request'"));
   assert(check?.if?.includes("github.actor != 'dependabot[bot]'"));
+  const pin = lint.steps.find(s => s.id === 'candidate-base');
+  assert(pin && check && lint.steps.indexOf(pin) < lint.steps.indexOf(check));
+  assertEquals(pin.if, "${{ !cancelled() && inputs.candidate_sha != '' }}");
+  assertEquals(pin.env?.CANDIDATE_SHA, '${{ inputs.candidate_sha }}');
+  assert(pin.run?.includes('gate=scripts/gates/changelog.sh'));
 });
 
 Deno.test('queue reuse only skips duplicate gates and keeps an independent CI rollup', () => {
@@ -530,23 +707,16 @@ Deno.test('queue reuse only skips duplicate gates and keeps an independent CI ro
   const filter = steps.find(s => s.id === 'filter')?.run;
   assert(filter?.includes("git show -s --format='%P %T' HEAD"));
   assert(filter);
-  assertEquals(filter.match(/node scripts\/ci\/queue-reuse\.mjs[^;)]*/g), [
-    'node scripts/ci/queue-reuse.mjs',
-    'node scripts/ci/queue-reuse.mjs --main-batch >&2',
-  ]);
+  assertEquals(filter.match(/node scripts\/ci\/queue-reuse\.mjs[^;)]*/g), ['node scripts/ci/queue-reuse.mjs']);
   const group = filter.split('merge_group)')[1]?.split(';;')[0];
   assert(group?.includes(`plan="$(node scripts/ci/queue-reuse.mjs)" || plan=''`));
   for (const key of ['android_from', 'reused_ios']) {
     assertEquals(jobs.changes?.outputs?.[key], '${{ steps.filter.outputs.' + key + ' }}');
   }
   assert(!group?.includes('reuse=true'));
-  const push = filter.split('push)')[1]?.split(';;')[0];
-  assert(push?.includes('elif node scripts/ci/queue-reuse.mjs --main-batch >&2; then'));
-  assert(push?.includes('scripts/ci-changes.sh --main-push "$BEFORE"'));
-  for (const name of ['lint', 'site']) {
-    assertEquals(jobs[name]?.if, "needs.changes.outputs.reuse != 'true'");
-    assert(jobs['ci-ok']?.needs?.includes(name));
-  }
+  assertEquals(jobs.lint?.if, undefined);
+  assertEquals(jobs.site?.if, "inputs.candidate_sha != '' || github.event_name != 'push'");
+  for (const name of ['lint', 'site']) assert(jobs['ci-ok']?.needs?.includes(name));
 });
 
 Deno.test('selected native jobs prove the actual gate ran before ci-ok can pass', () => {
@@ -555,7 +725,7 @@ Deno.test('selected native jobs prove the actual gate ran before ci-ok can pass'
   assert(stop);
   assertEquals(stop.if?.replace(/\s+/g, ' '), [
     "contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||",
-    "needs.changes.result != 'success' || (needs.changes.outputs.native != 'false' &&",
+    "needs.changes.result != 'success' || needs.lint.result != 'success' || (needs.changes.outputs.native != 'false' &&",
     "((needs.android.outputs.tested != 'success' && needs.android.outputs.reused != 'success') ||",
     "(needs.ios.outputs.tested != 'success' && needs.changes.outputs.reused_ios != 'ios') ||",
     "(needs.ios-storekit.outputs.tested != 'success' && needs.changes.outputs.reused_ios != 'ios-storekit')))",
@@ -590,7 +760,7 @@ Deno.test('the Mac supplies a signed result only, with hosted gates for missing 
   assertEquals(mac.steps.length, 2);
   assertEquals(mac.steps[0]?.id, 'source');
   assertEquals(mac.steps[0]?.if?.trim().replace(/\s+/g, ' '),
-    "vars.SNACKLIST_MAC_CI_KEY != '' && (github.run_attempt == 1 || (github.run_attempt == 2 && " +
+    "inputs.candidate_sha == '' && vars.SNACKLIST_MAC_CI_KEY != '' && (github.run_attempt == 1 || (github.run_attempt == 2 && " +
     "github.event_name == 'pull_request' && (github.triggering_actor == 'github-actions[bot]' || " +
     "github.triggering_actor == 'peter-trost')))");
   assertEquals(mac.steps[0]?.with?.['persist-credentials'], false);
@@ -612,6 +782,7 @@ Deno.test('the Mac supplies a signed result only, with hosted gates for missing 
     assertEquals(job['runs-on'],
       "${{ needs.mac.outputs.attempt == github.run_attempt && needs.mac.outputs.proof != '' && 'ubuntu-24.04' || 'xcode-27' }}");
     assertEquals(job.steps[0]?.with, {
+      ref: '${{ inputs.candidate_sha || github.sha }}',
       'persist-credentials': false, 'sparse-checkout-cone-mode': false,
       'sparse-checkout': "${{ runner.os == 'Linux' && 'scripts/ci/mac/receipt.mjs' || '' }}",
     });
@@ -667,6 +838,7 @@ for (const [missing, other] of [['ios', 'ios-storekit'], ['ios-storekit', 'ios']
     const jobs = read('ci');
     const github = { 'repository_id': String(repoId), 'event_name': 'merge_group', 'run_attempt': '1' };
     const needs = {
+      lint: { result: 'success' },
       changes: { result: 'success', outputs: { native: 'true', 'reused_ios': other } },
       android: { result: 'success', outputs: { reused: 'success' } },
       mac: { result: 'success', outputs: {} },
@@ -693,6 +865,7 @@ for (const [missing, other] of [['ios', 'ios-storekit'], ['ios-storekit', 'ios']
     const run = { id: 101, attempt: 1, event: 'pull_request', sha: 'a'.repeat(40) };
     const github = { 'repository_id': String(repoId), 'event_name': run.event, 'run_attempt': String(run.attempt) };
     const needs = {
+      lint: { result: 'success' },
       changes: { result: 'success', outputs: { native: 'true' } },
       android: { result: 'success', outputs: { tested: 'success' } },
       [other]: { result: 'success', outputs: { tested: 'success' } },

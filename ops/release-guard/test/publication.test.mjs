@@ -1,7 +1,12 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
+import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
 import process from 'node:process';
-import { advance, canReplaceInternal, gateFor, nextStep, offer, planWork, recoverRelease, releaseDecision, validateManifest } from '../lib/publication.mjs';
+import { zipSync } from 'fflate';
+import { testedCandidate } from '../../../scripts/release/candidate.mjs';
+import { advance, candidate, canReplaceInternal, gateFor, nextStep, offer, planWork, recoverRelease, releaseDecision,
+  validateManifest, verifyObservation } from '../lib/publication.mjs';
 import { blocked, clearBlocked, markDispatch, nextDispatch, retryCheckout, reviewSignal } from '../lib/attention.mjs';
 import { tickAuth } from '../api/tick.js';
 import { validateRecord } from '../lib/record.mjs';
@@ -19,6 +24,66 @@ const run = { id: 23456, 'workflow_id': 393725273, path: '.github/workflows/rele
   repository: { id: repoId }, 'head_repository': { id: repoId }, 'head_branch': 'main', event: 'workflow_run',
   conclusion: 'success', status: 'completed', 'run_attempt': 1 };
 const archive = { id: 6789, expired: false, name: 'web-1', digest: 'sha256:' + checksum };
+
+function originalRelease(patch = {}) {
+  const pair = { ...build, version: '1.0.10', build: 1803, purchases: true, run: '52875532823', attempt: '1',
+    sha: 'a41abb388d79a6ae6d0ac6d00be8ff0e2996b2a9', ...patch };
+  const release = { ...run, id: Number(pair.run), 'run_attempt': Number(pair.attempt), 'head_sha': pair.sha };
+  const push = { ...release, event: 'push', 'workflow_id': 393139098, 'created_at': '2026-12-30T12:00:00Z' };
+  const jobs = ['select', 'Internal ' + pair.sha + ' both true', 'plan', 'ios', 'android-build', 'android',
+    'web', 'Uploaded ' + pair.sha, 'report'].map(name => ({ name, conclusion: 'success',
+      'run_id': release.id, 'run_attempt': release.run_attempt, 'head_sha': pair.sha }));
+  const zip = Buffer.from(zipSync({ 'candidate.json': Buffer.from(JSON.stringify(pair)) }));
+  const receipt = { name: 'candidate-' + pair.attempt, id: 45, expired: false, 'size_in_bytes': zip.length,
+    digest: 'sha256:' + createHash('sha256').update(zip).digest('hex') };
+  const web = { ...archive, name: 'web-' + pair.attempt };
+  const read = path => {
+    if (path === '/actions/runs/' + pair.run) return release;
+    if (path.endsWith('/artifacts?per_page=100')) return { artifacts: [receipt, web] };
+    if (path.includes('/jobs?')) return { jobs };
+    if (path === '/commits/main') return { sha: pair.sha };
+    if (path.startsWith('/compare/' + pair.sha + '...' + pair.sha)) return { status: 'identical' };
+    if (path.includes('event=push&branch=main&head_sha=' + pair.sha)) return { 'workflow_runs': [push] };
+    assert.fail(path);
+  };
+  read.artifact = () => 'data:application/zip;base64,' + zip.toString('base64');
+  const direct = action => testedCandidate(pair.run, String(pair.build), read, () => pair, action);
+  return { pair, push, jobs, direct, guard: () => candidate(pair.run, read) };
+}
+
+test('only the in-flight 1803 attempt can advance with its original nine Release jobs', async () => {
+  const { pair, push, jobs, direct, guard } = originalRelease();
+  for (const action of ['health', 'submit', 'rollout', 'publish', 'reconcile']) {
+    assert.equal((await direct(action)).sha, pair.sha);
+  }
+  const row = await guard();
+  assert.equal(row.verification, undefined);
+  const last = { sha: from, version: '1.0.9', build: 1770 };
+  const observe = patch => verifyObservation({ last }, { ...row, from, ...patch }, {
+    quality: true, apple: 'ready', play: 'live', snapshot: {
+      apple: { state: 'ready', live: last.version, 'live_build': last.build },
+      play: { state: 'live', 'live_build': pair.build },
+    },
+  }, false);
+  observe({});
+  assert.throws(() => observe({ verification: 'wrong' }), /Missing CI verification/);
+  for (const patch of [{ run: '52875532824' }, { attempt: '2' }, { version: '1.0.11' }, { build: 1804 }, { sha }, { purchases: false }]) {
+    const other = originalRelease(patch);
+    await assert.rejects(other.direct('rollout'), /Verify|purchase-enabled/);
+    await assert.rejects(other.guard(), /successful job/);
+    assert.throws(() => observe(patch), /Missing CI verification/);
+  }
+  for (const item of [push, ...jobs.slice(2, -1)]) {
+    item.conclusion = 'failure';
+    await assert.rejects(direct('rollout'), /green push CI|successful job/);
+    await assert.rejects(guard(), /trusted CI|successful job/);
+    item.conclusion = 'success';
+  }
+  jobs.push({ ...jobs[0], name: 'Verify ' + pair.sha + ' / ci-ok', conclusion: 'failure' });
+  await assert.rejects(direct('rollout'), /Verify/);
+  await assert.rejects(guard(), /successful job/);
+});
+
 test('protect the selected Play bundle until Play acknowledges that exact submission', () => {
   const row = { ...build, status: 'pending', phase: 'qualified' };
   const state = { releases: { [row.run]: row }, active: row.run };

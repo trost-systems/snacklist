@@ -13,20 +13,27 @@ on:
     types: [checks_requested]
   push:
     branches: [main]
-  # Job 308: every gate on main once a night, android, ios and ios-storekit included. A push to
-  # main reuses a PR or queue run when it covers the entire push. Otherwise run the gates
-  # for the combined files (docs/CI.md, Main and the nightly run).
+  # Full suite on the protected tip every night, or on demand.
   schedule:
     - cron: '17 1 * * *'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      candidate_sha:
+        required: true
+        type: string
+    outputs:
+      verified_sha:
+        value: ${{ jobs.ci-ok.outputs.verified_sha }}
 
-# Only ready PRs share a group. A draft push can arrive in the same second as
-# ready_for_review and must never cancel that run or report cancelled checks.
-# Main's runs never cancel each other: a push run is per
-# commit, a nightly or manual run per run, so a manual run cannot end a nightly one (job 308).
+# Only ready runs on the same PR share a group. Give drafts and all other
+# events their own run ID. GitHub replaces a pending run in a shared group
+# even with cancellation off, and Release needs each main push result.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.event_name == 'pull_request' && !github.event.pull_request.draft && github.ref || github.run_id }}
-  cancel-in-progress: true
+  group: >-
+    ${{ format('{0}-{1}', github.workflow,
+        github.event_name == 'pull_request' && !github.event.pull_request.draft && github.ref || github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
 
 permissions:
   contents: read
@@ -55,8 +62,9 @@ jobs:
   # Which gates this change needs (scripts/ci-changes.sh lists the paths): docs-only changes
   # skip the heavy gates, site-only ones db and e2e too, server- and e2e-only ones flutter and
   # web-prod (job 309); android and ios, fastlane, and emails each run only for their own.
-  # Job 308: a push to main whose PR run tested the same tree runs none of them (reuse), any
-  # other push runs what its PR would have; the nightly and a manual run run everything.
+  # Pushes run small guards. Nightly, manual and Release runs select every gate.
+  # A reusable workflow sees its caller's event and SHA. Use the confirmed candidate
+  # for every checkout, including the selector and both simulator jobs.
   # Job 307: a PR opened as a draft runs nothing. Its branch is not yet the one commit main
   # takes; scripts/push-pr.sh pushes that seconds later and marks the PR ready. Opened as a
   # draft, the run of the first push no longer starts only to be cancelled (62 runs a week).
@@ -71,7 +79,6 @@ jobs:
       checks: read
       actions: read
     outputs:
-      reuse: ${{ steps.filter.outputs.reuse }}
       heavy: ${{ steps.filter.outputs.heavy }}
       stack: ${{ steps.filter.outputs.stack }}
       db: ${{ steps.filter.outputs.db }}
@@ -84,6 +91,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
           fetch-depth: 2
       # For stacks, record the current PR, immediate parent and trunk.
       # Keep the range specific to this layer.
@@ -92,9 +100,14 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          BEFORE: ${{ github.event.before }}
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
+          if [[ -n "$CANDIDATE_SHA" ]]; then
+            [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ && "$(git rev-parse HEAD)" == "$CANDIDATE_SHA" ]]
+            scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
           case "${{ github.event_name }}" in
             pull_request)
               scripts/ci-changes.sh HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
@@ -122,21 +135,8 @@ jobs:
               fi
               ;;
             push)
-              # One PR's checks cannot cover the other layers of a stack.
-              # A queued batch needs proof for the entire push on its final SHA.
-              if [[ "$(git rev-list -1 --parents HEAD)" == "$GITHUB_SHA $BEFORE" ]]; then
-                reuse="$(scripts/ci-main-reuse.sh HEAD)"
-              elif node scripts/ci/queue-reuse.mjs --main-batch >&2; then
-                reuse='reuse=true'
-              else
-                reuse='reuse=false'
-              fi
-              echo "$reuse" | tee -a "$GITHUB_OUTPUT"
-              if [ "$reuse" = reuse=true ]; then
-                printf 'heavy=false\nstack=false\napp=false\nnative=false\nfastlane=false\nemails=false\ndb=false\n' | tee -a "$GITHUB_OUTPUT"
-              else
-                scripts/ci-changes.sh --main-push "$BEFORE" | tee -a "$GITHUB_OUTPUT"
-              fi
+              test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+              printf 'heavy=false\nstack=false\napp=false\nnative=false\nfastlane=false\nemails=false\ndb=false\n' | tee -a "$GITHUB_OUTPUT"
               ;;
             *) scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT" ;;
           esac
@@ -146,19 +146,19 @@ jobs:
 
   # Job 309: a job may run several gates (docs/CI.md, Jobs and gates). Each gate is its own step,
   # and a later gate runs after an earlier one failed, so one run reports every failure.
-  # The lint job: gitleaks, changelog (PR and queue) and lint. Job 308: not on a push to
-  # main that reuses its PR's run, which ran them on the same tree.
+  # On main pushes keep the secret scan and workflow checks only.
   lint:
     needs: changes
-    if: needs.changes.outputs.reuse != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       # gitleaks reads the full history. Changelog reads HEAD^2 or the queue range.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: inputs.candidate_sha != '' || github.event_name != 'push'
         with:
           node-version: 22
           cache: npm
@@ -177,12 +177,27 @@ jobs:
           key: ci-tools-${{ runner.os }}-gitleaks-${{ env.GITLEAKS_VERSION }}-actionlint-${{ env.ACTIONLINT_VERSION }}-ast-grep-${{ env.AST_GREP_VERSION }}-squawk-${{ env.SQUAWK_VERSION }}
       - run: scripts/ci/install-tools.sh gitleaks actionlint ast-grep squawk
       - run: scripts/gates/gitleaks.sh
+      # Use the caller's gate wrapper even for candidates that predate release
+      # verification. The parser, drafts, flags and commits all come from HEAD.
+      # Pin the local tracking ref for structural and icon checks after gitleaks.
+      - name: Check merged release notes and pin lint to the candidate's first parent
+        if: ${{ !cancelled() && inputs.candidate_sha != '' }}
+        id: candidate-base
+        env:
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          parent="$(git rev-parse --verify HEAD^1)"
+          git update-ref refs/remotes/origin/main "$parent"
+          gate=scripts/gates/changelog.sh
+          script="$(git show "$GITHUB_SHA:$gate")"
+          bash -c "$script" "$gate"
       # GitHub can append earlier commit messages when squashing a PR.
       # Check the final queue messages too. A dependency bump can have no note.
       - if: ${{ !cancelled() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' && !startsWith(github.head_ref, 'dependabot/'))) }}
         run: scripts/gates/changelog.sh
       - if: ${{ !cancelled() }}
-        run: scripts/gates/lint.sh
+        run: scripts/gates/lint.sh ${{ github.event_name == 'push' && !inputs.candidate_sha && '--push-guards' || '' }}
 
   db:
     needs: changes
@@ -191,6 +206,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
       # Job 27: the setup lives in a composite action that e2e.yml's db job runs too.
       - uses: ./.github/actions/db-setup
         with:
@@ -206,6 +223,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
       - uses: ./.github/actions/deno
         with:
           # The gates resolve frozen (job 220): the Deno that wrote the locks, not the newest 2.x.
@@ -217,16 +236,16 @@ jobs:
         run: scripts/gates/fg-cli.sh
 
   # The guides site (site/, job 24a), then snacklist.app for AI agents (job 93): the checks that
-  # need the network or a browser (the MCP probe, the served site, the waitlist form). Runs but on
-  # a reused main push (job 308): guide content is Markdown, which ci-changes.sh counts as
-  # documentation.
+  # need the network or a browser (the MCP probe, the served site, the waitlist form).
   site:
     needs: changes
-    if: needs.changes.outputs.reuse != 'true'
+    if: inputs.candidate_sha != '' || github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
@@ -246,6 +265,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
@@ -267,6 +288,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
           fetch-depth: 2
           persist-credentials: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
@@ -286,6 +308,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
@@ -310,6 +334,8 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
       # Job 18: the fg sync smoke test (shard 1) stacks the client videos with ffmpeg.
       - uses: ./.github/actions/e2e-setup
         with:
@@ -318,12 +344,13 @@ jobs:
       - run: scripts/gates/e2e.sh --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           SCREENSHOT_DIR: ${{ github.workspace }}/e2e/screenshots
+          FG_RELEASE_VERIFY: ${{ inputs.candidate_sha != '' }}
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/e2e-report
         with:
           job-status: ${{ job.status }}
-          artifact-name: playwright-${{ matrix.shard }}
-          results-name: e2e-results-${{ matrix.shard }}
+          artifact-name: playwright-${{ matrix.shard }}${{ inputs.candidate_sha && format('-attempt-{0}', github.run_attempt) || '' }}
+          results-name: e2e-results-${{ matrix.shard }}${{ inputs.candidate_sha && format('-attempt-{0}', github.run_attempt) || '' }}
 
   # Job 4 (release): the Gemfile.lock installs and the Fastfile parses.
   fastlane:
@@ -333,6 +360,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           working-directory: app
@@ -360,6 +389,8 @@ jobs:
         run: test "$GITHUB_EVENT_NAME" = merge_group && test "$GITHUB_RUN_ATTEMPT" = 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: env.ANDROID_FROM == ''
+        with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: env.ANDROID_FROM == ''
         with:
@@ -406,10 +437,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         id: source
         if: >-
-          vars.SNACKLIST_MAC_CI_KEY != '' &&
+          inputs.candidate_sha == '' && vars.SNACKLIST_MAC_CI_KEY != '' &&
           (github.run_attempt == 1 || (github.run_attempt == 2 && github.event_name == 'pull_request' &&
             (github.triggering_actor == 'github-actions[bot]' || github.triggering_actor == 'peter-trost')))
         with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
           persist-credentials: false
           sparse-checkout: scripts/ci/mac/receipt.mjs
           sparse-checkout-cone-mode: false
@@ -439,6 +471,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
           persist-credentials: false
           sparse-checkout: ${{ runner.os == 'Linux' && 'scripts/ci/mac/receipt.mjs' || '' }}
           sparse-checkout-cone-mode: false
@@ -482,6 +515,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
           persist-credentials: false
           sparse-checkout: ${{ runner.os == 'Linux' && 'scripts/ci/mac/receipt.mjs' || '' }}
           sparse-checkout-cone-mode: false
@@ -506,77 +540,40 @@ jobs:
         if: runner.os == 'macOS'
         run: scripts/gates/ios-storekit.sh
 
-  # Job 13: GitHub never turns a schedule back on that it disabled for 60 days of inactivity, so
-  # every push to main re-enables the keepalive (docs/DEPLOY.md, Keepalive). Job 13b: and the
-  # nightly backup (docs/BACKUP.md). Restore Release only after inactivity.
-  # A manually disabled Release is a deliberate hold, including for stack merges.
-  keepalive-schedule:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - run: gh workflow enable keepalive.yml --repo "$GITHUB_REPOSITORY"
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - run: gh workflow enable backup.yml --repo "$GITHUB_REPOSITORY"
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - run: |
-          state="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml" --jq .state)"
-          if [[ "$state" == disabled_inactivity ]]; then
-            gh workflow enable release.yml --repo "$GITHUB_REPOSITORY"
-          fi
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - run: gh workflow enable feedback-digest-watch.yml --repo "$GITHUB_REPOSITORY"
-        env:
-          GH_TOKEN: ${{ github.token }}
-
   ci-ok:
     needs: [changes, lint, db, deno, site, emails, flutter, web-prod, e2e, fastlane, android, mac, ios, ios-storekit]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
+    outputs:
+      verified_sha: ${{ steps.verified.outputs.sha }}
     steps:
       # A job that never acquired a runner can be absent from needs.*.result.
       # Require each selected gate step or its verified queue result.
       - if: >-
           contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||
-          needs.changes.result != 'success' ||
+          needs.changes.result != 'success' || needs.lint.result != 'success' ||
           (needs.changes.outputs.native != 'false' &&
            ((needs.android.outputs.tested != 'success' && needs.android.outputs.reused != 'success') ||
             (needs.ios.outputs.tested != 'success' && needs.changes.outputs.reused_ios != 'ios') ||
             (needs.ios-storekit.outputs.tested != 'success' && needs.changes.outputs.reused_ios != 'ios-storekit')))
         run: exit 1
-
-  # Job 308: a red nightly run keeps one open issue, like backup.yml (scheduled runs mail whoever
-  # last edited the cron line); the next green nightly closes it.
-  nightly-report:
-    needs: [ci-ok]
-    if: ${{ !cancelled() && github.event_name == 'schedule' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      issues: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      ISSUE_TITLE: 'Nightly CI failed on main'
-      RESULT: ${{ needs.ci-ok.result }}
-    steps:
-      - run: |
-          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --author 'github-actions[bot]' --state open --limit 500 --json number,title \
-            --jq 'map(select(.title == env.ISSUE_TITLE))[0].number // empty')
-          if [ "$RESULT" = success ]; then
-            [ -z "$open" ] || gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "Nightly run $run is green again."
-          else
-            body="Nightly run $run on $GITHUB_SHA failed: every gate ran on main, native ones included. docs/CI.md, section Main and the nightly run, says what to do."
-            if [ -n "$open" ]; then
-              gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
-            else
-              gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "$body"
-            fi
-          fi
+      # The queue can reuse individual gates. Full runs need every job, with
+      # actual native test results. Never infer a pass from an absent job.
+      - if: >-
+          (inputs.candidate_sha != '' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+          (needs.db.result != 'success' || needs.deno.result != 'success' ||
+           needs.site.result != 'success' || needs.emails.result != 'success' ||
+           needs.flutter.result != 'success' || needs.web-prod.result != 'success' ||
+           needs.e2e.result != 'success' || needs.fastlane.result != 'success' ||
+           needs.mac.result != 'success' || needs.android.result != 'success' ||
+           needs.ios.result != 'success' || needs.ios-storekit.result != 'success' ||
+           needs.android.outputs.tested != 'success' || needs.ios.outputs.tested != 'success' ||
+           needs.ios-storekit.outputs.tested != 'success')
+        run: exit 1
+      - id: verified
+        if: inputs.candidate_sha != ''
+        env:
+          SHA: ${{ inputs.candidate_sha }}
+        run: echo "sha=$SHA" >> "$GITHUB_OUTPUT"

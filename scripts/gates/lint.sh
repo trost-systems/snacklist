@@ -10,6 +10,11 @@ set -euo pipefail
 source "$(dirname "$0")/../lib.sh"
 cd "$REPO_ROOT"
 actionlint
+if [[ ${1:-} == --push-guards ]]; then
+  scripts/check-gates.sh
+  deno run --frozen --allow-read --config scripts/deno.json scripts/workflow-hardening.ts
+  exit 0
+fi
 mapfile -t shell_files < <(shell_scripts)
 shellcheck "${shell_files[@]}" scripts/ci/mac/*.sh
 (cd e2e && { [[ -d node_modules ]] || npm ci; } && npx tsc --noEmit -p .)
