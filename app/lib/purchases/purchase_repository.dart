@@ -6,19 +6,21 @@ const lifetimeProductId = 'com.snacklist.app.lifetime';
 /// `<id>:<base plan>` in the SDK and in RevenueCat's events.
 const yearlyProductId = 'com.snacklist.app.yearly';
 
-/// The Play subscription's base plan (Snacklist Ops, 2026-10-31).
-const playBasePlanId = 'yearly';
+const monthlyProductId = 'com.snacklist.app.monthly';
 
-/// The two ways to buy Snacklist Premium, in the order the page offers them.
-enum PremiumPlan(final String productId) {
-  yearly(yearlyProductId),
+/// The plans in display order. Each subscription has one Play base plan.
+enum PremiumPlan(final String productId, [final String? playBasePlanId]) {
+  yearly(yearlyProductId, 'yearly'),
+  monthly(monthlyProductId, 'monthly'),
   lifetime(lifetimeProductId);
+
+  bool get subscription => playBasePlanId != null;
 
   /// Whether a store product identifier is this plan's: Play's subscription
   /// ids carry the base plan.
   bool owns(String identifier) =>
       identifier == productId ||
-      (this == yearly && identifier == '$productId:$playBasePlanId');
+      (subscription && identifier == '$productId:$playBasePlanId');
 }
 
 /// RevenueCat's App User ID: the signed-in Snacklist user's id
@@ -63,7 +65,7 @@ final class const Pending() extends BuyOutcome;
 sealed class const StoreProblem() implements BuyOutcome, RestoreOutcome;
 
 /// The store purchase belongs to another Snacklist account, or to a household
-/// from before job 185, and stays there (H-56). For the yearly plan also: the
+/// from before job 185, and stays there (H-56). For subscriptions also: the
 /// store account already pays one for someone else (one subscription per
 /// Apple ID and group).
 final class const BelongsElsewhere() extends StoreProblem;

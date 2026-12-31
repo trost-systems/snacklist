@@ -117,7 +117,6 @@ class FakeEntitlementsSource({var bool unlockedNow = false})
   }
 }
 
-/// A yearly plan's row as members read it, ending `days` after `from`.
 /// A RevenueCat promotional grant's row: ending [days] after [from], or never
 /// without [from].
 Map<String, dynamic> promotionalRow({DateTime? from, int days = 30}) => {
@@ -136,6 +135,16 @@ const lifetimeGrantRow = <String, dynamic>{
   'premium_source': 'promotional',
   'expires_at': '2100-01-01T00:00:00Z',
   'auto_renew': null,
+};
+
+/// Both subscriptions use the yearly source. Only product_id tells them apart.
+Map<String, dynamic> monthlyRow({
+  required DateTime from,
+  int days = 30,
+  bool renews = true,
+}) => {
+  ...yearlyRow(from: from, days: days, renews: renews),
+  'product_id': monthlyProductId,
 };
 
 Map<String, dynamic> yearlyRow({

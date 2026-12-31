@@ -108,13 +108,14 @@ final class StorePrices: NSObject, FlutterPlugin {
     case "prices":
       guard let args = call.arguments as? [String: Any],
         let yearly = args["yearly"] as? String,
+        let monthly = args["monthly"] as? String,
         let lifetime = args["lifetime"] as? String
       else {
         result(FlutterError(code: "bad_args", message: nil, details: nil))
         return
       }
       Task { @MainActor in
-        result(await Self.prices(yearly: yearly, lifetime: lifetime))
+        result(await Self.prices(yearly: yearly, monthly: monthly, lifetime: lifetime))
       }
     case "manageSubscriptions":
       Task { @MainActor in
@@ -128,10 +129,10 @@ final class StorePrices: NSObject, FlutterPlugin {
   /// Null when StoreKit fails, which Dart reads as no answer. A product the
   /// storefront does not sell is simply missing from StoreKit's list, and
   /// null in the map: the page hides that plan.
-  private static func prices(yearly: String, lifetime: String) async -> Any? {
+  private static func prices(yearly: String, monthly: String, lifetime: String) async -> Any? {
     let products: [Product]
     do {
-      products = try await Product.products(for: [yearly, lifetime])
+      products = try await Product.products(for: [yearly, monthly, lifetime])
     } catch {
       return nil
     }
@@ -139,10 +140,16 @@ final class StorePrices: NSObject, FlutterPlugin {
       guard let product = products.first(where: { $0.id == id && $0.type == type }) else {
         return NSNull()
       }
-      return ["price": product.displayPrice, "currency": product.priceFormatStyle.currencyCode]
+      return [
+        "price": product.displayPrice,
+        "currency": product.priceFormatStyle.currencyCode,
+        "amountMicros": NSDecimalNumber(decimal: product.price * 1_000_000).int64Value,
+        "locale": product.priceFormatStyle.locale.identifier,
+      ] as [String: Any]
     }
     return [
       "yearly": price(yearly, .autoRenewable),
+      "monthly": price(monthly, .autoRenewable),
       "lifetime": price(lifetime, .nonConsumable),
     ]
   }

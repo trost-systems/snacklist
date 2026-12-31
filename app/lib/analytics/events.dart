@@ -287,7 +287,7 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
   'paywall_dismissed': const {},
   // Buy was tapped, before the store's sheet. product is the plan's name.
   'purchase_started': const {
-    'product': OneOf({'yearly', 'lifetime'}),
+    'product': OneOf({'yearly', 'monthly', 'lifetime'}),
   },
   // The store sheet ended without a purchase. No error code, no product id.
   'purchase_failed': const {

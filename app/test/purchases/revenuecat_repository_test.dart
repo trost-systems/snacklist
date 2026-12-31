@@ -1,6 +1,7 @@
 import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/purchases/revenuecat_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,6 +16,8 @@ void main() {
   const lea = RevenueCatUserId('lea');
 
   setUp(() {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     native = FakeRevenueCat();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -221,6 +224,61 @@ void main() {
     },
   );
 
+  group('monthly subscription', () {
+    test('Apple loads the subscription by id and restores it', () async {
+      expect(await repository().buy(peter, PremiumPlan.monthly), isA<Bought>());
+      expect(native.calls[1].arguments, containsPair('type', 'subscription'));
+      expect(
+        native.calls.last.arguments,
+        containsPair('productIdentifier', monthlyProductId),
+      );
+      expect(await repository().restore(peter), isA<Restored>());
+    });
+
+    test(
+      'Play buys the monthly base option even with a default trial',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        native
+          ..products = {'$monthlyProductId:yearly', '$monthlyProductId:monthly'}
+          ..trialOffer = true;
+        expect(
+          await repository().buy(peter, PremiumPlan.monthly),
+          isA<Bought>(),
+        );
+        expect(native.calls.last.method, 'purchaseSubscriptionOption');
+        expect(
+          native.calls.last.arguments,
+          allOf(
+            containsPair('productIdentifier', monthlyProductId),
+            containsPair('optionIdentifier', 'monthly'),
+          ),
+        );
+      },
+    );
+
+    test('Play refuses a trial without the monthly base option', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      native
+        ..products = {'$monthlyProductId:monthly'}
+        ..trialOffer = true
+        ..missingBase = true;
+      expect(
+        await repository().buy(peter, PremiumPlan.monthly),
+        isA<ProductMissing>(),
+      );
+      expect(native.methods, ['setupPurchases', 'getProductInfo']);
+    });
+
+    test('only an active monthly product restores, including Play', () async {
+      native.lapsed['peter'] = [monthlyProductId];
+      native.owned['peter'] = ['$monthlyProductId:yearly'];
+      expect(await repository().restore(peter), isA<NothingToRestore>());
+      native.owned['peter'] = ['$monthlyProductId:monthly'];
+      expect(await repository().restore(peter), isA<Restored>());
+    });
+  });
+
   group('the yearly plan (job 49)', () {
     test('loaded by id as a subscription, then bought', () async {
       expect(await repository().buy(peter, PremiumPlan.yearly), isA<Bought>());
@@ -241,7 +299,8 @@ void main() {
     });
 
     test("Play's subscription:basePlan id is the yearly plan", () async {
-      native.products = {'$yearlyProductId:$playBasePlanId'};
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      native.products = {'$yearlyProductId:yearly'};
       expect(
         await RevenueCatRepository(
           'goog_public',
@@ -252,14 +311,15 @@ void main() {
       expect(native.calls.last.method, 'purchaseSubscriptionOption');
       expect(
         native.calls.last.arguments,
-        containsPair('optionIdentifier', playBasePlanId),
+        containsPair('optionIdentifier', 'yearly'),
       );
     });
 
     test('on Play the base plan, the price the page shows, never a trial '
         "RevenueCat's default option would pick", () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
       native
-        ..products = {'$yearlyProductId:$playBasePlanId'}
+        ..products = {'$yearlyProductId:yearly'}
         ..trialOffer = true;
       expect(
         await RevenueCatRepository(
@@ -273,7 +333,7 @@ void main() {
         native.calls.last.arguments,
         allOf(
           containsPair('productIdentifier', yearlyProductId),
-          containsPair('optionIdentifier', playBasePlanId),
+          containsPair('optionIdentifier', 'yearly'),
         ),
       );
     });
@@ -290,17 +350,14 @@ void main() {
     });
 
     test('restore finds a yearly plan too', () async {
-      native.owned['peter'] = ['$yearlyProductId:$playBasePlanId'];
+      native.owned['peter'] = ['$yearlyProductId:yearly'];
       expect(await repository().restore(peter), isA<Restored>());
     });
 
     test(
       'a lapsed yearly plan restores nothing: no unlock to wait for',
       () async {
-        native.lapsed['peter'] = [
-          '$yearlyProductId:$playBasePlanId',
-          yearlyProductId,
-        ];
+        native.lapsed['peter'] = ['$yearlyProductId:yearly', yearlyProductId];
         expect(await repository().restore(peter), isA<NothingToRestore>());
         native.owned['peter'] = [yearlyProductId];
         expect(await repository().restore(peter), isA<Restored>());

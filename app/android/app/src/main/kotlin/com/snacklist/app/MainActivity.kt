@@ -20,6 +20,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.Locale
 
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -46,11 +47,14 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "familygroceries/store_prices")
             .setMethodCallHandler { call, result ->
                 val yearly = call.argument<String>("yearly")
+                val monthly = call.argument<String>("monthly")
                 val lifetime = call.argument<String>("lifetime")
-                val basePlan = call.argument<String>("basePlan")
+                val yearlyBase = call.argument<String>("yearlyBasePlan")
+                val monthlyBase = call.argument<String>("monthlyBasePlan")
                 when {
-                    call.method == "prices" && yearly != null && lifetime != null && basePlan != null ->
-                        storePrices(yearly, lifetime, basePlan, result::success)
+                    call.method == "prices" && yearly != null && monthly != null && lifetime != null &&
+                        yearlyBase != null && monthlyBase != null ->
+                        storePrices(yearly, monthly, lifetime, yearlyBase, monthlyBase, result::success)
                     // Play has no in-app sheet: Dart opens Play's subscriptions page.
                     call.method == "manageSubscriptions" -> result.success(false)
                     else -> result.notImplemented()
@@ -186,16 +190,18 @@ class MainActivity : FlutterActivity() {
 
     /**
      * lib/purchases/store_prices.dart's prices, read from Play Billing before
-     * the user taps Buy (Legal Review A2-5): the yearly base plan's recurring
-     * price and Lifetime's one-time price, null for a product Play does not
+     * the user taps Buy (Legal Review A2-5): both base plans' recurring
+     * prices and Lifetime's one-time price, null for a product Play does not
      * sell here, and null for the whole answer on any failure. A client of its
      * own per read, ended once answered, so nothing stays connected.
      */
     private fun storePrices(
         yearly: String,
+        monthly: String,
         lifetime: String,
-        basePlan: String,
-        answer: (Map<String, Map<String, String>?>?) -> Unit,
+        yearlyBase: String,
+        monthlyBase: String,
+        answer: (Map<String, Map<String, Any>?>?) -> Unit,
     ) {
         val client = BillingClient.newBuilder(applicationContext)
             // This client never purchases (purchases go through RevenueCat), so
@@ -207,7 +213,7 @@ class MainActivity : FlutterActivity() {
         var replied = false
         // Billing's callbacks may come on another thread, and a disconnect can
         // follow the answer: Flutter takes one reply, on the main thread.
-        fun reply(prices: Map<String, Map<String, String>?>?) {
+        fun reply(prices: Map<String, Map<String, Any>?>?) {
             main.post {
                 if (!replied) {
                     replied = true
@@ -223,15 +229,17 @@ class MainActivity : FlutterActivity() {
                     return
                 }
                 // One product type per query: Play rejects mixed lists.
-                query(client, yearly, BillingClient.ProductType.SUBS) { subscription ->
-                    if (subscription == null) {
+                query(client, listOf(yearly, monthly), BillingClient.ProductType.SUBS) { subscriptions ->
+                    if (subscriptions == null) {
                         reply(null)
                     } else {
-                        query(client, lifetime, BillingClient.ProductType.INAPP) { oneTime ->
+                        val byId = subscriptions.associateBy { it.productId }
+                        query(client, listOf(lifetime), BillingClient.ProductType.INAPP) { oneTime ->
                             reply(
                                 oneTime?.let {
                                     mapOf(
-                                        "yearly" to subscription.firstOrNull()?.let { p -> yearlyPrice(p, basePlan) },
+                                        "yearly" to byId[yearly]?.let { p -> subscriptionPrice(p, yearlyBase) },
+                                        "monthly" to byId[monthly]?.let { p -> subscriptionPrice(p, monthlyBase) },
                                         "lifetime" to oneTime.firstOrNull()?.let { p -> lifetimePrice(p) },
                                     )
                                 },
@@ -250,18 +258,18 @@ class MainActivity : FlutterActivity() {
     /** The product's details, empty when Play does not sell it, null on failure. */
     private fun query(
         client: BillingClient,
-        productId: String,
+        productIds: List<String>,
         type: String,
         done: (List<ProductDetails>?) -> Unit,
     ) {
         val params = QueryProductDetailsParams.newBuilder()
             .setProductList(
-                listOf(
+                productIds.map { productId ->
                     QueryProductDetailsParams.Product.newBuilder()
                         .setProductId(productId)
                         .setProductType(type)
-                        .build(),
-                ),
+                        .build()
+                },
             )
             .build()
         client.queryProductDetailsAsync(params) { billing, result ->
@@ -269,7 +277,7 @@ class MainActivity : FlutterActivity() {
             // result.unfetchedProductList: not sold, not a failure.
             done(
                 if (billing.responseCode == BillingClient.BillingResponseCode.OK) {
-                    result.productDetailsList.filter { it.productId == productId }
+                    result.productDetailsList.filter { it.productId in productIds }
                 } else {
                     null
                 },
@@ -278,11 +286,19 @@ class MainActivity : FlutterActivity() {
     }
 
     /** The base plan's own offer (no offerId), at its recurring phase's price. */
-    private fun yearlyPrice(product: ProductDetails, basePlan: String): Map<String, String>? =
+    private fun subscriptionPrice(product: ProductDetails, basePlan: String): Map<String, Any>? =
         product.subscriptionOfferDetails
             ?.firstOrNull { it.basePlanId == basePlan && it.offerId == null }
             ?.pricingPhases?.pricingPhaseList?.lastOrNull()
-            ?.let { mapOf("price" to it.formattedPrice, "currency" to it.priceCurrencyCode) }
+            ?.let {
+                mapOf(
+                    "price" to it.formattedPrice,
+                    "currency" to it.priceCurrencyCode,
+                    "amountMicros" to it.priceAmountMicros,
+                    // Play supplies the storefront currency but no formatting locale.
+                    "locale" to Locale.getDefault().toLanguageTag(),
+                )
+            }
 
     private fun lifetimePrice(product: ProductDetails): Map<String, String>? =
         product.oneTimePurchaseOfferDetails

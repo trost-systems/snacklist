@@ -10,6 +10,8 @@ Mehr → Snacklist Premium sells Premium to the signed-in user (per account sinc
 
 ## Sub-features
 
+- `iap-account-status` Give the account a monthly subscription renewing in 30 days and the household a cancelled yearly subscription ending in 200 days. Check that `lifetime-unlocked` shows the monthly renewal date. Expire the personal subscription and check for the yearly end date and `premium-household-only`. Last verified on 30 December 2026 at `dea878ad` in `premium_screen_test.dart`.
+
 - `iap-offer` shows the pizza demo when a store price is available. „Vom KI-Chat bis zum Einkaufswagen“ / "From AI chat to shopping cart" appears only when sales are on and the build can sell. The two plans sit side by side or stack at large text sizes. Yearly is selected by default (`premium-card-yearly`, `premium-price-yearly`, `premium-period-yearly`). Only available plans appear. `premium-account` above Buy explains the personal entitlement and free sharing. One buy button shows the selected price (`premium-buy-yearly` or `premium-buy-lifetime`). Check `premium-terms-<plan>`, the full yearly terms in `premium-details`, `lifetime-restore`, `premium-terms`, `premium-apple-eula` on iOS and `premium-privacy`.
 - `iap-help` shows a selectable question about connecting the user's own assistant, a copy button, `premium-household` and an expandable API example only with `public-api`.
 - `iap-no-sdk-before-tap` (H-67): no RevenueCat SDK call before a tap on Buy or Restore, one store price read per page opening. Proven by `app/test/purchases/no_sdk_before_tap_test.dart` (the real repository over the SDK's mocked channel). On the web, `e2e/tests/purchases.spec.ts` and `premium-yearly.spec.ts` check no request goes to a RevenueCat host.

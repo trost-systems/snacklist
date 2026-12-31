@@ -36,16 +36,27 @@ void main() {
   }
 
   group('read', () {
-    test('asks for both products and the Play base plan, once', () async {
+    test('asks for all products and both Play base plans once', () async {
       answer(
         (_) async => {
           'yearly': price('9,99 €', 'EUR'),
+          'monthly': {
+            ...price('3,99 €', 'EUR'),
+            'amountMicros': 3990000,
+            'locale': 'de_DE',
+          },
           'lifetime': price('29,99 €', 'EUR'),
         },
       );
 
       expect(await readPrices(), {
         PremiumPlan.yearly: const StorePrice('9,99 €', 'EUR'),
+        PremiumPlan.monthly: const StorePrice(
+          '3,99 €',
+          'EUR',
+          amountMicros: 3990000,
+          locale: 'de_DE',
+        ),
         PremiumPlan.lifetime: const StorePrice('29,99 €', 'EUR'),
       });
       expect(calls, hasLength(1));
@@ -53,8 +64,53 @@ void main() {
       expect(calls.single.arguments, {
         'yearly': 'com.snacklist.app.yearly',
         'lifetime': 'com.snacklist.app.lifetime',
-        'basePlan': 'yearly',
+        'monthly': 'com.snacklist.app.monthly',
+        'yearlyBasePlan': 'yearly',
+        'monthlyBasePlan': 'monthly',
       });
+    });
+
+    test(
+      'yearly equivalent uses store micros, locale and currency only',
+      () async {
+        for (final (currency, locale, amount, equivalent) in [
+          ('EUR', 'de-DE', 24990000, '2,08\u00a0€'),
+          ('USD', 'en_US', 24990000, r'$2.08'),
+          ('AUD', 'en-AU', 39990000, r'$3.33'),
+          ('JPY', 'ja_JP', 1200000000, '¥100'),
+        ]) {
+          answer(
+            (_) async => {
+              'yearly': {
+                ...price('store text', currency),
+                'amountMicros': amount,
+                'locale': locale,
+              },
+            },
+          );
+          final yearly = (await readPrices())[PremiumPlan.yearly]!;
+          expect(yearly.formatted, 'store text');
+          expect(yearly.monthlyEquivalent, equivalent);
+        }
+        expect(const StorePrice('24,99 €', 'EUR').monthlyEquivalent, isNull);
+      },
+    );
+
+    test('invalid micros hide only the monthly equivalent', () async {
+      for (final amount in <Object>['24990000', 24990000.5, 0, -1]) {
+        answer(
+          (_) async => {
+            'yearly': {...price('24,99 €', 'EUR'), 'amountMicros': amount},
+          },
+        );
+        final yearly = (await readPrices())[PremiumPlan.yearly]!;
+        expect(yearly.formatted, '24,99 €');
+        expect(
+          yearly.monthlyEquivalent,
+          isNull,
+          reason: 'amountMicros=$amount',
+        );
+      }
     });
 
     test("keeps the store's own formatting in any currency", () async {
@@ -203,7 +259,18 @@ void main() {
         expect(reader, isA<FakeStorePrices>());
         final read = await reader.read() as PricesRead;
         expect(read.prices, {
-          PremiumPlan.yearly: const StorePrice('24,99 €', 'EUR'),
+          PremiumPlan.yearly: const StorePrice(
+            '24,99 €',
+            'EUR',
+            amountMicros: 24990000,
+            locale: 'de_DE',
+          ),
+          PremiumPlan.monthly: const StorePrice(
+            '3,99 €',
+            'EUR',
+            amountMicros: 3990000,
+            locale: 'de_DE',
+          ),
           PremiumPlan.lifetime: const StorePrice('149,99 €', 'EUR'),
         });
       }

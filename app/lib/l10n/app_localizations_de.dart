@@ -767,7 +767,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get accountDeletePremium =>
-      'Du hast Snacklist Premium. Es gehört zu deinem Konto und endet, wenn du es löschst. Hast du ein Jahresabo, rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play.';
+      'Du hast Snacklist Premium. Es gehört zu deinem Konto und endet, wenn du es löschst. Hast du ein Monats- oder Jahresabo, rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play.';
 
   @override
   String get accountDeletePremiumAck =>
@@ -1789,7 +1789,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get lifetimePendingBody =>
-      'Snacklist Lifetime wird freigeschaltet, sobald der Kauf bestätigt ist. Das kann etwas dauern.';
+      'Snacklist Premium wird freigeschaltet, sobald der Kauf bestätigt ist. Das kann etwas dauern.';
 
   @override
   String get lifetimeUnlocking => 'Wird freigeschaltet …';
@@ -1893,7 +1893,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get premiumContinueFree => 'Kostenlos weiter';
 
   @override
-  String get premiumBillingTitle => 'Jahresabo';
+  String get premiumBillingTitle => 'Abo';
 
   @override
   String get premiumDemoReplay => 'Beispiel wiederholen';
@@ -1988,8 +1988,49 @@ class AppLocalizationsDe extends AppLocalizations {
   String get premiumDetails => 'Details';
 
   @override
+  String get premiumMonthlyTitle => 'Monatlich';
+
+  @override
+  String get premiumPerMonth => 'pro Monat';
+
+  @override
+  String premiumBuyMonthly(String price) {
+    return 'Monatlich abonnieren · $price';
+  }
+
+  @override
+  String premiumMonthlyRenewal(String price) {
+    return '$price pro Monat. Verlängert sich jeden Monat automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Monats aktiv.';
+  }
+
+  @override
+  String get premiumMonthlyTerms =>
+      'Snacklist Premium monatlich, zuerst für 1 Monat. Danach verlängert sich das Abo automatisch, bis du kündigst. Bezahlt wird über dein Apple- bzw. Google-Konto, bei der Bestätigung des Kaufs und bei jeder Verlängerung. Du kannst jederzeit kündigen; Premium bleibt dann bis zum Ende des bezahlten Monats aktiv. Verwalten und kündigen kannst du das Abo in den Abo-Einstellungen des App Store bzw. von Google Play.';
+
+  @override
+  String premiumYearlyMonthlyCost(String price) {
+    return 'Rechnerisch rund $price pro Monat, abgerechnet jährlich.';
+  }
+
+  @override
+  String premiumMonthlyStatusRenews(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Snacklist Premium aktiv (monatlich, verlängert sich am $dateString)';
+  }
+
+  @override
+  String premiumMonthlyStatusEnds(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Snacklist Premium aktiv (monatlich, läuft am $dateString aus)';
+  }
+
+  @override
   String get premiumRenewal =>
-      'Verlängert sich jedes Jahr automatisch. Kündige im Store mindestens 24 Stunden vor Ablauf.';
+      'Verlängert sich jedes Jahr automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Jahres aktiv.';
 
   @override
   String premiumStatusRenews(DateTime date) {
@@ -2063,17 +2104,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get premiumYearlyTerms =>
-      'Snacklist Premium jährlich, Laufzeit 1 Jahr. Das Abo verlängert sich automatisch um ein Jahr, wenn du es nicht mindestens 24 Stunden vor Ende der Laufzeit kündigst. Bezahlt wird über dein Apple- bzw. Google-Konto, bei der Bestätigung des Kaufs und bei jeder Verlängerung. Verwalten und kündigen kannst du das Abo in den Abo-Einstellungen des App Store bzw. von Google Play.';
+      'Snacklist Premium jährlich, zuerst für 1 Jahr. Danach verlängert sich das Abo automatisch, bis du kündigst. Bezahlt wird über dein Apple- bzw. Google-Konto, bei der Bestätigung des Kaufs und bei jeder Verlängerung. Du kannst jederzeit kündigen; Premium bleibt dann bis zum Ende des bezahlten Jahres aktiv. Verwalten und kündigen kannst du das Abo in den Abo-Einstellungen des App Store bzw. von Google Play.';
 
   @override
   String get premiumHousehold =>
       'Premium gilt für dein Konto auf allen deinen Listen. Andere können die Liste weiterhin kostenlos nutzen.';
-
-  @override
-  String get premiumBuyYearlyShort => 'Jährlich abschließen';
-
-  @override
-  String get premiumBuyLifetimeShort => 'Lifetime kaufen';
 
   @override
   String premiumBuyYearly(String price) {
@@ -2100,11 +2135,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get premiumUsedElsewhereYearly =>
-      'Dein Apple- bzw. Google-Konto zahlt schon ein Jahresabo über ein anderes Konto. Dieses Jahresabo gilt für dieses andere Konto, nicht für das, mit dem du hier angemeldet bist.';
+      'Dein Apple- bzw. Google-Konto zahlt schon ein Abo über ein anderes Konto. Dieses Abo gilt für dieses andere Konto, nicht für das, mit dem du hier angemeldet bist.';
 
   @override
   String get premiumTwoYearly =>
-      'Es laufen zwei Jahresabos. Kündigen kann jedes nur, wer es abgeschlossen hat.';
+      'Es laufen zwei Abos. Kündigen kann jedes nur, wer es abgeschlossen hat.';
 
   @override
   String get premiumWeb =>
@@ -2112,14 +2147,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get premiumRefundYearly =>
-      'Für das Jahresabo gilt dasselbe. Eine Kündigung beendet nur die Verlängerung; das laufende Jahr wird nicht automatisch erstattet.';
+      'Für ein Monats- oder Jahresabo gilt dasselbe. Eine Kündigung beendet nur die Verlängerung; der laufende Zeitraum wird nicht automatisch erstattet.';
 
   @override
   String get premiumManage => 'Abo verwalten oder kündigen';
 
   @override
   String get premiumManageWeb =>
-      'Dein Jahresabo verwaltest du im App Store oder bei Google Play.';
+      'Dein Monats- oder Jahresabo verwaltest du im App Store oder bei Google Play.';
 
   @override
   String get premiumManageApple => 'App Store';
@@ -2132,27 +2167,27 @@ class AppLocalizationsDe extends AppLocalizations {
     final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
     final String dateString = dateDateFormat.format(date);
 
-    return 'Apple bzw. Google konnten dein Jahresabo nicht abbuchen. Premium läuft noch bis $dateString. Prüfe deine Zahlungsmethode im Store.';
+    return 'Apple bzw. Google konnten dein Abo nicht abbuchen. Premium läuft noch bis $dateString. Prüfe deine Zahlungsmethode im Store.';
   }
 
   @override
   String get premiumLifetimeWhileYearly =>
-      'Es läuft schon ein Jahresabo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; das restliche Abojahr wird nicht automatisch erstattet. Kündigen kann nur, wer das Abo abgeschlossen hat, unter [Abos verwalten]. Snacklist kann das Abo nicht kündigen.';
+      'Es läuft schon ein Abo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; der restliche bezahlte Zeitraum wird nicht automatisch erstattet. Kündigen kann nur, wer das Abo abgeschlossen hat, unter [Abos verwalten]. Snacklist kann das Abo nicht kündigen.';
 
   @override
   String get premiumLifetimeWhileYearlySubscriber =>
-      'Du hast schon ein Jahresabo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; das restliche Abojahr wird nicht automatisch erstattet. Du kannst es unter [Abo verwalten] kündigen. Snacklist kann das Abo nicht kündigen.';
+      'Du hast schon ein Abo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; der restliche bezahlte Zeitraum wird nicht automatisch erstattet. Du kannst es unter [Abo verwalten] kündigen. Snacklist kann das Abo nicht kündigen.';
 
   @override
   String get premiumBuyAnyway => 'Trotzdem kaufen';
 
   @override
   String get premiumBillingContinues =>
-      'Dein Jahresabo für Snacklist Premium läuft weiter und wird über dein Apple- bzw. Google-Konto abgerechnet, bis du es kündigst. Löschen oder Verlassen kündigt es nicht.';
+      'Dein Abo für Snacklist Premium läuft weiter und wird über dein Apple- bzw. Google-Konto abgerechnet, bis du es kündigst. Löschen oder Verlassen kündigt es nicht.';
 
   @override
   String get premiumBillingContinuesOther =>
-      'Ein Jahresabo für diese Liste läuft weiter, bis es gekündigt wird.';
+      'Ein Abo für diese Liste läuft weiter, bis es gekündigt wird.';
 
   @override
   String get premiumManageSubscription => 'Abo verwalten';

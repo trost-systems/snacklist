@@ -44,7 +44,7 @@ class FakeRevenueCat() {
 
   /// The products the store has in this storefront (a yearly-only one has
   /// no Lifetime), by the id the SDK reports: Play adds the base plan.
-  var products = <String>{lifetimeProductId, yearlyProductId};
+  var products = <String>{lifetimeProductId, yearlyProductId, monthlyProductId};
 
   Map<String, Object?> get customerInfo => {
     'entitlements': {'all': _entitlements, 'active': _entitlements},
@@ -71,14 +71,15 @@ class FakeRevenueCat() {
       },
   };
 
-  /// Play's yearly product carries its base plan and, when set, a free-trial
+  /// Each Play subscription carries its base plan and, when set, a free-trial
   /// offer that RevenueCat would pick as its default option.
   var trialOffer = false;
+  var missingBase = false;
 
-  Map<String, Object?> _option(String id, {required bool basePlan}) => {
-    'id': id,
-    'storeProductId': '$yearlyProductId:$playBasePlanId',
-    'productId': yearlyProductId,
+  Map<String, Object?> _option(String product, {required bool basePlan}) => {
+    'id': product.split(':').last + (basePlan ? '' : ':trial'),
+    'storeProductId': product,
+    'productId': product.split(':').first,
     'pricingPhases': <Object?>[],
     'tags': <Object?>[],
     'isBasePlan': basePlan,
@@ -116,14 +117,13 @@ class FakeRevenueCat() {
                 'productCategory': id == lifetimeProductId
                     ? 'NON_SUBSCRIPTION'
                     : 'SUBSCRIPTION',
-                if (id == '$yearlyProductId:$playBasePlanId') ...{
+                if (id.contains(':')) ...{
                   'defaultOption': trialOffer
-                      ? _option('$playBasePlanId:trial', basePlan: false)
-                      : _option(playBasePlanId, basePlan: true),
+                      ? _option(id, basePlan: false)
+                      : _option(id, basePlan: true),
                   'subscriptionOptions': [
-                    if (trialOffer)
-                      _option('$playBasePlanId:trial', basePlan: false),
-                    _option(playBasePlanId, basePlan: true),
+                    if (trialOffer) _option(id, basePlan: false),
+                    if (!missingBase) _option(id, basePlan: true),
                   ],
                 },
               },

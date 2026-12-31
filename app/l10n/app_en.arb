@@ -567,7 +567,7 @@
   },
   "accountDeleteNoneList": "You're not on a list, so there's no shared data.",
   "accountDeleteExportHint": "To keep a copy first, use “Export my data” under Account.",
-  "accountDeletePremium": "You have Snacklist Premium. It belongs to your account and ends when you delete it. If you have a yearly subscription, Apple or Google keep billing you: cancel it first in the App Store or on Google Play.",
+  "accountDeletePremium": "You have Snacklist Premium. It belongs to your account and ends when you delete it. If you have a monthly or yearly subscription, Apple or Google keep billing you: cancel it first in the App Store or on Google Play.",
   "@accountDeletePremium": {
     "description": "Account deletion: the deleting account has Snacklist Premium itself (Legal N-362)"
   },
@@ -1467,7 +1467,7 @@
   "@lifetimePending": {
     "description": "Snacklist Lifetime: Ask to Buy or a Play payment that completes later"
   },
-  "lifetimePendingBody": "Snacklist Lifetime is unlocked as soon as the purchase is approved. This can take a while.",
+  "lifetimePendingBody": "Snacklist Premium is unlocked as soon as the purchase is approved. This can take a while.",
   "lifetimeUnlocking": "Unlocking…",
   "lifetimeUnlockDelayed": "Your purchase went through; unlocking just takes longer than usual. It appears here by itself, so please don't buy again.",
   "lifetimeBoughtTwice": "Snacklist Lifetime was bought more than once. One of the purchases can be refunded.",
@@ -1506,7 +1506,7 @@
   "premiumBenefitApi": "You can also build your own automations to read and update your lists. For example, use the Snacklist API to set up a script that adds milk every Monday.",
   "premiumRequires": "AI assistant not included.",
   "premiumContinueFree": "Continue free",
-  "premiumBillingTitle": "Yearly plan",
+  "premiumBillingTitle": "Subscription",
   "premiumDemoReplay": "Replay example",
   "premiumAccount": "Premium is for your account. Sharing stays free.",
   "premiumLearn": "Check compatibility",
@@ -1542,7 +1542,52 @@
   "premiumShortPrivacy": "Privacy",
   "premiumShortRestore": "Restore",
   "premiumDetails": "Details",
-  "premiumRenewal": "Auto-renews yearly. Cancel in your app store at least 24 hours before the end of the term.",
+  "premiumMonthlyTitle": "Monthly",
+  "premiumPerMonth": "per month",
+  "premiumBuyMonthly": "Subscribe monthly · {price}",
+  "@premiumBuyMonthly": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "premiumMonthlyRenewal": "{price} per month. Renews automatically every month until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid month.",
+  "@premiumMonthlyRenewal": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "premiumMonthlyTerms": "Snacklist Premium monthly, first for 1 month. After that the plan renews automatically until you cancel. Your Apple or Google account is charged when you confirm the purchase and at every renewal. You can cancel at any time; Premium then stays active until the end of the paid month. You can manage and cancel the plan in the App Store's or Google Play's subscription settings.",
+  "premiumYearlyMonthlyCost": "Equivalent to about {price} per month, billed yearly.",
+  "@premiumYearlyMonthlyCost": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "premiumMonthlyStatusRenews": "Snacklist Premium active (monthly, renews on {date})",
+  "@premiumMonthlyStatusRenews": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMMd"
+      }
+    }
+  },
+  "premiumMonthlyStatusEnds": "Snacklist Premium active (monthly, ends on {date})",
+  "@premiumMonthlyStatusEnds": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMMd"
+      }
+    }
+  },
+  "premiumRenewal": "Renews automatically every year until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid year.",
   "premiumStatusRenews": "Snacklist Premium active (yearly, renews on {date})",
   "premiumStatusEnds": "Snacklist Premium active (yearly, ends on {date})",
   "premiumStatusLifetime": "Snacklist Premium Lifetime",
@@ -1560,16 +1605,8 @@
   "premiumLifetimeTitle": "Lifetime",
   "premiumOneTime": "one-time",
   "premiumLifetimeValue": "Pay once, no subscription.",
-  "premiumYearlyTerms": "Snacklist Premium yearly, 1 year. The plan renews automatically for another year unless you cancel it at least 24 hours before the end of the period. Your Apple or Google account is charged when you confirm the purchase and at every renewal. You can manage and cancel the plan in the App Store's or Google Play's subscription settings.",
+  "premiumYearlyTerms": "Snacklist Premium yearly, first for 1 year. After that the plan renews automatically until you cancel. Your Apple or Google account is charged when you confirm the purchase and at every renewal. You can cancel at any time; Premium then stays active until the end of the paid year. You can manage and cancel the plan in the App Store's or Google Play's subscription settings.",
   "premiumHousehold": "Premium applies to your account across all your lists. Everyone else can keep using the list for free.",
-  "premiumBuyYearlyShort": "Subscribe yearly",
-  "@premiumBuyYearlyShort": {
-    "description": "Yearly purchase action beside the visible store price. The screen reader also announces the amount."
-  },
-  "premiumBuyLifetimeShort": "Buy Lifetime",
-  "@premiumBuyLifetimeShort": {
-    "description": "Lifetime purchase action beside the visible store price. The screen reader also announces the amount."
-  },
   "premiumBuyYearly": "Subscribe yearly · {price}",
   "@premiumBuyYearly": {
     "placeholders": {
@@ -1590,20 +1627,20 @@
   "premiumTermsLink": "Terms of Use",
   "premiumAppleEulaLink": "Apple’s License Agreement (EULA)",
   "premiumPrivacyLink": "Privacy policy",
-  "premiumUsedElsewhereYearly": "Your Apple or Google account already pays a yearly plan on another account. That yearly plan applies to that other account, not to the one you are signed in with here.",
-  "premiumTwoYearly": "Two yearly plans are running. Each can only be cancelled by whoever took it out.",
+  "premiumUsedElsewhereYearly": "Your Apple or Google account already pays for a subscription on another account. That subscription applies to that other account, not to the one you are signed in with here.",
+  "premiumTwoYearly": "Two subscriptions are running. Each can only be cancelled by whoever took it out.",
   "premiumWeb": "You can buy Snacklist Premium in the iPhone or Android app. It is then unlocked here too, for your account.",
-  "premiumRefundYearly": "The same goes for the yearly plan. Cancelling only stops the renewal; the current year is not refunded automatically.",
+  "premiumRefundYearly": "The same goes for a monthly or yearly subscription. Cancelling only stops the renewal; the current period is not refunded automatically.",
   "premiumManage": "Manage or cancel subscription",
-  "premiumManageWeb": "You manage your yearly plan in the App Store or on Google Play.",
+  "premiumManageWeb": "You manage your monthly or yearly subscription in the App Store or on Google Play.",
   "premiumManageApple": "App Store",
   "premiumManageGoogle": "Google Play",
-  "premiumBillingIssue": "Apple or Google couldn't charge your yearly plan. Premium keeps running until {date}. Check your payment method in the store.",
-  "premiumLifetimeWhileYearly": "A yearly plan is already running. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn't refunded automatically. Only the person who took out the plan can cancel it, in [Manage subscriptions]. Snacklist can't cancel it.",
-  "premiumLifetimeWhileYearlySubscriber": "You already have a yearly plan. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn't refunded automatically. You can cancel it in [Manage subscription]. Snacklist can't cancel it.",
+  "premiumBillingIssue": "Apple or Google couldn't charge your subscription. Premium keeps running until {date}. Check your payment method in the store.",
+  "premiumLifetimeWhileYearly": "A subscription is already running. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the paid period isn't refunded automatically. Only the person who took out the subscription can cancel it, in [Manage subscriptions]. Snacklist can't cancel it.",
+  "premiumLifetimeWhileYearlySubscriber": "You already have a subscription. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the paid period isn't refunded automatically. You can cancel it in [Manage subscription]. Snacklist can't cancel it.",
   "premiumBuyAnyway": "Buy anyway",
-  "premiumBillingContinues": "Your Snacklist Premium yearly plan keeps running and is billed to your Apple or Google account until you cancel it. Deleting or leaving doesn't cancel it.",
-  "premiumBillingContinuesOther": "A yearly plan for this list keeps running until it is cancelled.",
+  "premiumBillingContinues": "Your Snacklist Premium subscription keeps running and is billed to your Apple or Google account until you cancel it. Deleting or leaving doesn't cancel it.",
+  "premiumBillingContinuesOther": "A subscription for this list keeps running until it is cancelled.",
   "premiumManageSubscription": "Manage subscription",
   "premiumContinueAnyway": "Continue anyway",
   "@premiumStatusRenews": {

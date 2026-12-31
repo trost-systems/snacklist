@@ -4,22 +4,49 @@ import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 /// A plan's price as the store shows it to this user: its own formatting and
 /// storefront currency, never one the app derives from the locale (Legal
 /// Review A2-5).
 @immutable
-class const StorePrice(final String formatted, final String currencyCode) {
+class const StorePrice(
+  final String formatted,
+  final String currencyCode, {
+  final int? amountMicros,
+  final String? locale,
+}) {
+  /// Only the secondary yearly breakdown is calculated. Never interpret
+  /// localized price text or infer the store currency from the phone.
+  String? get monthlyEquivalent {
+    final micros = amountMicros;
+    if (micros == null || micros <= 0) {
+      return null;
+    }
+    final language = Intl.verifiedLocale(
+      locale?.split('@').first,
+      NumberFormat.localeExists,
+      onFailure: (_) => 'en',
+    );
+    return NumberFormat.simpleCurrency(
+      locale: language,
+      name: currencyCode,
+    ).format(micros / (12 * 1000000));
+  }
+
   bool get euro => currencyCode == 'EUR';
 
   @override
   bool operator ==(Object other) =>
       other is StorePrice &&
       other.formatted == formatted &&
-      other.currencyCode == currencyCode;
+      other.currencyCode == currencyCode &&
+      other.amountMicros == amountMicros &&
+      other.locale == locale;
 
   @override
-  int get hashCode => Object.hash(formatted, currencyCode);
+  int get hashCode =>
+      Object.hash(formatted, currencyCode, amountMicros, locale);
 
   @override
   String toString() => 'StorePrice($formatted, $currencyCode)';
@@ -63,9 +90,9 @@ class const ChannelStorePrices() implements StorePriceReader {
     try {
       final raw = await channel
           .invokeMethod<Object?>('prices', {
-            PremiumPlan.yearly.name: yearlyProductId,
-            PremiumPlan.lifetime.name: lifetimeProductId,
-            'basePlan': playBasePlanId,
+            for (final plan in PremiumPlan.values) plan.name: plan.productId,
+            'yearlyBasePlan': PremiumPlan.yearly.playBasePlanId,
+            'monthlyBasePlan': PremiumPlan.monthly.playBasePlanId,
           })
           .timeout(timeout);
       return parseStorePrices(raw);
@@ -90,10 +117,8 @@ class const ChannelStorePrices() implements StorePriceReader {
   }
 }
 
-/// The native side's answer, `{'yearly': {'price', 'currency'} | null,
-/// 'lifetime': ...}`. A null plan is not sold here; anything else that is
-/// not that shape is no answer at all, so the page never shows half a
-/// price.
+/// The native answer is keyed by plan name. A null plan is not sold here.
+/// Older readers have no numeric amount for the secondary cost line.
 @visibleForTesting
 StorePrices parseStorePrices(Object? raw) {
   if (raw is! Map) {
@@ -101,12 +126,20 @@ StorePrices parseStorePrices(Object? raw) {
   }
   final prices = <PremiumPlan, StorePrice>{};
   for (final plan in PremiumPlan.values) {
-    switch (raw[plan.name]) {
+    final entry = raw[plan.name];
+    switch (entry) {
       case null:
         continue;
       case {'price': final String price, 'currency': final String currency}
           when price.isNotEmpty && currency.isNotEmpty:
-        prices[plan] = StorePrice(price, currency);
+        final micros = entry['amountMicros'];
+        final locale = entry['locale'];
+        prices[plan] = StorePrice(
+          price,
+          currency,
+          amountMicros: micros is int ? micros : null,
+          locale: locale is String ? locale : null,
+        );
       case _:
         return const PricesUnavailable();
     }
@@ -148,7 +181,18 @@ class FakeStorePrices(final StorePrices answer, {final bool manages = false})
 /// What fg's fake store charges: the approved euro prices
 /// (scripts/iap/product.ts).
 const fakeStorePrices = PricesRead({
-  PremiumPlan.yearly: StorePrice('24,99 €', 'EUR'),
+  PremiumPlan.yearly: StorePrice(
+    '24,99 €',
+    'EUR',
+    amountMicros: 24990000,
+    locale: 'de_DE',
+  ),
+  PremiumPlan.monthly: StorePrice(
+    '3,99 €',
+    'EUR',
+    amountMicros: 3990000,
+    locale: 'de_DE',
+  ),
   PremiumPlan.lifetime: StorePrice('149,99 €', 'EUR'),
 });
 

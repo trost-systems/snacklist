@@ -551,7 +551,7 @@ void main() {
       await tapDelete(tester);
       expect(
         find.text(
-          'Dein Jahresabo für Snacklist Premium läuft weiter und wird über '
+          'Dein Abo für Snacklist Premium läuft weiter und wird über '
           'dein Apple- bzw. Google-Konto abgerechnet, bis du es kündigst. '
           'Löschen oder Verlassen kündigt es nicht.',
         ),
@@ -599,7 +599,7 @@ void main() {
       await tapDelete(tester);
       expect(
         find.text(
-          'Ein Jahresabo für diese Liste läuft weiter, bis es gekündigt '
+          'Ein Abo für diese Liste läuft weiter, bis es gekündigt '
           'wird.',
         ),
         findsOneWidget,
@@ -629,7 +629,8 @@ void main() {
   group("the account's own Snacklist Premium ends with it (Legal N-362)", () {
     const premiumText =
         'Du hast Snacklist Premium. Es gehört zu deinem Konto und endet, wenn '
-        'du es löschst. Hast du ein Jahresabo, rechnen Apple bzw. Google '
+        'du es löschst. Hast du ein Monats- oder Jahresabo, rechnen Apple '
+        'bzw. Google '
         'weiter ab: Kündige es vorher im App Store oder bei Google Play.';
     const ackText =
         'Ich weiß: Premium endet. Ich bekomme mein Geld nicht von selbst '
@@ -787,7 +788,8 @@ void main() {
       expect(
         find.text(
           'You have Snacklist Premium. It belongs to your account and ends '
-          'when you delete it. If you have a yearly subscription, Apple or '
+          'when you delete it. If you have a monthly or yearly subscription, '
+          'Apple or '
           'Google keep billing you: cancel it first in the App Store or on '
           'Google Play.',
         ),

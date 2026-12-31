@@ -1,4 +1,6 @@
 import 'package:family_groceries/purchases/purchase_repository.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:purchases_flutter/purchases_flutter.dart';
 
@@ -74,7 +76,8 @@ class RevenueCatRepository(
       final found = await Purchases.getProducts(
         [plan.productId],
         productCategory: switch (plan) {
-          PremiumPlan.yearly => ProductCategory.subscription,
+          PremiumPlan.yearly ||
+          PremiumPlan.monthly => ProductCategory.subscription,
           PremiumPlan.lifetime => ProductCategory.nonSubscription,
         },
       );
@@ -93,7 +96,11 @@ class RevenueCatRepository(
       return const ProductMissing();
     }
     try {
-      await Purchases.purchase(_paramsFor(product));
+      final params = _paramsFor(plan, product);
+      if (params == null) {
+        return const ProductMissing();
+      }
+      await Purchases.purchase(params);
       return const Bought();
     } on PlatformException catch (e) {
       return switch (_codeOf(e)) {
@@ -113,7 +120,7 @@ class RevenueCatRepository(
       await _as(user);
       final info = await Purchases.restorePurchases();
       // Only what is active now: allPurchasedProductIdentifiers also lists
-      // lapsed yearly plans, and their unlock would never come. By product,
+      // lapsed subscriptions, and their unlock would never come. By product,
       // as the server reads it, not by entitlement id; a promotional grant
       // is active too, and the server shows it as well.
       return info.entitlements.active.values.any(
@@ -131,13 +138,16 @@ class RevenueCatRepository(
   /// Play's base plan, never RevenueCat's default option: that picks a free
   /// trial or intro offer once Play has one, while the page shows the base
   /// plan's price. iOS products have no options.
-  static PurchaseParams _paramsFor(StoreProduct product) => switch (product
-      .subscriptionOptions
-      ?.where((o) => o.isBasePlan)
-      .firstOrNull) {
-    final basePlan? => PurchaseParams.subscriptionOption(basePlan),
-    null => PurchaseParams.storeProduct(product),
-  };
+  static PurchaseParams? _paramsFor(PremiumPlan plan, StoreProduct product) {
+    if (!plan.subscription || defaultTargetPlatform != TargetPlatform.android) {
+      return PurchaseParams.storeProduct(product);
+    }
+    // A missing base plan must never fall back to a discounted default.
+    final option = product.subscriptionOptions
+        ?.where((o) => o.isBasePlan && o.id == plan.playBasePlanId)
+        .firstOrNull;
+    return option == null ? null : PurchaseParams.subscriptionOption(option);
+  }
 
   static PurchasesErrorCode _codeOf(PlatformException e) =>
       num.tryParse(e.code) == null

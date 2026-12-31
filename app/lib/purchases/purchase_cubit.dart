@@ -74,7 +74,7 @@ class const PurchaseState({
 /// How long "unlocking" waits for Supabase's unlock after a purchase.
 const unlockWait = Duration(seconds: 60);
 
-/// Snacklist Premium's purchase (yearly or Lifetime) and restore. It talks to
+/// Snacklist Premium's purchase and restore. It talks to
 /// RevenueCat only when the user taps Buy or Restore ([buy], [restore]) for
 /// a plan the server's rows allow ([Entitlements.canOffer]): building it, app
 /// start and opening the Premium page reach not RevenueCat (Legal Review
@@ -116,7 +116,14 @@ class PurchaseCubit(
       _reachedStore &&
       state.flow is FlowIdle &&
       switch ((_buying, _entitlements.ownPremium)) {
-        (PremiumPlan.yearly, ActivePremium(source: PremiumSource.yearly)) ||
+        (
+          PremiumPlan.yearly,
+          ActivePremium(source: PremiumSource.yearly, monthly: false),
+        ) ||
+        (
+          PremiumPlan.monthly,
+          ActivePremium(source: PremiumSource.yearly, monthly: true),
+        ) ||
         (
           PremiumPlan.lifetime,
           ActivePremium(source: PremiumSource.lifetime),
@@ -144,11 +151,10 @@ class PurchaseCubit(
   };
 
   /// The user's own rows show what [_plan] unlocks: any premium for the
-  /// yearly plan, Lifetime itself for Lifetime (bought next to a running
+  /// subscription, Lifetime itself for Lifetime (bought next to a running
   /// yearly plan). A household's plan or grant is not the purchase arriving.
   bool get _arrived => switch (_entitlements.ownPremium) {
-    ActivePremium(:final source) =>
-      _plan == PremiumPlan.yearly || source.lasting,
+    ActivePremium(:final source) => _plan.subscription || source.lasting,
     _ => false,
   };
 
@@ -216,7 +222,7 @@ class PurchaseCubit(
   }
 
   /// Restore, while any plan may be offered: it finds the signed-in user's
-  /// own purchases of either plan, on any device.
+  /// own purchases of any plan, on any device.
   Future<void> restore() async {
     final user = _user;
     if (state.busy ||

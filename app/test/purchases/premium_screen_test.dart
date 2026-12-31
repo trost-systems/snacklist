@@ -4,6 +4,7 @@ import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/design/inline_link.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/onboarding_paywall.dart';
 import 'package:family_groceries/purchases/premium_page_cubit.dart';
@@ -17,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/fake_launcher.dart';
 import '../more/more_harness.dart';
 import 'fakes.dart';
 
@@ -105,7 +107,7 @@ void main() {
     return body.textSpan!.toPlainText().replaceFirst('\uFFFC', link.text);
   }
 
-  testWidgets('offers both plans with the store prices, asking RevenueCat '
+  testWidgets('offers three plans with the store prices, asking RevenueCat '
       'nothing (H-67)', (tester) async {
     final more = await openLifetime(tester);
     expect(key('lifetime-screen'), findsOneWidget);
@@ -140,15 +142,24 @@ void main() {
     shows({});
   });
 
-  testWidgets('both plans side by side, yearly picked; picking Lifetime '
+  testWidgets('three stacked plans, yearly picked; picking Lifetime '
       'switches Buy and the terms', (tester) async {
     final semantics = tester.ensureSemantics();
     final more = await openLifetime(tester);
     final yearly = tester.getRect(key('premium-card-yearly'));
     final lifetime = tester.getRect(key('premium-card-lifetime'));
-    expect(yearly.top, lifetime.top, reason: 'side by side');
-    expect(yearly.height, lifetime.height, reason: 'equal tiles');
-    expect(yearly.right, lessThan(lifetime.left), reason: 'yearly left');
+    final monthly = tester.getRect(key('premium-card-monthly'));
+    expect(yearly.bottom, lessThan(monthly.top));
+    expect(monthly.bottom, lessThan(lifetime.top));
+    expect(
+      tester.getSemantics(key('premium-card-monthly')),
+      isSemantics(isButton: true, isSelected: false),
+    );
+    expect(find.text('Jährlich abschließen · 24,99 €'), findsOneWidget);
+    expect(
+      tester.getBottomLeft(key('premium-terms-yearly')).dy,
+      lessThan(tester.getTopLeft(key('premium-buy-yearly')).dy),
+    );
     expect(
       tester.getSemantics(key('premium-card-yearly')),
       isSemantics(
@@ -470,7 +481,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining('Jahresabo über ein anderes Konto'),
+        find.textContaining('Abo über ein anderes Konto'),
         findsNothing,
         reason: 'the yearly-plan subtitle is for a yearly Buy only',
       );
@@ -488,10 +499,7 @@ void main() {
     await tester.tap(key('premium-buy-yearly'));
     await tester.pumpAndSettle();
     shows({'lifetime-used-elsewhere'});
-    expect(
-      find.textContaining('Jahresabo über ein anderes Konto'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Abo über ein anderes Konto'), findsOneWidget);
   });
 
   testWidgets("the store says the purchase is elsewhere's", (tester) async {
@@ -925,18 +933,24 @@ void main() {
         '24,99 € pro Jahr, inkl. MwSt.',
       );
       expect(
+        priceOf(tester, PremiumPlan.monthly),
+        '3,99 € pro Monat, inkl. MwSt.',
+      );
+      expect(
         priceOf(tester, PremiumPlan.lifetime),
         '149,99 € einmalig, inkl. MwSt.',
       );
 
       expect(
-        find.textContaining('mindestens 24 Stunden vor Ablauf'),
+        find.textContaining(
+          'Verlängert sich jedes Jahr automatisch, bis du kündigst.',
+        ),
         findsOneWidget,
       );
       await tester.tap(key('premium-details'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('mindestens 24 Stunden vor Ende der Laufzeit'),
+        find.textContaining('Snacklist Premium jährlich, zuerst für 1 Jahr.'),
         findsOneWidget,
       );
       expect(
@@ -946,7 +960,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Jahresabo'), findsOneWidget);
+      expect(find.text('Abo'), findsOneWidget);
       await tester.tap(find.text('Fertig'));
       await tester.pumpAndSettle();
       expect(find.textContaining('kann abweichen'), findsNothing);
@@ -982,17 +996,102 @@ void main() {
         expect(priceOf(tester, PremiumPlan.lifetime), '$lifetime one-time');
         expect(find.textContaining('VAT'), findsNothing);
         expect(
-          find.textContaining('at least 24 hours before the end of the term'),
+          find.textContaining(
+            'Renews automatically every year until you cancel.',
+          ),
           findsOneWidget,
         );
         await tester.tap(key('premium-details'));
         await tester.pumpAndSettle();
         expect(
-          find.textContaining('at least 24 hours before the end of the period'),
+          find.textContaining('Snacklist Premium yearly, first for 1 year.'),
           findsOneWidget,
         );
       });
     }
+
+    for (final (language, buy, renewal, details, equivalent) in [
+      (
+        AppLanguage.de,
+        'Monatlich abonnieren · 3,99 €',
+        '3,99 € pro Monat. Verlängert sich jeden Monat automatisch, '
+            'bis du kündigst.',
+        'Snacklist Premium monatlich, zuerst für 1 Monat.',
+        'Rechnerisch rund 2,08\u00a0€ pro Monat, abgerechnet jährlich.',
+      ),
+      (
+        AppLanguage.en,
+        'Subscribe monthly · 3,99 €',
+        '3,99 € per month. Renews automatically every month until you cancel.',
+        'Snacklist Premium monthly, first for 1 month.',
+        'Equivalent to about 2,08\u00a0€ per month, billed yearly.',
+      ),
+    ]) {
+      testWidgets(
+        '$language monthly shows its own terms, details and priced action',
+        (tester) async {
+          final more = await openLifetime(
+            tester,
+            language: language,
+            store: FakePurchaseRepository(bought: const Canceled()),
+          );
+          expect(find.text(equivalent), findsOneWidget);
+          expect(
+            tester.getTopLeft(find.text(equivalent)).dy,
+            greaterThan(tester.getBottomLeft(key('premium-price-yearly')).dy),
+          );
+          await tester.tap(key('premium-card-monthly'));
+          await tester.pumpAndSettle();
+          expect(more.purchases.repository.calls, isEmpty);
+          expect(key('premium-terms-lifetime'), findsNothing);
+          expect(key('premium-terms-yearly'), findsNothing);
+          expect(find.textContaining(renewal), findsOneWidget);
+          expect(find.text(buy), findsOneWidget);
+          final terms = tester.getRect(key('premium-terms-monthly'));
+          expect(
+            terms.top,
+            greaterThan(tester.getBottomLeft(key('premium-account')).dy),
+          );
+          expect(
+            tester.getTopLeft(key('premium-buy-monthly')).dy - terms.bottom,
+            closeTo(8, 0.1),
+          );
+          await tester.tap(key('premium-details'));
+          await tester.pumpAndSettle();
+          expect(find.textContaining(details), findsOneWidget);
+          expect(
+            find.textContaining(RegExp('24 Stunden|24 hours')),
+            findsNothing,
+          );
+          Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+          await tester.pumpAndSettle();
+          await tester.tap(key('premium-buy-monthly'));
+          await tester.pumpAndSettle();
+          expect(more.purchases.repository.calls, ['buy peter monthly']);
+        },
+      );
+    }
+
+    testWidgets('Monthly alone needs an explicit choice', (tester) async {
+      await openLifetime(
+        tester,
+        language: AppLanguage.en,
+        prices: FakeStorePrices(
+          const PricesRead({PremiumPlan.monthly: StorePrice(r'$4.75', 'USD')}),
+        ),
+      );
+      expect(
+        tester.getSemantics(key('premium-card-monthly')),
+        isSemantics(isSelected: false),
+      );
+      expect(key('premium-buy-monthly'), findsNothing);
+      expect(key('lifetime-restore'), findsOneWidget);
+      await tester.tap(key('premium-card-monthly'));
+      await tester.pumpAndSettle();
+      expect(find.text(r'Subscribe monthly · $4.75'), findsOneWidget);
+      expect(find.textContaining(r'$4.75 per month.'), findsOneWidget);
+      expect(find.textContaining('VAT'), findsNothing);
+    });
 
     testWidgets('a yearly-only storefront: no Lifetime card, no error', (
       tester,
@@ -1045,8 +1144,8 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         expect(
-          tester.getRect(key('premium-card-yearly')).top,
-          tester.getRect(key('premium-card-lifetime')).top,
+          tester.getRect(key('premium-card-yearly')).bottom,
+          lessThan(tester.getRect(key('premium-card-lifetime')).top),
         );
         expect(
           tester.getRect(key('premium-card-lifetime')).right,
@@ -1137,6 +1236,85 @@ void main() {
       expect(find.text('Abo verwalten oder kündigen'), findsOneWidget);
     });
 
+    testWidgets('a cancelled household plan cannot hide the monthly renewal '
+        'on the account', (tester) async {
+      final now = DateTime.now();
+      final rows = FakeEntitlementsSource()
+        ..rowsNow = [yearlyRow(from: now, renews: false)]
+        ..userRows['peter'] = [monthlyRow(from: now)];
+      await openLifetime(tester, entitlements: rows);
+      final l10n = AppLocalizations.of(tester.element(key('lifetime-screen')));
+      final monthly = l10n.premiumMonthlyStatusRenews(
+        now.add(const Duration(days: 30)),
+      );
+      final yearly = l10n.premiumStatusEnds(now.add(const Duration(days: 200)));
+      expect(find.text(monthly), findsOneWidget);
+      expect(find.text(yearly), findsNothing);
+      expect(key('premium-household-only'), findsNothing);
+
+      rows
+        ..userRows['peter'] = [monthlyRow(from: now, days: -1)]
+        ..change();
+      await tester.pumpAndSettle();
+      expect(find.text(monthly), findsNothing);
+      expect(find.text(yearly), findsOneWidget);
+      expect(key('premium-household-only'), findsOneWidget);
+    });
+
+    for (final (language, renews, status) in [
+      (
+        AppLanguage.de,
+        true,
+        'Snacklist Premium aktiv (monatlich, verlängert sich am',
+      ),
+      (AppLanguage.de, false, 'Snacklist Premium aktiv (monatlich, läuft am'),
+      (AppLanguage.en, true, 'Snacklist Premium active (monthly, renews on'),
+      (AppLanguage.en, false, 'Snacklist Premium active (monthly, ends on'),
+    ]) {
+      testWidgets(
+        'monthly subscriber $status sees only Lifetime and manages from Play',
+        (tester) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.android;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          final launcher = fakeLauncher();
+          final more = await openLifetime(
+            tester,
+            language: language,
+            entitlements: FakeEntitlementsSource()
+              ..userRows['peter'] = [
+                monthlyRow(from: DateTime.now(), renews: renews),
+              ],
+            premium: FakePremiumServer(
+              mine: MyYearlyPlan(subscriber: true, renewing: renews),
+            ),
+          );
+          expect(find.textContaining(status), findsOneWidget);
+          expect(key('premium-card-yearly'), findsNothing);
+          expect(key('premium-card-monthly'), findsNothing);
+          expect(key('premium-card-lifetime'), findsOneWidget);
+          await tester.tap(key('premium-manage'));
+          await tester.pumpAndSettle();
+          expect(
+            launcher.opened.single.$1,
+            'https://play.google.com/store/account/subscriptions',
+          );
+          if (renews) {
+            await tester.tap(key('premium-buy-lifetime'));
+            await tester.pumpAndSettle();
+            expect(
+              warningText(tester),
+              contains(
+                language == AppLanguage.de
+                    ? 'Du hast schon ein Abo.'
+                    : 'You already have a subscription.',
+              ),
+            );
+            expect(more.purchases.repository.calls, isEmpty);
+          }
+        },
+      );
+    }
+
     testWidgets('Lifetime while a yearly plan runs: the warning before the '
         "store's sheet; RevenueCat only on Buy anyway", (tester) async {
       final more = await openLifetime(
@@ -1150,9 +1328,10 @@ void main() {
       expect(key('premium-lifetime-warning'), findsOneWidget);
       expect(
         warningText(tester),
-        'Es läuft schon ein Jahresabo. Es läuft nach dem '
+        'Es läuft schon ein Abo. Es läuft nach dem '
         'Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt '
-        'wird; das restliche Abojahr wird nicht automatisch erstattet. '
+        'wird; der restliche bezahlte Zeitraum wird nicht automatisch '
+        'erstattet. '
         'Kündigen kann nur, wer das Abo abgeschlossen hat, unter Abos '
         'verwalten. Snacklist kann das Abo nicht kündigen.',
         reason: 'word for word, the link without its brackets',
@@ -1274,7 +1453,7 @@ void main() {
       expect(find.text('Abo verwalten oder kündigen'), findsOneWidget);
     });
 
-    testWidgets('a lapsed yearly plan: both plans again', (tester) async {
+    testWidgets('a lapsed yearly plan: all plans again', (tester) async {
       await openLifetime(
         tester,
         entitlements: FakeEntitlementsSource()
@@ -1448,7 +1627,7 @@ void main() {
       );
       expect(
         find.text(
-          'Apple bzw. Google konnten dein Jahresabo nicht abbuchen. Premium '
+          'Apple bzw. Google konnten dein Abo nicht abbuchen. Premium '
           'läuft noch bis 14. November 2026. Prüfe deine Zahlungsmethode im '
           'Store.',
         ),

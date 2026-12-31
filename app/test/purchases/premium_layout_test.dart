@@ -131,6 +131,17 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsOneWidget);
         await close();
+        await tester.ensureVisible(_key('premium-card-monthly'));
+        await tester.pumpAndSettle();
+        await tester.tap(_key('premium-card-monthly'));
+        await tester.pumpAndSettle();
+        await reach('premium-buy-monthly');
+        expect(_key('premium-buy-monthly').hitTestable(), findsOneWidget);
+        await reach('premium-details');
+        await tester.tap(_key('premium-details'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsOneWidget);
+        await close();
         await tester.ensureVisible(_key('premium-card-lifetime'));
         await tester.pumpAndSettle();
         await tester.tap(_key('premium-card-lifetime'));

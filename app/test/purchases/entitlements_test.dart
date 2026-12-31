@@ -318,6 +318,21 @@ void main() {
       );
     });
 
+    test('only the monthly product changes the period of a subscription', () {
+      for (final row in [
+        yearlyRow(from: now),
+        {...yearlyRow(from: now), 'product_id': null},
+        {...yearlyRow(from: now), 'product_id': yearlyProductId},
+      ]) {
+        expect((premiumOf([row]) as ActivePremium).monthly, isFalse);
+      }
+      final monthly = premiumOf([monthlyRow(from: now)]) as ActivePremium;
+      expect(monthly.source, PremiumSource.yearly);
+      expect(monthly.monthly, isTrue);
+      expect(monthly.renews, isTrue);
+      expect(monthly.expiresAt, now.add(const Duration(days: 30)));
+    });
+
     test('an active yearly plan: premium until its end, renewing', () {
       expect(
         premiumOf([yearlyRow(from: now)]),
@@ -599,7 +614,7 @@ void main() {
         if (e.canOffer(Entitlement.premium, plan)) plan,
     ];
 
-    test("only the household's plan or grant: both plans (job 419)", () async {
+    test("only the household's plan or grant: all plans (job 419)", () async {
       final session = TestSession(
         const InHousehold('peter', Household(id: 'home', name: 'Zuhause'), [
           Household(id: 'home', name: 'Zuhause'),
@@ -618,7 +633,7 @@ void main() {
       expect(offered(e), PremiumPlan.values);
     });
 
-    test('no premium: both plans', () async {
+    test('no premium: all plans', () async {
       expect(offered(await known([])), PremiumPlan.values);
     });
 
@@ -631,7 +646,19 @@ void main() {
       },
     );
 
-    test('a lapsed yearly plan: both plans again', () async {
+    test('monthly blocks both subscriptions until expiry', () async {
+      for (final renews in [true, false]) {
+        final e = await known([monthlyRow(from: now, renews: renews)]);
+        expect(offered(e), [PremiumPlan.lifetime]);
+        expect(e.yearlyBilled, renews);
+      }
+      expect(
+        offered(await known([monthlyRow(from: now, days: -1)])),
+        PremiumPlan.values,
+      );
+    });
+
+    test('a lapsed yearly plan: all plans again', () async {
       expect(
         offered(await known([yearlyRow(from: now, days: -3)])),
         PremiumPlan.values,
@@ -657,14 +684,17 @@ void main() {
       );
     });
 
-    test('a running promotional grant: nothing; once it ended, both', () async {
-      expect(offered(await known([promotionalRow(from: now)])), isEmpty);
-      expect(offered(await known([promotionalRow()])), isEmpty);
-      expect(
-        offered(await known([promotionalRow(from: now, days: -1)])),
-        PremiumPlan.values,
-      );
-    });
+    test(
+      'a running promotional grant: nothing; once it ended, all plans',
+      () async {
+        expect(offered(await known([promotionalRow(from: now)])), isEmpty);
+        expect(offered(await known([promotionalRow()])), isEmpty);
+        expect(
+          offered(await known([promotionalRow(from: now, days: -1)])),
+          PremiumPlan.values,
+        );
+      },
+    );
 
     test('Lifetime next to a renewing yearly plan: still billed', () async {
       final e = await known([
@@ -866,7 +896,7 @@ void main() {
       expect(entitlements.has(Entitlement.premium), isTrue);
     });
 
-    test('lapse: the yearly plan ends, premium goes off and both plans are '
+    test('lapse: the yearly plan ends, premium goes off and all plans are '
         'offered again', () {
       fakeAsync((async) {
         var clock = DateTime.utc(2026, 11, 1, 12);
