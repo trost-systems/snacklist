@@ -69,8 +69,8 @@ const shippedManifests = new Set([
 const toolingManifests = [
   'marketing/', 'site/checks/', 'app/Gemfile', 'app/Gemfile.lock', 'app/widgetbook/',
   'e2e/', 'scripts/', 'tool/', 'docs/design/', '.cursor/skills/', 'supabase/checks/',
-  'supabase/classifier/', 'analytics/', 'emails/',
 ];
+// emails/, analytics/ and supabase/classifier/ stay blocking (Legal, Dec 31: they shape mail, events or list data).
 
 function blocksRelease(scanner, path) {
   if (typeof path !== 'string') return true;
