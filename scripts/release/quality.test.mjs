@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { advisorGate, advisors, awaitCodeQL, dependabotAlerts, dependencyGate, evidenceChanges, launchPricing, priceInputs, securityGate } from './quality.mjs';
+import { execFileSync } from 'node:child_process';
+import { advisorGate, advisors, awaitCodeQL, denoGate, dependabotAlerts, dependencyGate, evidenceChanges, launchPricing, priceInputs, securityGate } from './quality.mjs';
 import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
 import { healthRows } from './health.mjs';
 import { budgets, checkTransfer } from './performance.mjs';
@@ -75,7 +76,8 @@ const evidence = {
   })),
   issues: [], alerts: [], dependabot: [], backend: sha,
   nightly: { 'workflow_id': 393139098, conclusion: 'success', 'created_at': time },
-  deploy: { 'workflow_id': 393205042, conclusion: 'success', 'head_sha': sha },
+  deploy: { 'workflow_id': 393205042, event: 'push', 'head_branch': 'main',
+    status: 'completed', conclusion: 'success', 'head_sha': sha },
 };
 test('missing, old or unrelated analyses, backend and nightly results block release', () => {
   securityGate(evidence, now);
@@ -91,6 +93,35 @@ test('missing, old or unrelated analyses, backend and nightly results block rele
     assert.throws(() => securityGate(evidence, now, () => [path]));
   }
   securityGate(evidence, now, () => ['app/lib/hello.dart']);
+});
+test('a superseding main push can cover the backend commit only with identical deployment inputs', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'deploy-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  mkdirSync(join(cwd, 'supabase/functions'), { recursive: true });
+  const commit = (path, content = path) => {
+    writeFileSync(join(cwd, path), content);
+    git('add', path);
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', path);
+    return git('rev-parse', 'HEAD');
+  };
+  const fn = 'supabase/functions/index.ts';
+  const older = commit(fn);
+  commit(fn, 'temporary change');
+  const backend = commit(fn); // Even identical inputs before this revert are too old.
+  git('switch', '-qc', 'side');
+  const unrelated = commit('README.md');
+  git('switch', '-q', 'main');
+  const later = commit('supabase/functions/index_test.ts');
+  const changed = commit('supabase/config.toml');
+  const check = patch => securityGate({ ...evidence, backend,
+    deploy: { ...evidence.deploy, 'head_sha': later, ...patch } }, now, undefined, (_, args) => git(...args));
+  check({});
+  for (const patch of [{ 'head_sha': older }, { 'head_sha': changed }, { 'head_sha': unrelated }, { 'head_sha': '--help' },
+    { event: 'workflow_dispatch' }, { 'head_branch': 'other' }, { 'workflow_id': 1 }, { status: 'queued' }]) {
+    assert.throws(() => check(patch));
+  }
 });
 test('a late CodeQL category can catch up in the same check, with fresh findings still enforced', async () => {
   const prior = 'b'.repeat(40);
@@ -141,6 +172,7 @@ test('Dependabot uses cursor pages and never follows a link with the workflow cr
   assert.deepEqual(pages, ['dependabot/alerts?state=open&per_page=100',
     'dependabot/alerts?state=open&per_page=100&after=abc%2F123%3D']);
   await assert.rejects(dependabotAlerts(first), /cursor/);
+  await assert.rejects(dependabotAlerts(() => { throw new Error('unavailable'); }), /unavailable/);
   await assert.rejects(dependabotAlerts(() => Response.json({})), /unavailable/);
   await assert.rejects(dependabotAlerts(() => Response.json([], {
     headers: { link: '<https://api.github.com/alerts?page=2>; rel="next"' },
@@ -153,6 +185,56 @@ test('the hosted dependency inventory also gates publication, independently of O
   for (const dependabot of [undefined, {}, [advisory('high')], [advisory('critical')], [{}], [advisory('unknown')]]) {
     assert.throws(() => securityGate({ ...evidence, dependabot }, now), /Dependabot/);
   }
+});
+test('only known tooling alerts warn, including when a shipped alert also blocks', t => {
+  const warnings = [];
+  t.mock.method(console, 'warn', message => warnings.push(message));
+  const alert = (path, severity) => ({ dependency: { 'manifest_path': path }, 'security_advisory': { severity } });
+  const check = dependabot => securityGate({ ...evidence, dependabot }, now);
+  const tools = ['marketing/social/package-lock.json', 'marketing/videos/package-lock.json',
+    'site/checks/package-lock.json', 'app/Gemfile.lock', 'scripts/deno.lock', 'e2e/package-lock.json'];
+  check(tools.map((path, i) => alert(path, ['high', 'critical', undefined][i % 3])));
+  for (const path of tools) assert(warnings.some(message => message.includes(path)));
+  for (const path of ['app/pubspec.lock', 'app/ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved',
+    'app/android/app/build.gradle.kts', 'supabase/functions/deno.lock', 'site/package-lock.json',
+    'mcp-proxy/vercel.json', 'ops/release-guard/package-lock.json', 'new/package-lock.json',
+    'site/checks-other/package-lock.json', 'marketing/../app/pubspec.lock', null]) {
+    for (const severity of ['high', 'critical', undefined]) {
+      assert.throws(() => check([alert(path, severity)]), /Dependabot/);
+    }
+  }
+  assert.throws(() => check([alert('app/pubspec.lock', 'high'), alert(tools[0], 'critical')]), /Dependabot/);
+  assert.equal(warnings.length, tools.length + 1);
+});
+test('Deno audit warns only for confirmed tooling findings and fails closed on scanner errors', t => {
+  const warnings = [];
+  t.mock.method(console, 'warn', message => warnings.push(message));
+  const tool = 'scripts/iap/deno.lock';
+  const finding = (high, critical) => ({ status: 1, stderr: '',
+    stdout: `Found \x1b[31m1\x1b[0m vulnerabilities\nSeverity: 0 low, 0 moderate, ${high} high, ${critical} critical\n` });
+  denoGate(tool, { status: 0, stdout: 'No known vulnerabilities found\n', stderr: '' });
+  for (const report of [finding(1, 0), finding(0, 1)]) {
+    denoGate(tool, report);
+    for (const path of ['supabase/functions/deno.lock', 'new/deno.lock']) {
+      assert.throws(() => denoGate(path, report), /vulnerability/);
+    }
+  }
+  for (const patch of [{ stdout: '', stderr: 'error: registry unavailable' }, { stdout: 'Found 1 vulnerabilities\n' },
+    finding(0, 0), { stderr: 'error: incomplete scan' }, { status: 2 }, { status: null }]) {
+    assert.throws(() => denoGate(tool, { ...finding(1, 0), ...patch }), /audit failed/);
+  }
+  assert.deepEqual(warnings, Array(2).fill('::warning::Deno audit alert in non-shipping manifest ' + tool));
+});
+test('OSV checks the same manifests and still requires complete scan coverage', t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const results = ['app/Gemfile.lock', 'site/checks/package-lock.json', 'app/pubspec.lock'].map(path => ({
+    source: { path }, packages: [{ groups: [{ 'max_severity': path === 'app/pubspec.lock' ? '5' : '9' }] }],
+  }));
+  assert.equal(dependencyGate({ results }), 3);
+  assert.equal(warn.mock.callCount(), 2);
+  assert.throws(() => dependencyGate({ results }, ['marketing/videos/package-lock.json']), /not scanned/);
+  results[1].source.path = 'site/package-lock.json';
+  assert.throws(() => dependencyGate({ results }), /dependency alerts/);
 });
 test('release blockers, high or critical findings stop publication, including unscored dependency groups', () => {
   for (const name of ['severity:high', 'severity:critical', 'P0', 'P1', 'release:blocker']) {

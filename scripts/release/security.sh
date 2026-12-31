@@ -13,7 +13,7 @@ else
   scanner=osv-scanner
 fi
 git ls-files -z '*deno.lock' >"$scratch/deno"
-xargs -0 -P4 -I{} deno audit --level high --lock={} <"$scratch/deno"
+xargs -0 -P4 -I{} node scripts/release/quality.mjs deno-audit {} <"$scratch/deno"
 git ls-files -z '*package-lock.json' '*/pubspec.lock' '*Gemfile.lock' '*Package.resolved' >"$scratch/locks"
 mapfile -d '' -t locks <"$scratch/locks"
 # Exit code 1 also covers low and moderate findings. Any other error is fatal.
