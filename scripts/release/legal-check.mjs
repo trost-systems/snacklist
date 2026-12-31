@@ -17,8 +17,8 @@ function licensed(name, from, to) {
     from.license.trim() !== '' && from.license === to.license;
 }
 
+const version = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 function bump(from, to) {
-  const version = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
   const a = typeof from === 'string' && version.exec(from);
   const b = typeof to === 'string' && version.exec(to);
   if (!a || !b || a[1] !== b[1]) return false;
@@ -35,15 +35,50 @@ function json(text) {
 // Preserve key order, including package.json conditional exports.
 function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
-function integrity(old, next) {
-  const digest = /^(?:sha512-[A-Za-z0-9+/]{86}==|sha256-[A-Za-z0-9+/]{43}=|[a-f0-9]{64})$/;
-  return typeof old === 'string' && typeof next === 'string' && old.length === next.length &&
-    digest.test(old) && digest.test(next);
+function record(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function sri(value) {
+  if (typeof value !== 'string') return false;
+  const match = /^sha(256|384|512)-([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match) return false;
+  const bytes = Buffer.from(match[2], 'base64');
+  return bytes.length * 8 === Number(match[1]) && bytes.toString('base64') === match[2];
+}
+
+function validVersion(value) {
+  return typeof value === 'string' && version.test(value);
+}
+
+function validDependencies(pkg) {
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+    if (!(field in pkg)) continue;
+    if (!record(pkg[field])) return false;
+    for (const spec of Object.values(pkg[field])) {
+      if (typeof spec !== 'string' || !validVersion(spec.replace(/^(?:[~^]|[<>]=?)/, ''))) return false;
+    }
+  }
+  return true;
+}
+
+const npmEntry = /^(?:node_modules\/(?:@[\w.-]+\/)?[\w.-]+\/)*node_modules\/((?:@[\w.-]+\/)?[\w.-]+)$/;
+function validNpm(lock) {
+  if (![2, 3].includes(lock.lockfileVersion) || !record(lock.packages) || !record(lock.packages[''])) return false;
+  // A second legacy dependency tree could disagree with the packages map.
+  if ('dependencies' in lock || 'integrity' in lock || ('version' in lock && !validVersion(lock.version))) return false;
+  for (const [key, pkg] of Object.entries(lock.packages)) {
+    if (!record(pkg) || (key && !npmEntry.test(key)) || !validDependencies(pkg)) return false;
+    if ((key || 'version' in pkg) && !validVersion(pkg.version)) return false;
+    if ('integrity' in pkg && !sri(pkg.integrity)) return false;
+  }
+  return true;
 }
 
 // Direct manifest edits require matching root specs and actual upgraded
 // packages in the sibling lock. Never infer a licence from the manifest.
 function directBump(a, b, oldLock, newLock) {
+  if (!validDependencies(a) || !validDependencies(b)) return false;
   for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
     for (const [name, old] of Object.entries(a[field] ?? {})) {
       const next = b[field]?.[name];
@@ -61,36 +96,56 @@ function directBump(a, b, oldLock, newLock) {
 }
 
 function npmBump(a, b) {
-  if (![2, 3].includes(a.lockfileVersion)) return false;
-  if (a.packages[''] && !directBump(a.packages[''], b.packages[''], a.packages, b.packages)) return false;
+  if (!validNpm(a) || !validNpm(b)) return false;
+  if (!directBump(a.packages[''], b.packages[''], a.packages, b.packages)) return false;
   let changed = false;
   for (const [key, from] of Object.entries(a.packages)) {
     const to = b.packages[key];
     if (!key || same(from, to)) continue;
-    const entry = /^(?:node_modules\/(?:@[\w.-]+\/)?[\w.-]+\/)*node_modules\/((?:@[\w.-]+\/)?[\w.-]+)$/;
-    const name = entry.exec(key)?.[1];
+    const name = npmEntry.exec(key)?.[1];
     if (!name ||
         'name' in from || 'link' in from || !licensed('npm:' + name, from, to) ||
         !bump(from.version, to.version)) return false;
     const tarball = version => 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + version + '.tgz';
-    if (from.resolved !== undefined) {
-      if (from.resolved !== tarball(from.version)) return false;
-      from.resolved = tarball(to.version);
-    }
-    if (integrity(from.integrity, to.integrity)) from.integrity = to.integrity;
+    if (from.resolved !== tarball(from.version) || to.resolved !== tarball(to.version)) return false;
+    from.resolved = to.resolved;
+    if ('integrity' in from && 'integrity' in to) from.integrity = to.integrity;
     from.version = to.version;
     changed = true;
   }
   return changed && same(a, b);
 }
 
+const denoPin = /^((?:@[\w.-]+\/)?[\w.-]+)@([\d.]+)$/;
+function validDeno(lock) {
+  if (lock.version !== '5' || !record(lock.specifiers)) return false;
+  for (const [key, value] of Object.entries(lock.specifiers)) {
+    const spec = /^(npm|jsr):((?:@[\w.-]+\/)?[\w.-]+)@[~^]?\d+(?:\.\d+){0,2}$/.exec(key);
+    if (!spec || !validVersion(value) || !record(lock[spec[1]]?.[spec[2] + '@' + value])) return false;
+  }
+  const dependencies = pkg => !('dependencies' in pkg) ||
+    (Array.isArray(pkg.dependencies) && pkg.dependencies.every(d => typeof d === 'string' && d.length > 0));
+  if ('workspace' in lock && (!record(lock.workspace) || !dependencies(lock.workspace))) return false;
+  for (const registry of ['npm', 'jsr']) {
+    if (!(registry in lock)) continue;
+    if (!record(lock[registry])) return false;
+    for (const [key, pkg] of Object.entries(lock[registry])) {
+      if (!validVersion(denoPin.exec(key)?.[2]) || !record(pkg) || !dependencies(pkg)) return false;
+      if ('license' in pkg && typeof pkg.license !== 'string') return false;
+      if (typeof pkg.integrity !== 'string' ||
+          !(registry === 'npm' ? sri(pkg.integrity) : /^[a-f0-9]{64}$/.test(pkg.integrity))) return false;
+    }
+  }
+  return true;
+}
+
 // Deno includes the version in the package key. Only rewrite exact
 // references to the same upgraded package, never arbitrary strings.
 function denoBump(a, b) {
-  const spec = /^((?:@[\w.-]+\/)?[\w.-]+)@([\d.]+)$/;
+  if (!validDeno(a) || !validDeno(b)) return false;
   const upgrade = (old, next) => {
-    const from = spec.exec(old);
-    const to = spec.exec(next);
+    const from = denoPin.exec(old);
+    const to = denoPin.exec(next);
     return from && to && from[1] === to[1] && bump(from[2], to[2]);
   };
   const replacements = new Map();
@@ -101,8 +156,7 @@ function denoBump(a, b) {
     a[registry] = Object.fromEntries(Object.entries(a[registry]).map(([key, pkg], i) => {
       const next = keys[i];
       if (key === next) return [key, pkg];
-      if ('name' in pkg || !upgrade(key, next) || !licensed(registry + ':' + spec.exec(key)[1], pkg, b[registry][next]) ||
-          !integrity(pkg.integrity, b[registry][next].integrity)) throw new Error('unknown Deno pin');
+      if ('name' in pkg || !upgrade(key, next) || !licensed(registry + ':' + denoPin.exec(key)[1], pkg, b[registry][next])) throw new Error('unknown Deno pin');
       replacements.set(registry + ':' + key, registry + ':' + next);
       return [next, { ...pkg, integrity: b[registry][next].integrity }];
     }));
@@ -134,6 +188,11 @@ function forward(action, old, next) {
 }
 
 function actionBump(before, after) {
+  // js-yaml tolerates tabs and omitted flow entries. Reject even lookalikes
+  // in scalar text rather than trying to infer YAML quoting or indentation.
+  for (const source of [before, after]) {
+    if (source.includes('\t') || /[\[{,](?:\s|#[^\n]*\n)*,/.test(source)) return false;
+  }
   const yaml = createRequire(import.meta.url)('../../site/node_modules/js-yaml');
   const parse = source => yaml.safeLoad(source, {
     schema: yaml.FAILSAFE_SCHEMA,

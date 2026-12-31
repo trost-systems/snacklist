@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
@@ -138,6 +139,7 @@ test('#1021: only the bumped package matters, including its registry tarball and
   const path = 'marketing/social/package-lock.json';
   const lock = (version, overrides = {}, extra = {}) => JSON.stringify({
     lockfileVersion: 3, packages: {
+      '': {},
       'node_modules/@elevenlabs/elevenlabs-js': { version: '2.85.0', dependencies: { ws: '^8.18.3' } },
       'node_modules/ws': {
         version, license: 'MIT', resolved: `https://registry.npmjs.org/ws/-/ws-${version}.tgz`,
@@ -180,9 +182,66 @@ test('#972: Supabase upgrades require review even with unchanged licences', () =
 
 function lock(version, name = 'ws', license = 'MIT', parent = '') {
   return JSON.stringify({ lockfileVersion: 3, packages: {
-    [parent + 'node_modules/' + name]: { version, license },
+    '': {},
+    [parent + 'node_modules/' + name]: { version, license,
+      resolved: 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + version + '.tgz' },
   } });
 }
+
+test('direct and nested npm bumps require canonical identity and plain dependency specs', () => {
+  for (const nested of [false, true]) {
+    const file = (version, spec, resolved = true) => {
+      const parent = nested ? 'node_modules/foo' : '';
+      const data = JSON.parse(lock(version, 'ws', 'MIT', nested ? parent + '/' : ''));
+      data.packages[parent] = { version: '1.0.0', dependencies: { ws: spec } };
+      if (!resolved) delete data.packages[nested ? parent + '/node_modules/ws' : 'node_modules/ws'].resolved;
+      return JSON.stringify(data);
+    };
+    const check = (...args) => decision('package-lock.json', file('1.2.3', ...args), file('1.2.4', ...args));
+    assert.equal(check('^1.2.3'), safe);
+    assert.equal(check('^1.2.3', false), legal);
+    assert.equal(check('npm:posthog-js@^1.2.3', false), legal);
+    assert.equal(check('npm:posthog-js@^1.2.3'), legal);
+    assert.equal(check('file:../ws'), legal);
+  }
+});
+
+test('malformed unchanged npm metadata holds a licensed bump', () => {
+  for (const corrupt of [
+    p => { p[''] = false; }, p => { delete p['']; }, p => { p[''] = []; },
+    p => { p['node_modules/ws'].integrity = 'broken'; },
+    p => { p['node_modules/ws'].integrity = 'sha512-AAAA'; },
+    p => { p['node_modules/foo'] = { version: '1.0.0', integrity: 'broken' }; },
+    p => { p['node_modules/foo'] = { version: 'oops' }; },
+  ]) {
+    const file = v => {
+      const data = JSON.parse(lock(v));
+      corrupt(data.packages);
+      return JSON.stringify(data);
+    };
+    assert.equal(decision('package-lock.json', file('1.2.3'), file('1.2.4')), legal);
+  }
+});
+
+test('Deno rejects invalid lock versions, non-string specifiers and malformed entries', () => {
+  const file = (v, mutate = () => {}) => {
+    const data = { version: '5', specifiers: { 'npm:ws@^1.2.3': v }, npm: {
+      ['ws@' + v]: { license: 'MIT', integrity: 'sha512-' + Buffer.alloc(64, Number(v.at(-1))).toString('base64') },
+    } };
+    mutate(data, v);
+    return JSON.stringify(data);
+  };
+  const path = 'deno.lock';
+  assert.equal(decision(path, file('1.2.3'), file('1.2.4')), safe);
+  for (const corrupt of [
+    d => { d.version = 'oops'; }, d => { d.specifiers = []; },
+    (d, v) => { d.npm['ws@' + v].dependencies = [false]; },
+    d => { d.npm['other@1.2.3'] = []; },
+  ]) assert.equal(decision(path, file('1.2.3', corrupt), file('1.2.4', corrupt)), legal);
+  const array = (d, v) => { d.specifiers['npm:ws@^1.2.3'] = [v]; };
+  assert.equal(decision(path, file('1.2.3', array), file('1.2.4')), legal);
+  assert.equal(decision(path, file('1.2.3'), file('1.2.4', array)), legal);
+});
 
 test('section 4.6 SDKs require review even with unchanged licences and nested or scoped names', () => {
   for (const name of ['purchases_flutter', 'RevenueCat', '@RevenueCat/purchases-js', 'posthog_flutter',
@@ -217,7 +276,7 @@ test('only patch and minor increases of licensed lock entries qualify', () => {
 test('manifest bumps require the matching licensed lock and preserve conditional export order', () => {
   const manifest = v => JSON.stringify({ dependencies: { ws: '^' + v }, exports: { import: './a', default: './b' } });
   const paired = v => JSON.stringify({ lockfileVersion: 3, packages: {
-    '': { dependencies: { ws: '^' + v } }, 'node_modules/ws': { version: v, license: 'MIT' },
+    '': { dependencies: { ws: '^' + v } }, 'node_modules/ws': JSON.parse(lock(v)).packages['node_modules/ws'],
   } });
   const changeLock = edit('package-lock.json', paired('1.0.0'), paired('1.0.1'));
   const checkManifest = after => classify([changeLock, edit('package.json', manifest('1.0.0'), after)]).decision;
@@ -301,6 +360,9 @@ test('only structurally verified same-action steps with proven forward SHA ances
       'name: "quoted\n' + steps + step(a) + '\nend"',
       steps + '      - name: "multi\n        uses: actions/checkout@' + a + '\n        line"',
       steps + '      - run: |\n        uses: actions/checkout@' + a,
+      'name: [a,,b]\n' + before, 'name: [,a]\n' + before,
+      'env: {a: x,,b: y}\n' + before, 'name: [a, # gap\n ,b]\n' + before,
+      before.replace('      -', '     \t -'), before + '\n# tab\there',
       before + '\ninvalid: [', before + '\njobs: {}', before + '\n        uses: actions/checkout@' + a,
     ]) assert.equal(decision(ciPath, source, source.replaceAll(a, b)), legal, source);
     for (const other of [steps, before + '\n' + step(b), after.replace('checkout', 'other'),

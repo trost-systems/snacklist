@@ -75,7 +75,12 @@ AI and device identifiers. The classifier admits only known non-SDK
 identities (`npm:ws`, `npm:lodash`, `npm:semver`, `npm:parse5` and
 `jsr:@std/assert`). Unknown packages, aliases and other scopes go to Legal.
 
-The checker reads npm locks with a packages map and Deno lock entries.
+The checker requires an npm packages map with a root object and no
+parallel legacy dependency tree. Each upgraded entry needs its canonical
+npm registry tarball URL on both sides, including nested packages. Aliases,
+unsupported ranges and malformed integrity digests require review.
+For Deno, only version 5 locks with typed specifiers and registry entries
+qualify.
 A package.json dependency change must match the corresponding root and
 package versions in a changed sibling package-lock.json. Key order must
 stay intact, including conditional exports. Standalone manifests, Pub,
@@ -86,7 +91,8 @@ Gem and Swift locks, and npm or Deno entries without licences require review.
 change. The owner, repository, action path, job and step position must
 stay fixed. Tags, branches, added or removed steps and downgrades require
 review. The checker loads the site's pinned js-yaml parser on demand.
-Missing dependencies, ambiguous YAML and duplicate keys require review.
+Missing dependencies, ambiguous YAML, tabs, empty flow entries and
+duplicate keys require review.
 
 SHA strings give no ordering. The trusted checkout must already have the
 action's Git history under `refs/legal-actions/<owner>/<repository>`,
