@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { classify } from './legal-check.mjs';
 import { legalPaths } from './legal-paths.mjs';
@@ -150,7 +152,7 @@ test('#1021: only the bumped package matters, including its registry tarball and
   const before = lock('8.23.3');
   const after = lock('8.23.4');
   assert.equal(decision(path, before, after), safe);
-  assert.equal(decision(path, before, after.replaceAll('2.85.0', '2.86.0')), safe);
+  assert.equal(decision(path, before, after.replaceAll('2.85.0', '2.86.0')), legal);
   for (const other of [
     lock('8.23.4', { license: 'GPL-3.0' }), lock('8.23.4', { license: undefined }),
     lock('8.23.4', { resolved: 'https://other.invalid/ws.tgz' }), lock('8.23.3', { integrity: 'sha512-changed' }),
@@ -162,7 +164,7 @@ test('#1021: only the bumped package matters, including its registry tarball and
   assert.equal(decision(path, '', after), legal);
 });
 
-test('#972: upgrades of existing Supabase dependencies and their transitive versions keep their licences', () => {
+test('#972: Supabase upgrades require review even with unchanged licences', () => {
   const path = 'e2e/package-lock.json';
   const lock = (version, license = 'MIT') => JSON.stringify({ lockfileVersion: 3, packages: {
     '': { devDependencies: { '@supabase/supabase-js': '^' + version } },
@@ -172,62 +174,69 @@ test('#972: upgrades of existing Supabase dependencies and their transitive vers
     },
   } });
   const before = lock('2.120.1');
-  assert.equal(decision(path, before, lock('2.121.0')), safe);
+  assert.equal(decision(path, before, lock('2.121.0')), legal);
   assert.equal(decision(path, before, lock('2.121.0', 'GPL-3.0')), legal);
 });
 
-test('only existing dependency versions can change in a manifest, regardless of SDK', () => {
-  const path = 'site/package.json';
-  const before = '{"devDependencies":{"ws":"^8.23.3"},"dependencies":{"posthog-js":"1.0.0"}}';
-  const after = '{"devDependencies":{"ws":"^8.23.4"},"dependencies":{"posthog-js":"1.1.0"}}';
-  assert.equal(decision(path, before, after), safe);
-  for (const other of [
-    after.replaceAll('ws', 'another'), after.replaceAll('^', 'file:'),
-    '{"scripts":{"build":"node new.js"},' + after.slice(1), after.replaceAll('"ws"', '"new":"1.0.0","ws"'),
-  ]) assert.equal(decision(path, before, other), legal);
-});
+function lock(version, name = 'ws', license = 'MIT', parent = '') {
+  return JSON.stringify({ lockfileVersion: 3, packages: {
+    [parent + 'node_modules/' + name]: { version, license },
+  } });
+}
 
-test('Pub bumps stay in dependency fields or the same hosted package', () => {
-  const pub = 'dependencies:\n  intl: ^0.20.2\n  purchases_flutter: ^12.5.0';
-  assert.equal(decision('app/pubspec.yaml', pub, pub.replaceAll('0.20.2', '0.20.3')), safe);
-  assert.equal(decision('app/pubspec.yaml', pub, pub.replaceAll('12.5.0', '12.5.1')), safe);
-  assert.equal(decision('app/pubspec.yaml', pub, pub + '\n  analytics: ^1.0.0'), legal);
-  assert.equal(decision('app/pubspec.yaml', pub, pub.replace('0.20.2', '0.20.2+1')), safe);
-  const lock = (name, version, hash) => `packages:
-  ${name}:
-    dependency: transitive
-    description:
-      name: ${name}
-      sha256: "${hash.repeat(64)}"
-      url: "https://pub.dev"
-    source: hosted
-    version: "${version}"`;
-  const build = version => lock('intl', version, version === '1.0.0+9' ? 'a' : 'b');
-  assert.equal(decision('app/pubspec.lock', build('1.0.0+9'), build('1.0.0+10')), safe);
-  assert.equal(decision('app/pubspec.lock', build('1.0.0+9'), build('1.0.1')), safe);
-  assert.equal(decision('app/pubspec.lock', build('1.0.0+9'), build('1.0.0+8')), legal);
-  for (const name of ['intl', 'dart_jsonwebtoken', 'passkeys_platform_interface', 'firebase_core', 'posthog_flutter']) {
-    assert.equal(decision('app/pubspec.lock', lock(name, '1.0.0', 'a'), lock(name, '1.0.1', 'b')), safe, name);
+test('section 4.6 SDKs require review even with unchanged licences and nested or scoped names', () => {
+  for (const name of ['purchases_flutter', 'RevenueCat', '@RevenueCat/purchases-js', 'posthog_flutter',
+    'POSTHOG-node', 'supabase_flutter', '@supabase/auth-js', 'sentry', '@Sentry/browser', 'sentry_flutter',
+    'firebase_core', 'firebase_messaging', 'cloud_firestore', 'google_sign_in', 'sign_in_with_apple',
+    'speech_to_text', 'Resend', 'mixpanel', 'amplitude', 'crashlytics', 'onesignal', 'camera', 'image_picker',
+    'geolocator', 'location', 'permission_handler', 'device_info', 'advertising_id', 'openai', '@anthropic-ai/sdk',
+    'google_generative_ai', '@unknown/ws', '@node_modules/ws', 'unclassified']) {
+    for (const parent of ['', 'node_modules/parent/']) {
+      const file = v => lock(v, name, 'MIT', parent);
+      assert.equal(decision('package-lock.json', file('1.0.0'), file('1.0.1')), legal, parent + name);
+    }
   }
-  assert.equal(decision('app/pubspec.lock', lock('intl', '1.0.0', 'a'), lock('firebase_core', '1.0.1', 'b')), legal);
 });
 
-test('#931: Widgetbook can refresh the local app version but cannot change its source', () => {
-  const path = 'app/widgetbook/pubspec.lock';
-  const lock = (version, sourcePath = '..', source = 'path') => `packages:
-  family_groceries:
-    dependency: "direct main"
-    description:
-      path: "${sourcePath}"
-      relative: true
-    source: ${source}
-    version: "${version}+1"`;
-  const before = lock('1.0.1');
-  const after = lock('1.0.4');
-  assert.equal(decision(path, before, after), safe);
-  assert.equal(decision(path, before, lock('1.0.4', '../other')), legal);
-  assert.equal(decision(path, before, lock('1.0.4', '..', 'git')), legal);
-  assert.equal(decision(path, after, before), legal);
+test('only patch and minor increases of licensed lock entries qualify', () => {
+  const path = 'package-lock.json';
+  const base = lock('1.2.3');
+  assert.equal(decision(path, base, lock('1.3.0')), safe);
+  for (const v of ['2.0.0', '1.2.2', '1.1.9', '1.2.04', '1.2', 'latest', '1.2.4-beta', '1.2.4+1']) {
+    assert.equal(decision(path, base, lock(v)), legal, v);
+  }
+  for (const license of [null, '', ' ', false, {}]) {
+    assert.equal(decision(path, lock('1.2.3', 'ws', license), lock('1.2.4', 'ws', license)), legal);
+  }
+  const missing = v => lock(v).replace(',"license":"MIT"', '');
+  assert.equal(decision(path, missing('1.2.3'), missing('1.2.4')), legal);
+  assert.equal(decision(path, missing('1.2.3'), lock('1.2.4')), legal);
+  assert.equal(decision(path, base, missing('1.2.4')), legal);
+});
+
+test('manifest bumps require the matching licensed lock and preserve conditional export order', () => {
+  const manifest = v => JSON.stringify({ dependencies: { ws: '^' + v }, exports: { import: './a', default: './b' } });
+  const paired = v => JSON.stringify({ lockfileVersion: 3, packages: {
+    '': { dependencies: { ws: '^' + v } }, 'node_modules/ws': { version: v, license: 'MIT' },
+  } });
+  const changeLock = edit('package-lock.json', paired('1.0.0'), paired('1.0.1'));
+  const checkManifest = after => classify([changeLock, edit('package.json', manifest('1.0.0'), after)]).decision;
+  const next = manifest('1.0.1');
+  const reorder = s => s.replace('"import":"./a","default":"./b"', '"default":"./b","import":"./a"');
+  assert.equal(checkManifest(next), safe);
+  assert.equal(checkManifest(reorder(next)), legal);
+  assert.equal(decision('package.json', next, reorder(next)), legal);
+  assert.equal(checkManifest(next.replace('"ws":', '"ws":"1","ws":')), legal);
+  assert.equal(checkManifest(next.slice(1)), legal);
+  assert.equal(checkManifest(manifest('1.0.2')), legal);
+  assert.equal(decision('package.json', manifest('1.0.0'), next), legal);
+});
+
+test('Pub files have no recorded licence', () => {
+  for (const [path, before] of [['app/pubspec.yaml', 'dependencies:\n  intl: ^1.0.0'],
+    ['app/pubspec.lock', 'packages:\n  intl:\n    source: hosted\n    version: "1.0.0"']]) {
+    assert.equal(decision(path, before, before.replace('1.0.0', '1.0.1')), legal);
+  }
 });
 
 test('Deno pins must keep their registry, name, dependency graph and licence', () => {
@@ -239,22 +248,25 @@ test('Deno pins must keep their registry, name, dependency graph and licence', (
   const a = lock('1.0.19', 'a');
   const b = lock('1.0.20', 'b');
   assert.equal(decision('scripts/deno.lock', a, b), safe);
-  for (const bad of [b.replace('MIT', 'GPL'), b.replaceAll('assert', 'new'), b.replace('MIT"', 'MIT","dependencies":["new"]'),
+  const missing = s => s.replace(',"license":"MIT"', '');
+  assert.equal(decision('scripts/deno.lock', missing(a), missing(b)), legal);
+  assert.equal(decision('scripts/deno.lock', missing(a), b), legal);
+  for (const bad of [missing(b), b.replace('MIT', 'GPL'), b.replaceAll('assert', 'new'), b.replace('MIT"', 'MIT","dependencies":["new"]'),
     b.replace('"jsr":{', '"jsr":{"new@1.2.3":{},'), b.replaceAll('jsr', 'npm')]) {
     assert.equal(decision('scripts/deno.lock', a, bad), legal);
   }
   const imports = '{"imports":{"parser":"npm:parse5@8.1.1"}}';
-  assert.equal(decision('scripts/deno.json', imports, imports.replace('8.1.1', '8.1.2')), safe);
+  assert.equal(decision('scripts/deno.json', imports, imports.replace('8.1.1', '8.1.2')), legal);
   assert.equal(decision('scripts/deno.json', imports, imports.replace('parse5@8.1.1', 'other@8.1.2')), legal);
 });
 
-test('Gem and Swift package versions and hashes stay attached to the same source', () => {
+test('Gem and Swift locks lack licences even for same-source upgrades', () => {
   const gems = 'GEM\n  remote: https://rubygems.org/\n  specs:\n    rake (13.4.2)\n\nCHECKSUMS\n  rake (13.4.2) sha256=' + 'a'.repeat(64);
   const swift = JSON.stringify({ pins: [{ identity: 'example', kind: 'remoteSourceControl', location: 'https://example.org/lib',
     state: { version: '13.4.2', revision: 'a'.repeat(40) } }], version: 2 });
   for (const [path, a, length] of [['app/Gemfile.lock', gems, 64], ['app/ios/Package.resolved', swift, 40]]) {
     const b = a.replaceAll('13.4.2', '13.4.3').replace('a'.repeat(length), 'b'.repeat(length));
-    assert.equal(decision(path, a, b), safe);
+    assert.equal(decision(path, a, b), legal);
     assert.equal(decision(path, a, b.replace('https:', 'http:')), legal);
     assert.equal(decision(path, a, b.replace(/rake|example/g, 'other')), legal);
     assert.equal(decision(path, a, b.replaceAll('13.4.3', '13.4.2')), legal);
@@ -263,97 +275,57 @@ test('Gem and Swift package versions and hashes stay attached to the same source
 
 const ciPath = '.github/workflows/ci.yml';
 const steps = 'jobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n';
-const pin = '      - uses: subosito/flutter-action@' + 'a'.repeat(40) + ' # v2.23.0';
-const newPin = pin.replace('a'.repeat(40), 'b'.repeat(40)).replace('2.23', '2.24');
 
-test('#882: only same-step, same-action ref bumps qualify in workflow yml files', () => {
-  const old = steps + pin + '\n      - name: Set up Ruby\n        uses: ruby/setup-ruby@v1';
-  const next = old.replace(pin, newPin).replace('@v1', '@v2');
-  for (const path of [ciPath, '.github/workflows/production.yml', '.github/workflows/unknown.yml']) {
-    assert.equal(decision(path, old, next), safe, path);
-    assert.equal(decision(path, steps + pin, steps + newPin.split(' #')[0]), safe);
-    for (const other of [next + ' extra', next + '\n        run: set -x', next.replace('subosito', 'other'),
-      next.replace('flutter-action', 'flutter-action/subpath'), next.replace('b'.repeat(40), 'main'),
-      next.replace(newPin, newPin.trimStart()), next.replace('v2.24.0', 'v2.24.0 for €9'),
-      next.replace(newPin, ''), next + '\n' + newPin, next.replace('24.04', '26.04'),
-      next.replace(newPin + '\n', '') + '\n' + newPin]) {
-      assert.equal(decision(path, old, other), legal, other);
+test('only structurally verified same-action steps with proven forward SHA ancestry qualify', () => {
+  const cwd = process.cwd();
+  const dir = mkdtempSync(join(tmpdir(), 'legal-action-'));
+  try {
+    process.chdir(dir);
+    const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+    git('init', '-q');
+    const commit = message => {
+      git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false',
+        'commit', '-q', '--allow-empty', '-m', message);
+      return git('rev-parse', 'HEAD');
+    };
+    const a = commit('old');
+    const b = commit('next');
+    const step = ref => '      - uses: actions/checkout@' + ref;
+    const before = steps + step(a);
+    const after = steps + step(b);
+    assert.equal(decision(ciPath, before, after), legal);
+    git('update-ref', 'refs/legal-actions/actions/checkout', b);
+    assert.equal(decision(ciPath, before, after), safe);
+    assert.equal(decision(ciPath, after, before), legal);
+    for (const source of [
+      'name: "quoted\n' + steps + step(a) + '\nend"',
+      steps + '      - name: "multi\n        uses: actions/checkout@' + a + '\n        line"',
+      steps + '      - run: |\n        uses: actions/checkout@' + a,
+      before + '\ninvalid: [', before + '\njobs: {}', before + '\n        uses: actions/checkout@' + a,
+    ]) assert.equal(decision(ciPath, source, source.replaceAll(a, b)), legal, source);
+    for (const other of [steps, before + '\n' + step(b), after.replace('checkout', 'other'),
+      after.replace('24.04', '26.04'), after + ' # note', steps + step('v4'), steps + step('main'),
+      steps + step(b.slice(0, 7)), steps + step('f'.repeat(40))]) {
+      assert.equal(decision(ciPath, before, other), legal, other);
     }
-  }
-  for (const path of ['.github/actions/e2e-setup/action.yml', '.github/workflows/build.yaml', 'test/config.yml']) {
-    assert.equal(decision(path, old, next), legal, path);
-  }
-  const data = steps + '      - run: |\n        uses: example/tool@v1';
-  assert.equal(decision(ciPath, data, data.replace('v1', 'v2')), legal);
-  const local = steps + '      - uses: ./.github/actions/local@v1';
-  assert.equal(decision(ciPath, local, local.replace('v1', 'v2')), legal);
-});
-
-test('plain standalone comments and unambiguous whitespace in code and CI can pass', () => {
-  for (const path of ['app/lib/list/widget.dart', 'e2e/tests/helpers.ts', 'scripts/tools/a.mjs']) {
-    const code = 'const retries = 3;\n';
-    assert.equal(decision(path, code, '// Retry on timeout.\n' + code), safe, path);
-    assert.equal(decision(path, code + '// Old note\n', code + '// New note\n'), safe);
-    assert.equal(decision(path, code + '// Old note\n', code), safe);
-    assert.equal(decision(path, code, '\n  ' + code + ' \t\n'), safe);
-    assert.equal(decision(path, code, code + '// New note\nrun();'), legal);
-  }
-  assert.equal(decision('scripts/tools/demo.sh', '#!/bin/sh\nexit 0', "#!/bin/sh\n# It's done.\nexit 0"), safe);
-  assert.equal(decision('tool/helper.py', 'run()', '# Run checks\nrun()'), safe);
-  assert.equal(decision(ciPath, steps + pin, '# Run checks\n' + steps + pin), safe);
-  assert.equal(decision(ciPath, steps + pin, '\n' + steps + newPin), safe);
-});
-
-test('both sides of a comment change and the path must be safe', () => {
-  const path = 'e2e/tests/helpers.ts';
-  for (const body of ['https://example.org', 'www.example.org', 'someone@example.org', '© Team', 'Copyright Team',
-    'All rights reserved', 'LICENCE', 'Licensed under MIT', 'Privacy', 'price', 'Pricing', '2.99', '€', '$',
-    'USD', 'CHF', 'pounds', 'ast-grep-ignore: check', 'ignore this rule', '/// <reference types="new"/>']) {
-    const line = '// ' + body;
-    assert.equal(decision(path, '// Note', line), legal, body);
-    assert.equal(decision(path, line, '// Note'), legal, body);
-  }
-  for (const file of ['docs/sample.js', 'src/copy.ts', 'app/l10n/foo.dart', 'store/metadata.js', 'policy/a.js',
-    'releases/notes.mjs', 'other/release-notes.ts', 'scripts/release/legal-check.mjs', 'app/lib/purchases/page.dart',
-    'test/third_party/a.js', 'legal/a.mjs', 'other/unknown', 'docs/CI.md']) {
-    assert.equal(decision(file, '// Old', '// New'), legal, file);
-    assert.equal(decision(file, 'a', '\na'), legal, file);
+    assert.equal(decision(ciPath, steps + step('v4'), steps + step('v5')), legal);
+  } finally {
+    process.chdir(cwd);
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('adding or removing a public-domain dedication requires Legal even without a licence label', () => {
-  const path = 'app/lib/list/model.dart';
-  const code = "import 'dart:math';\nimport 'dart:typed_data';\n";
-  for (const header of [
-    '// This is free and unencumbered software released into the public domain.',
-    '// Public-domain software.',
-    '// Released into the public\n// domain.',
-    '// Permission is hereby granted, free of charge.',
-  ]) {
-    const withNotice = header + '\n' + code;
-    assert.equal(decision(path, code, withNotice), legal, header);
-    assert.equal(decision(path, withNotice, code), legal, header);
+test('comments, format directives and whitespace alone always require review', () => {
+  for (const [path, line] of [['src/a.js', '// Plain note'], ['app/lib/a.dart', '// dart format off'],
+    ['scripts/a.py', '# coding: latin-1'], [ciPath, '# Note'], ['src/a.js', '  ']]) {
+    assert.equal(decision(path, 'run()', line + '\nrun()'), legal);
   }
-});
-
-test('comment lookalikes, indentation, line continuations and data inside strings need review', () => {
-  for (const [path, text] of [
-    ['scripts/check.mjs', 'const url = `\n// Old\n`;'],
-    ['app/lib/list/view.dart', "var text = '''\n// Old\n''';"],
-    ['scripts/check.sh', 'cat <<EOF\n# Old\nEOF'],
-    ['scripts/check.py', 'value = """\n# Old\n"""'],
-    [ciPath, steps + '      - run: |\n          # Old'],
-    ['scripts/check.sh', 'apt install \\\n# Old\n  foo'],
-  ]) assert.equal(decision(path, text, text.replace('Old', 'New')), legal, path);
-  assert.equal(decision('scripts/check.js', 'const amount = "1 00"', 'const amount = "100"'), legal);
-  assert.equal(decision('scripts/check.py', 'if flag:\n  send()', 'if flag:\nsend()'), legal);
-  assert.equal(decision('scripts/check.sh', '#!/bin/bash\nrun', '# Header\n#!/bin/bash\nrun'), legal);
 });
 
 test('one unknown change holds an otherwise exempt PR and incomplete input cannot pass', () => {
-  const code = edit('app/test/a.dart', '// Old note', '// New note');
-  const changes = [code, edit(ciPath, steps + pin, steps + newPin),
-    edit('tool/package.json', '{"dependencies":{"ws":"8.23.3"}}', '{"dependencies":{"ws":"8.23.4"}}')];
+  const code = edit('package-lock.json', lock('1.0.0'), lock('1.0.1'));
+  const changes = [code];
+  for (const invalid of [null, {}, [null], [undefined]]) assert.equal(classify(invalid).decision, legal);
   assert.equal(classify(changes).decision, safe);
   for (const other of [edit('docs/CI.md', 'Old', 'New'), { ...code, before: undefined }, { ...code, status: 'A' },
     { ...code, status: 'D' }, { ...code, status: 'untracked' }, { ...code, paths: ['a.js', 'b.js'] },
@@ -746,14 +718,14 @@ test('lockfiles and renamed manifests require review', () => {
   assert.equal(check(['other/package.json', 'other/archive.txt']), legal);
 });
 test('empty and truncated patches fail closed', () => {
-  const paths = ['app/test/example_test.dart'];
+  const paths = ['package-lock.json'];
   for (const patch of ['', 'diff --git a/x b/x\n', 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-old\n+new\n']) {
-    assert.equal(classify([{ ...edit(paths[0], '// Old note', '// New note'), patch }]).decision, legal);
+    assert.equal(classify([{ ...edit(paths[0], lock('1.0.0'), lock('1.0.1')), patch }]).decision, legal);
   }
-  const truncated = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-// Old note\n+// New note';
-  assert.equal(classify([{ ...edit(paths[0], '// Old note', '// New note'), patch: truncated }]).decision, legal);
-  assert.equal(classify([{ ...edit(paths[0], '// Old note', '// New note'), patch: `${truncated}\n\\ No newline at end of file` }]).decision, safe);
-  assert.equal(classify([{ ...edit(paths[0], '// Old note', '// New note'), patch: `${truncated}\n\\ invalid marker\n` }]).decision, legal);
+  const truncated = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-' + lock('1.0.0') + '\n+' + lock('1.0.1');
+  assert.equal(classify([{ ...edit(paths[0], lock('1.0.0'), lock('1.0.1')), patch: truncated }]).decision, legal);
+  assert.equal(classify([{ ...edit(paths[0], lock('1.0.0'), lock('1.0.1')), patch: `${truncated}\n\\ No newline at end of file` }]).decision, safe);
+  assert.equal(classify([{ ...edit(paths[0], lock('1.0.0'), lock('1.0.1')), patch: `${truncated}\n\\ invalid marker\n` }]).decision, legal);
 });
 test('manual metadata checks are reported', () => {
   assert.match(classify([]).reminders.join(' '), /4\.8.*4\.9/);

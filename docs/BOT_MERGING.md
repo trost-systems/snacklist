@@ -22,6 +22,7 @@ This review policy never transfers a signature or approval to a new SHA.
    checkout's policy and script, against the exact PR head and merge base:
 
    ```sh
+   npm ci --prefix site --ignore-scripts --no-audit --no-fund
    node scripts/release/legal-check.mjs --base origin/main --head <head-sha> --json --hash-table
    ```
 
@@ -33,7 +34,7 @@ This review policy never transfers a signature or approval to a new SHA.
    Without `--head`, the command checks the local working tree, including
    untracked files; use a committed exact head for an actual merge.
 2. Apply the path inventory and section 4 of
-   `/workspace/snacklist/legal-copy-review-paths.md` with only the three
+   `/workspace/snacklist/legal-copy-review-paths.md` with only the two
    exceptions below. If a change is unclear, ask Legal.
 3. Independently inspect the PR description and public `## Changelog` for
    price, privacy, brand or data claims. Ask Legal before merging such claims.
@@ -57,33 +58,42 @@ committed exact head for an approval or carry-over check.
 ## When a diff can pass without Legal
 
 Start with `ask_legal`. Every change in every file must fit one of the
-three exceptions below. The checker compares the complete files at the
+two exceptions below. The checker compares the complete files at the
 merge base and the proposed head. A single unexplained edit sends the
 whole PR to Legal.
 
-**A. A newer version of an existing dependency.** Only package versions
-and their corresponding registry URLs, integrity values or hashes may
-change. The package list, sources and all licence fields must stay the
-same. For example, #1021 updated `ws` from 8.23.3 to 8.23.4 along with its
-npm tarball URL and integrity value. The checker recognises npm manifests
-and locks with a `packages` map, Deno imports and locks, Pub manifests and
-locks, `Gemfile.lock` and Swift `Package.resolved`. It checks recorded
-licences offline. It cannot verify licences absent from those files.
+**A. A patch or minor increase of an existing dependency.** Both lock
+entries must record the same nonempty licence. Only stable three-part
+versions qualify. Major changes, downgrades, new packages, source changes
+and changes to the dependency graph require review. The corresponding npm
+registry URL and integrity digest may change. For example, #1021 updated
+`ws` from 8.23.3 to 8.23.4 with MIT recorded on both sides.
 
-**B. A new ref for the same GitHub Action.** In `.github/workflows/*.yml`,
-an existing `uses:` step may change the commit SHA or numeric version tag
-after `@` and its optional version comment. The owner, repository, action
-path and step position must stay the same. The separate CI rule requiring
-full commit SHAs still applies.
+Section 4.6 SDKs always require review, direct or transitive, including
+purchases, analytics, authentication, push, email, speech, camera, location,
+AI and device identifiers. The classifier admits only known non-SDK
+identities (`npm:ws`, `npm:lodash`, `npm:semver`, `npm:parse5` and
+`jsr:@std/assert`). Unknown packages, aliases and other scopes go to Legal.
 
-**C. Plain comments or whitespace in code or CI.** Both removed and added
-comments must be free of URLs, email addresses, ©, “licen”, “privacy”,
-prices and currencies. Public-domain dedications and permission notices
-also require review. The checker accepts simple standalone comments and
-unambiguous spacing. It limits shell, Python, Ruby and CI edits to header
-comments and blank lines, where it can distinguish them from data.
-Docs, public copy, translations, store listings, legal and policy files,
-and release notes never get this exception.
+The checker reads npm locks with a packages map and Deno lock entries.
+A package.json dependency change must match the corresponding root and
+package versions in a changed sibling package-lock.json. Key order must
+stay intact, including conditional exports. Standalone manifests, Pub,
+Gem and Swift locks, and npm or Deno entries without licences require review.
+
+**B. A verified forward GitHub Action update.** In a workflow under
+`.github/workflows/`, only an existing step's full 40-hex commit SHA may
+change. The owner, repository, action path, job and step position must
+stay fixed. Tags, branches, added or removed steps and downgrades require
+review. The checker loads the site's pinned js-yaml parser on demand.
+Missing dependencies, ambiguous YAML and duplicate keys require review.
+
+SHA strings give no ordering. The trusted checkout must already have the
+action's Git history under `refs/legal-actions/<owner>/<repository>`,
+populated from the verified upstream branch by the operator. The old
+commit must be a strict ancestor of the new one and the new one must be
+reachable from that trusted ref. The checker never fetches workflow inputs.
+Missing history or an unproven ordering sends the change to Legal.
 
 Changes to test logic, fixtures, CI settings, scripts and documentation
 require review. So do new or deleted files, moves, mode changes, unsupported

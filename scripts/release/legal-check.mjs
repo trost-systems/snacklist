@@ -1,27 +1,28 @@
 #!/usr/bin/env node
-// Run the classifier and its imported policy from a trusted, protected checkout.
-import { matchesLegalPath } from './legal-paths.mjs';
+// Run the classifier from a trusted, protected checkout.
+import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { isDeepStrictEqual as same } from 'node:util';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
 
-// A. Change only known version fields in a copy of the base. The entire result
-// must match the head, including package identities, sources and licences.
-function bump(from, to, { range = false, pub = false } = {}) {
-  const version = /^([~^]?)(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?$/;
+// A. A name pattern cannot identify every section 4.6 SDK. Only admit known
+// non-SDK registry identities. Unknown names, scopes, aliases and case variants
+// require review, including when nested under another package.
+const eligible = new Set(['npm:ws', 'npm:lodash', 'npm:semver', 'npm:parse5', 'jsr:@std/assert']);
+function licensed(name, from, to) {
+  return eligible.has(name) && typeof from.license === 'string' &&
+    from.license.trim() !== '' && from.license === to.license;
+}
+
+function bump(from, to) {
+  const version = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
   const a = typeof from === 'string' && version.exec(from);
   const b = typeof to === 'string' && version.exec(to);
-  if (!a || !b || a[1] !== b[1] || (!range && a[1]) || (!pub && (a[5] || b[5]))) return false;
-  for (let i = 2; i <= 5; i++) {
-    const old = BigInt(a[i] ?? -1);
-    const next = BigInt(b[i] ?? -1);
-    if (old !== next) return old < next;
-  }
-  return false;
+  if (!a || !b || a[1] !== b[1]) return false;
+  return BigInt(a[2]) < BigInt(b[2]) || (a[2] === b[2] && BigInt(a[3]) < BigInt(b[3]));
 }
 
 function json(text) {
@@ -31,67 +32,67 @@ function json(text) {
   return data;
 }
 
+// Preserve key order, including package.json conditional exports.
+function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+
 function integrity(old, next) {
   const digest = /^(?:sha512-[A-Za-z0-9+/]{86}==|sha256-[A-Za-z0-9+/]{43}=|[a-f0-9]{64})$/;
   return typeof old === 'string' && typeof next === 'string' && old.length === next.length &&
     digest.test(old) && digest.test(next);
 }
 
-function npmBump(file, a, b) {
-  const manifest = file === 'package.json';
-  for (const [key, from] of Object.entries(manifest ? { '': a } : a.packages)) {
-    const to = manifest ? b : b.packages[key];
-    if (same(from, to)) continue;
-    if (key && from.version !== to.version) {
-      const name = key.split('node_modules/').at(-1);
-      if (!key.startsWith('node_modules/') || from.name || from.link || !bump(from.version, to.version)) return false;
-      const tarball = version => 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + version + '.tgz';
-      if (from.resolved !== undefined) {
-        if (from.resolved !== tarball(from.version)) return false;
-        from.resolved = tarball(to.version);
-      }
-      if (integrity(from.integrity, to.integrity)) from.integrity = to.integrity;
-      from.version = to.version;
-    }
-    for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
-      for (const [name, old] of Object.entries(from[field] ?? {})) {
-        const next = to[field]?.[name];
-        if (bump(old, next, { range: true })) from[field][name] = next;
-      }
+// Direct manifest edits require matching root specs and actual upgraded
+// packages in the sibling lock. Never infer a licence from the manifest.
+function directBump(a, b, oldLock, newLock) {
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+    for (const [name, old] of Object.entries(a[field] ?? {})) {
+      const next = b[field]?.[name];
+      if (old === next) continue;
+      const key = 'node_modules/' + name;
+      const from = oldLock[key];
+      const to = newLock[key];
+      if (oldLock[''][field][name] !== old || newLock[''][field][name] !== next ||
+          !licensed('npm:' + name, from, to) || !bump(from.version, to.version) ||
+          !['', '^', '~'].some(prefix => old === prefix + from.version && next === prefix + to.version)) return false;
+      a[field][name] = next;
     }
   }
   return same(a, b);
 }
 
-function swiftBump(a, b) {
-  for (const [i, pin] of a.pins.entries()) {
-    const next = b.pins[i].state;
-    if (pin.kind !== 'remoteSourceControl' || !pin.identity || !pin.location ||
-        !bump(pin.state.version, next.version)) continue;
-    if ([pin.state.revision, next.revision].every(s => typeof s === 'string' && /^[a-f0-9]{40}$/.test(s))) {
-      pin.state.revision = next.revision;
+function npmBump(a, b) {
+  if (![2, 3].includes(a.lockfileVersion)) return false;
+  if (a.packages[''] && !directBump(a.packages[''], b.packages[''], a.packages, b.packages)) return false;
+  let changed = false;
+  for (const [key, from] of Object.entries(a.packages)) {
+    const to = b.packages[key];
+    if (!key || same(from, to)) continue;
+    const entry = /^(?:node_modules\/(?:@[\w.-]+\/)?[\w.-]+\/)*node_modules\/((?:@[\w.-]+\/)?[\w.-]+)$/;
+    const name = entry.exec(key)?.[1];
+    if (!name ||
+        'name' in from || 'link' in from || !licensed('npm:' + name, from, to) ||
+        !bump(from.version, to.version)) return false;
+    const tarball = version => 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + version + '.tgz';
+    if (from.resolved !== undefined) {
+      if (from.resolved !== tarball(from.version)) return false;
+      from.resolved = tarball(to.version);
     }
-    pin.state.version = next.version;
+    if (integrity(from.integrity, to.integrity)) from.integrity = to.integrity;
+    from.version = to.version;
+    changed = true;
   }
-  return same(a, b);
+  return changed && same(a, b);
 }
 
 // Deno includes the version in the package key. Only rewrite exact
 // references to the same upgraded package, never arbitrary strings.
-function denoBump(file, a, b) {
-  const spec = /^((?:npm:|jsr:)?(?:@[\w.-]+\/)?[\w.-]+)@([\d.]+)$/;
+function denoBump(a, b) {
+  const spec = /^((?:@[\w.-]+\/)?[\w.-]+)@([\d.]+)$/;
   const upgrade = (old, next) => {
     const from = spec.exec(old);
     const to = spec.exec(next);
     return from && to && from[1] === to[1] && bump(from[2], to[2]);
   };
-  if (file === 'deno.json') {
-    for (const [name, old] of Object.entries(a.imports)) {
-      const next = b.imports[name];
-      if (typeof old === 'string' && typeof next === 'string' && /^(npm|jsr):/.test(old) && upgrade(old, next)) a.imports[name] = next;
-    }
-    return same(a, b);
-  }
   const replacements = new Map();
   for (const registry of ['npm', 'jsr']) {
     if (!a[registry]) continue;
@@ -100,7 +101,8 @@ function denoBump(file, a, b) {
     a[registry] = Object.fromEntries(Object.entries(a[registry]).map(([key, pkg], i) => {
       const next = keys[i];
       if (key === next) return [key, pkg];
-      if (!upgrade(key, next) || !integrity(pkg.integrity, b[registry][next].integrity)) throw new Error('unknown Deno pin');
+      if ('name' in pkg || !upgrade(key, next) || !licensed(registry + ':' + spec.exec(key)[1], pkg, b[registry][next]) ||
+          !integrity(pkg.integrity, b[registry][next].integrity)) throw new Error('unknown Deno pin');
       replacements.set(registry + ':' + key, registry + ':' + next);
       return [next, { ...pkg, integrity: b[registry][next].integrity }];
     }));
@@ -118,129 +120,65 @@ function denoBump(file, a, b) {
   return replacements.size > 0 && same(a, b);
 }
 
-function pubBump(file, lines, next) {
-  let section;
-  for (const [i, line] of lines.entries()) {
-    if (/^\S/.test(line)) section = line;
-    if (line === next[i]) continue;
-    if (file === 'pubspec.yaml' && ['dependencies:', 'dev_dependencies:'].includes(section)) {
-      const [, name, old] = /^ {2}(\w+): (\S+)$/.exec(line) ?? [];
-      if (!name || !next[i].startsWith('  ' + name + ': ') ||
-          !bump(old, next[i].slice(name.length + 4), { range: true, pub: true })) return false;
-    } else if (file === 'pubspec.lock' && section === 'packages:') {
-      const version = row => /^ {4}version: "([\d.]+(?:\+\d+)?)"$/.exec(row)?.[1];
-      if (/^ {6}sha256: /.test(line)) {
-        const hash = /^ {6}sha256: ("?)[a-f0-9]{64}\1$/;
-        if (!hash.test(line) || !hash.test(next[i]) || !bump(version(lines[i + 3]), version(next[i + 3]), { pub: true })) return false;
-      } else {
-        const hosted = lines[i - 1] === '    source: hosted' && lines[i - 2] === '      url: "https://pub.dev"';
-        const local = lines[i - 1] === '    source: path' && lines[i - 2] === '      relative: true' && lines[i - 3] === '      path: ".."';
-        if ((!hosted && !local) || !bump(version(line), version(next[i]), { pub: true })) return false;
-      }
-    } else return false;
+// B. Only trust ancestry on a locally supplied ref for this action repository.
+// Never fetch a URL or run code supplied by the workflow.
+function forward(action, old, next) {
+  const repo = action.split('/').slice(0, 2).join('/');
+  const tip = text(run(['show-ref', '--verify', '--hash', 'refs/legal-actions/' + repo])).trim();
+  for (const sha of [old, next]) {
+    if (text(run(['cat-file', '-t', sha])).trim() !== 'commit') return false;
   }
+  run(['merge-base', '--is-ancestor', old, next]);
+  run(['merge-base', '--is-ancestor', next, tip]);
   return true;
 }
 
-function gemBump(lines, next) {
-  let section;
-  const pins = new Map();
-  for (const [i, line] of lines.entries()) {
-    if (/^\S/.test(line)) section = line;
-    if (line === next[i]) continue;
-    if (section === 'GEM') {
-      const pin = /^ {4}([\w.-]+) \(([\d.]+)\)$/;
-      const a = pin.exec(line);
-      const b = pin.exec(next[i]);
-      if (!a || !b || a[1] !== b[1] || !bump(a[2], b[2])) return false;
-      pins.set(line.slice(2), next[i].slice(2));
-    } else if (section === 'CHECKSUMS') {
-      const checksum = /^( {2}[\w.-]+ \([\d.]+\)) sha256=[a-f0-9]{64}$/;
-      const a = checksum.exec(line);
-      const b = checksum.exec(next[i]);
-      if (!a || !b || pins.get(a[1]) !== b[1]) return false;
-    } else return false;
-  }
-  return pins.size > 0;
-}
-
-// B. Recognise an existing step at its original position under jobs.*.steps.
-// A line resembling a pin in a run block or an input is still script or data.
-const workflow = /^\.github\/workflows\/[^/]+\.yml$/;
-function actionBump(lines, i, replacement) {
-  const pin = /^( {6}- uses: | {8}uses: )([A-Za-z0-9][\w-]*\/[\w.-]+(?:\/[\w.-]+)*)@([a-f0-9]{40}|v\d+(?:\.\d+){0,2})(?: +# v?\d+(?:\.\d+){0,2})?$/;
-  const from = pin.exec(lines[i]);
-  const to = pin.exec(replacement);
-  if (!from || !to || from[1] !== to[1] || from[2] !== to[2] || from[3] === to[3]) return false;
-  function parent(indent) {
-    while (--i >= 0) {
-      const row = lines[i];
-      if (!/^ *(?:#|$)/.test(row) && !row.startsWith(' '.repeat(indent))) return row;
-    }
-    return '';
-  }
-  if (!from[1].includes('-') && !/^ {6}- (?:name|id|if): [\w(]/.test(parent(8))) return false;
-  return parent(6) === '    steps:' && /^ {2}[\w-]+:$/.test(parent(4)) && parent(2) === 'jobs:';
-}
-
-// C. Only plain, standalone prose. The alphabet excludes addresses, links,
-// currency symbols, numbers, directives and hidden line terminators.
-const currencies = new Set(Intl.supportedValuesOf('currency'));
-function plainComment(line, marker) {
-  const [, prefix, body] = /^[ \t]*(\/\/|#) +([A-Za-z][A-Za-z ,'-]*\.?)$/.exec(line) ?? [];
-  return prefix === marker &&
-    // A public-domain dedication can span lines and omit the word "licence".
-    !/licen|copyright|\b(?:rights|domain|unencumbered|permission|warranty)\b/i.test(body) &&
-    !/privacy|pric(?:e|ing)|currency|dollar|euro|pound|yen|franc|cent|preis|ignore|disable|suppress/i.test(body) &&
-    !body.toUpperCase().split(/[^A-Z]+/).some(word => currencies.has(word));
-}
-
-const publication = /docs?|copy|l10n|i18n|locali[sz]|store|listing|legal|privacy|policy|policies|release[-_]?notes|changelog|licen|copyright|notice|third[-_]?party|vendor/i;
-function codeLines(path, text) {
-  const lines = text.split('\n');
-  const ci = /^\.github\/(?:workflows\/[^/]+|actions\/.+\/action)\.ya?ml$/.test(path);
-  const slash = /\.(?:[cm]?[jt]s|dart|kt)$/.test(path);
-  if (publication.test(path) || (!ci && matchesLegalPath(path)) ||
-      !(ci || slash || /\.(?:sh|bash|py|rb)$/.test(path))) return lines;
-  const kept = [];
-  for (const [i, line] of lines.entries()) {
-    // Don't infer comments inside heredocs, YAML scalars, templates or
-    // multiline strings. For indentation-sensitive languages use headers only.
-    if (i === 0 && line.startsWith('#!')) { kept.push(line); continue; }
-    if (!/^[ \t]*$/.test(line) && !plainComment(line, slash ? '//' : '#')) {
-      if (!slash || /[`]|\/\*|'''|"""|\\$/.test(line)) return kept.concat(lines.slice(i));
-      kept.push(line.includes('//') ? line : line.replace(/^[ \t]+|[ \t]+$/g, ''));
+function actionBump(before, after) {
+  const yaml = createRequire(import.meta.url)('../../site/node_modules/js-yaml');
+  const parse = source => yaml.safeLoad(source, {
+    schema: yaml.FAILSAFE_SCHEMA,
+    onWarning(error) { throw error; },
+    listener(event, state) {
+      if (event === 'close' && (state.anchor || state.tag === 'tag:yaml.org,2002:merge')) throw new Error('ambiguous workflow');
+    },
+  });
+  const a = parse(before);
+  const b = parse(after);
+  if (!a.jobs || Array.isArray(a.jobs) || typeof a.jobs !== 'object') return false;
+  const pin = /^([\w-]+\/[\w.-]+(?:\/[\w.-]+)*)@([a-fA-F0-9]{40})$/;
+  let expected = before;
+  for (const [job, value] of Object.entries(a.jobs)) {
+    if (!Array.isArray(value.steps)) continue;
+    for (const [i, step] of value.steps.entries()) {
+      const replacement = b.jobs[job].steps[i].uses;
+      if (step.uses === replacement) continue;
+      if (typeof step.uses !== 'string' || typeof replacement !== 'string' || 'run' in step) return false;
+      const from = pin.exec(step.uses);
+      const to = pin.exec(replacement);
+      if (!from || !to || from[1] !== to[1] || from[2].toLowerCase() === to[2].toLowerCase() ||
+          !forward(from[1], from[2], to[2])) return false;
+      expected = expected.replace(step.uses, replacement);
+      step.uses = replacement;
     }
   }
-  return kept;
+  // Also compare the source to exclude hidden edits in comments or formatting.
+  return expected === after && same(a, b);
 }
 
-function allowed(path, before, after) {
+function allowed(path, before, after, changes) {
   if (!before || !after || before === after || /[\0\r\u2028\u2029]/.test(before + after)) return false;
-  if (before.startsWith('#!') !== after.startsWith('#!')) return false;
+  if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(path)) return actionBump(before, after);
   const file = path.split('/').at(-1);
-  switch (file) {
-    case 'package.json': case 'package-lock.json': case 'npm-shrinkwrap.json':
-    case 'deno.json': case 'deno.lock': case 'Package.resolved': {
-      const a = json(before);
-      const b = json(after);
-      if (same(a, b)) return false;
-      if (file === 'Package.resolved') return swiftBump(a, b);
-      if (file.startsWith('deno.')) return denoBump(file, a, b);
-      return npmBump(file, a, b);
-    }
-    case 'Gemfile.lock': case 'pubspec.yaml': case 'pubspec.lock': {
-      const a = before.split('\n');
-      const b = after.split('\n');
-      return a.length === b.length && (file === 'Gemfile.lock' ? gemBump(a, b) : pubBump(file, a, b));
-    }
-    default: {
-      const a = codeLines(path, before);
-      const b = codeLines(path, after);
-      return a.length === b.length && a.every((line, i) => line === b[i] ||
-        (workflow.test(path) && actionBump(a, i, b[i])));
-    }
-  }
+  if (!['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'deno.lock'].includes(file)) return false;
+  const a = json(before);
+  const b = json(after);
+  if (same(a, b)) return false;
+  if (file === 'deno.lock') return denoBump(a, b);
+  if (file !== 'package.json') return npmBump(a, b);
+  const sibling = path.slice(0, -file.length) + 'package-lock.json';
+  const locks = changes.filter(change => change.paths?.[0] === sibling);
+  if (locks.length !== 1) return false;
+  return directBump(a, b, json(locks[0].before).packages, json(locks[0].after).packages);
 }
 
 // Verify every hunk's declared line counts; an incomplete patch must never pass.
@@ -282,6 +220,15 @@ const reminders = [
 ];
 
 export function classify(changes) {
+  try {
+    return inspect(changes);
+  } catch {
+    return { decision: 'ask_legal', reasons: [{ path: null, trigger: 'invalid changes' }], reminders };
+  }
+}
+
+function inspect(changes) {
+  if (!Array.isArray(changes)) throw new Error('expected file list');
   const reasons = [];
   if (!changes.length) reasons.push({ path: null, trigger: 'no changes to inspect' });
   for (const { paths, status, patch, before, after, undecidable } of changes) {
@@ -294,8 +241,8 @@ export function classify(changes) {
         trigger = 'missing, incomplete or uninspectable change';
       } else {
         try {
-          if (allowed(path, before, after)) continue;
-          trigger = 'outside the dependency, action ref and comment or whitespace exceptions';
+          if (allowed(path, before, after, changes)) continue;
+          trigger = 'outside the dependency and action ref exceptions';
         } catch { trigger = 'cannot verify both file versions'; }
       }
     }

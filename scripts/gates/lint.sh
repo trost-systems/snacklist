@@ -44,6 +44,8 @@ scripts/vercel-ignore-test.sh
 scripts/ci/download-test.sh
 scripts/ci/stack-logs-test.sh
 scripts/iap/price-alert-test.sh
+# The Legal classifier loads the site’s pinned YAML parser for workflow edits.
+(cd site && npm ci --ignore-scripts --no-audit --no-fund)
 scripts/release/test.sh
 (cd ops/release-guard && npm ci --ignore-scripts --no-audit --no-fund && npm test)
 # Node 22 before 22.18 strips the types of e2e/tests/deadline.ts only with the flag; later
