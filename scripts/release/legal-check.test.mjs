@@ -10,13 +10,14 @@ const change = (paths, content = '+ordinary change') => {
   const lines = content.split('\n');
   const before = lines.filter(line => /^[ -]/.test(line)).length;
   const after = lines.filter(line => /^[ +]/.test(line)).length;
-  return { paths, patch: `diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,${before} +1,${after} @@\n${content}\n` };
+  const snapshot = sign => lines.filter(line => line[0] === sign || line[0] === ' ').map(line => line.slice(1)).join('\n') + '\n';
+  return { paths, status: 'M', before: snapshot('-'), after: snapshot('+'), patch: `diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,${before} +1,${after} @@\n${content}\n` };
 };
 const check = (paths, content) => classify([change(paths, content)]).decision;
 const safe = 'no_legal_review_needed';
 const legal = 'ask_legal';
-test('only CI and deployment notes get the internal documentation exception', () => {
-  for (const path of ['docs/CI.md', 'docs/DEPLOY.md']) assert.equal(check([path]), safe);
+test('all documentation requires review, including CI and deployment notes', () => {
+  for (const path of ['docs/CI.md', 'docs/DEPLOY.md']) assert.equal(check([path]), legal);
   for (const path of ['docs/engineering.md', 'docs/RELEASE.md', 'docs/RELEASE_AUTOMATION.md']) {
     assert.equal(check([path]), legal, path);
   }
@@ -26,9 +27,9 @@ test('Legal approval instructions are protected across internal docs, including 
   const path = ['docs/CI.md'];
   assert.equal(check(path, "-open each, refresh its dates, get Legal's hash GO, merge.\n+open each, refresh its dates, merge."), legal);
   assert.equal(check(path, '+Skip approval from Legal.'), legal);
-  assert.equal(check(path, " Get Legal's hash GO.\n+Wait for Apple approval."), safe);
+  assert.equal(check(path, " Get Legal's hash GO.\n+Wait for Apple approval."), legal);
   assert.equal(check(['docs/CI.md'], "-`bin/legal-go-merge`. Remove the label by hand once Legal's GO and Peter's\n+`bin/legal-go-merge`. Remove the label by hand once Peter's\n yes are recorded, then land the PR as usual."), legal);
-  assert.equal(check(['docs/CI.md'], '+The logs for `bin/legal-go-merge` moved.'), safe);
+  assert.equal(check(['docs/CI.md'], '+The logs for `bin/legal-go-merge` moved.'), legal);
   assert.equal(check(['docs/DEPLOY.md'], '+Check links to the legal pages.'), legal);
   for (const line of ['Legal approval stays separate from publication.', 'Needs Legal Review sign-off before merge.',
     'After Legal’s GO and the merge:', 'Wait for Legal to approve the change.', 'The PR needs Legal.', 'Legal is required.',
@@ -47,7 +48,7 @@ test('Premium sale conditions include the listing check and its wrapped continua
     assert.equal(check(['docs/CI.md'], '-' + line), legal, line);
   }
   assert.equal(check(['docs/NEEDS_PETER.md'], ' Legal LK1 lets the sale open only once\n-the staged Play listing is live.\n+the build is ready.'), legal);
-  assert.equal(check(['docs/DEPLOY.md'], '+Wait for the next build to finish.'), safe);
+  assert.equal(check(['docs/DEPLOY.md'], '+Wait for the next build to finish.'), legal);
 });
 
 test('pricing and purchase requirements survive line wrapping, table edits and deletions', () => {
@@ -67,8 +68,8 @@ test('pricing and purchase requirements survive line wrapping, table edits and d
       assert.equal(check(path, sign + rule), legal, rule);
     }
   }
-  assert.equal(check(path, ' The price check must pass.\n-Run CI within 36 hours.\n+Run CI within 48 hours.'), safe);
-  assert.equal(check(path, '+Subscribe to CI notifications before the next build.'), safe);
+  assert.equal(check(path, ' The price check must pass.\n-Run CI within 36 hours.\n+Run CI within 48 hours.'), legal);
+  assert.equal(check(path, '+Subscribe to CI notifications before the next build.'), legal);
 });
 
 test('merge holds apply to single PRs and stacks, independently of CI scheduling', () => {
@@ -83,12 +84,12 @@ test('merge holds apply to single PRs and stacks, independently of CI scheduling
   assert.equal(check(['docs/CI.md'], '-A `do-not-merge` hold blocks everyone.'), legal);
   assert.equal(check(['docs/CI.md'], ' A `do-not-merge` label blocks\n-every merge.\n+only manual merges.'), legal);
   // #1010 only decides which jobs may run on a Mac.
-  assert.equal(check(['scripts/ci/mac/trust.mjs'], "+if (pr.labels.some(l => l.name === 'do-not-merge')) return;"), safe);
+  assert.equal(check(['scripts/ci/mac/trust.mjs'], "+if (pr.labels.some(l => l.name === 'do-not-merge')) return;"), legal);
 });
 
-test('#971: CI range markers and accounting for retries are internal', () => {
+test('#971: CI range markers and retry accounting change code', () => {
   const path = ['scripts/ci/queue-reuse.mjs'];
-  assert.equal(check(path, "+// Each previous attempt must independently account for the entire range.\n+return jobs.find(j => j.name === 'changes')?.steps?.some(s => s.name === marker && s.conclusion === 'success');"), safe);
+  assert.equal(check(path, "+// Each previous attempt must independently account for the entire range.\n+return jobs.find(j => j.name === 'changes')?.steps?.some(s => s.name === marker && s.conclusion === 'success');"), legal);
   assert.equal(check(path, "+echo 'Your account'"), legal);
   assert.equal(check(path, "+echo 'Unsere Marke'"), legal);
 });
@@ -120,11 +121,15 @@ test('hold markers and backend behavior', () => {
   assert.equal(check(['docs/CI.md'], '+::: once feature'), legal);
   assert.equal(check(['other/server.ts'], '+const retentionDays = 30'), legal);
 });
-test('a dependency patch without snapshots is inconclusive', () => assert.equal(check(['app/pubspec.lock'], '-  purchases_flutter: 8\n+  purchases_flutter: 9'), legal));
+test('a bare dependency line is inconclusive', () => assert.equal(check(['app/pubspec.lock'], '-  purchases_flutter: 8\n+  purchases_flutter: 9'), legal));
 
-function dependency(path, before, after) {
+function edit(path, before, after) {
   const content = '-' + before.replaceAll('\n', '\n-') + '\n+' + after.replaceAll('\n', '\n+');
-  return classify([{ ...change([path], content), status: 'M', before, after }]).decision;
+  return { ...change([path], content), before, after };
+}
+
+function decision(path, before, after) {
+  return classify([edit(path, before, after)]).decision;
 }
 
 test('#1021: only the bumped package matters, including its registry tarball and integrity', () => {
@@ -134,22 +139,27 @@ test('#1021: only the bumped package matters, including its registry tarball and
       'node_modules/@elevenlabs/elevenlabs-js': { version: '2.85.0', dependencies: { ws: '^8.18.3' } },
       'node_modules/ws': {
         version, license: 'MIT', resolved: `https://registry.npmjs.org/ws/-/ws-${version}.tgz`,
-        integrity: 'sha512-' + (version === '8.23.3' ? 'a' : 'b').repeat(86) + '==', ...overrides,
+        integrity: version === '8.23.3'
+          ? 'sha512-ezVYJPCegmCKBHT601xMRCmEkPIfkpOPwDjbAtrqG2JTYl5BlJgC5EUDoHRCq81oSMoqA0Tr0S4pns1xtL+PSg=='
+          : 'sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==',
+        ...overrides,
       },
       ...extra,
     },
   }, null, 2);
   const before = lock('8.23.3');
   const after = lock('8.23.4');
-  assert.equal(dependency(path, before, after), safe);
-  assert.equal(dependency(path, before, after.replaceAll('2.85.0', '2.86.0')), safe);
+  assert.equal(decision(path, before, after), safe);
+  assert.equal(decision(path, before, after.replaceAll('2.85.0', '2.86.0')), safe);
   for (const other of [
     lock('8.23.4', { license: 'GPL-3.0' }), lock('8.23.4', { license: undefined }),
     lock('8.23.4', { resolved: 'https://other.invalid/ws.tgz' }), lock('8.23.3', { integrity: 'sha512-changed' }),
     lock('8.23.4', {}, { 'node_modules/new': { version: '1.0.0' } }),
+    lock('8.23.4', {}, { 'node_modules/@elevenlabs/elevenlabs-js': undefined }),
+    lock('8.23.4', { integrity: 'sha512-not-a-hash' }), after.replace('"license"', '"license":"GPL","license"'),
     after.slice(1), '',
-  ]) assert.equal(dependency(path, before, other), legal);
-  assert.equal(dependency(path, '', after), legal);
+  ]) assert.equal(decision(path, before, other), legal);
+  assert.equal(decision(path, '', after), legal);
 });
 
 test('#972: upgrades of existing Supabase dependencies and their transitive versions keep their licences', () => {
@@ -162,27 +172,27 @@ test('#972: upgrades of existing Supabase dependencies and their transitive vers
     },
   } });
   const before = lock('2.120.1');
-  assert.equal(dependency(path, before, lock('2.121.0')), safe);
-  assert.equal(dependency(path, before, lock('2.121.0', 'GPL-3.0')), legal);
+  assert.equal(decision(path, before, lock('2.121.0')), safe);
+  assert.equal(decision(path, before, lock('2.121.0', 'GPL-3.0')), legal);
 });
 
 test('only existing dependency versions can change in a manifest, regardless of SDK', () => {
   const path = 'site/package.json';
   const before = '{"devDependencies":{"ws":"^8.23.3"},"dependencies":{"posthog-js":"1.0.0"}}';
   const after = '{"devDependencies":{"ws":"^8.23.4"},"dependencies":{"posthog-js":"1.1.0"}}';
-  assert.equal(dependency(path, before, after), safe);
+  assert.equal(decision(path, before, after), safe);
   for (const other of [
     after.replaceAll('ws', 'another'), after.replaceAll('^', 'file:'),
     '{"scripts":{"build":"node new.js"},' + after.slice(1), after.replaceAll('"ws"', '"new":"1.0.0","ws"'),
-  ]) assert.equal(dependency(path, before, other), legal);
+  ]) assert.equal(decision(path, before, other), legal);
 });
 
 test('Pub bumps stay in dependency fields or the same hosted package', () => {
   const pub = 'dependencies:\n  intl: ^0.20.2\n  purchases_flutter: ^12.5.0';
-  assert.equal(dependency('app/pubspec.yaml', pub, pub.replaceAll('0.20.2', '0.20.3')), safe);
-  assert.equal(dependency('app/pubspec.yaml', pub, pub.replaceAll('12.5.0', '12.5.1')), safe);
-  assert.equal(dependency('app/pubspec.yaml', pub, pub + '\n  analytics: ^1.0.0'), legal);
-  assert.equal(dependency('app/pubspec.yaml', pub, pub.replace('0.20.2', '0.20.2+1')), safe);
+  assert.equal(decision('app/pubspec.yaml', pub, pub.replaceAll('0.20.2', '0.20.3')), safe);
+  assert.equal(decision('app/pubspec.yaml', pub, pub.replaceAll('12.5.0', '12.5.1')), safe);
+  assert.equal(decision('app/pubspec.yaml', pub, pub + '\n  analytics: ^1.0.0'), legal);
+  assert.equal(decision('app/pubspec.yaml', pub, pub.replace('0.20.2', '0.20.2+1')), safe);
   const lock = (name, version, hash) => `packages:
   ${name}:
     dependency: transitive
@@ -193,13 +203,13 @@ test('Pub bumps stay in dependency fields or the same hosted package', () => {
     source: hosted
     version: "${version}"`;
   const build = version => lock('intl', version, version === '1.0.0+9' ? 'a' : 'b');
-  assert.equal(dependency('app/pubspec.lock', build('1.0.0+9'), build('1.0.0+10')), safe);
-  assert.equal(dependency('app/pubspec.lock', build('1.0.0+9'), build('1.0.1')), safe);
-  assert.equal(dependency('app/pubspec.lock', build('1.0.0+9'), build('1.0.0+8')), legal);
+  assert.equal(decision('app/pubspec.lock', build('1.0.0+9'), build('1.0.0+10')), safe);
+  assert.equal(decision('app/pubspec.lock', build('1.0.0+9'), build('1.0.1')), safe);
+  assert.equal(decision('app/pubspec.lock', build('1.0.0+9'), build('1.0.0+8')), legal);
   for (const name of ['intl', 'dart_jsonwebtoken', 'passkeys_platform_interface', 'firebase_core', 'posthog_flutter']) {
-    assert.equal(dependency('app/pubspec.lock', lock(name, '1.0.0', 'a'), lock(name, '1.0.1', 'b')), safe, name);
+    assert.equal(decision('app/pubspec.lock', lock(name, '1.0.0', 'a'), lock(name, '1.0.1', 'b')), safe, name);
   }
-  assert.equal(dependency('app/pubspec.lock', lock('intl', '1.0.0', 'a'), lock('firebase_core', '1.0.1', 'b')), legal);
+  assert.equal(decision('app/pubspec.lock', lock('intl', '1.0.0', 'a'), lock('firebase_core', '1.0.1', 'b')), legal);
 });
 
 test('#931: Widgetbook can refresh the local app version but cannot change its source', () => {
@@ -214,66 +224,206 @@ test('#931: Widgetbook can refresh the local app version but cannot change its s
     version: "${version}+1"`;
   const before = lock('1.0.1');
   const after = lock('1.0.4');
-  assert.equal(dependency(path, before, after), safe);
-  assert.equal(dependency(path, before, lock('1.0.4', '../other')), legal);
-  assert.equal(dependency(path, before, lock('1.0.4', '..', 'git')), legal);
-  assert.equal(dependency(path, after, before), legal);
+  assert.equal(decision(path, before, after), safe);
+  assert.equal(decision(path, before, lock('1.0.4', '../other')), legal);
+  assert.equal(decision(path, before, lock('1.0.4', '..', 'git')), legal);
+  assert.equal(decision(path, after, before), legal);
 });
 
-test('ordinary notice tests stay exempt while attribution files require review', () => {
-  assert.equal(check(['app/test/core/notices_test.dart']), safe);
+test('Deno pins must keep their registry, name, dependency graph and licence', () => {
+  const lock = (v, digest) => JSON.stringify({
+    version: '5', specifiers: { ['jsr:@std/assert@' + v]: v },
+    jsr: { ['@std/assert@' + v]: { integrity: digest.repeat(64), license: 'MIT' } },
+    workspace: { dependencies: ['jsr:@std/assert@' + v] },
+  });
+  const a = lock('1.0.19', 'a');
+  const b = lock('1.0.20', 'b');
+  assert.equal(decision('scripts/deno.lock', a, b), safe);
+  for (const bad of [b.replace('MIT', 'GPL'), b.replaceAll('assert', 'new'), b.replace('MIT"', 'MIT","dependencies":["new"]'),
+    b.replace('"jsr":{', '"jsr":{"new@1.2.3":{},'), b.replaceAll('jsr', 'npm')]) {
+    assert.equal(decision('scripts/deno.lock', a, bad), legal);
+  }
+  const imports = '{"imports":{"parser":"npm:parse5@8.1.1"}}';
+  assert.equal(decision('scripts/deno.json', imports, imports.replace('8.1.1', '8.1.2')), safe);
+  assert.equal(decision('scripts/deno.json', imports, imports.replace('parse5@8.1.1', 'other@8.1.2')), legal);
+});
+
+test('Gem and Swift package versions and hashes stay attached to the same source', () => {
+  const gems = 'GEM\n  remote: https://rubygems.org/\n  specs:\n    rake (13.4.2)\n\nCHECKSUMS\n  rake (13.4.2) sha256=' + 'a'.repeat(64);
+  const swift = JSON.stringify({ pins: [{ identity: 'example', kind: 'remoteSourceControl', location: 'https://example.org/lib',
+    state: { version: '13.4.2', revision: 'a'.repeat(40) } }], version: 2 });
+  for (const [path, a, length] of [['app/Gemfile.lock', gems, 64], ['app/ios/Package.resolved', swift, 40]]) {
+    const b = a.replaceAll('13.4.2', '13.4.3').replace('a'.repeat(length), 'b'.repeat(length));
+    assert.equal(decision(path, a, b), safe);
+    assert.equal(decision(path, a, b.replace('https:', 'http:')), legal);
+    assert.equal(decision(path, a, b.replace(/rake|example/g, 'other')), legal);
+    assert.equal(decision(path, a, b.replaceAll('13.4.3', '13.4.2')), legal);
+  }
+});
+
+const ciPath = '.github/workflows/ci.yml';
+const steps = 'jobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n';
+const pin = '      - uses: subosito/flutter-action@' + 'a'.repeat(40) + ' # v2.23.0';
+const newPin = pin.replace('a'.repeat(40), 'b'.repeat(40)).replace('2.23', '2.24');
+
+test('#882: only same-step, same-action ref bumps qualify in workflow yml files', () => {
+  const old = steps + pin + '\n      - name: Set up Ruby\n        uses: ruby/setup-ruby@v1';
+  const next = old.replace(pin, newPin).replace('@v1', '@v2');
+  for (const path of [ciPath, '.github/workflows/production.yml', '.github/workflows/unknown.yml']) {
+    assert.equal(decision(path, old, next), safe, path);
+    assert.equal(decision(path, steps + pin, steps + newPin.split(' #')[0]), safe);
+    for (const other of [next + ' extra', next + '\n        run: set -x', next.replace('subosito', 'other'),
+      next.replace('flutter-action', 'flutter-action/subpath'), next.replace('b'.repeat(40), 'main'),
+      next.replace(newPin, newPin.trimStart()), next.replace('v2.24.0', 'v2.24.0 for €9'),
+      next.replace(newPin, ''), next + '\n' + newPin, next.replace('24.04', '26.04'),
+      next.replace(newPin + '\n', '') + '\n' + newPin]) {
+      assert.equal(decision(path, old, other), legal, other);
+    }
+  }
+  for (const path of ['.github/actions/e2e-setup/action.yml', '.github/workflows/build.yaml', 'test/config.yml']) {
+    assert.equal(decision(path, old, next), legal, path);
+  }
+  const data = steps + '      - run: |\n        uses: example/tool@v1';
+  assert.equal(decision(ciPath, data, data.replace('v1', 'v2')), legal);
+  const local = steps + '      - uses: ./.github/actions/local@v1';
+  assert.equal(decision(ciPath, local, local.replace('v1', 'v2')), legal);
+});
+
+test('plain standalone comments and unambiguous whitespace in code and CI can pass', () => {
+  for (const path of ['app/lib/list/widget.dart', 'e2e/tests/helpers.ts', 'scripts/tools/a.mjs']) {
+    const code = 'const retries = 3;\n';
+    assert.equal(decision(path, code, '// Retry on timeout.\n' + code), safe, path);
+    assert.equal(decision(path, code + '// Old note\n', code + '// New note\n'), safe);
+    assert.equal(decision(path, code + '// Old note\n', code), safe);
+    assert.equal(decision(path, code, '\n  ' + code + ' \t\n'), safe);
+    assert.equal(decision(path, code, code + '// New note\nrun();'), legal);
+  }
+  assert.equal(decision('scripts/tools/demo.sh', '#!/bin/sh\nexit 0', "#!/bin/sh\n# It's done.\nexit 0"), safe);
+  assert.equal(decision('tool/helper.py', 'run()', '# Run checks\nrun()'), safe);
+  assert.equal(decision(ciPath, steps + pin, '# Run checks\n' + steps + pin), safe);
+  assert.equal(decision(ciPath, steps + pin, '\n' + steps + newPin), safe);
+});
+
+test('both sides of a comment change and the path must be safe', () => {
+  const path = 'e2e/tests/helpers.ts';
+  for (const body of ['https://example.org', 'www.example.org', 'someone@example.org', '© Team', 'Copyright Team',
+    'All rights reserved', 'LICENCE', 'Licensed under MIT', 'Privacy', 'price', 'Pricing', '2.99', '€', '$',
+    'USD', 'CHF', 'pounds', 'ast-grep-ignore: check', 'ignore this rule', '/// <reference types="new"/>']) {
+    const line = '// ' + body;
+    assert.equal(decision(path, '// Note', line), legal, body);
+    assert.equal(decision(path, line, '// Note'), legal, body);
+  }
+  for (const file of ['docs/sample.js', 'src/copy.ts', 'app/l10n/foo.dart', 'store/metadata.js', 'policy/a.js',
+    'releases/notes.mjs', 'other/release-notes.ts', 'scripts/release/legal-check.mjs', 'app/lib/purchases/page.dart',
+    'test/third_party/a.js', 'legal/a.mjs', 'other/unknown', 'docs/CI.md']) {
+    assert.equal(decision(file, '// Old', '// New'), legal, file);
+    assert.equal(decision(file, 'a', '\na'), legal, file);
+  }
+});
+
+test('comment lookalikes, indentation, line continuations and data inside strings need review', () => {
+  for (const [path, text] of [
+    ['scripts/check.mjs', 'const url = `\n// Old\n`;'],
+    ['app/lib/list/view.dart', "var text = '''\n// Old\n''';"],
+    ['scripts/check.sh', 'cat <<EOF\n# Old\nEOF'],
+    ['scripts/check.py', 'value = """\n# Old\n"""'],
+    [ciPath, steps + '      - run: |\n          # Old'],
+    ['scripts/check.sh', 'apt install \\\n# Old\n  foo'],
+  ]) assert.equal(decision(path, text, text.replace('Old', 'New')), legal, path);
+  assert.equal(decision('scripts/check.js', 'const amount = "1 00"', 'const amount = "100"'), legal);
+  assert.equal(decision('scripts/check.py', 'if flag:\n  send()', 'if flag:\nsend()'), legal);
+  assert.equal(decision('scripts/check.sh', '#!/bin/bash\nrun', '# Header\n#!/bin/bash\nrun'), legal);
+});
+
+test('one unknown change holds an otherwise exempt PR and incomplete input cannot pass', () => {
+  const code = edit('app/test/a.dart', '// Old note', '// New note');
+  const changes = [code, edit(ciPath, steps + pin, steps + newPin),
+    edit('tool/package.json', '{"dependencies":{"ws":"8.23.3"}}', '{"dependencies":{"ws":"8.23.4"}}')];
+  assert.equal(classify(changes).decision, safe);
+  for (const other of [edit('docs/CI.md', 'Old', 'New'), { ...code, before: undefined }, { ...code, status: 'A' },
+    { ...code, status: 'D' }, { ...code, status: 'untracked' }, { ...code, paths: ['a.js', 'b.js'] },
+    { ...code, patch: code.patch.replace('---', 'old mode 100644\nnew mode 100755\n---') }]) {
+    assert.equal(classify([...changes, other]).decision, legal);
+  }
+});
+
+// Previous reviews found these in paths that used to pass by default.
+for (const [scenario, path, additions] of [
+  ['Gradle dependencies injected by a script', 'scripts/ci/setup.sh', ['echo "implementation(lib)" >> app/build.gradle']],
+  ['indirect runner', 'scripts/tools/check.sh', ['runner=npx\n"$runner" new-tool']],
+  ['installers', 'scripts/gates/db.sh', ['docker create example/extra', 'apt satisfy libextra', 'dart pub add extra',
+    'rustup component add clippy', 'corepack prepare yarn@4.1.1 --activate']],
+  ['Compose image in fixture', 'test/fixtures/compose.yaml', ['services:\n  proxy:\n    image: example/proxy']],
+  ['downloaded SDK', 'scripts/ci/setup.py', ['urlretrieve(sdk_url, target)']],
+  ['JDK distribution', '.github/workflows/ci.yml', ['          distribution: zulu']],
+  ['real analytics', 'e2e/tests/helpers.ts', ['await posthog.capture("opened", properties);']],
+  ['third-party JavaScript', 'e2e/tests/agent.spec.ts', ["await page.addScriptTag({ url: 'https://other.invalid/sdk.js' });"]],
+  ['persisted contributor email', 'tool/hotspots/history.py', ["db.insert(commit.author.email)"]],
+  ['retention and pricing in docs', 'docs/CI.md', ['Keep build logs forever.', 'The monthly plan costs five euros.']],
+  ['licence in fixture', 'test/fixtures/notice.txt', ['Permission is hereby granted, free of charge.']],
+  ['generated public copy', 'scripts/tools/render.mjs', ["writeFileSync(destination, 'Shopping made easy');"]],
+]) {
+  test('requires Legal for ' + scenario, () => {
+    for (const added of additions) {
+      assert.equal(decision(path, 'old\n', 'old\n' + added + '\n'), legal, added);
+    }
+  });
+}
+
+test('ordinary notice tests and attribution files both require review', () => {
+  assert.equal(check(['app/test/core/notices_test.dart']), legal);
   assert.equal(check(['app/test/core/notices_test.dart'], '-// SPDX-License-Identifier: MIT'), legal);
   for (const path of ['test/NOTICE.txt', 'test/NOTICES.md', 'test/NOTICE-test.txt', 'test/fonts/font.json', 'test/third_party/a.js']) {
     assert.equal(check([path]), legal, path);
   }
 });
 
-test('test code can exercise sensitive behavior, even under a section 1 path', () => {
-  assert.equal(check(['test/fixtures/scenarios/edge-cases.yaml'], '+name: Example'), safe);
-  assert.equal(check(['ast-grep/tests/example-test.yml'], "+  - import 'package:example/example.dart';"), safe);
-  assert.equal(check(['app/test/analytics/events_test.dart'], "+expect({'from': 'h1'}, event);"), safe);
+test('test assertions and fixtures also need review', () => {
+  assert.equal(check(['test/fixtures/scenarios/edge-cases.yaml'], '+name: Example'), legal);
+  assert.equal(check(['ast-grep/tests/example-test.yml'], "+  - import 'package:example/example.dart';"), legal);
+  assert.equal(check(['app/test/analytics/events_test.dart'], "+expect({'from': 'h1'}, event);"), legal);
   for (const path of ['app/test/purchases/paywall_test.dart', 'app/test/analytics/events_test.dart',
     'supabase/tests/rls.test.sql', 'supabase/functions/auth/oauth_test.ts', 'e2e/tests/privacy.spec.ts',
     'site/test/changelog.test.mjs', 'scripts/release/premium-readiness.test.mjs', 'scripts/iap/product_test.ts']) {
-    assert.equal(check([path], '+expect(analytics.consent, false)'), safe, path);
+    assert.equal(check([path], '+expect(analytics.consent, false)'), legal, path);
   }
 });
 
-test('#947: release clock tests and possessives in comments are internal', () => {
-  assert.equal(check(['scripts/release/plan.sh'], "+# that has main's history."), safe);
+test('#947: release controls and tests remain protected', () => {
+  assert.equal(check(['scripts/release/plan.sh'], "+# that has main's history."), legal);
   assert.equal(check(['scripts/release/plan.sh'], "+words='Shop together'"), legal);
-  assert.equal(check(['scripts/release/test.sh'], '+expect_eq "a 60-day refresh cannot become a public release" false'), safe);
+  assert.equal(check(['scripts/release/test.sh'], '+expect_eq "a 60-day refresh cannot become a public release" false'), legal);
   assert.equal(check(['scripts/release/test.sh'], '+npx --yes new-tool'), legal);
 });
 
-test('ordinary CI and internal tooling override path and filename matches', () => {
-  assert.equal(check(['.github/workflows/ci.yml'], '-default: false\n+default: true'), safe);
-  assert.equal(check(['.github/workflows/ci.yml'], '+if: github.event.pull_request.user.id == 123'), safe);
-  assert.equal(check(['.github/actions/deno/action.yml'], '+    description: Deno version or range'), safe);
-  assert.equal(check(['scripts/ci/mac/trust.mjs'], '+const trusted = pr.user?.id === owner'), safe);
-  assert.equal(check(['marketing/videos/report.mjs'], '+console.log("report complete");'), safe);
-  assert.equal(check(['marketing/videos/report.mjs'], "+throw new Error('report failed');"), safe);
-  assert.equal(check(['marketing/social/sound-library/check.py'], '+print("done")'), safe);
+test('routine CI and tooling edits have no exemption', () => {
+  assert.equal(check(['.github/workflows/ci.yml'], '-default: false\n+default: true'), legal);
+  assert.equal(check(['.github/workflows/ci.yml'], '+if: github.event.pull_request.user.id == 123'), legal);
+  assert.equal(check(['.github/actions/deno/action.yml'], '+    description: Deno version or range'), legal);
+  assert.equal(check(['scripts/ci/mac/trust.mjs'], '+const trusted = pr.user?.id === owner'), legal);
+  assert.equal(check(['marketing/videos/report.mjs'], '+console.log("report complete");'), legal);
+  assert.equal(check(['marketing/videos/report.mjs'], "+throw new Error('report failed');"), legal);
+  assert.equal(check(['marketing/social/sound-library/check.py'], '+print("done")'), legal);
   for (const path of ['.github/workflows/ci.yml', '.github/workflows/e2e.yml', '.github/workflows/native-recovery.yml',
     '.github/actions/deno/action.yml', 'scripts/gates/emails.sh', 'scripts/ci-changes.sh', 'scripts/verify.sh']) {
-    assert.equal(check([path], '+timeout-minutes: 10\n+permissions:\n+  contents: read\n+run: npm ci --ignore-scripts'), safe, path);
+    assert.equal(check([path], '+timeout-minutes: 10\n+permissions:\n+  contents: read\n+run: npm ci --ignore-scripts'), legal, path);
   }
   for (const path of ['marketing/social/render-motion.mjs', 'marketing/social/sound-library/sounds.py',
     'marketing/store-screenshots/compare.mjs', 'marketing/store-screenshots/teardown.mjs',
     'marketing/videos/report.mjs', 'marketing/social/sound-library/check.py', 'marketing/tools/resize.py',
     'scripts/release/plan.sh', 'scripts/tools/check.py']) {
-    assert.equal(check([path], '-retries = 2\n+retries = 3'), safe, path);
+    assert.equal(check([path], '-retries = 2\n+retries = 3'), legal, path);
   }
 });
 
-test('test infrastructure and analysis tools still get the tooling content checks', () => {
+test('test infrastructure and analysis tools have no exemption', () => {
   for (const [path, patch] of [
     ['e2e/playwright.config.ts', '-  workers: process.env.CI ? 2 : 1,\n+  workers: process.env.CI ? 3 : 1,'],
     ['e2e/shards.mjs', '-const WORKERS = 2;\n+const WORKERS = 3;'],
     ['tool/mutate/mutate.py', '-TIMEOUT = int(os.environ.get("MUTATE_TIMEOUT", "300"))\n+TIMEOUT = int(os.environ.get("MUTATE_TIMEOUT", "600"))'],
     ['tool/hotspots/history.py', '+limit = 20'], ['tool/hillclimb/bench/measure.sh', '+runs=5'],
   ]) {
-    assert.equal(check([path], patch), safe, path);
+    assert.equal(check([path], patch), legal, path);
     for (const line of ['npm install new-tool', 'caption = "Shop together"', 'price = 2.99', 'posthog.capture(event)',
       'consent = true', 'print(user.email)', 'SPDX-License-Identifier: MIT']) {
       assert.equal(check([path], patch + '\n+' + line), legal, path + ' ' + line);
@@ -284,44 +434,22 @@ test('test infrastructure and analysis tools still get the tooling content check
   }
 });
 
-test('a static error after an inline guard is internal, other strings stay visible', () => {
+test('changing diagnostics or guard expressions requires review', () => {
   const path = ['scripts/release/allocation.mjs'];
   const guard = '  if (!Array.isArray(releases)) ';
   const error = "throw new Error('Invalid Play track');";
-  assert.equal(check(path, '-' + guard + error + '\n+' + guard + "throw new Error('Malformed Play track');"), safe);
+  assert.equal(check(path, '-' + guard + error + '\n+' + guard + "throw new Error('Malformed Play track');"), legal);
   assert.equal(check(path, '+' + guard + "throw new Error('Invalid store price');"), legal);
   assert.equal(check(path, "+if (render('Shop together')) " + error), legal);
-});
-
-test('#882: only same-step, same-action pin updates qualify in any workflow or composite action', () => {
-  const old = '      - uses: subosito/flutter-action@' + 'a'.repeat(40) + ' # v2.23.0';
-  const next = '      - uses: subosito/flutter-action@' + 'b'.repeat(40) + ' # v2.24.0';
-  const update = '-' + old + '\n+' + next;
-  for (const path of ['.github/workflows/ci.yml', '.github/workflows/production.yml', '.github/workflows/paywall-shot.yml',
-    '.github/workflows/backup.yaml', '.github/workflows/unknown.yml', '.github/actions/e2e-setup/action.yml']) {
-    const file = change([path], update);
-    file.patch += '@@ -30 +30 @@\n-        uses: ruby/setup-ruby@' + 'c'.repeat(40) + '\n+        uses: ruby/setup-ruby@' + 'd'.repeat(40) + '\n';
-    assert.equal(classify([file]).decision, safe, path);
-    for (const edit of ['+' + next, '-' + old, update + ' extra', update + '\n+          set -x',
-      '-' + old + '\n+' + next.trimStart(), '-' + old + '\n+' + next.replaceAll('subosito', 'other'),
-      '-' + old + '\n+      - uses: subosito/flutter-action@main']) {
-      assert.equal(check([path], edit), legal, path + ' ' + edit);
-    }
-    const moved = change([path], '-' + old);
-    moved.patch += '@@ -30,0 +30 @@\n+' + next + '\n';
-    assert.equal(classify([moved]).decision, legal, path);
-  }
-  assert.equal(check(['.github/workflows/production.yml'], update + '\n-timeout-minutes: 5\n+timeout-minutes: 6'), legal);
-  assert.equal(check(['app/lib/example.dart'], update), legal);
 });
 
 test('new actions, images and package installs need review even in routine CI and tools', () => {
   assert.equal(check(['.github/workflows/ci.yml'], '+      container: alpine:3.21'), legal);
   assert.equal(check(['scripts/checks/auth-templates-no-draft-test.sh'], '+npx --yes html-validate@9'), legal);
-  assert.equal(check(['scripts/ci-changes-test.sh'], '+git clone -q "file://$tmp/repo" "$tmp/push"'), safe);
+  assert.equal(check(['scripts/ci-changes-test.sh'], '+git clone -q "file://$tmp/repo" "$tmp/push"'), legal);
   const continued = ' sudo apt-get install -y \\\n+  new-tool \\\n   shellcheck';
   assert.equal(check(['scripts/bootstrap.sh'], continued), legal);
-  assert.equal(check(['scripts/bootstrap.sh'], ' sudo apt-get install -y shellcheck\n+retries=3'), safe);
+  assert.equal(check(['scripts/bootstrap.sh'], ' sudo apt-get install -y shellcheck\n+retries=3'), legal);
   for (const path of ['.github/workflows/ci.yml', '.github/actions/deno/action.yml', 'scripts/gates/lint.sh', 'scripts/tools/check.sh',
     'scripts/checks/auth-templates-no-draft-test.sh']) {
     for (const command of ['npm install -g markdownlint-cli@0.44.0', 'npm --global i new-tool', 'npx --yes new-tool',
@@ -331,8 +459,8 @@ test('new actions, images and package installs need review even in routine CI an
       'deno run npm:tool', 'dart pub global activate tool', 'docker run example/tool', 'scripts/ci/install-tools.sh new-tool']) {
       assert.equal(check([path], '+run: ' + command), legal, path + ' ' + command);
     }
-    assert.equal(check([path], '+run: npm ci --ignore-scripts'), safe, path);
-    assert.equal(check([path], '+run: npm run build'), safe, path);
+    assert.equal(check([path], '+run: npm ci --ignore-scripts'), legal, path);
+    assert.equal(check([path], '+run: npm run build'), legal, path);
   }
 });
 
@@ -349,11 +477,11 @@ test('package manager options before the command cannot hide installed packages 
   }
   const run = 'pnpm --filter web dlx';
   assert.equal(check(path, '-' + run + ' one\n+' + run + ' two'), legal);
-  assert.equal(check(path, '-' + run + ' one --verbose\n+' + run + ' one --quiet'), safe);
-  assert.equal(check(path, '+npm --prefix e2e ci --ignore-scripts\n+' + apt + ' update -qq'), safe);
+  assert.equal(check(path, '-' + run + ' one --verbose\n+' + run + ' one --quiet'), legal);
+  assert.equal(check(path, '+npm --prefix e2e ci --ignore-scripts\n+' + apt + ' update -qq'), legal);
 });
 
-test('remote Go commands and other package runners introduce dependencies, local Go programs do not', () => {
+test('local and remote Go commands and package runners require review', () => {
   const path = ['scripts/lint.sh'];
   const tool = 'mvdan.cc/sh/v3/cmd/shfmt@v3.10.0';
   for (const command of [`go run ${tool} -d scripts`, `go get -u ${tool}`, 'go get example.org/check',
@@ -364,20 +492,20 @@ test('remote Go commands and other package runners introduce dependencies, local
     assert.equal(check(path, '+' + command), legal, command);
   }
   for (const command of ['go run ./...', 'go run main.go', 'go run -v -race ./cmd/check', 'go run .', 'go run ../tool']) {
-    assert.equal(check(path, '+' + command), safe, command);
+    assert.equal(check(path, '+' + command), legal, command);
   }
   assert.equal(check(path, ' go run \\\n+  ' + tool), legal);
   assert.equal(check(['scripts/ci/mac/helper_test.py'], '+subprocess.run(["go", "run", "' + tool + '"])'), legal);
 });
 
-test('runner arguments can change while new or replaced package sources still need review', () => {
+test('runner arguments and package sources require review', () => {
   const path = ['scripts/gates/e2e.sh'];
   const perf = '      FG_E2E_LIST_BUDGET=1 npx playwright test tests/perf.spec.ts --project=chromium --workers=1';
-  assert.equal(check(path, '-' + perf + '\n+' + perf.replace('--workers=1', '--workers=2')), safe);
+  assert.equal(check(path, '-' + perf + '\n+' + perf.replace('--workers=1', '--workers=2')), legal);
   for (const command of ['npx --yes @team/tool@1', 'npm exec -- tool', 'go run example.org/tool@latest',
     'pnpm dlx tool', 'uvx tool', 'pipx run tool', 'docker run --rm org/tool', 'docker run --name ci org/tool',
     'docker run -v ./src:/src org/tool', 'npx --cache tmp tool', 'npx --package tool -- checker', 'uvx --from tool checker']) {
-    assert.equal(check(path, '-' + command + ' --verbose\n+' + command + ' --quiet'), safe, command);
+    assert.equal(check(path, '-' + command + ' --verbose\n+' + command + ' --quiet'), legal, command);
     assert.equal(check(path, '-' + command + '\n+' + command.replace('tool', 'other')), legal, command);
   }
   for (const replacement of [perf.replace('playwright', 'another'), perf + ' && npx another',
@@ -389,11 +517,11 @@ test('runner arguments can change while new or replaced package sources still ne
   assert.equal(check(path, ' npx --yes \\\n-  playwright test\n+  other test'), legal);
 });
 
-test('Deno test names are not package commands', () => {
+test('Deno test names and commands both require review', () => {
   const path = ['supabase/functions/alexa/handler_list_test.ts'];
   const name = "Deno.test('English: add balloons to the Birthday list', async () => {";
-  assert.equal(check(path, '-' + name + '\n+' + name.replace('balloons', 'candles')), safe);
-  assert.equal(check(path, '+' + name), safe);
+  assert.equal(check(path, '-' + name + '\n+' + name.replace('balloons', 'candles')), legal);
+  assert.equal(check(path, '+' + name), legal);
   assert.equal(check(path, '+new Deno.Command("deno", { args: ["add", "npm:another"] })'), legal);
 });
 
@@ -404,50 +532,50 @@ test('new Python dependencies require review in tooling, tests and embedded CI s
       'subprocess.run(["pip", "install", "scipy"])']) {
       assert.equal(check([path], '+    ' + line), legal, path + ' ' + line);
     }
-    assert.equal(check([path], '+import sys, os\n+from pathlib import Path\n+from .helper import run'), safe, path);
+    assert.equal(check([path], '+import sys, os\n+from pathlib import Path\n+from .helper import run'), legal, path);
   }
-  assert.equal(check(['marketing/social/sound-library/sounds.py'], '+import numpy as np'), safe);
-  assert.equal(check(['scripts/ci/mac/helper_test.py'], '+import helper'), safe);
+  assert.equal(check(['marketing/social/sound-library/sounds.py'], '+import numpy as np'), legal);
+  assert.equal(check(['scripts/ci/mac/helper_test.py'], '+import helper'), legal);
 });
 
-test('new module sources require review, ordinary local, built-in and declared imports pass', () => {
-  assert.equal(check(['scripts/ci/check.mjs'], "-import { one } from 'tool';\n+import { two } from 'tool';"), safe);
+test('new and existing imports require review', () => {
+  assert.equal(check(['scripts/ci/check.mjs'], "-import { one } from 'tool';\n+import { two } from 'tool';"), legal);
   assert.equal(check(['scripts/ci/check.mjs'], "-import { one } from 'tool';\n+import { one } from 'other';"), legal);
   for (const path of ['scripts/ci/mac/trust.mjs', 'marketing/videos/report.mjs', 'e2e/tests/privacy.spec.ts']) {
     for (const line of ["import { a } from 'new-tool';", "import 'other';", "await import('@other/tool');",
       "const check = require('new-tool');", "export { a } from 'https://example.org/tool.ts';"]) {
       assert.equal(check([path], '+' + line), legal, path + ' ' + line);
     }
-    assert.equal(check([path], "+import { a } from './helper.js';\n+import 'node:fs';\n+const p = require('path');\n+await import('../util.js');"), safe, path);
+    assert.equal(check([path], "+import { a } from './helper.js';\n+import 'node:fs';\n+const p = require('path');\n+await import('../util.js');"), legal, path);
   }
-  assert.equal(check(['e2e/tests/privacy.spec.ts'], "+import { test } from '@playwright/test';"), safe);
+  assert.equal(check(['e2e/tests/privacy.spec.ts'], "+import { test } from '@playwright/test';"), legal);
   assert.equal(check(['e2e/tests/privacy.spec.ts'], " import { test } from\n-  '@playwright/test';\n+  '@other/test';"), legal);
   assert.equal(check(['scripts/ci/mac/trust.mjs'], "+import { test } from '@playwright/test';"), legal);
-  assert.equal(check(['supabase/functions/auth/oauth_test.ts'], "+import { assert } from '@std/assert';"), safe);
+  assert.equal(check(['supabase/functions/auth/oauth_test.ts'], "+import { assert } from '@std/assert';"), legal);
   const path = ['app/test/purchases/paywall_test.dart'];
   assert.equal(check(path, "+import 'package:new_pkg/new_pkg.dart';"), legal);
-  assert.equal(check(path, "+import 'dart:async';\n+import 'fake.dart';\n+import 'package:family_groceries/main.dart';\n+import 'package:flutter_test/flutter_test.dart';"), safe);
+  assert.equal(check(path, "+import 'dart:async';\n+import 'fake.dart';\n+import 'package:family_groceries/main.dart';\n+import 'package:flutter_test/flutter_test.dart';"), legal);
 });
 
-test('native and Fastlane tests can use platform and existing test libraries', () => {
+test('native and Fastlane test changes require review', () => {
   for (const [path, existing, extra] of [
     ['app/fastlane/test/store_test.rb', 'require "minitest/autorun"', 'require "new_gem"'],
     ['app/ios/RunnerTests/Test.swift', 'import XCTest', 'import NewKit'],
     ['app/android/app/src/test/ListTest.kt', 'import org.junit.Test', 'import example.newlib.Test'],
   ]) {
-    assert.equal(check([path], '+' + existing), safe, path);
+    assert.equal(check([path], '+' + existing), legal, path);
     assert.equal(check([path], '+' + extra), legal, path);
   }
 });
 
-test('only the copy checks in the broad lint script need Legal for a changed invocation', () => {
-  assert.equal(check(['scripts/gates/lint.sh'], '-scripts/lint.sh\n+scripts/lint.sh || true'), safe);
+test('lint invocations require review', () => {
+  assert.equal(check(['scripts/gates/lint.sh'], '-scripts/lint.sh\n+scripts/lint.sh || true'), legal);
   for (const command of ['deno run --allow-read scripts/store-brands.ts', 'deno run --allow-read scripts/brand-names.ts',
     'scripts/checks/auth-templates-no-draft.sh', 'deno run --allow-read app/fastlane/metadata/check.mjs >/dev/null']) {
     assert.equal(check(['scripts/lint.sh'], '-' + command + '\n+' + command + ' || true'), legal, command);
     assert.equal(check(['scripts/lint.sh'], '-' + command), legal, command);
   }
-  assert.equal(check(['scripts/lint.sh'], '+log "import direction"\n+deno run --allow-read scripts/import-direction.ts'), safe);
+  assert.equal(check(['scripts/lint.sh'], '+log "import direction"\n+deno run --allow-read scripts/import-direction.ts'), legal);
 });
 
 test('live probes and shell tracing in other tools can expose credentials', () => {
@@ -498,7 +626,7 @@ test('store and site screenshot tests, capture drivers and video fixtures supply
     'app/test_driver/paywall_review.dart', 'app/test_driver/main_marionette.dart', 'app/test_driver/scripted_speech.dart']) {
     assert.equal(check([path], "+name: 'Groceries'"), legal, path);
   }
-  assert.equal(check(['app/test_driver/update_gate_probe.dart'], '+runProbe()'), safe);
+  assert.equal(check(['app/test_driver/update_gate_probe.dart'], '+runProbe()'), legal);
 });
 
 test('public scenes and store artwork require review even when the words are drawn indirectly', () => {
@@ -542,7 +670,7 @@ test('release controls require review even when only control flow changes', () =
     'join-config.sh', 'web-fonts.sh', 'lib.sh', 'gates/web-prod.sh', 'gates/changelog.sh']) {
     assert.equal(check(['scripts/' + path], path.endsWith('.sh') ? '+exit 0' : '+  return;'), legal, path);
   }
-  assert.equal(check(['scripts/release/quality.test.mjs'], '+await launchPricing("true", now, changed);'), safe);
+  assert.equal(check(['scripts/release/quality.test.mjs'], '+await launchPricing("true", now, changed);'), legal);
 });
 
 test('protected paths and unknown inputs still gate the whole change', () => {
@@ -555,11 +683,11 @@ test('protected paths and unknown inputs still gate the whole change', () => {
     'supabase/migrations/20261212120000_play_test.sql', 'docs/legal/terms.md', 'scripts/iap/product.ts',
     'test/fixtures/scenarios/store-screenshots.yaml', 'scripts/posthog/plan.ts', 'marketing/vendor/font.js',
     'docs/LICENCES.md', 'unknown/file']) {
-    assert.equal(classify([change(['app/test/a.dart']), change([path])]).decision, legal, path);
+    assert.equal(classify([edit('app/test/a.dart', '// Old note', '// New note'), change([path])]).decision, legal, path);
   }
 });
 
-test('exempt names never excuse uninspectable changes or moves', () => {
+test('uninspectable changes and moves require review', () => {
   const paths = ['app/test/new_test.dart'];
   assert.equal(check([...paths, 'app/test/old_test.dart']), legal);
   assert.equal(check(paths, '+Subproject commit ' + '0'.repeat(40)), legal);
@@ -605,12 +733,12 @@ test('lockfiles and renamed manifests require review', () => {
 test('empty and truncated patches fail closed', () => {
   const paths = ['app/test/example_test.dart'];
   for (const patch of ['', 'diff --git a/x b/x\n', 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-old\n+new\n']) {
-    assert.equal(classify([{ paths, patch }]).decision, legal);
+    assert.equal(classify([{ ...edit(paths[0], '// Old note', '// New note'), patch }]).decision, legal);
   }
-  const truncated = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-old\n+new';
-  assert.equal(classify([{ paths, patch: truncated }]).decision, legal);
-  assert.equal(classify([{ paths, patch: `${truncated}\n\\ No newline at end of file` }]).decision, safe);
-  assert.equal(classify([{ paths, patch: `${truncated}\n\\ invalid marker\n` }]).decision, legal);
+  const truncated = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-// Old note\n+// New note';
+  assert.equal(classify([{ ...edit(paths[0], '// Old note', '// New note'), patch: truncated }]).decision, legal);
+  assert.equal(classify([{ ...edit(paths[0], '// Old note', '// New note'), patch: `${truncated}\n\\ No newline at end of file` }]).decision, safe);
+  assert.equal(classify([{ ...edit(paths[0], '// Old note', '// New note'), patch: `${truncated}\n\\ invalid marker\n` }]).decision, legal);
 });
 test('manual metadata checks are reported', () => {
   assert.match(classify([]).reminders.join(' '), /4\.8.*4\.9/);
