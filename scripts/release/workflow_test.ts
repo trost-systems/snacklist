@@ -382,7 +382,27 @@ Deno.test('Production reserves before submission and a hold acquired after plann
   assert(uploaded?.if?.includes("needs.android.outputs.uploaded == 'true'"));
 });
 
-Deno.test('only the uploader holds the Play edit lock and it verifies this signed artifact before authentication', () => {
+Deno.test('Android planning holds the Play edit lock while reading the inventory', () => {
+  const { plan, android } = read('release');
+  assert(plan && android);
+  assertEquals(plan.concurrency, {
+    group: "${{ needs.select.outputs.platform == 'ios' && format('ios-plan-{0}', github.run_id) || 'play-edits' }}",
+    'cancel-in-progress': false,
+  });
+  assertEquals(android.concurrency, { group: 'play-edits', 'cancel-in-progress': false });
+  const decide = plan.steps.findIndex(s => s.id === 'decide');
+  const credentials = plan.steps.findIndex(s => s.uses?.startsWith('google-github-actions/auth@'));
+  const inventory = plan.steps.findIndex(s => s.run === 'bundle exec fastlane android snapshot');
+  const allocate = plan.steps.findIndex(s => s.id === 'allocate');
+  assert(decide >= 0 && decide < credentials && credentials < inventory && inventory < allocate);
+  for (const step of [credentials, inventory]) {
+    assertEquals(plan.steps[step]?.if, "steps.decide.outputs.ship == 'true' && steps.credentials.outputs.android == 'true'");
+  }
+  assertEquals(plan.steps[inventory]?.env?.PLAY_JSON, '${{ runner.temp }}/play.json');
+  assertEquals(plan.steps[allocate]?.env?.PLAY_JSON, plan.steps[inventory]?.env?.PLAY_JSON);
+});
+
+Deno.test('the builder has no Play access and the locked uploader verifies the signed artifact before authentication', () => {
   const jobs = read('release');
   const upload = jobs.android;
   assert(upload);

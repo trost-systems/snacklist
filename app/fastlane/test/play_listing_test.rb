@@ -5,6 +5,7 @@ require "minitest/autorun"
 require "tmpdir"
 require "fileutils"
 require "yaml"
+require "google/apis/androidpublisher_v3"
 require_relative "../play_listing"
 
 class PlayListingTest < Minitest::Test
@@ -134,7 +135,6 @@ class PlayListingTest < Minitest::Test
   end
 
   def test_production_releases_parse_plays_releases_endpoint
-    require "google/apis/androidpublisher_v3"
     api = Google::Apis::AndroidpublisherV3
     summary = api::ReleaseSummary.new(release_lifecycle_state: "RELEASE_LIFECYCLE_STATE_APPROVED_NOT_PUBLISHED",
                                       release_name: "1541 (1.0.0)",
@@ -146,6 +146,68 @@ class PlayListingTest < Minitest::Test
       api::ListReleaseSummariesResponse.new(releases: [summary])
     end
     assert_equal HELD, PlayListing.production_releases(service, "com.snacklist.app")
+  end
+
+  def quota(status: 403, body: JSON.generate(error: { code: 403, status: "PERMISSION_DENIED",
+                                                     message: "Listing releases quota exceeded." }))
+    Google::Apis::ClientError.new("Invalid request", status_code: status, body: body)
+  end
+
+  def read_production(responses, delays, **options)
+    service = Object.new
+    service.define_singleton_method(:list_application_track_releases) do |parent|
+      raise "wrong track" unless parent == "applications/com.snacklist.app/tracks/production"
+
+      response = responses.shift
+      raise response if response.is_a?(Exception)
+
+      response
+    end
+    PlayListing.production_releases(service, "com.snacklist.app", wait: ->(seconds) { delays << seconds }, **options)
+  end
+
+  def test_only_confirmed_release_list_quota_retries_the_production_read
+    ok = Google::Apis::AndroidpublisherV3::ListReleaseSummariesResponse.from_json(JSON.generate(
+      releases: [{ releaseLifecycleState: "RELEASE_LIFECYCLE_STATE_PUBLISHED", activeArtifacts: [{ versionCode: 1541 }] }]
+    ))
+    delays = []
+    _out, warnings = capture_io { assert_equal LIVE, read_production([quota, quota, ok], delays) }
+    assert_equal [5, 15], delays
+    assert_equal 2, warnings.lines.size
+    delays.clear
+    responses = [quota, quota, quota, ok]
+    capture_io do
+      error = assert_raises(RuntimeError) { read_production(responses, delays) }
+      assert_match(/quota exhausted/, error.message)
+      assert_nil error.cause
+    end
+    assert_equal [5, 15], delays
+    assert_equal [ok], responses
+  end
+
+  def test_polling_shares_one_quota_budget_across_successful_reads
+    ok = Google::Apis::AndroidpublisherV3::ListReleaseSummariesResponse.new(releases: [])
+    responses = [quota, ok, quota, ok, quota, ok]
+    delays = []
+    budget = PlayListing::QUOTA_DELAYS.dup
+    capture_io do
+      2.times { assert_equal [], read_production(responses, delays, quota_delays: budget) }
+      assert_raises(RuntimeError) { read_production(responses, delays, quota_delays: budget) }
+    end
+    assert_equal [5, 15], delays
+    assert_equal [ok], responses
+  end
+
+  def test_no_retry_for_access_denied_or_ambiguous_responses
+    [quota(status: 401), quota(body: "invalid"),
+     quota(body: JSON.generate(error: { code: 403, status: "PERMISSION_DENIED", message: "Permission denied." })),
+     quota(body: JSON.generate(error: { code: 403, message: "Listing releases quota exceeded." })),
+     quota(body: JSON.generate(error: { code: 400, status: "PERMISSION_DENIED", message: "Listing releases quota exceeded." }))
+    ].each do |refusal|
+      delays = []
+      assert_same refusal, assert_raises(Google::Apis::ClientError) { read_production([refusal], delays) }
+      assert_empty delays
+    end
   end
 
   def test_upload_while_the_release_is_held_opens_no_edit_without_the_held_path

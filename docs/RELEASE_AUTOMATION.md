@@ -690,6 +690,21 @@ decision cancels the existing consent.
   GitHub identity and returns only the decision and that job's own
   run, attempt and workflow SHA. Deploy the reviewed Guard before relying
   on this check. No GitHub App permissions or store credentials change.
+- Android planning shares the `play-edits` lock with upload and publication.
+  It reads [all tracks](https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/list)
+  once in a temporary edit and discards it before writing the inventory.
+  Count every version code, including drafts and additional test tracks.
+  An empty beta track is valid. A missing standard track, a malformed
+  release or failed cleanup stops allocation. The lock ends before the
+  build starts. An iOS-only plan skips the Play lock and Google access.
+- Edit status only informs build allocation. Production still reads
+  [release summaries](https://developers.google.com/android-publisher/api-ref/rest/v3/applications.tracks.releases/list)
+  to distinguish review, a hold and publication. If the Ruby reader gets
+  Play's specific release-list quota denial (HTTP 403), it retries that
+  GET after 5 and 15 seconds. The five-minute publication poll shares
+  those two retries across all its reads. Other 403 responses stop immediately.
+  This retry never repeats a store write. The protected publisher uses
+  the reader at its reviewed controller pin.
 - Successful notes and a successful plan start the platform jobs together.
   Each must match the selected commit and the current attempt. The Android
   builder signs without a Google identity and encrypts the bundle for the

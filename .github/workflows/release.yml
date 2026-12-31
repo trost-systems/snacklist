@@ -172,6 +172,11 @@ jobs:
     if: needs.select.outputs.inspect == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Android plans briefly open an edit to list all tracks. Release this
+    # lock before signing or waiting for the TestFlight upload.
+    concurrency:
+      group: ${{ needs.select.outputs.platform == 'ios' && format('ios-plan-{0}', github.run_id) || 'play-edits' }}
+      cancel-in-progress: false
     environment: internal
     permissions:
       contents: read
@@ -279,7 +284,7 @@ jobs:
         with:
           workload_identity_provider: ${{ env.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.PLAY_SERVICE_ACCOUNT }}
-      - name: Read Play without opening an edit
+      - name: Read all Play tracks and discard the temporary edit
         if: steps.decide.outputs.ship == 'true' && steps.credentials.outputs.android == 'true'
         working-directory: app
         env:
