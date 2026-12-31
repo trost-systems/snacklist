@@ -20,13 +20,13 @@
 #   emails    only when the mails' sources or outputs change: emails/, supabase/templates/,
 #             supabase/config.toml, the design tokens, the Market foundations, the mail assets in
 #             site/public/email/ or its gate
-# Without a range (the nightly run, a manual run) and when the CI definition itself changes
+# Without a range (nightly, manual and Release runs) and when the CI definition itself changes
 # (this script, ci.yml, .fvmrc, the composite actions, lib.sh, the SDK reader, the e2e summary), everything
 # runs. A gate's own script is code: it runs the heavy gates, and its own gate where that has a
 # switch (job 221: of 136 merged PRs, 10 ran android and ios only for another gate's script).
 # The on-demand e2e (e2e.yml, scripts/ci-e2e.sh, job 27) is not part of ci.yml:
 # alone it needs only the lint gate (actionlint, shellcheck, check-gates), which always runs.
-# A push to main gets the entire push range unless a PR or the merge queue already covered it.
+# --main-push can replay a historical range. The push workflow itself runs only guards.
 # releases/flags.json is code, except where a change touches only holds.* and none of APP_HOLDS
 # (job 475): the site alone reads those holds (and the changelog gate, in the lint job), so the
 # change counts like a site file. A flags.* edit, a hold added or removed, or invalid JSON stays code.

@@ -55,7 +55,7 @@ function state() {
   process.env.STORE_REVIEW_WATCH = 'enabled';
   return { requests: { 3: { previous: 'approved', merged: sha } }, incidents: {}, releases: {}, last: prior,
     firstRelease: now - 1000, health: { checked: ['1.0.6+1717'], at: now - 1 },
-    queued: { run: '617', attempt: '1', version: '1.0.6', sha, build: 1717, artifact: '391', purchases: false,
+    queued: { run: '617', attempt: '1', verification: '617:1:' + sha, version: '1.0.6', sha, build: 1717, artifact: '391', purchases: false,
       ipa: hash, aab: hash, web: hash, startup: hash, archive: hash, started: now - 300 } };
 }
 

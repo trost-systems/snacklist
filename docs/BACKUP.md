@@ -65,7 +65,7 @@ the keepalive ([`DEPLOY.md`](DEPLOY.md)).
 | pg_dump and age | apt or the PGDG repository was down | Rerun the workflow |
 
 GitHub disables the schedule after 60 days without repository activity.
-Every push to `main` re-enables it (CI job `keepalive-schedule`). By hand:
+Every push to `main` re-enables it (CI maintenance job `keepalive-schedule`). By hand:
 `gh workflow enable backup.yml -R trost-systems/family-groceries`.
 
 ## The key

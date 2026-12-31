@@ -17,6 +17,14 @@ const hex = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const id = value => typeof value === 'string' && /^[1-9]\d{0,16}$/.test(value);
 const checksum = bytes => createHash('sha256').update(bytes).digest('hex');
 const digest = value => checksum(JSON.stringify(value));
+// Set only after reading GitHub's successful jobs. Older queued or active
+// rows cannot inherit verification from a green main push or a later rerun.
+const verification = c => [c.run, c.attempt, c.sha].join(':');
+// The same single in-flight upload as in scripts/release/candidate.mjs.
+// The guard may already have queued or qualified it before the upgrade.
+const isBuild1803 = c => c.run === '52875532823' && c.attempt === '1' && c.version === '1.0.10' &&
+  c.build === 1803 && c.sha === 'a41abb388d79a6ae6d0ac6d00be8ff0e2996b2a9' && c.purchases === true;
+const hasEvidence = c => c.verification === verification(c) || (c.verification === undefined && isBuild1803(c));
 export const liveMode = () => process.env.GUARD_MODE === 'ship';
 export function validateManifest(c, run, artifact) {
   insist(String(run.id) === c.run && run.workflow_id === 393725273 && run.path === '.github/workflows/release.yml' &&
@@ -50,7 +58,11 @@ export async function candidate(runId, read) {
   const entries = unzipSync(bytes, { filter: f => f.name === 'candidate.json' && f.originalSize <= 4096 });
   const c = JSON.parse(Buffer.from(entries['candidate.json']).toString('utf8'));
   const verified = validateManifest(c, run, artifacts.artifacts.find(a => String(a.id) === c.artifact));
-  for (const name of ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + c.sha]) {
+  const required = ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + c.sha];
+  if (!isBuild1803(verified) || jobs.jobs.some(j => j.name?.startsWith('Verify '))) {
+    required.push('Verify ' + c.sha + ' / ci-ok');
+  }
+  for (const name of required) {
     const matches = jobs.jobs.filter(j => j.name === name);
     insist(matches.length === 1 && matches[0].conclusion === 'success' && matches[0].run_id === run.id &&
       matches[0].run_attempt === run.run_attempt && matches[0].head_sha === run.head_sha,
@@ -64,17 +76,21 @@ export async function candidate(runId, read) {
   insist(['ahead', 'identical'].includes(compare.status), 'Release SHA is outside main');
   const ci = await read('/actions/workflows/393139098/runs?event=push&branch=main&head_sha=' + c.sha + '&per_page=1');
   const last = ci.workflow_runs[0];
-  insist(last?.conclusion === 'success' && last.head_sha === c.sha && last.head_repository?.id === repoId &&
+  insist(last?.event === 'push' && last.head_branch === 'main' && last.repository?.id === repoId &&
+    last.status === 'completed' && last.conclusion === 'success' && last.head_sha === c.sha && last.head_repository?.id === repoId &&
     last.workflow_id === 393139098, 'Missing trusted CI');
   const started = Date.parse(last.created_at);
   insist(Number.isSafeInteger(started), 'Unknown CI start time');
-  return { ...verified, started };
+  // Preserve the original identity of the in-flight pair without inventing a receipt.
+  if (isBuild1803(verified)) return { ...verified, started };
+  return { ...verified, started, verification: verification(verified) };
 }
 
 // The old public ledger ends at 1.0.3. Never infer the next baseline from
 // internal uploads. Both provider reads must independently match this release.
 const bridge = { sha: 'b946f978ca7eac4d389c3318515b0d26a15a2d28', version: '1.0.4', build: 1701 };
 export function verifyObservation(data, c, input, initial) {
+  insist(hasEvidence(c), 'Missing CI verification for this release attempt');
   const prior = data.last || bridge;
   const { apple, play } = input.snapshot || {};
   insist(input.quality === true && apple && play && c.build > prior.build, 'Missing release preflight');
@@ -422,7 +438,7 @@ export function advance(data, input, now, submitOnly = false, publisherJob = nul
 }
 
 export async function pushWeb(row) {
-  insist(liveMode() && row.phase === 'web' && rolloutAllowed(row), 'Publication is disabled');
+  insist(liveMode() && hasEvidence(row) && row.phase === 'web' && rolloutAllowed(row), 'Publication is disabled');
   const read = await github('inspect');
   const ref = await read('/git/ref/heads/release');
   if (ref.object.sha === row.sha) return;
@@ -440,7 +456,7 @@ export async function webDescriptor(request) {
     data.last?.run === row.run && data.last.sha === row.sha && data.last.build === row.build &&
     data.last.version === row.version;
   if (!row || source !== row.sha || !['web', 'record', 'complete'].includes(row.phase) ||
-      !(complete || rolloutAllowed(row)) || row.pausedAt) {
+      !(complete || hasEvidence(row) && rolloutAllowed(row)) || row.pausedAt) {
     throw new Refusal(404, 'Unknown deployment');
   }
   const read = await github('inspect');

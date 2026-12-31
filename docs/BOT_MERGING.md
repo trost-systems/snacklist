@@ -4,6 +4,18 @@ This runbook covers the Legal conditions for delegated merging. It does not
 itself grant delegation or replace Peter's existing release permissions.
 The product check by PM and all required CI and release checks still apply.
 
+## Codex PR review
+
+The external bot requests Codex reviews. No workflow in this repository
+starts a Codex PR review. Request one review when the PR is ready, then
+request another only if the diff against its base has changed since review.
+Compare the actual patch, including conflict resolutions. A new SHA alone,
+an unchanged rebase, a CI retry or a label or description edit does not
+need another code review.
+
+Still check the current head, approvals, holds and PR text before merging.
+This review policy never transfers a signature or approval to a new SHA.
+
 ## Before every merge
 
 1. Run the classifier from a trusted checkout of protected main, using that

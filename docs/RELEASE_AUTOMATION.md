@@ -705,9 +705,11 @@ decision cancels the existing consent.
   those two retries across all its reads. Other 403 responses stop immediately.
   This retry never repeats a store write. The protected publisher uses
   the reader at its reviewed controller pin.
-- Successful notes and a successful plan start the platform jobs together.
-  Each must match the selected commit and the current attempt. The Android
-  builder signs without a Google identity and encrypts the bundle for the
+- After the plan confirms a build, read-only CI runs the full suite on
+  the selected commit. The platform jobs wait for notes, the plan and
+  [verification of that SHA](RELEASE.md#candidate-verification) in the
+  current attempt. The Android builder signs without a Google identity
+  and encrypts the bundle for the
   [internal recipient](RELEASE.md#android-signing) on every run, including
   validation. For paired builds, the Play upload job waits until the
   TestFlight job completes processing. If GitHub cannot assign a signing
@@ -723,8 +725,8 @@ decision cancels the existing consent.
   Verify the signed builds and the staged web archive together. Inspect
   both inventories before a fresh run after any partial failure.
 - A single-platform build, a validation-only run or an automatic renewal of
-  aging TestFlight builds with no app changes cannot qualify. Both
-  internal uploads and the verified web archive must succeed in the same
+  aging TestFlight builds with no app changes cannot qualify. Full CI,
+  both internal uploads and the verified web archive must succeed in the same
   attempt. The manifest binds the SHA, version, build, run, attempt,
   individual SHA-256 digests and GitHub artifact ID. The guard re-reads the
   Actions run, jobs, CI and artifact from GitHub. Archives expire in 90 days.
@@ -738,9 +740,12 @@ decision cancels the existing consent.
   [Vercel OIDC claims](https://vercel.com/docs/oidc/reference) if moving the
   app, renaming the project or changing team slug. Preview and development
   identities cannot access the download through the guard.
-- `production.yml` has no input for a target, approval or operation. A
-  successful Release run wakes the health checks. In `gate` mode an
-  automatic check can queue a verified build without requesting access
+- Direct Production dispatch checks the specified Release run and build.
+  Deploy the updated Guard before using it for publication. Both paths
+  allow the missing verification job only for the
+  [pinned 1.0.10 (1803) upload](RELEASE.md#candidate-verification).
+  After withdrawal, `cancel` can clear only that build's Play reservation.
+- In `gate` mode an automatic check can queue a verified build without requesting access
   to production credentials. The guard also checks the five most recent
   successful runs for missed receipts from the last 24 hours. It verifies
   candidates under the same rules as a webhook. This grants no approval.

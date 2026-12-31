@@ -52,7 +52,7 @@ jobs:
           fi
           echo "Feedback digest: $(jq -c . status.json)"
       # GitHub disables scheduled workflows in a public repo after 60 days without repository
-      # activity; ci.yml keepalive-schedule re-enables this one on every push to main too.
+      # activity; ci-maintenance.yml keepalive-schedule re-enables this one on every push to main too.
       - name: Keep this schedule enabled
         id: enable
         if: ${{ !cancelled() }}

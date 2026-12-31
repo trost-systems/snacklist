@@ -105,7 +105,7 @@ function releaseFixture() {
   const run = { ...main, id: 102, 'workflow_id': 393725273, path: '.github/workflows/release.yml',
     'run_attempt': 2, status: 'completed', conclusion: 'success', event: 'workflow_run' };
   const ci = { ...run, 'head_sha': c.sha, event: 'push', 'workflow_id': 393139098 };
-  const jobs = ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + c.sha].map(name =>
+  const jobs = ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + c.sha, 'Verify ' + c.sha + ' / ci-ok'].map(name =>
     ({ name, conclusion: 'success', run_id: 102, run_attempt: 2, head_sha: run.head_sha }));
   const artifacts = [{ name: 'candidate-2', id: 121, expired: false },
     { name: 'web-2', id: 123, digest: 'sha256:' + archive, expired: false }];
@@ -117,11 +117,11 @@ function releaseFixture() {
     ['/actions/workflows/393139098/runs?event=push&branch=main&head_sha=' + c.sha + '&per_page=1']: { workflow_runs: [ci] },
   };
   const api = path => routes[path] ?? assert.fail(path);
-  const load = () => testedCandidate('102', '1770', api, (_, file, name) => {
+  const load = action => testedCandidate('102', '1770', api, (_, file, name) => {
     assert.equal(file.id, 121);
     assert.equal(name, 'candidate.json');
     return manifest;
-  });
+  }, action);
   return { load, manifest, run, ci, jobs, artifacts };
 }
 
@@ -133,7 +133,7 @@ test('direct dispatch accepts only the matched, purchase-enabled pair from a gre
     f => { f.run.conclusion = 'failure'; }, f => { f.ci.conclusion = 'cancelled'; },
     f => { f.ci.head_sha = f.run.head_sha; }, f => { f.ci.event = 'workflow_dispatch'; },
     f => { f.jobs[0].run_attempt--; }, f => { f.jobs[1].conclusion = 'skipped'; },
-    f => { f.jobs[2].head_sha = c.sha; }, f => { f.jobs.pop(); }, f => { f.jobs.push(f.jobs[3]); },
+    f => { f.jobs[2].head_sha = c.sha; }, f => { f.jobs.splice(5, 1); }, f => { f.jobs.push(f.jobs[3]); },
     f => { f.artifacts[1].expired = true; }, f => { f.artifacts[0].name = 'candidate-1'; },
     f => { f.artifacts[1].digest = 'bad'; }, f => { f.artifacts[1].id++; },
     f => { f.manifest.build++; }, f => { f.manifest.run = '101'; }, f => { f.manifest.attempt = '1'; },
@@ -145,6 +145,27 @@ test('direct dispatch accepts only the matched, purchase-enabled pair from a gre
     await assert.rejects(f.load());
   }
   await assert.rejects(testedCandidate('../release', '1770', () => assert.fail()), /Supply/);
+});
+
+test('only cancellation can clear a pre-verification reservation, and only for the matching pair', async () => {
+  const legacy = releaseFixture();
+  legacy.jobs.pop();
+  for (const action of ['health', 'submit', 'rollout', 'publish', 'reconcile']) {
+    await assert.rejects(legacy.load(action), /Verify/);
+  }
+  assert.deepEqual(await legacy.load('cancel'), { sha: build.sha, build: build.build });
+  legacy.ci.conclusion = 'failure';
+  await assert.rejects(legacy.load('cancel'), /green push/);
+  for (const change of [
+    f => { f.jobs.at(-1).name = 'Verify ' + f.run.head_sha + ' / ci-ok'; },
+    f => { f.jobs.at(-1).conclusion = 'skipped'; }, f => { f.jobs.at(-1).conclusion = 'failure'; },
+    f => { f.jobs.at(-1).run_attempt--; }, f => { f.jobs.at(-1).run_id++; },
+    f => { f.jobs.push(f.jobs.at(-1)); },
+  ]) {
+    const f = releaseFixture();
+    change(f);
+    await assert.rejects(f.load(), /Verify/);
+  }
 });
 
 test('a matching tested candidate carries the listing digest into publication', async () => {
@@ -159,6 +180,7 @@ test('a matching tested candidate carries the listing digest into publication', 
   for (const job of f.jobs) {
     job.run_id = f.run.id;
     job.run_attempt = f.run.run_attempt;
+    if (job.name.startsWith('Verify ')) job.name = 'Verify ' + target.sha + ' / ci-ok';
     if (job.name.startsWith('Uploaded ')) job.name = 'Uploaded ' + target.sha;
   }
   const api = path => {

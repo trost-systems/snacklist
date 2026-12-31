@@ -3,7 +3,7 @@
 #   report.sh decide   prints open, close or none (pure, from the environment below)
 #   report.sh apply    does it with gh
 # EVENT, SIMULATE (true/false), UPLOAD (plan output; empty when plan failed), BLOCKED, CURRENT,
-# REASON and SHA (plan outputs), PLAN, IOS, ANDROID, UPLOADED, WEB (the jobs' results: success,
+# REASON and SHA (plan outputs), PLAN, VERIFY, IOS, ANDROID, UPLOADED, WEB (the jobs' results: success,
 # failure, cancelled, skipped), ANDROID_UPLOADED (the android job's uploaded output), plus
 # GITHUB_* for links.
 # Automatic runs (after CI on main, the weekly catch-up) and dispatches with simulate_failure
@@ -15,7 +15,7 @@ title='Internal release failed'
 
 failing() {
   local pair list=()
-  for pair in "plan=${PLAN:-}" "ios=${IOS:-}" "android=${ANDROID:-}" "web=${WEB:-}"; do
+  for pair in "plan=${PLAN:-}" "verify=${VERIFY:-}" "ios=${IOS:-}" "android=${ANDROID:-}" "web=${WEB:-}"; do
     case "${pair#*=}" in failure | cancelled) list+=("${pair%%=*} (${pair#*=})") ;; esac
   done
   [[ ${BLOCKED:-} == true ]] && list+=("main is not green: ${REASON:-}")

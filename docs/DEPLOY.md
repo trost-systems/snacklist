@@ -428,7 +428,7 @@ GitHub disables scheduled workflows in a public repository after 60 days
 without repository activity, and never turns them back on by itself.
 What guarantees the schedule:
 
-- Every push to `main` re-enables it (CI job `keepalive-schedule`). A push
+- Every push to `main` re-enables it (CI maintenance job `keepalive-schedule`). A push
   is also repository activity, so the clock restarts.
 - If nothing is pushed for 60 days and the schedule goes off, the Actions
   page shows "This scheduled workflow is disabled". Supabase also emails

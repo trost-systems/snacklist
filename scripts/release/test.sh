@@ -396,8 +396,9 @@ expect_eq "gather: no earlier upload counts as an app change" "$(jq -c '[.candid
 # --- report.sh decide -----------------------------------------------------------------------
 report() {
   env -i PATH="$PATH" EVENT="$1" SIMULATE="$2" UPLOAD="$3" PLAN="$4" IOS="$5" ANDROID="$6" UPLOADED="$7" \
-    BLOCKED="${8:-false}" REASON="${9:-}" WEB="${10:-}" CURRENT="${11:-false}" "$here/report.sh" decide
+    BLOCKED="${8:-false}" REASON="${9:-}" WEB="${10:-}" CURRENT="${11:-false}" VERIFY="${12:-}" "$here/report.sh" decide
 }
+expect_eq "failed candidate verification opens the issue" "$(report workflow_run false true success skipped skipped skipped false '' skipped false failure)" open
 expect_eq "automatic iOS failure opens the issue" "$(report workflow_run false true success failure success skipped)" open
 expect_eq "scheduled iOS failure opens the issue" "$(report schedule false true success failure success skipped)" open
 expect_eq "automatic plan failure (no outputs) opens the issue" "$(report workflow_run false '' failure skipped skipped skipped)" open
@@ -604,6 +605,35 @@ if out="$(queue_notes_gate "$visible"$'\nflag: missing-sample')"; then fail "cha
 expect_match "changelog queue: invalid gate" "$out" 'invalid or conflicting changelog'
 if out="$(queue_notes_gate)"; then fail "changelog queue: empty range must fail"; fi
 expect_match "changelog queue: empty range" "$out" 'invalid merge queue range'
+
+# Replay the workflow step with a candidate older than the gate wrapper
+# and a newer origin/main. The gate must still use the candidate's parser.
+candidate_lint="$(awk '/^        id: candidate-base$/ {pin=1} pin && /^        run: / {show=1; next}
+  show && !/^          / {exit} show' "$root/.github/workflows/ci.yml")"
+candidate_notes_gate() {
+  (
+    cd "$gate_repo"
+    git checkout -q --detach main
+    echo 'exit 1' > scripts/gates/changelog.sh
+    git -c user.name=t -c user.email=t@example.com commit -aqm "$1"
+    CANDIDATE_SHA="$(git rev-parse HEAD)"
+    git checkout -q main -- scripts/gates/changelog.sh
+    git -c user.name=t -c user.email=t@example.com commit -qm 'Update gate wrapper'
+    GITHUB_SHA="$(git rev-parse HEAD)"
+    git update-ref refs/remotes/origin/main "$GITHUB_SHA"
+    git checkout -q --detach "$CANDIDATE_SHA"
+    export GITHUB_SHA CANDIDATE_SHA GITHUB_EVENT_NAME=workflow_run
+    bash -eo pipefail -c "$candidate_lint" 2>&1 || exit 1
+    [[ "$(git rev-parse origin/main)" == "$(git rev-parse HEAD^1)" && "$(git rev-parse HEAD)" == "$CANDIDATE_SHA" ]]
+  )
+}
+repeated="$visible"$'\n\n---\n'"$visible"
+out="$(candidate_notes_gate "$repeated")" || fail "release: identical squash notes must pass"$'\n'"$out"
+expect_match "release: validate drafts" "$out" 'changelog drafts:'
+expect_match "release: check the merged candidate" "$out" 'checked 1 queued commit'
+if out="$(candidate_notes_gate "$visible"$'\n\n---\n'"$internal")"; then fail "release: contradictory notes must fail"; fi
+expect_match "release: conflicting sections" "$out" 'invalid or conflicting changelog'
+if out="$(gate app/repeated.dart "$repeated" '')"; then fail "PRs must still reject repeated sections"; fi
 
 if [[ $failures -gt 0 ]]; then
   echo "release tests: $failures failed" >&2

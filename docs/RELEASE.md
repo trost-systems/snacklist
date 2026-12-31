@@ -4,8 +4,8 @@ Read [Operating Snacklist releases](RELEASE_AUTOMATION.md) for authorization,
 automatic promotion, pause and recovery. This page covers the individual
 lanes, credentials, signing and tester builds.
 
-After a green push to `main`, **Release** builds one iOS, Android and web
-candidate when there is a change to ship. TestFlight group Familie and the
+After a green push to `main`, **Release** verifies and builds one iOS, Android
+and web candidate when there is a change to ship. TestFlight group Familie and the
 Play internal track receive the signed apps. Web is staged. Uploading one
 or both binaries does not change public web.
 
@@ -153,6 +153,27 @@ since a `workflow_run` run's own commit is `main`'s tip when it started.
 job runs only after a real upload, so dry runs and skipped runs never count.
 The selection and confirmation jobs use `actions: read` for this history.
 
+### Candidate verification
+
+A green push means the main guards passed. After `plan.sh confirm` checks
+that exact push again and returns `ship=true`, Release calls the full CI
+suite on `needs.plan.outputs.sha`. The trigger, workflow revision and
+selected commit can all differ. The read-only jobs check out the selected
+commit and use hosted Macs. iOS, Android and staged web wait for a
+successful result that returns the same SHA. This includes weekly catch-up,
+expiry refresh, forced, single-platform and validation-only runs.
+
+Production and Release Guard require the successful `Verify <sha> / ci-ok`
+job from the same Release attempt as both uploads and staged web. Production
+also rechecks the exact push, recent green nightly, security findings and
+verified backend deployment. Only the in-flight purchase-enabled 1.0.10
+(1803), Release run `52875532823`, attempt 1, commit
+`a41abb388d79a6ae6d0ac6d00be8ff0e2996b2a9`, can advance without that
+job. All original checks still apply. Other older builds need a fresh
+verified pair and renewed build-specific approvals.
+After withdrawing an old submission, Production's `cancel` action
+can still clear its matching Play reservation. It cannot publish a build.
+
 ### Merge bursts
 
 The workflow's concurrency group `release` runs one Release run at a time
@@ -160,10 +181,9 @@ and never cancels one in progress, so an upload always finishes. GitHub keeps
 at most one run pending and cancels the older pending run when a newer one
 arrives. Every run picks the newest green commit when selection starts, so
 whichever run survives ships everything merged so far: three quick merges
-give one or two uploads, never an older commit after a newer one. CI on
-`main` runs per commit (`ci.yml` groups push runs by SHA), so an older
-commit's CI can finish after a newer one's; its run then finds the newer
-commit already shipped and skips. A run after a CI run that was no push (the
+give one or two uploads, never an older commit after a newer one. Each
+`main` push has a separate CI concurrency group keyed by run ID. If an
+older push finishes later, Release skips a commit already shipped. A run after a CI run that was no push (the
 nightly one, a dispatch) or not green ships nothing and queues in a group of its own, so it
 never replaces a pending run that would ship (job 308).
 
@@ -200,7 +220,7 @@ always run on `main`.
 
 An automatic run (`workflow_run` or `schedule`) that fails opens the issue
 "Internal release failed" with the run link, the commit, the failing job
-(`plan`, `ios`, `android-build`, `android`, `web`) and what reached TestFlight and Play internal
+(`plan`, `verify`, `ios`, `android-build`, `android`, `web`) and what reached TestFlight and Play internal
 ("may not" where a stopped job cannot tell). While it is open, every further
 failed run comments on it instead of opening another, so a broken pipeline
 during a day of merges is one issue with one comment per run. The next run
@@ -231,7 +251,8 @@ Android uploads.
 If GitHub could not assign an Apple runner on the first automatic build
 from a green push, [runner recovery](CI.md#runner-images) can request one
 complete rerun. It checks that the build still targets the current main
-tip, the iOS job ran zero steps, the Android build and web staging passed,
+tip, the full verification passed, the iOS signing job ran zero steps,
+the Android build and web staging passed,
 and the Play upload and candidate jobs were skipped. The new
 plan checks both stores again and allocates a fresh number. Only a
 matched set from one attempt can reach review. Never retry just the
@@ -240,6 +261,11 @@ Manual, weekly and Production runs are excluded from this retry.
 
 What to do, by failing job:
 
+- `verify` blocks all builds if any gate fails or the SHA is missing.
+  Inspect the failed gate. For a transient failure, rerun the entire
+  Release workflow so it plans and verifies the build in one attempt.
+  A rerun uses its original workflow revision. Start a new Release on
+  current main if the old workflow predates candidate verification.
 - `plan`, "CI concluded failure" (dispatch only): fix `main`; the merge that
   fixes it ships by itself once its CI is green.
 - `plan`, "Profile ... is INVALID": see [Capabilities](#capabilities).

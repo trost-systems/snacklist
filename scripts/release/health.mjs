@@ -53,7 +53,7 @@ export async function checkCandidateHealth(action, candidate, read = healthRows,
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const env = process.env;
-  const candidate = await testedCandidate(env.RELEASE_RUN, env.EXPECTED_BUILD, github(env.GH_TOKEN));
+  const candidate = await testedCandidate(env.RELEASE_RUN, env.EXPECTED_BUILD, github(env.GH_TOKEN), undefined, env.DIRECT_ACTION);
   await checkCandidateHealth(env.DIRECT_ACTION, candidate);
   appendFileSync(env.GITHUB_OUTPUT, 'candidate=' + JSON.stringify({ ...candidate, checkedAt: Date.now() }) + '\n');
 }
