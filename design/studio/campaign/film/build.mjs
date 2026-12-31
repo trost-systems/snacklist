@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ink, themes } from '../../identity/marks.mjs';
-import { orchard } from '../../lettering/orchard.mjs';
+import { dewdrop } from '../../lettering/dewdrop.mjs';
 import { out, page, printArt } from '../../lettering/assets.mjs';
 import { paper } from '../../lettering/signatures.mjs';
 import { checkKitchen } from './products.mjs';
@@ -44,7 +44,7 @@ for (const lang of Object.keys(script)) {
 }
 const { Pickle, Berry, Lemon } = themes;
 const colors = {
-  yellow: orchard.marks.apple.motion.yellow,
+  yellow: dewdrop.marks.apple.motion.yellow,
   pickle: Pickle.cover,
   berry: Berry.cover,
   lemon: Lemon.cover,
@@ -87,13 +87,12 @@ for (const size of ['feed', 'vertical']) {
   }
 }
 const context = 'const draft=' +
-  JSON.stringify({ art, script, orchard, posters }).replaceAll('<', '\\u003c') + ';';
+  JSON.stringify({ art, script, dewdrop, posters }).replaceAll('<', '\\u003c') + ';';
 const html = page(
   read('page.html'),
   variables + '\n' + read('page.css'),
   [
-    read('../../identity/apple.js'),
-    read('../../identity/lift.js'),
+    read('../../identity/dewdrop.js'),
     context,
     read('still.js'),
     read('motion.js'),

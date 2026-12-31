@@ -127,7 +127,7 @@ function fork(f) {
 globalThis.drawKitchen = function drawKitchen(f) {
   disclose('kitchen', f < 60);
   // Overlap the four transparent lead frames with the held dinner. The
-  // Orchard clock still runs for exactly 72 frames, including its lead.
+  // Dewdrop clock still runs for exactly 72 frames, including its lead.
   disclose('second', f >= 60 && f < 232);
   disclose('end', f >= 232);
   if (f < 60) pour(f);

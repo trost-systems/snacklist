@@ -15,4 +15,4 @@ id,action,name,anchor_ms,duration_ms,app_trial_db,file
 13-I,Highlight a detail,Gather light,231,498,,sounds/13-I-gather-light.wav
 14-A,Cut to the phone,Across the page,169,334,,sounds/14-A-across-the-page.wav
 15-A,Change direction,Quick pivot,103,219,,sounds/15-A-quick-pivot.wav
-17-R,Logo sound,On the taps,127,2400,,sounds/17-R-on-the-taps.wav
+17-DW,Logo sound,Dewdrop,128,2400,,market/dewdrop/dewdrop.wav

@@ -2,7 +2,7 @@
 
 **Selected on 20 December 2026 · comparison archive**
 
-Use **Sprig** lettering with the two-leaf apple. Carry the shopper’s personal theme across the **whole list** and use **colour** on selected controls. Start with **Last drop** for the campaign. Leave the Orchard close silent. The smaller **Snacklist-Sprig.zip** is the handoff for new creative work.
+Use **Sprig** lettering with the two-leaf apple. Carry the shopper’s personal theme across the **whole list** and use **colour** on selected controls. Start with **Last drop** for the campaign. Finish a branded film once with Dewdrop. The smaller **Snacklist-Sprig.zip** is the handoff for new creative work.
 
 Open **market-review.html** offline to see the decisions together, try another theme or compare earlier directions. On narrow screens **Preview** changes the example and **Pick** changes your local choice. Copy feedback from **Kit** before leaving. Reload restores the December choices. Nothing is sent or saved.
 
@@ -13,7 +13,7 @@ Use **market-library.html** for individual SVGs, typography and theme CSS. It op
 | Folder | Contents |
 | --- | --- |
 | `lettering/` | A · Market, B · Sprig and the common apple. Compare both in `lettering.html`. The placement guide covers ink, reverse, clear space and the small-size artwork. |
-| `orchard/` | Two 4:5 MP4 previews and two square transparent MOV files for editing. All are silent. |
+| `dewdrop/` | Two MP4s with sound, a transparent MOV, a WAV and a MIDI score. Start the WAV at the same time as the MOV. |
 | `kitchen/` | A ten-second concept in English and German. The 4∶5 and 9∶16 MP4s use Sprig. The offline player also lets you try Market at the end. |
 | `artwork/` | Full characters, portrait heads, groceries and two kitchen scenes as SVG. |
 | `campaign/` | Both lettering families, each with sixteen image drafts. Match the filename with the caption and image description in `captions.md`. |

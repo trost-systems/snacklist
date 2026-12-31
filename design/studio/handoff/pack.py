@@ -32,13 +32,35 @@ CHOICES = {
     "identity": "Two-leaf apple with Sprig",
     "theme": "Whole list",
     "selection": "Colour with a check, dot or thumb",
-    "motion": "Orchard, silent",
+    "motion": "Dewdrop with synced jingle",
     "lead": "Last drop",
 }
 STILLS = {"copy.json", "captions.md"} | {
     f"{shape}-a-{lang}.png" for shape in ("feed", "paid", "site", "x") for lang in LANGUAGES
 }
 SUPPORT = ("art/tooth.svg", "art/tube-and-brush.svg", "CAPTIONS.md", "DESCRIPTIONS.md")
+
+
+def check_ending(path, source, frames):
+    # Both campaigns hold the story under the four clear lead frames. The
+    # remaining 68 frames use the same centred square in every aspect ratio.
+    def picture(file, first):
+        return subprocess.run([
+            "ffmpeg", "-v", "error", "-xerror", "-protocol_whitelist", "file", "-i", file, "-an",
+            "-vf", f"trim=start_frame={first},crop='min(iw,ih)':'min(iw,ih)':exact=1,"
+                   "scale=108:108:flags=area,format=rgb24",
+            "-fps_mode", "passthrough", "-f", "rawvideo", "-",
+        ], check=True, capture_output=True, timeout=30).stdout
+
+    expected = picture(HERE.parents[1] / "brand/market/dewdrop/dewdrop-4x5.mp4", 4)
+    actual = picture(source, frames - 68)
+    stride = 108 * 108 * 3
+    require(len(actual) == len(expected) == 68 * stride, f"Incomplete Dewdrop ending in {path}")
+    # Allow small H.264 and colour conversion differences in each frame.
+    for offset in range(0, len(actual), stride):
+        pair = zip(actual[offset:offset + stride], expected[offset:offset + stride])
+        require(sum((a - b) ** 2 for a, b in pair) <= 5 ** 2 * stride,
+                f"Expected Dewdrop at frame {frames - 68 + offset // stride} in {path}")
 
 
 def movie_info(path, data):
@@ -48,15 +70,29 @@ def movie_info(path, data):
         temp.flush()
         result = subprocess.run([
             "ffprobe", "-v", "error", "-protocol_whitelist", "file",
-            "-show_entries", "stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,nb_frames",
+            "-show_entries", "stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,nb_frames,duration,sample_rate,channels",
             "-of", "json", temp.name,
         ], check=True, capture_output=True, timeout=30)
-    streams = json.loads(result.stdout)["streams"]
-    require(len(streams) == 1 and streams[0]["codec_type"] == "video", f"Expected one silent stream in {path}")
+        info = stream_info(path, json.loads(result.stdout)["streams"])
+        if path.startswith("Films/"):
+            check_ending(path, temp.name, info["frames"])
+        return info
+
+
+def stream_info(path, streams):
+    audible = path in ("Sprig/dewdrop/dewdrop-4x5.mp4", "Sprig/dewdrop/dewdrop-9x16.mp4")
+    if audible:
+        require(len(streams) == 2 and streams[0]["codec_type"] == "video", f"Missing Dewdrop mix in {path}")
+        audio = streams[1]
+        require(audio["codec_type"] == "audio" and audio["codec_name"] == "aac"
+                and audio["channels"] == 2 and int(audio["sample_rate"]) == 48000
+                and float(audio["duration"]) == 2.4, f"Unexpected Dewdrop mix in {path}")
+    else:
+        require(len(streams) == 1 and streams[0]["codec_type"] == "video", f"Expected one silent stream in {path}")
     stream = streams[0]
     mov = path.endswith(".mov")
-    if path.startswith("Sprig/"):
-        size = (1080, 1080) if mov else (1080, 1350)
+    if path.startswith("Sprig/dewdrop/"):
+        size = (1080, 1080) if mov else FORMATS["vertical" if path.endswith("-9x16.mp4") else "feed"]
         frames = 72
     else:
         size = FORMATS[Path(path).stem.split("-")[0]]
@@ -68,7 +104,7 @@ def movie_info(path, data):
         and stream["pix_fmt"] == ("argb" if mov else "yuv420p"),
         f"Unexpected film format in {path}",
     )
-    return {"size": list(size), "frames": frames, "fps": 30, "audioStreams": 0, "alpha": mov}
+    return {"size": list(size), "frames": frames, "fps": 30, "audioStreams": int(audible), "alpha": mov}
 
 
 def film_names(root):
@@ -282,7 +318,7 @@ def verify(path, sprig_path=None):
             expected.update(PASTE + path for path in SUPPORT)
     exact(files, expected, "Handoff contents")
     films = sum(key.startswith("Films/") and key.endswith(".mp4") for key in files)
-    print(f"Verified {len(files) + 2} entries, {len(products)} products, {films} silent films and both Orchard files.")
+    print(f"Verified {len(files) + 2} entries, {len(products)} products, {films} silent films and the Dewdrop kit.")
 
 
 def publish(staged, output):

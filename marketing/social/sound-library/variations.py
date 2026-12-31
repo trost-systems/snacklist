@@ -283,19 +283,6 @@ def paper(i, make):
         ]:
             s.foley("bag", at, start, start + 261, amp, p, hi=6850)
             s.drop(at, 260 * p, 114 * p, amp * 0.94, 114 / p)
-    if i == 17:
-        s = make("Written by hand", 127, 2400)
-        for at, a, k, pan in [
-            (0, 35, 60, -0.33),
-            (134, 197, 64, 0.28),
-            (265, 887, 67, 0),
-        ]:
-            s.foley("pencil", at, a, a + 109, 0.64, 1.33, pan, hi=7200)
-            s.note(at, k, 0.47, "felt", 0.82, pan)
-        s.foley("pencil", 471, 183, 335, 0.62, 1.14, hi=8200)
-        s.note(471, 64, 0.6, "bar", 0.56)
-        s.air(513, 259, 0.31, 810, 4100, 15, 0.16)
-        chord(s, "rose", 1.08)
     return s
 
 
@@ -420,14 +407,6 @@ def wood(i, make):
             s.knock(at, f, v, "block", 1.32)
             s.knock(at + 5, f * 2.7, 0.77 * v, "wood", 0.8)
             s.knock(at + 39, f * 1.1, 0.21 * v, "wood", 0.72)
-    if i == 17:
-        s = make("Drum and hollow blocks", 127, 2400)
-        for at, k, pan in [(0, 60, -0.32), (134, 64, 0.31), (265, 67, 0), (471, 64, 0)]:
-            s.note(at, k, 0.81 if at != 471 else 0.65, "block", 1.29, pan)
-            s.knock(at + 5, hz(k) / 2, 0.47, "wood", 1.65, grit=0.17)
-        s.knock(750, 118, 0.57, "felt", 1.02)
-        chord(s, "bar", 0.86)
-        s.knock(772, 764, 0.33, "block", 0.84)
     # Bring a close impact into the wooden body. A real, uneven attack
     # separates it from the pitched bars on small speakers.
     if i <= 16:
@@ -446,15 +425,6 @@ def wood(i, make):
             s.foley("bag", t, 708, 747, 0.47 * v, rate * 0.76, hi=4150)
             s.knock(t + 2, 130 + 12 * (i % 6), 0.33 * v, "wood", 0.64, grit=0.54)
     return s
-
-
-def chord(s, tone, decay):
-    for at, k, v, p in [
-        (750, 55, 0.59, -0.13),
-        (763, 60, 0.76, 0.17),
-        (772, 72, 1, 0.04),
-    ]:
-        s.note(at, k, v, tone, decay, p)
 
 
 # (time relative to action, MIDI key, strength, length multiplier).
@@ -533,20 +503,6 @@ PHRASES = [
             (790, 60, 0.41, 0.65),
         ],
     ),
-    (
-        "Marimba turnaround",
-        127,
-        2400,
-        [
-            (0, 67, 0.77, 0.53),
-            (134, 64, 0.66, 0.54),
-            (265, 60, 0.78, 0.61),
-            (471, 67, 0.57, 0.52),
-            (750, 55, 0.46, 1.08),
-            (763, 64, 0.51, 1.05),
-            (772, 72, 1, 1.11),
-        ],
-    ),
 ]
 
 
@@ -558,10 +514,6 @@ def musical(i, make):
         s.note(at, k, v, "rose" if i in (3, 5, 7, 10, 12, 16) else "bar", d, pan)
     if i == 15:
         s.knock(0, 177, 0.29, "felt", 0.6)
-    if i == 17:
-        for j, (at, k, _, _) in enumerate(events[:3]):
-            s.note(at + 2, k - 12, 0.34, "felt", 0.79, [0.22, -0.24, 0][j])
-        s.knock(471, 551, 0.29, "wood", 0.59)
     return s
 
 
@@ -644,15 +596,6 @@ def rounded(i, make):
         for at, p, v in [(0, 148, 1), (510, 193, 0.63), (790, 251, 0.34)]:
             s.drop(at, p * 3.1, p, v, 184, curve=8.5)
             s.glide(at + 26, [p, p * 0.85, p * 1.6], 148, v * 0.46, 0.018)
-    if i == 17:
-        s = make("Bubbles join", 127, 2400)
-        for j, (at, k) in enumerate([(0, 60), (134, 64), (265, 67), (471, 64)]):
-            p = hz(k)
-            s.drop(at, p * 0.78, p * 1.03, 0.87, 173, (-0.32, 0.32, 0.05, 0)[j], 5)
-            s.note(at + 3, k + 12, 0.37, "felt", 0.72)
-        s.glide(535, [255, 337, 523], 247, 0.24)
-        chord(s, "felt", 2.84)
-        s.drop(772, 636, 523, 0.62, 261, curve=15)
     return s
 
 
@@ -773,13 +716,6 @@ def crisp(i, make):
             s.knock(t, f, 0.79 * a, "clay", 1.26)
             s.knock(t + 3, 1084, 0.41 * a, "glass", 0.84)
             s.drop(t, 316, 156, 0.72 * a, 153)
-    if i == 17:
-        s = make("Porcelain and glass", 127, 2400)
-        for at, k, pan in [(0, 60, -0.27), (134, 64, 0.26), (265, 67, 0), (471, 64, 0)]:
-            s.note(at, k + 12, 0.73, "cup", 0.91, pan)
-            s.note(at, k, 0.46, "block", 0.92)
-        chord(s, "glass", 1.22)
-        s.note(767, 60, 0.49, "rose", 1.05)
     return s
 
 

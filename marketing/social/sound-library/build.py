@@ -19,6 +19,27 @@ REPO = SOCIAL.parents[1]
 OUT = SOCIAL / "out/sound-library"
 WORK = OUT / "work"
 FPS = 30
+DEWDROP = REPO / "design/brand/market/dewdrop"
+SIGNATURE = DEWDROP / "dewdrop.wav"
+FILM = DEWDROP / "dewdrop-4x5.mp4"
+
+
+def signature_item():
+    """Never repackage an older review cached under the same cue number."""
+    item = json.loads((WORK / "data.json").read_text())["items"][-1]
+    if (item["num"] != "17" or item["shots"][0]["source"] != FILM.name
+            or item["shots"][0]["hits"] != [0.128] or item["lead"] != 0.128
+            or (OUT / "wav/17-signature.wav").read_bytes() != SIGNATURE.read_bytes()):
+        raise ValueError("Rebuild the library from the Dewdrop masters before packaging")
+    return item
+
+
+def require_dewdrop(data, folder):
+    """Refuse cached reviews with a different signature or an alternate mix."""
+    options = [sound for sound in data["sounds"].values() if sound["key"] == "17"]
+    if ([s["uid"] for s in options] != ["17-DW"]
+            or (folder / options[0]["file"]).read_bytes() != SIGNATURE.read_bytes()):
+        raise ValueError("Rebuild the sound review with Dewdrop")
 
 
 def sources(royal):
@@ -32,8 +53,8 @@ def sources(royal):
     ]:
         f[k] = site / (name + "-en-compact.mp4")
     for k, name in [("camp", "camping"), ("call", "call-eryn"), ("yogurt", "yogurt")]:
-        f[k] = SOCIAL / "out/signoff" / (name + "-feed.mp4")
-    f["logo"] = SOCIAL / "out/tap-sync/on-the-taps.mp4"
+        f[k] = SOCIAL / "out/dewdrop-cuts" / (name + "-feed.mp4")
+    f["logo"] = FILM
     return f
 
 
@@ -85,7 +106,7 @@ def film(args):
         (HERE / "catalog.py").stat().st_mtime,
         (HERE / "sounds.py").stat().st_mtime,
         (WORK / "studio.npz").stat().st_mtime,
-        (SOCIAL / "out/marimba-check/mix.wav").stat().st_mtime,
+        SIGNATURE.stat().st_mtime,
     )
     if not path.exists() or path.stat().st_mtime < stamp:
         ff(
@@ -248,6 +269,7 @@ def reel(items):
 
 
 def publish():
+    signature_item()
     shutil.copyfile(HERE / "GUIDE.md", OUT / "GUIDE.md")
     page = (HERE / "player.html").read_text()
     data = (WORK / "data.json").read_text()
@@ -282,12 +304,8 @@ def publish():
                     for f in names:
                         z.write(OUT / d / f, Path(d) / f)
             if name == "snacklist-sounds":
-                for ext in ["mp4", "json"]:
-                    z.write(
-                        SOCIAL / "out/tap-sync" / ("on-the-taps." + ext),
-                        "brand/on-the-taps." + ext,
-                    )
-                z.write(SOCIAL / "out/marimba-check/mix.mid", "brand/on-the-taps.mid")
+                for filename in ("dewdrop-4x5.mp4", "dewdrop-9x16.mp4", "dewdrop.mov", "dewdrop.mid"):
+                    z.write(DEWDROP / filename, "brand/" + filename)
             for doc in docs:
                 z.write(OUT / doc, doc)
 
@@ -296,8 +314,7 @@ def build(royal):
     for folder in (WORK, OUT / "wav", OUT / "clips"):
         folder.mkdir(parents=True, exist_ok=True)
     files = sources(royal)
-    signature = SOCIAL / "out/marimba-check/mix.wav"
-    bank, music = make_bank(royal, WORK, signature)
+    bank, music = make_bank(royal, WORK, SIGNATURE)
     bed = backing(music)
     items = []
     tasks = []
@@ -308,7 +325,7 @@ def build(royal):
         wav = OUT / "wav" / (key + ".wav")
         sample, lead = bank[cue.slug]
         if cue.slug == "signature":
-            shutil.copyfile(signature, wav)
+            shutil.copyfile(SIGNATURE, wav)
         else:
             encode(sample, "-c:a", "pcm_s24le", wav)
         # Keep the MP3 encoder's priming delay out of the player using the

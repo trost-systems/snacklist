@@ -19,7 +19,7 @@ An older post’s lifetime count cannot establish a recent breakout. Repeated ex
 2. **Original.** Watch and listen. Time the first action, camera angle and distance, text, sound, reveals and payoff. Label what was directly observed, supplied by a viewer or inferred. With only sampled frames, leave unknown details such as speech and exact cut times open.
 3. **Adaptation.** State the common mechanic and the new household story. Preserve useful action and pacing. Avoid copying a creator’s face, voice, monologue, signature performance, music or distinctive shot sequence. Record footage, performance, font, illustration and audio rights in a private provenance file.
 4. **Test.** Choose the first reveal and the variable to change. Hold the remaining frames, copy, soundtrack and duration fixed when testing an opening. A new shopper, camera, garment and setting test the opening as a whole.
-5. **Materials.** Check the current approved brand pack and pin its version. Preserve recognizable type and food artwork where useful. Verify any product claims against shipping behavior.
+5. **Materials.** Pin the [brand kit](../../../../design/brand/market/README.md) to a commit. Preserve recognizable type and food artwork where useful. Keep organic cuts logo-free. For a separately approved branded close, use [Dewdrop](../../../../design/brand/README.md#dewdrop) once after the payoff. Both MP4s already include the jingle. Verify any product claims against shipping behavior.
 
 ## Check the smallest useful edit
 

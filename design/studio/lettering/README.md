@@ -1,6 +1,6 @@
-# Lettering and the Orchard close
+# Lettering and Dewdrop
 
-The two-leaf apple and the green, gold and ink strokes in **2 · Orchard** are the working direction. B · Sprig was selected on 20 December 2026. A · Market is retained for comparison. Published work continues to use the existing brand masters.
+Use the two-leaf apple, **B · Sprig** and the **Dewdrop** outro. A · Market is a lettering comparison only.
 
 ## Name treatment
 
@@ -23,19 +23,19 @@ Open `lettering.html` and try **Play both**. Both versions use one timeline. In 
 
 Use the full-colour files on a light, quiet surface. Use **ink** for one-colour reproduction on light backgrounds and **reverse** on dark surfaces. Protect clear space on all sides of at least one quarter of the apple width or one lowercase n height for the word alone. At a narrow header, choose the compact asset or a single apple. Keep the fruit, check and lettering together across personal themes. The working size thresholds still need real-device checks.
 
-## Silent motion
+## Dewdrop
 
-The review opens on the final still, including with reduced motion. A deliberate play runs once. The apple uses the same paths and timings as the selected Orchard study. The lettering previews blend the green and gold directly into ink on frames 14–17 to avoid the brief dark outline seen at frame 16. The original palette comparison keeps its original rendering. Both names share the same nine lifts.
+The offline study opens on a still. Press Play to compare lettering without sound. Use the approved media in `design/brand/market/dewdrop/` for production. The two finished MP4s already include the jingle. For an overlay, play the transparent MOV and WAV together from frame zero.
 
 | At 30 frames per second | Intent |
 | --- | --- |
 | 0–3 | Leave four clear frames for the preceding shot. Cut over the live image with the transparent file. |
 | 4, 8, 12 | Enter on three separate beats. The last line is already in ink. |
 | 17–27 | Draw the check at its final position. |
-| 25–43 | Grow the apple behind it. Finish the outline, then open both leaves. |
+| 26–45 | Grow the apple behind it. Finish the outline, then open both leaves. |
 | 35–50 | Lift the letters in sequence. Hold through frame 71. |
 
-Both **2.4 s** drafts have no audio track. The MP4 has a 1080 × 1350 cream background for review. The square 1080 × 1080 QuickTime Animation MOV carries a lossless alpha channel for editing. Centre the entire square on the destination. Keep the four-frame lead when aligning shots. Use the final stacked SVG for a still. The sound for the new close is deferred. The live app launch and the existing video close are separate decisions.
+Centre the 1080 × 1080 transparent square as one unit. Keep the four-frame lead when aligning shots. Use the stacked Sprig SVG for a still. Allow 2.4 s for the entire phrase.
 
 ## Build and check
 
@@ -47,4 +47,4 @@ node design/studio/lettering/check.cjs --frames
 node design/studio/lettering/film.cjs --all --export
 ```
 
-The build writes `out/lettering.html` and `out/lettering/` in the studio. The checks rasterise the SVGs, test clipping and mask boundaries, sample both animations every quarter-frame, compare both versions before the lettering enters and verify the final hold. The export checks duration, channel count and sample RGBA frames after decoding. Find the takes in `out/orchard/` and the contact sheets in `out/review-frames/`.
+The build writes `out/lettering.html` and `out/lettering/` in the studio. The checks rasterise the SVGs, test clipping and mask boundaries, sample both animations every quarter-frame, compare both versions before the lettering enters and verify the final hold. `--export` checks all 72 decoded RGBA frames against the approved MOV and writes the contact sheet to `out/review-frames/dewdrop.png`. It never writes an alternative master.

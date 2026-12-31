@@ -2,7 +2,6 @@
 // No network, app build, account or media service is involved.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { clock, ink, marks, names, palettes, read, themes } from './marks.mjs';
 
@@ -21,31 +20,13 @@ const runners = Object.fromEntries(
 );
 const symbols = Object.keys(marks);
 const alphabet = Object.keys(names);
-const wave = fileURLToPath(file('design/brand/sounds/17-R-on-the-taps.wav'));
-// Only the interactive proof uses this small listening copy. The films use the WAV.
 mkdirSync(working, { recursive: true });
-// A seekable file lets the encoder include its delay so the first tap stays in sync.
-const listen = new URL('listen.mp3', working);
-execFileSync('ffmpeg', [
-  '-v',
-  'error',
-  '-y',
-  '-i',
-  wave,
-  '-map_metadata',
-  '-1',
-  '-codec:a',
-  'libmp3lame',
-  '-b:a',
-  '128k',
-  fileURLToPath(listen),
-]);
-const audio = readFileSync(listen, 'base64');
+const audio = readFileSync(file('design/brand/market/dewdrop/dewdrop.wav'), 'base64');
 const groceries = Object.fromEntries(
   ['paste', 'oil', 'salt'].map((key) => [key, artwork['groceries/' + key + '.svg']]),
 );
 const data = { marks, names, themes, ink, clock, runners, groceries, palettes };
-const motion = ['apple.js', 'lift.js', 'motion.js'].map(read).join('\n');
+const motion = ['dewdrop.js', 'motion.js'].map(read).join('\n');
 const inter = readFileSync(file(fonts + 'inter-latin-wght-normal.woff2'), 'base64');
 const css = read('review.css').replace('/*BRICO*/', readFileSync(file(fonts + brico + '.woff2'), 'base64'));
 const notices = ['bricolage-grotesque', 'inter'].map((name) =>
@@ -62,13 +43,6 @@ function assemble(template, styles, script, kit) {
     .replace('/*LISTEN*/', audio);
 }
 const html = assemble('page.html', css, 'review.js', data);
-const applePage = assemble('apple.html', read('apple.css'), 'apple-review.js', {
-  ink,
-  clock,
-  palettes,
-  marks: { apple: marks.apple },
-  names: { market: names.market },
-});
 
 const svg = (viewBox, body, color = ink) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" fill="currentColor" color="${color}"><title>Snacklist</title>${body}</svg>`;
@@ -87,14 +61,12 @@ const markAt = (key, x, center, width) => {
 };
 
 writeFileSync(new URL('identity.html', out), html);
-writeFileSync(new URL('apple-motion.html', out), applePage);
 const files = [];
 function save(name, value) {
   files.push(name);
   writeFileSync(new URL(name, working), value);
 }
 save('review.html', html);
-save('apple-motion.html', applePage);
 save('last-squeeze.svg', read('squeeze.svg'));
 save('font-notices.txt', notices);
 for (const key of symbols) {
@@ -143,12 +115,11 @@ save(
   [
     'SNACKLIST    /    SYMBOL AND LETTERING STUDY    /    DRAFT',
     'Open review.html offline. Use the controls to compare symbols and switch lettering.',
-    'Open apple-motion.html for the second round. The apple is the working symbol.',
-    'Only Tile and Current reference existing artwork. All combinations and other art are studies.',
+    'Motion always shows Dewdrop, independent of the still studies.',
     'Use the existing masters in design/brand for published work. The sound is a listening copy.',
     'The vector files are transparent. Reverse versions need a dark surface.',
     'Use the small version through 24 px. The control lettering in the review is Inter.',
-    'The current name and campaign headline use Bricolage Grotesque. Font notices are included.',
+    'The campaign headline uses Bricolage Grotesque. Font notices are included.',
   ].join('\n') + '\n',
 );
 execFileSync('zip', ['-q', '-X', '-FS', '../Snacklist-identity-study.zip', ...files], { cwd: working });

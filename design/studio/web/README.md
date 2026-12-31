@@ -15,7 +15,7 @@ The [full product library](../products/README.md) includes the pantry study and 
 
 ## Shared parts
 
-Use the [selected kit](../review/SPRIG.md) with Whole list, the compact Sprig lockup in small headers, Colour for selection and the Orchard end card. The [writing guide](../review/VOICE.md) covers the everyday problem, the person taking action and the result. The studies are silent.
+Use the [selected kit](../review/SPRIG.md) with Whole list, the compact Sprig lockup in small headers, Colour for selection and the Dewdrop end card. The [writing guide](../review/VOICE.md) covers the everyday problem, the person taking action and the result. The studies are silent.
 
 - Build from `type/build.mjs` and `colour/palette.mjs`. The same source defines type roles, theme pairs, corner order, spacing, hit sizes, focus, motion and press depth. `assets.mjs` checks the generated theme CSS and embeds the local fonts and licences. Rebuild if the palette changes.
 - Apply `data-market="whole"`, `data-theme="pickle"` and `data-mode="light"` to a single container. Swap the theme and mode independently for the current shopper. A theme never belongs to list data.

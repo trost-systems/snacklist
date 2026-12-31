@@ -3,7 +3,7 @@
 1. Place an illustrated short in a 4∶5 social feed and in a 9∶16 vertical frame. Keep the idea legible at 358 px wide.
 2. Start with one reluctant drop of olive oil over a pan of tomatoes and garlic.
 3. Show someone typing and tapping **Olive oil**. Let the same bottle and words carry into the shared list.
-4. Hold the unchecked result while Pickle gets back to dinner. Give Orchard a separate closing shot.
+4. Hold the unchecked result while Pickle gets back to dinner. Give Dewdrop a separate closing shot.
 5. Omit sound, dialogue, a drawn keyboard, device chrome and any suggestion of automatic detection or purchase.
 
 ## Watch
@@ -32,7 +32,7 @@ The illustrations simplify the Market picker and the list. The film cuts from th
 | 60–111 | The query grows to “oli”. Keep the options still. Show the touch beside the text and the selected suggestion lighting up. |
 | 112–136 | The name and illustration move together. Let the bottle clear the title before the heading appears. |
 | 137–227 | Leave the confirmation visible as the fork lifts. Hold the final dinner pose. |
-| 228–299 | Start the transparent 72-frame Orchard master. Use its four clear lead frames over dinner. Cut to paper on the first green stroke. |
+| 228–299 | Start the transparent 72-frame Dewdrop master. Use its four clear lead frames over dinner. Cut to paper on the first green stroke. |
 
 Use the matching `*-poster.png` before playback. The posting surface determines whether you can supply a separate cover. At 358 px wide the same composition fills the width. The vertical version moves the attribution under the product and leaves more space for platform controls. The language switch changes the headline, item, source and attribution together.
 
@@ -48,4 +48,4 @@ node design/studio/campaign/film/export.cjs
 
 Run `node design/studio/products/check.mjs --scene last-drop` for the grocery inventory. Count the tomatoes and garlic in the pan and the spaghetti at dinner, as well as both suggestions. The typed prefix uses an edit pencil. Building and filming both compare the product labels and actual SVGs in English and German. The dinner pose stays still from frame 192 to 231. The encoder holds a single raster, verifying both the scene and the pixels of every frame.
 
-The builder uses the Sprig campaign artwork and posters, local fonts, real suggestion strings, the shared illustration set and both Orchard lettering drawings. The export uses the Sprig editing master. Edit the source artwork and run the full build after changing shared assets. The standalone player supports `scene.seek(ms)` for frame inspection. See `design/studio/out/review-frames/kitchen-*` for decoded film sheets and `movie-*` for review controls. The cover stays still until play, including with reduced motion. The film plays once and holds the last frame.
+The builder uses the Sprig campaign artwork and posters, local fonts, real suggestion strings, the shared illustration set and both Dewdrop lettering drawings. This silent draft uses the transparent Dewdrop master. For a scored production use the [Dewdrop mix](../../../brand/market/dewdrop/dewdrop.wav) once at frame 228. Edit the source artwork and run the full build after changing shared assets. The standalone player supports `scene.seek(ms)` for frame inspection. See `design/studio/out/review-frames/kitchen-*` for decoded film sheets and `movie-*` for review controls. The cover stays still until play, including with reduced motion. The film plays once and holds the last frame.

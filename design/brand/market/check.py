@@ -10,9 +10,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SNAPSHOT_ROOTS = ('lettering', 'foundations', 'artwork', 'orchard')
-# SHA256 of SHA256SUMS made directly from the selected immutable archive entries.
-SUMS_HASH = '73bed58560c9486531bf7916d2ae51128f15c11d794e19564187776c1d8e9f8c'
+SNAPSHOT_ROOTS = ('lettering', 'foundations', 'artwork', 'dewdrop')
+# The selected brand files, including both audible edits and their source media.
+SUMS_HASH = '3c52900638d42cba34d5106a39c7f2923565f41995774c810090a07bdfcb7e44'
 THEMES = ('pickle', 'berry', 'lemon', 'tomato')
 MODES = ('light', 'dark')
 
@@ -66,11 +66,39 @@ def verify_files(expected):
         check(digest((ROOT / name).read_bytes()) == checksum, 'Hash mismatch: ' + name)
 
 
+def verify_media(expected):
+    """Catch stray movies, scores, animation JSON and vector stills outside the kit."""
+    extensions = {'.mp4', '.mov', '.wav', '.mid', '.midi', '.webm', '.lottie',
+                  '.gif', '.json', '.svg', '.mp3', '.m4a', '.ogg'}
+    assets = {ROOT / name for name in expected if Path(name).suffix.lower() in extensions}
+    # The controls demo has its own product illustration outside the manifest.
+    example = ROOT / 'components/oat-milk.svg'
+    if example.is_file():
+        assets.add(example)
+    scope = ROOT
+    sheet = ROOT.parent / 'cue-sheet.csv'
+    if sheet.is_file():
+        # A standalone Market export has no sibling cue sheet or action sounds.
+        scope = ROOT.parent
+        with sheet.open(encoding='utf-8-sig', newline='') as source:
+            cues = list(csv.DictReader(source))
+        close = [(r['id'], r['file'], r['anchor_ms'], r['duration_ms'])
+                 for r in cues if r['id'].startswith('17-')]
+        check(close == [('17-DW', 'market/dewdrop/dewdrop.wav', '128', '2400')],
+              'Cue 17 must be the full Dewdrop WAV')
+        assets.update(scope / r['file'] for r in cues)
+        assets.update(scope / f'sounds/T10-B-{i}.wav' for i in (1, 2))
+    actual = {file for file in scope.rglob('*') if file.suffix.lower() in extensions and file.is_file()}
+    check(actual == assets, 'Unexpected or missing brand media: ' +
+          str(sorted(str(path.relative_to(scope)) for path in actual ^ assets)))
+
+
 def verify_images(expected):
     critical = (
         'lettering/sprig/horizontal-full.svg', 'lettering/sprig/stacked-reverse.svg',
         'lettering/symbol/apple-small-16.png', 'lettering/symbol/maskable-512.png',
-        'orchard/orchard-sprig.mp4', 'orchard/orchard-sprig.mov',
+        'dewdrop/dewdrop-4x5.mp4', 'dewdrop/dewdrop-9x16.mp4', 'dewdrop/dewdrop.mov',
+        'dewdrop/dewdrop.wav', 'dewdrop/dewdrop.mid',
     )
     check(all(name in expected for name in critical), 'Missing selected variant')
     for name in expected:
@@ -160,10 +188,11 @@ def verify_contrast():
 def main():
     expected = approved_files()
     verify_files(expected)
+    verify_media(expected)
     verify_images(expected)
     verify_fonts_and_css(expected)
     verify_contrast()
-    print('OK: 59 pinned files, SVG/PNG/fonts, CSS scope and 208 role contrasts across 8 palettes')
+    print(f'OK: {len(expected)} pinned files, SVG/PNG/fonts, CSS scope and 208 role contrasts across 8 palettes')
 
 
 if __name__ == '__main__':

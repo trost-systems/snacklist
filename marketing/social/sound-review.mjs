@@ -4,8 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, rmSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { outroFrames } from './signoff-sound.mjs';
-import { set } from './sound-set.mjs';
+import { sampleFrames, set } from './sound-set.mjs';
 
 const { root, stem, title, storage, waveformSeconds } = set;
 const options = JSON.parse(readFileSync(root + '/mixes.json', 'utf8'));
@@ -33,7 +32,7 @@ try {
     const file = root + '/video/' + key + '.mp4';
     const wav = root + '/wav/' + key + '.wav';
     const pcm = ff('-i', wav, '-ac', '2', '-ar', String(second), '-f', 'f32le', '-');
-    if (pcm.length !== (outroFrames / 30) * second * 8) throw Error(key + ' has incorrect duration');
+    if (pcm.length !== (sampleFrames / 30) * second * 8) throw Error(key + ' has incorrect duration');
     audio.push(pcm, Buffer.alloc(second * slot * 8 - pcm.length));
     // Keep the same waveform scale across each set of short sounds.
     const length = waveformSeconds ? Math.round(waveformSeconds * second) * 2 : pcm.length / 4;
@@ -45,7 +44,7 @@ try {
     const peaks = waveform.map((v) => Math.max(2, Math.round(23 * (v / Math.max(...waveform)) ** 0.61)));
     items.push({ name, group, key, peaks, video: bytes(file) });
     const filters = [
-      'tpad=stop_mode=clone:stop=' + Math.round(slot * 30 - outroFrames),
+      'tpad=stop_mode=clone:stop=' + Math.round(slot * 30 - sampleFrames),
       box(76, 84, 108, 76, group === 'Wild' ? '7fe3b8' : 'ffe24a'),
       label(heading, key.slice(0, 2), 101, 101, 47),
       label(ui, group.toUpperCase(), 212, 107, 33, '0x1b3fae'),

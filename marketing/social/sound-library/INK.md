@@ -4,7 +4,7 @@
 
 ## Listen
 
-Open listen.html offline. The review opens on 02, Undo. **Play A–E** compares the five new versions of that action. **R** plays its earlier reference. **With video** lines the sounds up with the same picture. Where a second scene is available, choose it under the video. Try **Music** to check how well an effect carries over a score. The sign-off plays alone.
+Open listen.html offline. The review opens on 02, Undo. **Play A–E** compares the five new versions of that action. **R** plays its earlier reference. **With video** lines the sounds up with the same picture. Where a second scene is available, choose it under the video. Try **Music** to check how well an effect carries over a score.
 
 - **Play set** runs one suggested choice for every action in order. With video on, it plays the short scenes. These suggestions leave your stars alone.
 - **G1 → 02A** plays the chosen tick followed by Undo A. The pair button changes to match your selection. For 03–04, 05–06, 08–09 and 11–12 it plays the same letter for both halves. Elsewhere it puts G1 first.
@@ -29,12 +29,12 @@ G1 suggests a broad pen moving lightly over paper. Repeated actions should feel 
 | 14 Cut to the phone | Carry the ear over the cut. |
 | 15 Turn | Catch the pivot between two directions. |
 | 16 Land | Match the lemon’s three diminishing contacts, 510 and 790 ms after the first. |
-| 17 Sign-off | Keep the three taps, fourth note and lower chord in their chosen positions. |
 
-From 02 to 16, A follows the pen, B favors soft pressure, C uses flexible paper, D favors air and E makes the smallest gesture. Each is composed for its action. For 17, A layers G1 on the check, B shortens the taps, C brings up the lower hand, D adds three incoming strokes and E lets the ending ring. R keeps the chosen On the taps performance available.
+
+From 02 to 16, A follows the pen, B favors soft pressure, C uses flexible paper, D favors air and E makes the smallest gesture. Each is composed for its action.
 
 ## Editing
 
-The MP3 starts with G1 once, then plays A–E for actions 02–17. The smaller MP3 groups use the same order. The WAV pack contains the exact G1 file and 80 new 48 kHz, stereo, 24-bit takes. The player adds 16 earlier references at comparison volume. Each group matches the strongest 120 ms of K-weighted audio. The quiet app trim is separate.
+The MP3 starts with G1 once, then plays A–E for actions 02–16. The smaller MP3 groups use the same order. The WAV pack contains the exact G1 file and 75 new 48 kHz, stereo, 24-bit takes. The player adds 15 earlier references at comparison volume. Each group matches the strongest 120 ms of K-weighted audio. The quiet app trim is separate.
 
-To place a WAV, subtract its anchor from the picture contact. For the logo, start the WAV at the beginning of the shot. Use one sound per result. Suppress duplicate updates, other members’ activity in the app, and redundant transition sounds. Keep website loops muted until the visitor chooses sound. See the project README for rebuilding.
+To place a WAV, subtract its anchor from the picture contact. Use one sound per result. Suppress duplicate updates, other members’ activity in the app, and redundant transition sounds. Keep website loops muted until the visitor chooses sound. See the project README for rebuilding.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate every input, including the silent Orchard ending.
+# Regenerate the story and verify its closing frames against Dewdrop.
 set -euo pipefail
 cd "$(dirname "$0")/../../../.."
 studio=design/studio

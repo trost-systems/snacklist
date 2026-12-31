@@ -1,12 +1,11 @@
 // A 30 fps drawing that can be scrubbed in either direction. All offsets are
-// in the native 360 px list space. The end mark uses the shared Orchard clock.
+// in the native 360 px list space. The end mark uses the shared Dewdrop clock.
 (() => {
   const { cuts, colors, paper, inputs, time } = story;
   const ink = colors['on-cover'];
   const sky = colors.cover;
   const tile = colors.paper;
-  const apple = globalThis.makeApple(story.orchard);
-  const { lettering } = globalThis.makeLift(story.orchard);
+  const drawDewdrop = globalThis.makeDewdrop(story.dewdrop);
   const root = document.getElementById('screen');
   const get = id => document.getElementById(id);
   const attr = (node,key,value) => node.setAttribute(key,String(value));
@@ -311,9 +310,9 @@
   }
 
   function close(f) {
-    const pose = Math.min(f-time.orchard,50);
+    const pose = Math.min(f-time.dewdrop,50);
     if (current!==pose) {
-      get('apple').innerHTML = apple(pose)+lettering(pose,'apple','sprig');
+      get('apple').innerHTML = drawDewdrop(pose);
       current = pose;
     }
   }
@@ -321,7 +320,7 @@
   function draw(f,poster=false) {
     if (!Number.isInteger(f) || f < 0 || f >= time.end) throw Error('Invalid frame');
     const first = poster || f < time.enter;
-    const last = !poster && f >= time.orchard+4;
+    const last = !poster && f >= time.dewdrop+4;
     // Freeze the drawing during its hold. Rewriting the same transforms at
     // 30 fps needlessly invalidates the compositor's cached paint.
     const holding = !poster && f >= time.hold && !last;

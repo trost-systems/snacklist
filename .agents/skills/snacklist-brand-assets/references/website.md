@@ -8,9 +8,9 @@ Check [the web rollout guide](../../../../design/studio/web/ROLLOUT.md) before c
 
 ## Choose a playback mode
 
-- **Landing demo** — Keep the localized poster, silent video loop, captions, play/pause button and text alternative. The export recipe in `marketing/videos/README.md` drops audio. `site/landing.mjs` renders the player. `site/public/demo.js` handles visibility, manual pause and reduced motion. Leave the marimba out of the loop.
+- **Landing demo** — Keep the localized poster, silent video loop, captions, play/pause button and text alternative. The export recipe in `marketing/videos/README.md` drops audio. `site/landing.mjs` renders the player. `site/public/demo.js` handles visibility, manual pause and reduced motion. Keep Dewdrop out of the loop.
 - **Visitor starts a film with sound** — A clearly labeled, accessible play control can start a single audible viewing. Keep pause, mute and captions available. Stop audio with the picture and on navigation. If playback is blocked, leave a usable poster and control.
-- **Animated brand moment** — Use the [silent animation or still](video.md) once, where the full name is readable. For reduced motion show the settled logo immediately. On dark pages use the themed mark or a deliberately light frame for the light artwork.
+- **Animated brand moment** — Use the [muted Dewdrop or the stacked still](video.md#dewdrop) once, where the full name is readable. For reduced motion show the settled logo immediately. On dark pages use the themed mark or a deliberately light frame for the light artwork.
 - **Interactive list demo** — Let the visitor opt into a [short action cue](sound.md) for their own gestures. Automatic resets and replayed demo state stay quiet.
 
 Check the compact and wide layouts, both locales for localized demos, and reduced motion. Scroll away and return. A manual pause should persist, and returning to the viewport should never start audio. Check that the story still works with the poster alone.

@@ -1,12 +1,10 @@
 """Generate the review palette. All event times and lead-ins use seconds."""
 
-import io
+import csv
 import runpy
-import shutil
 import subprocess as sp
 import sys
 import tempfile
-from contextlib import redirect_stdout
 from pathlib import Path
 
 import numpy as np
@@ -83,68 +81,43 @@ def add(buf, t, x, level=1):
     buf[a : a + count] += level * x[:count]
 
 
-def paper(parts):
-    _, shuffle, pop = parts
-    y = np.zeros(n(0.285))
-    add(y, 0, convert(shuffle), 0.106)
-    add(y, 0.135, convert(pop))
-    return y
-
-
 def originals(royal, work):
-    """Run the local studio score in a disposable copy. The films stay untouched."""
-    samples = royal / "tick-off-samples"
-    studio = royal / "studio"
+    """Use the kit for app actions and isolate the band's performance from the score."""
+    brand = Path(__file__).resolve().parents[3] / "design/brand"
+    with (brand / "cue-sheet.csv").open() as f:
+        cues = {row["id"]: row for row in csv.DictReader(f)}
+    refs = {}
+    for key, code in (("check", "01-G1"), ("undo", "02-C"), ("add", "03-E1")):
+        row = cues[code]
+        refs[key] = (decode(brand / row["file"]), int(row["anchor_ms"]) / 1000)
+
+    source = royal / "studio/score.py"
     cache = work / "studio.npz"
     if cache.exists() and cache.stat().st_mtime > max(
-        Path(__file__).stat().st_mtime,
-        (studio / "score.py").stat().st_mtime,
-        (samples / "03-cork-pop.wav").stat().st_mtime,
+        Path(__file__).stat().st_mtime, source.stat().st_mtime
     ):
         with np.load(cache) as data:
-            return dict(data)
-    refs = {}
+            refs["03"] = data["03"]
+        return refs
+
+    # The current studio exports the score through a separate soundboard.
+    # Run only the accompaniment in a temporary copy. Never call that exporter.
+    score = source.read_text()
+    start = "for i,(k,phrase) in enumerate(zip(chords,tune)):"
+    end = "save_score(which, track)"
+    if score.count(start) != 1 or score.count(end) != 1:
+        raise RuntimeError("Review updated Royal Errand score first")
     with tempfile.TemporaryDirectory() as folder:
-        root = Path(folder)
-        shutil.copytree(samples, root / "tick-off-samples")
-        (root / "studio").mkdir()
-        copy = root / "studio" / "score.py"
-        original = (studio / "score.py").read_text()
-        # Isolate the accompaniment for the music audition. Clear the story
-        # effects immediately before the band starts, preserving seeded timing.
-        start = "for i,(k,phrase) in enumerate(zip(chords,tune)):"
-        end = "# Mix the small dry gestures after the hall"
-        if start not in original or end not in original:
-            raise RuntimeError("Review updated Royal Errand score first")
-        copy.write_text(
-            original.replace(start, "track.fill(0)\n" + start).replace(
-                end, "music_only = track.copy()\n" + end
-            )
-        )
+        copy = Path(folder) / "score.py"
+        copy.write_text(score.replace("from soundboard import save_score", "")
+                         .replace(start, "track.fill(0)\n" + start).split(end)[0])
         saved = sys.argv
         try:
-            for ident in ["02", "03", "05"]:
-                sys.argv = [str(copy), ident]
-                with redirect_stdout(io.StringIO()):
-                    stems = runpy.run_path(str(copy))
-                if ident == "02":
-                    undo = np.zeros(n(0.49))
-                    add(undo, 0, convert(stems["undo_click"]), 0.35)
-                    add(undo, 0.065, paper(stems["additions"][0]))
-                    refs["undo"] = undo
-                if ident == "05":
-                    refs["add"] = paper(
-                        next(x for x in stems["additions"] if x[0] == 25.21)
-                    )
-                    refs["check"] = convert(stems["cork_pop"]())[
-                        round(0.06 * R) : n(0.29)
-                    ]
-                # Isolated Christmas lunch score with no prior action cues.
-                if ident == "03":
-                    refs[ident] = convert(stems["music_only"])
+            sys.argv = [str(copy), "03"]
+            refs["03"] = convert(runpy.run_path(str(copy))["track"])
         finally:
             sys.argv = saved
-    np.savez(cache, **refs)
+    np.savez(cache, **{"03": refs["03"]})
     return refs
 
 
@@ -168,9 +141,8 @@ def make_bank(royal, work, signature):
         x[-480:] *= np.linspace(1, 0, 480)
         bank[name] = (stereo(adjust(x, db)), lead)
 
-    save("check", refs["check"], 0, -19.5)
-    save("undo", refs["undo"], 0.20, -20.4)
-    save("add", refs["add"], 0.135, -20)
+    for key in ("check", "undo", "add"):
+        bank[key] = refs[key]
     rng = np.random.default_rng(81561)
 
     def wood(time, amp, pitch=1, soft=1):
@@ -224,7 +196,7 @@ def make_bank(royal, work, signature):
 
     x = np.zeros(n(0.47))
     flutter(0.01, 0.205, 0.075)
-    add(x, 0.096, refs["add"], 0.85)
+    add(x, 0.231 - refs["add"][1], refs["add"][0].mean(axis=1), 0.85)
     save("batch", x, 0.231, -19.7)
     x = np.zeros(n(0.34))
     grain(0.0, 0.101, 0.052, 540, 2360)
@@ -298,5 +270,5 @@ def make_bank(royal, work, signature):
         wood(at + 0.001, 0.61 * v, 0.80 * f, 0.93)
         grain(at + 0.002, 0.058, 0.103 * v, 225, 1720, True)
     save("land", x, 0, -18.9)
-    bank["signature"] = (decode(signature), 0.127)
+    bank["signature"] = (decode(signature), 0.128)
     return bank, {k: refs[k] for k in ["03"]}

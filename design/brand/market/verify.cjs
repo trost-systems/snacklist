@@ -44,6 +44,14 @@ async function noOverflow(page, label) {
 
 async function guide(page) {
   const errors = await checkPage(page, 'index.html');
+  const media = page.locator('.motion video');
+  assert.equal(await media.locator('source').getAttribute('src'), 'dewdrop/dewdrop-4x5.mp4');
+  assert.equal(await media.evaluate(v => v.controls && v.paused && !v.autoplay && !v.muted), true);
+  const links = await page.locator('.motion a[download]').evaluateAll(nodes =>
+    nodes.map(a => a.getAttribute('href')).sort()
+  );
+  assert.deepEqual(links, ['dewdrop-4x5.mp4', 'dewdrop-9x16.mp4', 'dewdrop.mid', 'dewdrop.mov', 'dewdrop.wav']
+    .map(name => 'dewdrop/' + name));
   for (const theme of themes) {
     await page.locator(`[data-choice="${theme}"]`).click();
     assert.equal(await page.locator('html').getAttribute('data-theme'), theme);

@@ -39,17 +39,28 @@ In the local photo study, keep the full image and its pan limits below the clock
 
 ## End a video
 
-[Orchard MP4](orchard/orchard-sprig.mp4) is a 1080 × 1350 end card. [Orchard MOV](orchard/orchard-sprig.mov) is the square transparent overlay. Play either at 30 fps for 2.4 seconds. Keep the centre fixed as the strokes merge. Leave the close silent. Finish the product action first and use a dedicated illustration for each product visible in a video.
+Use **Dewdrop** once, after the story resolves. Both MP4s include the jingle. Keep the four clear lead frames and hold the finished Sprig name. Each take runs for 72 frames at 30 fps (2.4 s).
+
+| Use | File |
+| --- | --- |
+| Feed and ads, 1080 × 1350 | [4∶5 MP4](dewdrop/dewdrop-4x5.mp4) |
+| Reels and Shorts, 1080 × 1920 | [9∶16 MP4](dewdrop/dewdrop-9x16.mp4) |
+| Overlay for a custom edit | [Silent transparent MOV](dewdrop/dewdrop.mov), 1080 × 1080 |
+| Mix for the transparent layer | [17-DW stereo WAV](dewdrop/dewdrop.wav), 48 kHz, 24-bit |
+| Edit the note timing | [MIDI score](dewdrop/dewdrop.mid) |
+| Reduced motion | [Stacked signature](lettering/sprig/stacked-full.svg) |
+
+Centre the square layer over light paper (`#fff8e9`). Start the WAV at frame zero. Three taps lead into a fixed check. The last note opens the second leaf. Keep the check still as the fruit grows around it. Preserve silence in autoplay demos and app launch. Give each product visible in a video a dedicated illustration.
 
 ## Verify or refresh
 
-`SHA256SUMS` pins the 59 selected identity, font, colour, type, character and motion files. The guide, example, poster and tests are maintained separately. From the repository root run
+`SHA256SUMS` pins the selected identity, font, colour, type, character, motion and sound files. The guide, example, poster and tests are maintained separately. From the repository root run
 
 ```sh
 python3 design/brand/market/check.py
 node design/brand/market/verify.cjs --all
 ```
 
-The first command needs Python 3.9 or newer. It checks files against the selected hashes and recalculates 208 colour pair measurements. The second uses the Playwright install in `e2e`. Omit `--all` for Chromium only. It tests the offline guide, both example languages and the simulated failure and retry.
+The first command needs Python 3.9 or newer. It checks files against the selected hashes, flags extra motion or audio files and recalculates 208 colour pair measurements. The second uses the Playwright install in `e2e`. Omit `--all` for Chromium only. It tests the offline guide, both example languages and the simulated failure and retry.
 
 For a new selection, compare the proposed files against the approved originals, check the guide at small sizes, then update the affected exports, manifest and matching digest in one reviewed change. Copy the entire directory for a new handoff so CSS-relative font paths continue to work. A separate rollout decision governs the app, campaigns and store images.

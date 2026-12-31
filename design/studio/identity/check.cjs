@@ -11,7 +11,7 @@ const proof = path.join(out, 'identity-frames');
 const record = process.argv.includes('--frames');
 const study = pathToFileURL(path.join(out, 'identity.html')).href;
 const marks = ['tile', 'apple', 'bag'];
-const letters = ['current', 'market'];
+const letters = ['sprig', 'market'];
 const screens = [288, 304, 320, 358, 390, 577, 578, 645, 712, 846, 1024];
 
 async function layouts(page) {
@@ -145,7 +145,7 @@ async function motion(page) {
           }
           if (f >= 50 && screen.innerHTML !== poster) errors.push([key, f, 'poster changed']);
           if (/(NaN|undefined|Infinity)/.test(screen.innerHTML)) errors.push([key, f, 'missing coordinate']);
-          const trails = key === 'apple' ? '[data-trail]' : '[pathLength]';
+          const trails = '[data-trail]';
           if ([4, 8, 12].includes(f) && screen.querySelectorAll(trails).length !== f / 4) {
             errors.push([key, f, 'stroke count']);
           }
@@ -207,7 +207,7 @@ async function stills(page) {
       await shot('apple');
       await click('mark', 'tile');
       await click('view', 'type');
-      await click('type', 'current');
+      await click('type', 'sprig');
       await click('view', 'use');
       await shot('tile');
     }
@@ -226,129 +226,6 @@ async function stills(page) {
     await click('view', 'close');
     await shot('poster');
   }
-}
-
-// Compare in SVG coordinates, independent of the screen and contact sheet scale.
-// A static bounding box alone misses a misplaced input path or a moving join.
-function appleGeometry() {
-  const box = document.querySelector('#screen');
-  const buttons = Array.from(document.querySelectorAll('[data-palette]'));
-  const poses = [];
-  const starts = [];
-  const frames = [];
-  const first = new Set();
-  const errors = [];
-  let count = 0;
-  function point(path, atEnd) {
-    const matrix = box.getScreenCTM().inverse().multiply(path.getScreenCTM());
-    const p = path.getPointAtLength(atEnd ? path.getTotalLength() : 0).matrixTransform(matrix);
-    return [p.x, p.y];
-  }
-  for (const [k, button] of buttons.entries()) {
-    button.click();
-    for (let q = 0; q <= 72 * 4; q++) {
-      const f = q / 4;
-      globalThis.scene.seek(f * 1000 / 30);
-      const trails = Array.from(box.querySelectorAll('[data-trail]'));
-      if (f === 12) {
-        first.add(box.innerHTML);
-        for (const trail of trails) starts.push(point(trail.firstElementChild, true));
-      }
-      const tick = box.querySelector('[data-tick]');
-      if (f >= 17.5 && !tick) errors.push([k, f, 'missing check']);
-      if (tick) poses.push([...point(tick, false), ...point(tick, true)]);
-      if (Boolean(box.querySelector('[data-leaves]')) !== (f > 37)) {
-        errors.push([k, f, 'leaves must appear once after the rim closes']);
-      }
-      if (f >= 17) {
-        if (f >= 18 && trails.length) errors.push([k, f, 'late stroke']);
-        if (k === 0) frames[q] = box.innerHTML;
-        else if (frames[q] !== box.innerHTML) errors.push([k, f, 'different reveal']);
-      }
-      count++;
-    }
-  }
-  const last = poses.at(-1);
-  const delta = (pose) => Math.max(...pose.map((v, i) => Math.abs(v - last[i])));
-  return {
-    count,
-    variants: first.size,
-    joins: starts.length,
-    last,
-    errors: errors.slice(0, 4),
-    joinError: Math.max(...starts.map(delta)),
-    movement: Math.max(...poses.map(delta)),
-  };
-}
-
-async function appleReview(page) {
-  await page.goto(pathToFileURL(path.join(out, 'apple-motion.html')).href);
-  await page.evaluate(() => document.fonts.ready);
-  const play = page.locator('#play');
-  const seek = page.locator('#seek');
-  const audio = page.locator('#chime');
-  const compare = page.locator('#compare');
-  const orchard = page.locator('[data-palette=orchard]');
-  const fields = await page.evaluate(appleGeometry);
-  assert.deepEqual(fields.errors, []);
-  assert.equal(fields.variants, 4);
-  assert.equal(fields.joins, 12);
-  assert(fields.joinError < .001 && fields.movement < .001, JSON.stringify(fields));
-  // After drawing, the check must remain centred within the original lockup.
-  assert.deepEqual(fields.last.map((v) => Math.round(v * 100)), [11062, 11111, 14617, 9768]);
-  for (const width of [...screens, 570, 571]) {
-    await page.setViewportSize({ width, height: 980 });
-    await orchard.tap();
-    assert.equal(await seek.inputValue(), '72');
-    assert.equal(await play.textContent(), 'Play');
-    if (record && [358, 712].includes(width)) {
-      await page.locator('main').screenshot({ path: path.join(proof, 'motion-' + width + '.png') });
-    }
-    await compare.press('Space');
-    assert.equal(await page.locator('[data-cell] svg:visible').count(), 4);
-    assert.equal(await page.locator('#screen').isVisible(), false);
-    const bad = await page.evaluate(() => {
-      const errors = [];
-      if (document.documentElement.scrollWidth > innerWidth) errors.push('horizontal overflow');
-      for (const button of document.querySelectorAll('button,input')) {
-        const { width: w, height: h } = button.getBoundingClientRect();
-        if (w < 47.99 || h < 47.99 || button.scrollWidth > button.clientWidth + 1) {
-          errors.push([button.textContent, w, h]);
-        }
-      }
-      return errors;
-    });
-    assert.deepEqual(bad, [], 'controls at ' + width + ' px ' + JSON.stringify(bad));
-    await page.evaluate(() => globalThis.scene.seek(400));
-    const grid = await page.locator('[data-cell=orchard] svg').innerHTML();
-    if (record && [358, 712].includes(width)) {
-      await page.locator('main').screenshot({ path: path.join(proof, 'compare-' + width + '.png') });
-    }
-    await orchard.tap();
-    assert.equal(await seek.inputValue(), '12');
-    assert.equal(await page.locator('#screen').innerHTML(), grid);
-    await seek.press('End');
-  }
-  await page.locator('#speed').tap();
-  await page.locator('#sound').tap();
-  await compare.tap();
-  assert.equal(await audio.evaluate((a) => a.paused), true);
-  await play.tap();
-  await page.waitForFunction(() => document.querySelector('#chime').currentTime > .1);
-  assert.equal(await audio.evaluate((a) => a.playbackRate), .5);
-  await page.locator('#speed').click();
-  assert.equal(await audio.evaluate((a) => a.playbackRate), 1);
-  await page.waitForFunction(() => document.querySelector('#play').textContent === 'Play');
-  assert.equal(await seek.inputValue(), '72');
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await orchard.tap();
-  assert.equal(await play.textContent(), 'Pause');
-  await seek.press('Home');
-  assert.equal(await audio.evaluate((a) => a.paused), true);
-  console.log(
-    fields.count + ' apple positions, 12 joins, max check drift ' +
-      (fields.movement * 1080 / 256).toFixed(3) + ' px at 1080.',
-  );
 }
 
 async function run() {
@@ -373,7 +250,6 @@ async function run() {
     const total = await layouts(page);
     const frames = await motion(page);
     if (record) await stills(page);
-    await appleReview(page);
     assert.deepEqual(errors, []);
     console.log(
       `${total} placements, ${frames} frame positions. Offline, touch, keyboard, playback and reduced-motion posters passed.`,

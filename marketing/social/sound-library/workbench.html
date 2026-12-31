@@ -362,8 +362,8 @@
       }
       function named(uid) {
         const s = samples[uid];
-        if (s.status === 'Reference') return s.key === '17' ? '17C' : 'Old ' + s.label;
-        if (s.key === '17') return 'Original';
+        if (s.status === 'Reference') return 'Old ' + s.label;
+        if (s.key === '17') return 'Dewdrop';
         if (s.key === '01' || s.key.startsWith('09')) return s.label;
         return s.key + s.label;
       }
@@ -386,13 +386,13 @@
           b.classList.toggle('current', key === b.dataset.key);
           b.setAttribute('aria-current', key === b.dataset.key ? 'true' : 'false');
         }
-        $('#compare').hidden = c.fixed && key !== '17';
+        $('#compare').hidden = c.fixed;
         $('#compare').textContent =
-          key === '06' ? 'Old → new' : key === '17' ? 'Original → C' : 'Play all 5';
+          key === '06' ? 'Old → new' : 'Play all 5';
         $('#again').textContent = playing
           ? 'Stop'
           : key === '17'
-            ? 'Play original'
+            ? 'Play Dewdrop'
             : 'Play ' + samples[current].label;
         $('#pair').hidden = !pair.length;
         $('#pair').textContent = key.startsWith('09')
@@ -528,7 +528,7 @@
           $('#rack').append(row);
         }
         $('#refs').hidden = !c.refs.length;
-        $('#refs').replaceChildren(document.createTextNode(k === '17' ? 'Alternative' : 'Previous'));
+        $('#refs').replaceChildren(document.createTextNode('Previous'));
         for (const uid of c.refs) {
           const cell = document.createElement('span');
           cell.className = 'refgroup';
@@ -747,9 +747,7 @@
         play(
           (key === '06'
             ? [...page().refs, ...choices()]
-            : key === '17'
-              ? [...choices(), ...page().refs]
-              : choices()
+            : choices()
           ).map((u) => [u]),
         );
       $('#more').onclick = () =>

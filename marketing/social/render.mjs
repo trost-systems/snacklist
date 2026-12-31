@@ -7,8 +7,7 @@ import { createRequire } from 'node:module';
 import { preflight } from '../../design/studio/products/check.mjs';
 import { checkedFrame } from '../../design/studio/products/recording.mjs';
 import { callRows, sceneProducts } from '../../design/studio/products/scenes.mjs';
-import { signoffSound } from './signoff-sound.mjs';
-import { makePlayer } from './motion-player.mjs';
+import { dewdrop, outroFilm } from './dewdrop.mjs';
 import { castMix } from './mix.mjs';
 import { sketches } from './sketches.mjs';
 import { quickCut, selectedCut } from './quick.mjs';
@@ -40,7 +39,7 @@ const proof = process.argv.includes('--proof');
 const fps = 30;
 mkdirSync('out', { recursive: true });
 const run = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
-const folder = selected ? 'signoff/' : 'callback/';
+const folder = selected ? 'dewdrop-cuts/' : 'callback/';
 const output = quick ? folder + quickId + (isAisle ? '-' + actress : '') : '';
 if (quick) mkdirSync('out/' + folder, { recursive: true });
 const coverAt = quick?.cover ?? sketches[sketch].cover;
@@ -82,9 +81,7 @@ const filters = [cast ? '[1:a]loudnorm=I=-15:LRA=9:TP=-2.2,aresample=48000[bed]'
 // Append the same chime after speech normalization so it stays at the same
 // level in every edit, including the stand-alone outro.
 if (quick?.outroAt) {
-  const suffix = 'out/' + output + '-chime.f32';
-  writeFileSync(suffix, signoffSound(rate));
-  audio.push('-f', 'f32le', '-ar', String(rate), '-ac', '2', '-i', suffix);
+  audio.push('-i', dewdrop('.wav'));
   filters.push(
     `[bed]apad,atrim=end_sample=${pcm.length},asetpts=N/SR/TB[dialogue]`,
     '[dialogue][2:a]concat=n=2:v=0:a=1[a]',
@@ -175,18 +172,14 @@ try {
       },
     );
   }
-  const player = quick?.outroAt ? await makePlayer(page) : null;
   for (const vertical of formats) {
     const name = baseName(vertical);
     const frame = async (t) => {
-      if (player && t >= quick.outroAt)
-        return player.frame(
-          Math.round((t - quick.outroAt) * fps),
-          1080,
-          vertical ? 1920 : 1350,
-          1080,
-          'jpeg',
-        );
+      if (quick?.outroAt && t >= quick.outroAt) {
+        const index = Math.round((t - quick.outroAt) * fps);
+        return run('-i', outroFilm(vertical), '-vf', `select=eq(n\\,` + index + ')',
+          '-frames:v', '1', '-an', '-f', 'image2pipe', '-c:v', 'mjpeg', '-');
+      }
       return Buffer.from(
         await page.evaluate((args) => globalThis.sketch(...args), [sketch, t, lines, vertical, quickId]),
         'base64',
@@ -194,7 +187,7 @@ try {
     };
     if (proof) {
       if (quick?.outroAt) {
-        for (const i of [0, 6, 14, 30])
+        for (const i of [0, 4, 8, 12, 18, 27, 38, 50, 71])
           writeFileSync(name + '-outro-' + i + '.jpg', await frame(quick.outroAt + i / fps));
       }
       if (quick?.ohDelay) {
@@ -223,6 +216,17 @@ try {
         writeFileSync(name + '-' + t + '.jpg', await frame(t));
       continue;
     }
+    // Frame zero of the movie and sample zero of its lossless mix share the cut.
+    // Map only the master picture here. Its own AAC would double the jingle.
+    const picture = quick?.outroAt ? ['-i', outroFilm(vertical)] : [];
+    const streams = [...filters];
+    if (quick?.outroAt) {
+      streams.push(
+        '[0:v]setsar=1,format=yuv420p[story]',
+        '[3:v]setsar=1[closing]',
+        '[story][closing]concat=n=2:v=1:a=0[v]',
+      );
+    }
     const enc = spawn(
       'ffmpeg',
       [
@@ -238,10 +242,11 @@ try {
         '-i',
         '-',
         ...audio,
+        ...picture,
         '-filter_complex',
-        filters.join(';'),
+        streams.join(';'),
         '-map',
-        '0:v',
+        quick?.outroAt ? '[v]' : '0:v',
         '-map',
         '[a]',
         '-c:v',
@@ -263,7 +268,7 @@ try {
       { stdio: ['pipe', 'ignore', 'inherit'] },
     );
     const closed = once(enc, 'close');
-    for (let i = 0; i < frameCount; i++) {
+    for (let i = 0; i < Math.round(duration * fps); i++) {
       const data = await frame(i / fps);
       if (!enc.stdin.write(data)) await once(enc.stdin, 'drain');
     }

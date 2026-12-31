@@ -8,8 +8,8 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
-from auditions import INK, b64, balance, slug, weighted
-from build import reel_picture
+from auditions import INK, actions, b64, balance, slug, weighted
+from build import SIGNATURE, reel_picture, require_dewdrop, signature_item
 from sounds import R, decode, encode, ff, n
 from variations import ROOT, ms, ramp
 
@@ -98,6 +98,7 @@ def build_keys(original, path):
 def collect():
     WORK.mkdir(exist_ok=True, parents=True)
     data = json.loads((SOURCE / "work/data.json").read_text())
+    require_dewdrop(data, SOURCE)
     chosen = {
         o["key"]: o
         for o in data["sounds"].values()
@@ -109,8 +110,7 @@ def collect():
         path = OUT / o["file"]
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(SOURCE / o["file"], path)
-        x = decode(path)
-        bank[key] = balance(x, -19.2) if key == "17" else x
+        bank[key] = decode(path)
     takes = build_keys(bank["09T"], Path(chosen["09T"]["file"]))
     return chosen, bank, takes, data["scenes"]["09"][0]
 
@@ -177,7 +177,7 @@ def render(name, shots, chosen):
 
 
 def movies(chosen, bank, takes):
-    items = json.loads((INK / "work/data.json").read_text())["items"]
+    items = [*actions(json.loads((INK / "work/data.json").read_text())), signature_item()]
     current = []
     comparison = []
     for item in items:
@@ -239,6 +239,10 @@ def approved_pack():
     files = []
     with (OUT / "cue-sheet.csv").open(encoding="utf-8-sig", newline="") as src:
         cues = [row for row in csv.DictReader(src) if row["Status"] == "Current"]
+    logo = [row for row in cues if row["ID"].startswith("17-")]
+    if ([row["ID"] for row in logo] != ["17-DW"]
+            or (OUT / logo[0]["File"]).read_bytes() != SIGNATURE.read_bytes()):
+        raise ValueError("Rebuild the selection with the approved Dewdrop mix")
     ids = {row["ID"] for row in cues}
     assert len(ids) == len(cues) == 17 and SELECTED in ids and BASE not in ids
     with (OUT / "placements.csv").open(encoding="utf-8-sig", newline="") as src:
@@ -308,6 +312,13 @@ def publish(chosen, takes, shot):
     )
     for file in ("DAMPEN.md", "KEYBOARDS.md"):
         shutil.copyfile(HERE / file, OUT / file)
+    # The original typing pair is both a chosen cue and the first comparison take.
+    wavs = {o["file"] for o in chosen.values()} | {str(path) for _, _, path, _ in takes}
+    keys = {
+        f"keystrokes/{uid.split('-', 1)[1]}-{k}.wav" for uid, *_ in takes for k in (1, 2)
+    }
+    if len(wavs) != 22 or len(keys) != 12:
+        raise ValueError("Expected 22 review WAVs and 12 keystrokes")
     files = [
         "listen.html",
         "DAMPEN.md",
@@ -316,18 +327,18 @@ def publish(chosen, takes, shot):
         "placements.csv",
         "T10-comparison.mp3",
         "T10-with-F8.mp4",
+        *sorted(wavs),
+        *sorted(keys),
     ]
+    for path in files:
+        if not (OUT / path).is_file():
+            raise FileNotFoundError(OUT / path)
     archive = OUT / "sound-09.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as z:
-        for path in (
-            [OUT / f for f in files]
-            + sorted(OUT.glob("wav/*/*.wav"))
-            + sorted(OUT.glob("keystrokes/*.wav"))
-        ):
-            z.write(path, path.relative_to(OUT))
+        for path in files:
+            z.write(OUT / path, path)
     with zipfile.ZipFile(archive) as z:
-        assert z.testzip() is None
-        assert len(z.namelist()) == len(files) + 22 + 12
+        assert z.testzip() is None and z.namelist() == files
     print("Review pack", archive.stat().st_size, "bytes")
 
 
