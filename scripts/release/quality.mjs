@@ -1,9 +1,10 @@
 // Read-only release preflight. Unknown or stale provider data must fail closed.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 import process from 'node:process';
 import { requireReceipt } from './edge-inventory.mjs';
 
@@ -55,14 +56,44 @@ export async function awaitCodeQL(changes, read = github, sleep = delay, clock =
   }
 }
 
-export function securityGate({ analyses, alerts, dependabot, issues, nightly, deploy, backend }, now, changes = () => []) {
+// Flutter web shares the app lock. The static MCP proxy only has Vercel rewrites.
+const shippedManifests = new Set([
+  'app/pubspec.lock', 'app/pubspec.yaml', 'app/android/app/build.gradle.kts',
+  'app/ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved',
+  'app/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved',
+  'supabase/functions/deno.json', 'supabase/functions/deno.lock',
+  'app/web/manifest.json', 'vercel.json', 'site/package.json', 'site/package-lock.json',
+  'site/vercel.json', 'mcp-proxy/vercel.json',
+]);
+// A trailing slash covers a directory.
+const toolingManifests = [
+  'marketing/', 'site/checks/', 'app/Gemfile', 'app/Gemfile.lock', 'app/widgetbook/',
+  'e2e/', 'scripts/', 'tool/', 'docs/design/', '.cursor/skills/', 'supabase/checks/',
+  'supabase/classifier/', 'analytics/', 'emails/',
+];
+
+function blocksRelease(scanner, path) {
+  if (typeof path !== 'string') return true;
+  const manifest = path.replace(/^\.?\//, '');
+  if (manifest.split('/').some(part => !part || part === '.' || part === '..') || /[\\\r\n]/.test(manifest)) return true;
+  const matches = entry => entry.endsWith('/') ? manifest.startsWith(entry) : manifest === entry;
+  // Missing and unfamiliar manifests stay blocking until explicitly classified.
+  if (shippedManifests.has(manifest) || !toolingManifests.some(matches)) return true;
+  console.warn('::warning::' + scanner + ' alert in non-shipping manifest ' + manifest);
+  return false;
+}
+
+export function securityGate({ analyses, alerts, dependabot, issues, nightly, deploy, backend },
+  now, changes = () => [], git = execFileSync) {
   const pending = pendingCodeQL(analyses, now, changes);
   required(!pending, 'Missing, stale or failed CodeQL analysis for ' + pending);
   required(alerts.every(x => !['critical', 'high'].includes(x.rule.security_severity_level)),
     'Resolve high or critical CodeQL findings before publishing');
-  required(Array.isArray(dependabot) && dependabot.every(alert =>
-    ['low', 'medium', 'moderate'].includes(alert?.security_advisory?.severity)),
-  'Resolve high, critical or unscored Dependabot alerts before publishing');
+  required(Array.isArray(dependabot), 'Dependabot inventory unavailable');
+  const blocking = dependabot.filter(alert =>
+    !['low', 'medium', 'moderate'].includes(alert?.security_advisory?.severity) &&
+    blocksRelease('Dependabot', alert?.dependency?.manifest_path));
+  required(!blocking.length, 'Resolve high, critical or unscored Dependabot alerts before publishing');
   required(issues.every(issue => !issue.labels.some(label =>
     /^(?:severity[: -]*(?:critical|high)|release:blocker|p[01])$/i.test(label.name))),
   'An open high-priority issue blocks release');
@@ -70,9 +101,30 @@ export function securityGate({ analyses, alerts, dependabot, issues, nightly, de
       Date.parse(nightly.created_at) > now - 36 * 3600000)) {
     throw new Error('No recent successful full native and E2E run');
   }
-  if (!(deploy?.head_sha === backend && deploy?.conclusion === 'success' && deploy.workflow_id === 393205042)) {
-    throw new Error('The backend deployment and its smoke tests have not succeeded');
+  required(deploy?.workflow_id === 393205042 && deploy.event === 'push' && deploy.head_branch === 'main' &&
+    deploy.status === 'completed' && deploy.conclusion === 'success' &&
+    [backend, deploy.head_sha].every(sha => typeof sha === 'string' && /^[a-f0-9]{40}$/.test(sha)),
+  'The backend deployment and its smoke tests have not succeeded');
+  // A push can supersede the backend commit before Actions starts its run.
+  if (deploy.head_sha !== backend) {
+    try {
+      git('git', ['merge-base', '--is-ancestor', backend, deploy.head_sha]);
+      git('git', ['merge-base', '--is-ancestor', deploy.head_sha, 'HEAD']);
+      git('git', ['diff', '--quiet', backend, deploy.head_sha, '--', ...deployPathspecs]);
+    } catch {
+      throw new Error('Cannot verify that the latest successful deployment covers the current backend');
+    }
   }
+}
+
+export function denoGate(path, { status, stdout, stderr }) {
+  if (status === 0) return;
+  // Deno 2.9 exits 1 for registry errors too. Only accept a complete --level high report.
+  const summary = /(?:^|\n)Found [1-9]\d* vulnerabilities\nSeverity: \d+ low, \d+ moderate, (\d+) high, (\d+) critical$/;
+  const counts = summary.exec(stripVTControlCharacters(stdout).trimEnd());
+  required(status === 1 && !stderr && counts && Number(counts[1]) + Number(counts[2]) > 0,
+    'Deno audit failed for ' + path);
+  required(!blocksRelease('Deno audit', path), 'High or critical Deno vulnerability in ' + path);
 }
 
 export function dependencyGate(report, expected = []) {
@@ -85,14 +137,16 @@ export function dependencyGate(report, expected = []) {
   let packages = 0;
   let risks = 0;
   for (const source of sources) {
+    let findings = 0;
     for (const pkg of source.packages) {
       packages++;
-      required(!pkg.vulnerabilities?.length || pkg.groups?.length, 'Vulnerability severity missing');
+      if (pkg.vulnerabilities?.length && !pkg.groups?.length) findings++;
       for (const group of pkg.groups ?? []) {
         const severity = Number(group.max_severity);
-        if (!group.max_severity || !Number.isFinite(severity) || severity >= 7) risks++;
+        if (!group.max_severity || !Number.isFinite(severity) || severity >= 7) findings++;
       }
     }
+    if (findings && blocksRelease('OSV', relative(process.cwd(), source.source.path))) risks += findings;
   }
   required(!risks, risks + ' high, critical or unscored dependency alerts');
   return packages;
@@ -210,10 +264,10 @@ export const deployPaths = Object.freeze([
   'supabase/**', '!supabase/tests/**', '!supabase/checks/**', '!supabase/functions/**/*_test.ts',
   'scripts/smoke-remote.sh', 'scripts/mcp-smoke.sh', 'scripts/release/edge-inventory.mjs', '.github/workflows/supabase-deploy.yml',
 ]);
+const deployPathspecs = deployPaths.map(path => path.startsWith('!') ? ':(exclude,glob)' + path.slice(1) : ':(glob)' + path);
 
 async function preflight() {
-  const paths = deployPaths.map(path => path.startsWith('!') ? ':(exclude,glob)' + path.slice(1) : ':(glob)' + path);
-  const backend = execFileSync('git', ['log', '-1', '--format=%H', 'HEAD', '--', ...paths], { encoding: 'utf8' }).trim();
+  const backend = execFileSync('git', ['log', '-1', '--format=%H', 'HEAD', '--', ...deployPathspecs], { encoding: 'utf8' }).trim();
   const since = new Map();
   const changed = sha => {
     if (!since.has(sha)) since.set(sha, evidenceChanges(sha));
@@ -225,7 +279,7 @@ async function preflight() {
     pages('code-scanning/alerts?state=open&ref=refs/heads/main'),
     dependabotAlerts(),
     pages('issues?state=open'), github('actions/workflows/393139098/runs?event=schedule&branch=main&status=completed&per_page=1'),
-    github('actions/workflows/393205042/runs?branch=main&event=push&head_sha=' + backend + '&per_page=1'),
+    github('actions/workflows/393205042/runs?branch=main&event=push&status=success&per_page=1'),
   ]);
   securityGate({ analyses, alerts, dependabot, issues, nightly: nightly.workflow_runs[0], backend,
     deploy: deployed.workflow_runs[0] }, Date.now(), changed);
@@ -235,7 +289,7 @@ async function preflight() {
   const run = deployed.workflow_runs[0];
   required(Number.isSafeInteger(run.id) && Number.isSafeInteger(run.run_attempt), 'Missing deployment attempt');
   const receipt = await github('actions/runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs?per_page=100');
-  requireReceipt(backend, process.env.LIVE_EDGE, receipt.jobs);
+  requireReceipt(run.head_sha, process.env.LIVE_EDGE, receipt.jobs);
   console.log('CodeQL, Dependabot, release blockers, nightly suite and live backend passed.');
 }
 
@@ -243,9 +297,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.argv[2] === 'dependencies') {
     const scanned = dependencyGate(JSON.parse(readFileSync(process.argv[3])), process.argv.slice(4));
     console.log(scanned + ' dependency records checked.');
+  } else if (process.argv[2] === 'deno-audit') {
+    const path = process.argv[3];
+    required(path, 'Missing Deno lockfile path');
+    const audit = spawnSync('deno', ['audit', '--level', 'high', '--lock=' + path], { encoding: 'utf8' });
+    if (audit.error) throw audit.error;
+    process.stdout.write(audit.stdout);
+    process.stderr.write(audit.stderr);
+    denoGate(path, audit);
   } else if (process.argv[2] === 'github') await preflight();
   else if (process.argv[2] === 'advisors') {
     const [security, performance] = await advisors(process.env);
     console.log('Supabase advisors passed. Warnings to review in the dashboard (security, performance)', security, performance);
-  } else throw new Error('Use github, advisors or dependencies <report.json>');
+  } else throw new Error('Use github, advisors, deno-audit <lockfile> or dependencies <report.json>');
 }
