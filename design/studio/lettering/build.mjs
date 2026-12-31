@@ -1,7 +1,7 @@
 // From repo root run node design/studio/lettering/build.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ink, themes } from '../identity/marks.mjs';
-import { orchard } from './orchard.mjs';
+import { dewdrop } from './dewdrop.mjs';
 import { editions, formats, lettering, paper, signature, symbol, tile } from './signatures.mjs';
 import { file, out, page, printArt } from './assets.mjs';
 
@@ -48,9 +48,8 @@ function example(face) {
 }
 
 const script = [
-  file('../identity/apple.js'),
-  file('../identity/lift.js'),
-  'const proof = ' + JSON.stringify(orchard).replaceAll('<', '\\u003c') + ';',
+  file('../identity/dewdrop.js'),
+  'const proof = ' + JSON.stringify(dewdrop).replaceAll('<', '\\u003c') + ';',
   file('lettering.js'),
 ].join('\n');
 const html = page(file('lettering.html'), colours + '\n' + file('lettering.css'), script)

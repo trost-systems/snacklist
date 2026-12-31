@@ -10,7 +10,7 @@ Start with the [release map](READINESS.md) for what the branch changes with Mark
 
 For private design and growth work, build the [selected kit](review/README.md) with `bash design/studio/review/make.sh --versioned`. Open `out/sprig.html` or use the printed revision of the Sprig ZIP for the selected lettering, Whole list themes, Colour controls and Last drop campaign. Keep previous deliveries intact. The [designer handoff](handoff/README.md) joins the checked identity, fonts and product art with the other surface kits and matching film cuts.
 
-The two-leaf apple pairs with the Sprig wordmark. Its Orchard close uses green, gold and ink. The new review is silent. The sound for the new close remains open. See [the writing guide](review/VOICE.md) for the household moment, campaign examples and what to test with shoppers.
+The two-leaf apple pairs with the Sprig wordmark. For a branded ending use [Dewdrop](../brand/market/README.md) with its synchronised jingle. See [the writing guide](review/VOICE.md) for the household moment, campaign examples and what to test with shoppers.
 
 [Find a product drawing](products/README.md) by its German or English name in `out/market-illustrations.html`. Try it at 32 px with names hidden. Run `node design/studio/products/deliver.mjs --versioned` for the current SVG masters and transparent PNGs. The [coverage report](products/MEASUREMENT.md) separates known examples from the 99.9% goal. [Check all the products](products/README.md#every-product-in-a-video-needs-its-own-illustration) before a recording.
 
@@ -56,12 +56,12 @@ The two-leaf apple pairs with the Sprig wordmark. Its Orchard close uses green, 
 | [Item labels](entry/REVIEW.md) and [mobile variants](entry/MOBILE.md) | Keep a typed choice alongside specific products. Tap once to add. |
 | [Current Quick Add](entry/FOCUS.md) | Full-height suggestions with saved matches inside, followed by compact correction controls. Includes a Flutter capture recipe. |
 | [Symbol and lettering](identity/README.md) | B, the two-leaf apple, is the working symbol. Compare the lettering at small sizes, in a campaign and across two shared-list themes. |
-| [Apple motion](identity/README.md#apple-motion) | Selected 2 · Orchard. Three strokes meet at a fixed check. The sound decision for this close is deferred. |
+| [Apple motion](identity/README.md#apple-motion) | Dewdrop. Three seeds meet at a fixed check, then the two leaves open on the musical answer. |
 | [Lettering](lettering/README.md) | Market and Sprig in use, at small sizes, in a single colour and on the same silent close |
 | [Colour](colour/README.md) and [typography](type/README.md) | Personal theme scope, status and focus contrast, type roles and larger text |
 | [Selection](selection/README.md) | Checkbox, radio and switch with a shared fill rule and separate keyboard focus |
 | [Campaign](campaign/README.md) | Two kitchen stories in English and German for the site, LinkedIn, X and a vertical ad |
-| [Last drop in motion](campaign/film/README.md) | Ten seconds from an empty bottle to a shared shopping list and back to the pan. Two formats, two languages and the silent Orchard ending. |
+| [Last drop in motion](campaign/film/README.md) | Ten seconds from an empty bottle to a shared shopping list and back to the pan. Two formats, two languages and the Dewdrop picture in a silent draft. |
 | [Design system](SYSTEM.md) | Reusable parts, token inventory and remaining choices |
 
 The browser studies build to the ignored `out/` directory. Open the generated HTML files directly. Each study has its own reproduction instructions. Earlier studies show decisions that have since changed. For the latest add flow start with [Current Quick Add](entry/FOCUS.md).

@@ -8,7 +8,7 @@ A silent follow-up to [Last drop](../film/README.md) for people who share the sh
 - One delighted tooth turns up to claim it.
 - Someone types the start of “toothpaste” or “Zahnpasta” in Quick Add and taps a previous purchase. The tap lands on the previous purchase, below the plain text option.
 - Hold on **Toothpaste · Mint** at **Chemist**, still unchecked. The tooth gets brushed. Put the brush below the list in portrait and above it in landscape. The item stays put.
-- Three strokes meet at one check and resolve into the two-leaf apple and Sprig signature. Keep the approved Orchard timing. Sound is still open.
+- Three strokes meet at one check and resolve into the two-leaf apple and Sprig signature. Keep the approved Dewdrop timing. This draft uses the picture only. For a scored production use the [Dewdrop mix](../../../brand/market/dewdrop/dewdrop.wav) once at frame 258.
 
 Use the 4×5 feed cut as the first review. The extra height shows both the typed text and the tap. The 16×9 version gives the suggestion more width and crops away the keyboard area. The tall cut keeps the important action in the middle. Check the real placement with platform overlays before any run.
 
@@ -20,7 +20,7 @@ From the repository root with the pinned Flutter SDK, local app packages and the
 bash design/studio/campaign/squeeze/make.sh
 ```
 
-Open `design/studio/out/market-squeeze.html`. Pick a language and layout. Tap Play, scrub with the slider or its arrow keys, pause with Escape, or jump to one of five shots. The page starts on a still and pauses when hidden. The standalone player uses SVG and the same Orchard paths. The MP4 uses the lossless Orchard master. Both keep the first four transparent frames over the preceding shot.
+Open `design/studio/out/market-squeeze.html`. Pick a language and layout. Tap Play, scrub with the slider or its arrow keys, pause with Escape, or jump to one of five shots. The page starts on a still and pauses when hidden. The standalone player uses SVG and the same Dewdrop paths. The MP4 uses the lossless Dewdrop master. Both keep the first four transparent frames over the preceding shot.
 
 - `out/squeeze/` contains six 30 fps H.264 films, six PNG covers, two native tap samples, the fixture captures in `frames/` and timing data.
 - `out/review-frames/squeeze-*` contains contact sheets decoded from the finished videos. Review the tap and the final still on a phone, including German.

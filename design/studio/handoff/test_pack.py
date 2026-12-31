@@ -5,7 +5,9 @@ import errno
 import gzip
 import io
 import json
+import shutil
 import stat
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +15,7 @@ from unittest.mock import patch
 from zipfile import ZipFile, ZipInfo
 
 from inventory import PLATFORM_SOURCES, archive, check_library, check_platform_sources, check_products, digest, exact, sprig
+from inventory import DEWDROP, check_dewdrop
 from pack import LAST, PASTE, check_sprig_name, film_names, movie_info, publish, write_zip
 
 
@@ -40,9 +43,9 @@ class HandoffTest(unittest.TestCase):
     def test_selected_cuts(self):
         names = sprig()
         self.assertIn("lettering/sprig/horizontal-small-reverse.svg", names)
-        self.assertIn("orchard/orchard-sprig.mov", names)
+        self.assertTrue(DEWDROP <= names)
         self.assertIn("proofs/controls/pickle-light-colour-en-1.png", names)
-        self.assertFalse(any("dinner" in path or "orchard-market" in path for path in names))
+        self.assertFalse(any("dinner" in path for path in names))
         with self.assertRaisesRegex(ValueError, "unexpected"):
             exact(names | {"lettering/market/horizontal-full.svg"}, names, "Identity")
         self.assertEqual(len(set(film_names(LAST))), 4)
@@ -91,12 +94,53 @@ class HandoffTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing"):
             check_platform_sources(references, art, True)
 
+    def test_dewdrop_kit_rejects_stale_media(self):
+        root = Path(__file__).resolve().parents[2] / "brand/market"
+        media = {name: (root / name).read_bytes() for name in DEWDROP}
+        check_dewdrop(media)
+        for name in media:
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Refresh"):
+                check_dewdrop({**media, name: b"stale"})
+
+    @unittest.skipUnless(shutil.which("ffprobe"), "requires ffprobe")
+    def test_only_delivery_mp4s_contain_the_jingle(self):
+        root = Path(__file__).resolve().parents[2] / "brand/market"
+        for suffix, height, tracks in [("-4x5.mp4", 1350, 1), ("-9x16.mp4", 1920, 1), (".mov", 1080, 0)]:
+            name = "dewdrop/dewdrop" + suffix
+            info = movie_info("Sprig/" + name, (root / name).read_bytes())
+            self.assertEqual(info, {"size": [1080, height], "frames": 72, "fps": 30,
+                                    "audioStreams": tracks, "alpha": not tracks})
+
     def test_audio_is_rejected(self):
         response = {"streams": [{"codec_type": "video"}, {"codec_type": "audio"}]}
         with patch("pack.subprocess.run") as probe:
             probe.return_value.stdout = json.dumps(response)
             with self.assertRaisesRegex(ValueError, "silent"):
                 movie_info(LAST + "feed-en.mp4", b"fixture")
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg")
+    def test_campaign_checks_motion_before_the_final_hold(self):
+        master = Path(__file__).resolve().parents[2] / "brand/market/dewdrop/dewdrop-4x5.mp4"
+        with tempfile.TemporaryDirectory() as work:
+            film = Path(work) / "film.mp4"
+
+            def encode(frames, layout, motion):
+                # Leave the story on screen through the four transparent lead frames.
+                filters = (f"trim=start_frame=4,setpts=PTS-STARTPTS,fps=30,{layout},{motion},"
+                           f"tpad=start={frames - 68}")
+                subprocess.run([
+                    "ffmpeg", "-v", "error", "-y", "-i", master, "-an", "-vf", filters,
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "15", film,
+                ], check=True)
+                return film.read_bytes()
+
+            wide = "crop=1080:1080:exact=1,scale=900:900,pad=1600:900:350:0:color=0xfff8e9"
+            for name, count, layout in [(LAST + "feed-en.mp4", 300, "null"), (PASTE + "x-de.mp4", 330, wide)]:
+                with self.subTest(name=name):
+                    self.assertEqual(movie_info(name, encode(count, layout, "null"))["frames"], count)
+                    # Same metadata and final mark, different opening movement.
+                    with self.assertRaisesRegex(ValueError, "Dewdrop"):
+                        movie_info(name, encode(count, layout, "hflip=enable='lt(n,28)'"))
 
     def test_zip_bytes_are_stable_and_prior_revisions_survive(self):
         with tempfile.TemporaryDirectory() as work:

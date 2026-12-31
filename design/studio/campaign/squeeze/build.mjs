@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { out } from '../../lettering/assets.mjs';
-import { orchard } from '../../lettering/orchard.mjs';
+import { dewdrop } from '../../lettering/dewdrop.mjs';
 import { paper, signature } from '../../lettering/signatures.mjs';
 import { resolve } from '../../colour/palette.mjs';
 import { sceneProducts } from '../../products/scenes.mjs';
@@ -63,10 +63,10 @@ const study = {
   parts:art('parts.svg'), tooth:art('tooth.svg'),
   compact:uri(signature('sprig','horizontal-small')),
   mark:uri(signature('sprig','horizontal')),
-  orchard:{...orchard, names:{sprig:orchard.names.sprig}},
+  dewdrop:{...dewdrop, names:{sprig:dewdrop.names.sprig}},
 };
 const code = [
-  read('../../identity/apple.js'),read('../../identity/lift.js'),
+  read('../../identity/dewdrop.js'),
   'const story = '+embedded(study)+';',read('film.js'),read('player.js'),
 ].join('\n');
 

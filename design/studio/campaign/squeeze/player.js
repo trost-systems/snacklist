@@ -4,7 +4,7 @@
   const all = key => Array.from(document.querySelectorAll(key));
   const { time } = film;
   const stops = [0,time.joke,time.enter,time.hold,time.end-1];
-  const starts = [0,time.joke,time.enter,time.shift,time.orchard+4];
+  const starts = [0,time.joke,time.enter,time.shift,time.dewdrop+4];
   const range = get('position');
   const cover = get('cover');
   const play = get('play');

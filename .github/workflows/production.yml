@@ -17,6 +17,11 @@ on:
         description: Expected build number from that run
         type: string
         required: true
+      iap_ids:
+        description: 'Apple submit only. Separate subscription:<numeric ID> or iap:<numeric ID> entries with commas, no spaces. Append @<version ID> to pin either kind. Leave empty for the app version alone.'
+        type: string
+        required: false
+        default: ''
 
 permissions: {}
 
@@ -140,6 +145,7 @@ jobs:
           APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
           CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
           STORE_RESULT: ${{ runner.temp }}/apple.json
+          IAP_IDS: ${{ inputs.action == 'submit' && inputs.iap_ids || '' }}
         run: bundle exec fastlane ios publication
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
@@ -176,6 +182,7 @@ jobs:
           STORE_RESULT: ${{ runner.temp }}/apple-action.json
           PUBLICATION_GRANT: ${{ steps.qualify.outputs.grant }}
           STORE_ACTION: ${{ steps.qualify.outputs.operation == 'submit-apple' && 'submit' || 'release' }}
+          IAP_IDS: ${{ steps.qualify.outputs.operation == 'submit-apple' && inputs.iap_ids || '' }}
         run: bundle exec fastlane ios publication
       - name: Submit the approved Play bundle
         if: steps.qualify.outputs.operation == 'submit-play'

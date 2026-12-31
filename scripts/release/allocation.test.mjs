@@ -16,6 +16,19 @@ const inventory = {
 test('Apple closed 1.0.4 and the public record still says 1.0.3', () => {
   assert.deepEqual(allocate(inventory), { version: '1.0.5', build: 1706 });
 });
+test('all Play edit tracks raise the build floor without deciding publication', () => {
+  const snapshot = structuredClone(inventory);
+  snapshot.play.alpha = [{ state: 'draft', builds: [1756] }, { state: 'completed', builds: [1478] }];
+  snapshot.play.internal = [{ state: 'completed', builds: [1779] }];
+  snapshot.play.production = [{ state: 'inProgress', builds: [1748, 1756] }];
+  assert.deepEqual(allocate(snapshot), { version: '1.0.5', build: 1780 });
+  snapshot.play['wear:production'] = [{ state: 'halted', builds: [1786, 1782] }];
+  assert.deepEqual(allocate(snapshot), { version: '1.0.5', build: 1787 });
+  snapshot.play['wear:production'][0].builds = [];
+  assert.throws(() => allocate(snapshot), /Invalid Play track/);
+  delete snapshot.play.beta;
+  assert.throws(() => allocate(snapshot), /Incomplete Play inventory/);
+});
 test('App Store 1.0 and TestFlight 1.0.0 coexist in the history of 1.0.4', () => {
   const snapshot = structuredClone(inventory);
   snapshot.apple.versions.push(

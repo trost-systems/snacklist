@@ -15,7 +15,7 @@ Open listen.html in a current browser. Choose Sound only for quick comparisons o
 
 ## Current picks
 
-G1 for tick-off, 02C for undo, 05A for an offer, 07A for the sheet, 08A for selection and 14A for the cut to the phone. For 17, keep the original On the taps master. The three accents are easier to track on the moving strokes. C is a softer alternative. The comparison matches playback levels and keeps both master files intact.
+G1 for tick-off, 02C for undo, 05A for an offer, 07A for the sheet, 08A for selection and 14A for the cut to the phone. Use the approved Dewdrop mix for the closing shot.
 
 Stars and notes stay in this browser when supported. Use Copy picks before closing a session-only player. App level keeps a separate set of choices and reduces the list sounds by 9 to 11 dB. The left and right arrows change action. Keys 1 through 5 choose a sound and Escape stops playback.
 

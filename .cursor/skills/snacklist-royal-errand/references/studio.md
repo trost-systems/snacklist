@@ -73,11 +73,13 @@ For a new episode, add the scene script to `stage.html`, a programme and explici
 
 Hold the completed list through the end of the score. The programme length, score WAV and screening room’s `data-outro` use that same time. The displayed duration is 2.4 seconds longer. For example, 10 cuts at 39.6 s and ends at 42 s. `data-phone` still jumps to the first full phone frame.
 
-`film.cjs` appends the local `studio/signoff/on-the-taps.mp4` picture and `studio/signoff/on-the-taps.wav` sound once. Leave the marimba at its original level with its 127 ms lead into the first tap. The export converts the 30 fps picture and 48 kHz WAV to 60 frames at 25 fps and 44.1 kHz stereo. Keep the score and the marimba separate. Check the exported MP4 from the last phone action through the final chord. The canvas proofs stop before this shot.
+Use [Dewdrop](../../../../design/brand/market/README.md) once. A private studio archive may automatically append an outdated ending. Before export, point its picture and sound inputs at `design/brand/market/dewdrop/dewdrop-4x5.mp4` (video stream only) and `dewdrop.wav` (cue 17-DW). Refresh any cached soundboard references to match the current cue sheet. If the editor adds the close separately, disable the automatic append. Leave the episode score out of the ending.
+
+Start the WAV and picture at the same instant and preserve the 128 ms lead. Convert the 30 fps picture to exactly 60 frames at 25 fps using `fps=25:round=near`. Resample the 48 kHz WAV to 44.1 kHz stereo. The MP4 already has audio, so map only its picture when mixing the WAV. Check the exported MP4 from the last phone action through the final note. The canvas proofs stop before this shot.
 
 ## Score and sound
 
-Use [Soundboard and timing](soundboard.md) and the approved 17-cue pack. The episodic score keeps its own lute, pipe, percussion and physical sounds. The shared action layer covers the tapestry and the demo. The full marimba only plays at the end. On a revision preserve the seeded accompaniment, score length, level and unrelated action times.
+Use [Soundboard and timing](soundboard.md) and the approved 17-cue pack. The episodic score keeps its own lute, pipe, percussion and physical sounds. The shared action layer covers the tapestry and the demo. Dewdrop plays only at the end. On a revision preserve the seeded accompaniment, score length, level and unrelated action times.
 
 ## Render, compare and deliver
 
@@ -91,15 +93,15 @@ node "$studio/film.cjs" proof 05
 node "$studio/film.cjs" proof 05 11.58,11.62,11.66,11.70,11.74
 python3 "$studio/score.py" 05
 node "$studio/film.cjs" export 05
-python3 "$check" "$studio/film/05-one-lemon-by-air.mp4" --signoff "$studio/signoff" --sheets "$(mktemp -d)" --at 11.66 14.53 27.78
+python3 "$check" "$studio/film/05-one-lemon-by-air.mp4" --signoff design/brand/market/dewdrop --sheets "$(mktemp -d)" --at 11.66 14.53 27.78
 ```
 
-For an audio-only revision, first check that the studio MP4 has the reviewed picture and final sign-off. Keep the public copy beside the player intact until the check passes. The remix command copies the picture, discards the old audio and mixes the new score and the 17-R WAV once.
+For an audio-only revision, first check that the studio MP4 has the reviewed picture and final sign-off. Keep the public copy beside the player intact until the check passes. The remix command copies the picture, discards the old audio and mixes the new score and the 17-DW WAV once.
 
 ```sh
 python3 "$studio/score.py" 05
 node "$studio/film.cjs" remix 05
-python3 "$check" "$studio/film/05-one-lemon-by-air.mp4" --original "$royal/05-one-lemon-by-air.mp4" --signoff "$studio/signoff" --sheets "$(mktemp -d)" --at 17.13 18.83 25.21 27.68 29.99 32.4
+python3 "$check" "$studio/film/05-one-lemon-by-air.mp4" --original "$royal/05-one-lemon-by-air.mp4" --signoff design/brand/market/dewdrop --sheets "$(mktemp -d)" --at 17.13 18.83 25.21 27.68 29.99 32.4
 ```
 
 The checker decodes the master, checks streams and duration, reports loudness and optionally compares compressed picture hashes. Use `--signoff` for the standard ending. It compares all 60 frames and the stereo sound at the cut with the approved masters. Omit it for an earlier draft without that ending. Its sheets include a one-second overview and compact frames about 80 ms either side of selected beats. Inspect frames and listen at the actual cuts. Step any suspicious contact at 40 ms intervals. For new visuals, review the poster alone, watch muted at phone width, then watch with sound. Note checks you couldn't perform.

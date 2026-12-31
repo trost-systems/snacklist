@@ -1,17 +1,15 @@
 const options = document.querySelectorAll('button[data-view]');
 const play = document.getElementById('replay');
 const samples = [...document.querySelectorAll('.logo svg')];
-const apple = globalThis.makeApple(proof);
-const { lettering } = globalThis.makeLift(proof);
+const drawDewdrop = globalThis.makeDewdrop(proof);
 const { end, fps } = proof.clock;
 let playing = 0;
 let position = end;
 function seek(frame) {
   position = Math.min(end, Math.max(frame, 0));
-  const symbol = apple(position);
   for (const sample of samples) {
     const key = sample.closest('article').getAttribute('aria-labelledby');
-    sample.innerHTML = symbol + lettering(position, 'apple', key);
+    sample.innerHTML = drawDewdrop(position, key);
   }
 }
 function pause() {

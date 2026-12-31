@@ -4,7 +4,7 @@ const groups = Object.keys(kit.marks);
 const alphabet = Object.keys(kit.names);
 const state = {
   mark: 'apple',
-  type: 'market',
+  type: 'sprig',
   view: 'use',
   theme: 'Pickle',
   lang: 'en',
@@ -60,7 +60,7 @@ get('#flavours').innerHTML = ['Pickle', 'Berry', 'Lemon', 'Tomato'].map((key) =>
 get('.words').innerHTML = alphabet.map((key, index) =>
   `<button data-type="${key}" class="choice"><span class="lock"></span>` +
   `<span class="mini">${word(key)}</span><span class="badge">${
-    index ? 'Market · Hand-drawn' : 'Current · Bricolage'
+    index ? 'Market · Hand-drawn' : 'Sprig · Hand-drawn'
   }</span></button>`
 ).join('');
 get('.product').innerHTML = kit.groceries.paste;
@@ -175,7 +175,11 @@ function draw() {
       option.querySelector('.lock').innerHTML = lock(option.dataset.type);
     }
   }
-  if (state.view === 'close') movie.show(state.mark, state.type);
+  if (state.view === 'close') {
+    movie.show();
+    get('#status').textContent = 'Dewdrop, Apple and Sprig lettering.';
+    return;
+  }
   get('#status').textContent = `${kit.marks[state.mark].title}, ${state.type} lettering. ${
     get('[data-view="' + state.view + '"]').textContent
   }.`;

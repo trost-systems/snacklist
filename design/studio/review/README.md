@@ -1,6 +1,6 @@
 # Snacklist Market · selected direction
 
-The 20 December 2026 selection is **Sprig / Whole list / Colour / Last drop**. Use the two-leaf apple and the green, gold and ink strokes in **2 · Orchard**. Keep the new ending silent. The app launcher, existing productions and public site retain the current masters pending rollout.
+The 20 December 2026 selection is **Sprig / Whole list / Colour / Last drop**. Use the two-leaf apple and [Dewdrop](../../brand/market/README.md). Both delivery MP4s contain the approved jingle. The campaign studies remain silent for visual review.
 
 Start with the selected Sprig ZIP for new Market work. The original is `design/studio/out/Snacklist-Sprig.zip`. For a refreshed identity, use the exact revision printed by the build below. It contains the chosen files, captions, fonts, licences and theme roles. The kit is for internal use until publication is approved.
 
@@ -44,11 +44,11 @@ The script checks [shared type roles](../type/README.md), analyses Widgetbook, c
 
 | Result | Use |
 | --- | --- |
-| `Snacklist-Sprig-<revision>.zip` with `--versioned`, otherwise `Snacklist-Sprig.zip` | Open `index.html` for the working identity, fonts and silent Orchard close. |
+| `Snacklist-Sprig-<revision>.zip` with `--versioned`, otherwise `Snacklist-Sprig.zip` | Open `index.html` for the working identity, fonts and Dewdrop close. |
 | `market-review.html`, `market-library.html` | Compare the four decisions or save a specific mark, drawing or theme. Each file opens offline. |
 | `Snacklist-Market.zip` without `--versioned` | Unzip and open `START-HERE.md`. This is a review package with both alternatives, captions, fonts, licences, transparent video files and stills. |
 | `foundations/`, `selection.html`, `type-frames/` | Inspect draft CSS and tokens beside enlarged Flutter text and control proofs. |
-| `campaign-review/`, `campaign-sprig/`, `orchard/` | Check each lettering treatment in English and German placements and watch the silent endings. |
+| `campaign-review/`, `campaign-sprig/`, `dewdrop/` | Check each lettering treatment in English and German placements and review the Dewdrop handoff. |
 | `last-drop.html`, `kitchen/` | Play the ten-second story, choose language and framing or get the four video drafts and matching posters. |
 | `review-frames/` | Inspect narrow and wide layouts, the small artwork and the individual frames of the closing movement. |
 
@@ -60,4 +60,4 @@ After changing type or colours, run `node design/studio/type/build.mjs --update-
 2. Keep the same yellow apple in view. Let the name, interface and household story take turns as the focus.
 3. Give each comparison a single question. Show the difference at real size before expanding the details.
 4. Save the decisions together so the next round can build on them.
-5. Keep sound, old symbol studies, platform chrome and release defaults out of this round.
+5. Keep alternative sound mixes, symbol studies, platform chrome and release defaults out of this round.

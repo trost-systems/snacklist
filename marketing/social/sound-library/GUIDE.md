@@ -2,7 +2,7 @@
 
 18 December 2026 · Seventeen sounds, twenty-five examples. Numbers are stable across the player, reels, cue sheet and files.
 
-Different people can put things on the same list from anywhere. The small moment of relief is knowing that it’s handled. A short physical sound tells you what just changed. The marimba brings the different paths together at the very end.
+Different people can put things on the same list from anywhere. The small moment of relief is knowing that it’s handled. A short physical sound tells you what just changed. Three soft taps in Dewdrop bring the paths together at the end.
 
 ## Listen in three passes
 
@@ -14,13 +14,13 @@ Use **Keep**, **Revise** or **Skip** and add a short note. The two film modes sh
 
 ## Catalog
 
-01–03 are references from the medieval films. The original film review focused on story, pacing and animation. All sounds are open for individual review, including the Round 5 sign-off under 17. All app placements are exploratory. Review 2 offers five additional choices per action.
+01–03 use the selected action masters. App placements are exploratory. Use the action studies to compare sounds 01–16. Dewdrop is fixed across all productions.
 
 | ID | Action | Sound and placement | App trial |
 | --- | --- | --- | --- |
-| 01 | Tick off | Cork pop on the mark or strikethrough | −9 dB |
-| 02 | Undo a tick | Press, then paper pop as the row returns 200 ms later | −10 dB |
-| 03 | Add one item | Paper shuffle into a pop when the name appears | −10 dB |
+| 01 | Tick off | Clear on the strikethrough | −9 dB |
+| 02 | Undo a tick | Unfold as the row returns | −10 dB |
+| 03 | Add one item | Light touch when the name appears | −10 dB |
 | 04 | Add several | One fan of paper for the whole group | −10 dB |
 | 05 | Offer to bring it | A wooden token settles as the name appears | −10 dB |
 | 06 | Withdraw an offer | The same token lifts as the name clears | −11 dB |
@@ -34,7 +34,7 @@ Use **Keep**, **Revise** or **Skip** and add a short note. The two film modes sh
 | 14 | Cut to the phone | Cloth brushes over the seam between scenes | Silent |
 | 15 | Change direction | Cart wheel catches as the shopper pivots | Silent |
 | 16 | Land an object | First impact and two smaller rebounds | Silent |
-| 17 | Close with Snacklist | On the taps, with the full animated mark | Silent |
+| 17 | Close with Snacklist | 17-DW with the transparent Dewdrop master | Silent |
 
 ## Place the sounds
 
@@ -42,16 +42,14 @@ Use **Keep**, **Revise** or **Skip** and add a short note. The two film modes sh
 - **Social and ads.** Keep dialogue intelligible. Omit a transition cue if a list action or a punchline already carries that beat. Let the action read with sound off.
 - **Website.** Keep looping demonstrations muted by default. A visitor can choose sound for an individual play. Avoid repeating the brand phrase on a loop.
 - **Possible app use.** Start with 01–03, opt-in and quiet. Compare 04–06 only when their action is useful. Respect device sound settings, avoid duplicate tap feedback and retain visible confirmation. Suppress other members’ activity, sync echoes, retries and background changes. The example films can show shared actions. The practice list reacts only to your taps. Never put a cue into a live microphone.
-- **Editing.** Start a WAV at the visible contact time minus its anchor in the CSV. For a row that appears at 3.000 s, start 03 at 2.865 s. For 16, align the first impact and check the two rebounds at +510 and +790 ms. For a different bounce, time the rebounds to the picture. App trims are relative starting points for auditioning these WAVs.
+- **Editing.** Start a WAV at the visible contact time minus its anchor in the CSV. For a row that appears at 3.000 s, start 03 at 2.978 s. For 16, align the first impact and check the two rebounds at +510 and +790 ms. For a different bounce, time the rebounds to the picture. App trims are relative starting points for auditioning these WAVs.
 
-## Selected close · On the taps
+## Dewdrop
 
-Motion B, Round 5. The blue, red and mint strokes enter with C4, E4 and G4 at 127, 261 and 392 ms. They meet at E4 at 598 ms. This fourth note starts the check. G3, C4 and C5 land across 877–899 ms, supporting the rounded squares and the upward finish. The full shot is 2.4 s at 30 fps. Let the music clear before it starts. Keep everyday launches quiet.
-
-The sound pack contains the original WAV for 17, the finished MP4, silent Lottie and an editable MIDI score. Align 17 to the start of the animation. Its 127 ms lead is already in the file. The MIDI encodes the notes. Use the WAV for the chosen marimba timbre.
+Use the full 2.4 s ending once after the story resolves. Both MP4s in `brand/` include the jingle. For a custom edit, centre `brand/dewdrop.mov` and start `wav/17-signature.wav` on the same frame. The 128 ms lead is in the WAV. The MIDI score preserves note timing. Let the music clear before the first tap.
 
 ## Source and handoff
 
-The reference cork, undo and paper pop come from Royal Errand’s tick-off samples and studio score. The examples use The Runaway Cheese, The Dragon’s Day Off, One Lemon by Air, the cooperative quest pilot, English Flutter demo recordings, the three social shorts and the selected mark. Existing dialogue and effects are removed for the listening tests. The music comparison uses the instrumental from The Dragon’s Day Off. It is an audition mix.
+The first three actions and the mark come from the brand kit. The examples use The Runaway Cheese, The Dragon’s Day Off, One Lemon by Air, the cooperative quest pilot, English Flutter demo recordings, the three social shorts and the selected mark. Existing dialogue and effects are removed for the listening tests. The music comparison uses the instrumental from The Dragon’s Day Off. It is an audition mix.
 
 Use the 48 kHz, 24-bit stereo WAVs for editing. The self-contained HTML player uses smaller mono previews for the effects. The individual 1080 × 1350 examples and the two 41.2-second reels are review copies. See cue-sheet.csv for source filenames, in points, anchors, timing and app guidance. The app, website and finished films are unchanged.

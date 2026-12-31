@@ -1,10 +1,10 @@
 // Review drawings. The app icon and release masters are read-only inputs.
 import { readFileSync } from 'node:fs';
+import { sprigLetters } from '../lettering/sprig.mjs';
 import { marketLetters } from './market.mjs';
 
 export const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const readJSON = (file) => JSON.parse(read(file));
-const original = readJSON('../../brand/motion/on-the-taps.json');
 export const themes = readJSON('../pop/themes.json');
 export const ink = readJSON('../controls/roles.json').onBright;
 const yellow = '#ffe473';
@@ -13,7 +13,7 @@ const leaf = '#ace577';
 
 function productionMark(mode) {
   const svg = read(`../../../app/web/splash/mark-${mode}.svg`);
-  return svg.slice(svg.indexOf('<path'), svg.indexOf('</svg>'));
+  return svg.slice(svg.indexOf('<g '), svg.indexOf('</svg>'));
 }
 
 const monochrome = read('../../../app/android/app/src/main/res/drawable/ic_launcher_monochrome.xml')
@@ -46,11 +46,11 @@ const appleBody = stroke(leaves, leaf) + stroke(fruit, yellow);
 export const marks = {
   tile: {
     title: 'Tile',
-    box: '0 0 1024 1024',
+    box: '0 0 128 128',
     color: productionMark('light'),
     dark: productionMark('dark'),
     mono: cutout(monochrome),
-    monoBox: '178 178 668 668',
+    monoBox: '0 0 120 120',
   },
   apple: {
     title: 'Apple',
@@ -79,69 +79,6 @@ export const marks = {
   },
 };
 
-// Keep both the geometry and the timing of the approved three incoming lines.
-// Each Lottie vertex stores the Bézier handles relative to that vertex.
-function curve({ v, i, o, c }) {
-  const add = (point, delta) => point.map((n, k) => +(n + delta[k]).toFixed(4));
-  let d = 'M' + v[0];
-  for (let b = 1; b < v.length + Number(c); b++) {
-    const next = b % v.length;
-    const a = b - 1;
-    const p = add(v[a], o[a]);
-    const q = add(v[next], i[next]);
-    d += `C${p} ${q} ${v[next]}`;
-  }
-  return d + (c ? 'Z' : '');
-}
-
-const byName = (name) => original.layers.find((l) => l.nm === name);
-const glyphs = original.layers.filter((l) => l.nm.length === 1).reverse();
-if (glyphs.map((g) => g.nm).join('') !== 'Snacklist') throw Error('Review the updated wordmark master.');
-
-function outline(layer) {
-  return layer.shapes.filter((shape) => shape.ty === 'sh').map((s) => curve(s.ks.k)).join('');
-}
-
-export const names = {
-  current: {
-    viewBox: '0 -33 181.524 35',
-    paths: glyphs.map((l) => `<path fill-rule="evenodd" d="${outline(l)}"/>`),
-  },
-  market: marketLetters(),
-};
-
-function layer(name) {
-  const l = byName(name);
-  const a = l.shapes.find((s) => s.ty === 'st' || s.ty === 'fl');
-  const trim = l.shapes.find((s) => s.ty === 'tm');
-  return {
-    path: outline(l),
-    start: l.ip,
-    end: l.op,
-    color: a.c.k,
-    position: l.ks.p.k,
-    scale: l.ks.s.k,
-    opacity: l.ks.o.k,
-    width: a.w?.k,
-    begin: trim?.s.k,
-    finish: trim?.e.k,
-  };
-}
-
-export const clock = {
-  fps: original.fr,
-  end: original.op,
-  strokes: ['brand stroke', 'tomato stroke', 'mint-edge stroke'].map(layer),
-  check: layer('Check'),
-  parts: ['App tile', 'Honey ring', 'Inset'].map(layer),
-  lift: glyphs.map((g) => ({ position: g.ks.p.k, opacity: g.ks.o.k })),
-};
-
-// Keep the first pass as a colour control. The more saturated fruit colours
-// hold up on paper, while the outlined version can use the exact lighter fills.
-export const palettes = {
-  original: { name: 'Original', colors: ['#1b3fae', '#ff5b3a', '#3fbf8a'] },
-  orchard: { name: 'Orchard', colors: ['#62a539', '#e7a722', ink] },
-  outlined: { name: 'Outlined', colors: [leaf, yellow, ink], outline: true },
-  ink: { name: 'Ink only', colors: [ink, ink, ink] },
-};
+export const names = { sprig: sprigLetters(), market: marketLetters() };
+export const clock = { fps: 30, end: 72, starts: [4, 8, 12] };
+export const palettes = { dewdrop: { colors: ['#62a539', '#e7a722', ink] } };

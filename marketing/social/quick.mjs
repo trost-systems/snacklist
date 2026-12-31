@@ -1,6 +1,6 @@
 // Alternate sound-led cuts. Each cue names its source and trim points in seconds.
 // The same picture can be auditioned with any of the three performances.
-import { outroFrames } from './signoff-sound.mjs';
+import { outroFrames } from './dewdrop.mjs';
 import { sketches } from './sketches.mjs';
 export const actresses = ['eryn', 'yvonne', 'lucy'];
 const sources = {

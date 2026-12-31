@@ -31,7 +31,7 @@ The 17 masters are approved for creative use. **No in-app playback policy has be
 - Play once at the user's local action and visible response. Listen at the interaction boundary. A state rebuild, acknowledgment, retry, sync echo, other household member's edit or background restore can show the same result again.
 - For a check, align 01-G1 with the beginning of the strike. For an explicit undo, use 02-C alone. Keep failure feedback visible. Do not treat a server rollback as a user undo.
 - A batch gets 04-G once. A notice confirming the same change adds no sound. For cues with a lead, start with the gesture when possible. Keep interaction latency independent of cue length.
-- Leave typing to the system keyboard. Keep 10-F out of microphone input. Everyday taps, incoming sync and app startup do not need the marimba phrase.
+- Leave typing to the system keyboard. Keep 10-F out of microphone input. Everyday taps, incoming sync and app startup do not need the Dewdrop jingle.
 - Respect mute and device audio policy. Avoid interrupting other audio. Check for duplicate platform clicks and haptics. Keep visible and accessible confirmation when sound is off.
 
 For an implementation, include only the selected runtime assets under the app’s asset configuration. Test sound off, rapid actions, a failed write, a retry, a second device and microphone capture as applicable. Verify on device for mute behavior and latency. Follow the repo's app verification and feature documentation rules when behavior changes.

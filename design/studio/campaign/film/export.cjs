@@ -23,7 +23,7 @@ function ending(temp, height, paper) {
     ':format=rgb,trim=start_frame=4,setpts=PTS-STARTPTS,format=rgb24';
   ffmpeg(
     '-i',
-    join(root, 'orchard', 'orchard-sprig.mov'),
+    join(__dirname, '../../../brand/market/dewdrop/dewdrop.mov'),
     '-f',
     'lavfi',
     '-i',

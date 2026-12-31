@@ -214,6 +214,36 @@ test('without a draft the release has no changelog, with a warning', () => {
   assert.ok(!('changelog' in JSON.parse(out.stdout.slice(0, out.stdout.lastIndexOf('}') + 1))));
 });
 
+test('record accepts held words only in the approved override title and store texts', (t) => {
+  const flags = join(repo, 'flags.json');
+  const original = readFileSync(flags);
+  const override = join(repo, 'changelog/1.2.0.override.md');
+  const dryRun = () => run('--version', '1.2.0', '--sha', shas.c6, '--build', '12', '--dry-run');
+  t.after(() => {
+    writeFileSync(flags, original);
+    rmSync(override, { force: true });
+    rmSync(draftPath('1.2.0'), { force: true });
+  });
+  writeFileSync(flags, JSON.stringify({ flags: {}, holds: { launch: { released: false, note: '', match: ['premium'] } } }));
+  const draft = draftOf('1.2.0', shas.c6, shas.c6);
+  draft.title = { de: 'Premium', en: 'Premium' };
+  draft.store = { play: draft.title, app_store: draft.title };
+  writeDraft(draft);
+  const body = '## de\ntitle: Premium\nPremium\n## en\ntitle: Premium\nPremium\n';
+  writeFileSync(override, body);
+  const missing = dryRun();
+  assert.equal(missing.code, 1);
+  assert.match(missing.stderr, /title\.de mentions "premium", held by launch/);
+  writeFileSync(override, `allow-held-words: launch\n${body}`);
+  const allowed = dryRun();
+  assert.equal(allowed.code, 0, allowed.stderr);
+  draft.items.new[0].en = 'Premium';
+  writeDraft(draft);
+  const refused = dryRun();
+  assert.equal(refused.code, 1);
+  assert.match(refused.stderr, /"Premium" is public, but it mentions "premium" \(hold launch\)/);
+});
+
 test('refuses a draft of another version and a malformed draft', () => {
   writeDraft({ ...draftOf('1.3.0', shas.c6, shas.c6), version: '1.3.0' });
   writeFileSync(draftPath('1.2.0'), readFileSync(draftPath('1.3.0')));

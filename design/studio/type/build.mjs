@@ -35,9 +35,9 @@ const brand = {
   paper,
   apple: marks.apple.motion.yellow,
   leaf: marks.apple.motion.leaf,
-  'stroke-leaf': palettes.orchard.colors[0],
-  'stroke-gold': palettes.orchard.colors[1],
-  'stroke-ink': palettes.orchard.colors[2],
+  'stroke-leaf': palettes.dewdrop.colors[0],
+  'stroke-gold': palettes.dewdrop.colors[1],
+  'stroke-ink': palettes.dewdrop.colors[2],
 };
 const shape = Object.fromEntries(
   Object.entries(roles.shape).map(([key, value]) => [key, { $value: { value, unit: 'px' } }]),

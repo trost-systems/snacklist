@@ -48,6 +48,11 @@ function collect() {
       assert(readFileSync(new URL(base + '-poster.png', out)).equals(readFileSync(new URL(cover, out))));
     }
   }
+  const brand = new URL('../../brand/market/', import.meta.url);
+  for (const suffix of ['-4x5.mp4', '-9x16.mp4', '.mov', '.wav', '.mid']) {
+    const asset = 'dewdrop/dewdrop' + suffix;
+    take(asset, asset, brand);
+  }
   for (const face of ['market', 'sprig']) {
     for (const format of formats) {
       for (const edition of editions) {
@@ -60,7 +65,6 @@ function collect() {
         }
       }
     }
-    for (const ext of ['mov', 'mp4']) take('orchard/orchard-' + face + '.' + ext);
 
     const study = face === 'sprig' ? 'campaign-sprig/' : 'campaign-review/';
     const into = 'campaign/' + face + '/';
@@ -142,7 +146,7 @@ function selectedFiles() {
   // Both packages share the staged exports. Whitelist the agreed family,
   // colour branch, selection state and story before copying the small kit.
   const selected = paths.filter((path) =>
-    /^(lettering\/(sprig|symbol)\/|artwork\/|orchard\/orchard-sprig\.|foundations\/fonts\/|kitchen\/.*\.(mp4|png)$|proofs\/controls\/pickle-.*-colour-|campaign\/sprig\/[a-z]+-a-\w+\.png$)/.test(path)
+    /^(lettering\/(sprig|symbol)\/|artwork\/|dewdrop\/|foundations\/fonts\/|kitchen\/.*\.(mp4|png)$|proofs\/controls\/pickle-.*-colour-|campaign\/sprig\/[a-z]+-a-\w+\.png$)/.test(path)
   );
   const read = (file) => readFileSync(join(stage, file), 'utf8');
   const write = (file, content) => {

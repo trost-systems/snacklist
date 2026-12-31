@@ -6,7 +6,7 @@
 
 - [Whole list themes](Sprig/foundations/market.css) cover Pickle, Berry, Lemon and Tomato in light and dark. Keep the fonts and licences alongside the CSS. Set display text in Bricolage Grotesque and everyday text in Inter. The [tokens](Sprig/foundations/market.tokens.json) use the same roles.
 - Pair colour with a tick, dot or thumb position on [light paper](Sprig/proofs/controls/pickle-light-colour-en-1.png) and [dark paper](Sprig/proofs/controls/pickle-dark-colour-en-1.png). Keep the grocery unchecked until someone buys it.
-- Use the [transparent Orchard master](Sprig/orchard/orchard-sprig.mov) once at the end of a film. The [preview](Sprig/orchard/orchard-sprig.mp4) lasts 2.4 seconds. Keep it silent. Use the [stacked still](Sprig/lettering/sprig/stacked-full.svg) for reduced motion.
+- Use **Dewdrop** once. Choose the [feed MP4](Sprig/dewdrop/dewdrop-4x5.mp4) or [vertical MP4](Sprig/dewdrop/dewdrop-9x16.mp4) with sound. For overlays, start the [transparent MOV](Sprig/dewdrop/dewdrop.mov) and [WAV](Sprig/dewdrop/dewdrop.wav) together. The [MIDI](Sprig/dewdrop/dewdrop.mid) preserves note timing. Allow 2.4 s or use the [stacked still](Sprig/lettering/sprig/stacked-full.svg) for reduced motion.
 
 ## Open a kit
 

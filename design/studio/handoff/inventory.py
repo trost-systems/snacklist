@@ -9,6 +9,7 @@ import json
 import re
 import stat
 import struct
+from pathlib import Path
 from zipfile import ZipFile
 
 PRODUCT = re.compile(r"Snacklist-Product-Illustrations-([0-9a-f]{16})\.zip")
@@ -79,11 +80,22 @@ def exact(files, expected, label):
     require(not missing and not extra, f"{label} changed. Missing {missing[:3]}, unexpected {extra[:3]}")
 
 
+DEWDROP = {f"dewdrop/dewdrop{suffix}" for suffix in ("-4x5.mp4", "-9x16.mp4", ".mov", ".wav", ".mid")}
+
+
+def check_dewdrop(files):
+    """Reject stale local exports, even if a copy was renamed."""
+    manifest = Path(__file__).resolve().parents[2] / "brand/market/SHA256SUMS"
+    expected = {name: sha for sha, name in (line.split("  ", 1) for line in manifest.read_text().splitlines())}
+    for path in DEWDROP:
+        require(path in files and digest(files[path]) == expected[path], f"Refresh {path} from the brand kit")
+
+
 def sprig():
     """Only the chosen cuts, whole-list foundations and colour selection proofs."""
     names = {
         "foundations/market.css", "foundations/market.tokens.json", "foundations/contrast.csv",
-        "orchard/orchard-sprig.mov", "orchard/orchard-sprig.mp4",
+        *DEWDROP,
         "proofs/controls/pickle-light-colour-en-1.png", "proofs/controls/pickle-dark-colour-en-1.png",
     }
     names.update("foundations/" + font for font in FONTS)
@@ -114,6 +126,7 @@ def sprig():
 
 def check_sprig(files):
     exact(files, sprig(), "Sprig")
+    check_dewdrop(files)
     branches = json.loads(files["foundations/market.tokens.json"])["color"]
     exact(branches, {"whole"}, "Colour branch")
     exact(branches["whole"], set(THEMES), "Themes")

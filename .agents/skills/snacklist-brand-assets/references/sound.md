@@ -22,13 +22,13 @@ Choose the result that matters to the viewer. If a chat reply, a batch of grocer
 | 14-A | The edit cuts to the phone. |
 | 15-A | The character pivots or changes direction. |
 | 16 | Match the object, material and individual impacts in that scene. No shared WAV. |
-| 17-R | Start at frame zero of the original [On the taps](video.md) nested squares. The Orchard apple has no selected sound. |
+| 17-DW | Start on frame zero of the [Dewdrop](video.md#dewdrop) MOV. Omit this cue when using either MP4. |
 
-Keep recurring actions light and tactile. Reserve message-like tones for the conversation and the full marimba motif for the close. A wooden prop can suit a medieval story. It does not change the sound of using the phone.
+Keep recurring actions light and tactile. Reserve message-like tones for the conversation and the Dewdrop jingle for the close. A wooden prop can suit a medieval story. It does not change the sound of using the phone.
 
 ## Timing
 
-For an action, subtract `anchor_ms` from the visible contact time. A batch that settles at 3.000 s needs 04-G at 2.832 s. For “On the taps”, the first tap at 127 ms is already inside the file. Start 17-R with the shot.
+For an action, subtract `anchor_ms` from the visible contact time. A batch that settles at 3.000 s needs 04-G at 2.832 s. For Dewdrop, the WAV includes a 128 ms lead. Start 17-DW with the shot.
 
 Run [cues.py](../scripts/cues.py) from the repo root. With no arguments it lists the sounds. Supply times as seconds or frame number divided by frames per second, counting the first frame as zero.
 
@@ -39,7 +39,7 @@ python3 .agents/skills/snacklist-brand-assets/scripts/cues.py 04@3 01@4.2 17@6 -
 
 The first command prints starts at samples 5072 and 25120. For irregular typing, replace the pair with individual strikes such as `key1@16/30 key2@28/30`. Both files include 10 ms of lead. If a shot lacks enough lead, carry the sound in from the previous shot or adjust the edit.
 
-The second command uses FFmpeg to render an isolated effects track ending at 8.4 s. Mix it at time zero with the silent “On the taps” animation starting at 6 s. Omit 17 if the edit already includes the audible MP4. The helper uses full master levels and keeps all tails. Check headroom when layering sounds. For app tests use the separate trial gains in the sheet.
+The second command uses FFmpeg to render an isolated effects track ending at 8.4 s. Mix it at time zero with the transparent Dewdrop MOV starting at 6 s. Omit 17 if the edit already includes the audible MP4. The helper uses full master levels and keeps all tails. Check headroom when layering sounds. For app tests use the separate trial gains in the sheet.
 
 ## Source note
 

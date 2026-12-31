@@ -71,7 +71,6 @@ def segment(job, *, folder=OUT, ink=False):
         "Controls": -22.7,
         "Messages": -21.8,
         "Editing": -21.8,
-        "Brand": -18.9,
     }[item["family"]]
     if num == "14":
         level = -23.1
@@ -88,7 +87,6 @@ def segment(job, *, folder=OUT, ink=False):
             "Controls": -24.0,
             "Editing": -22.1,
             "Messages": -22.9,
-            "Brand": -19.2,
         }[item["family"]]
         level = {14: -23.6, 16: -20.6}.get(index, level)
     options = []
@@ -141,7 +139,7 @@ def segment(job, *, folder=OUT, ink=False):
             }
         )
     # Fixed spacing within a group lets the listener hear differences in duration.
-    beat = 2.86 if num == "17" else 1.67 if num == "16" else 1.03
+    beat = 1.67 if num == "16" else 1.03
     group = np.zeros((n(beat * len(rows)), 2))
     for j, s in enumerate(sounds[:5]):
         start = n(j * beat + 0.123)
@@ -152,10 +150,16 @@ def segment(job, *, folder=OUT, ink=False):
     item = {
         k: item[k] for k in ["id", "num", "family", "name", "musicAt", "gain", "shots"]
     }
-    if num == "17":
-        item["shots"][0]["label"] = "On the taps · Round 5"
     item["options"] = options
     return item, rows, sounds, group
+
+
+def actions(data):
+    # The brand signature never participates in sound auditions.
+    items = [item for item in data["items"] if item["num"] != "17"]
+    if [item["num"] for item in items] != [f"{i:02}" for i in range(1, 17)]:
+        raise ValueError("Expected action recordings 01 through 16")
+    return items
 
 
 def build(ink=False):
@@ -175,7 +179,7 @@ def build(ink=False):
     guard = np.zeros((ms(36), 2))
     with ThreadPoolExecutor(max_workers=3) as pool:
         for item, lines, parts, group in pool.map(
-            partial(segment, folder=folder, ink=ink), enumerate(base["items"], 1)
+            partial(segment, folder=folder, ink=ink), enumerate(actions(base), 1)
         ):
             for option, y in zip(item["options"], parts):
                 sprite.extend((guard, y))
@@ -220,7 +224,7 @@ def build(ink=False):
         np.concatenate(combined),
         "-b:a",
         "224k",
-        folder / ("G1-and-80.mp3" if ink else "all-85.mp3"),
+        folder / ("G1-and-75.mp3" if ink else "all-80.mp3"),
     )
     encode(
         np.concatenate(sprite),
@@ -254,7 +258,6 @@ def build(ink=False):
             "D",
             "B",
             "B",
-            "A",
         ]
     (work / "data.json").write_text(
         json.dumps(data, ensure_ascii=False, separators=(",", ":"))
@@ -264,29 +267,32 @@ def build(ink=False):
 
 def publish(ink=False):
     folder = INK if ink else OUT
-    page = (HERE / "compare.html").read_text()
-    data = (folder / "work/data.json").read_text()
-    assert page.count("AUDITION_DATA") == 1
-    (folder / "listen.html").write_text(page.replace("AUDITION_DATA", data))
-    all_items = json.loads(data)["items"]
+    raw = (folder / "work/data.json").read_text()
+    data = json.loads(raw)
+    all_items = actions(data)
+    if len(all_items) != len(data["items"]):
+        raise ValueError("Rebuild the action auditions before packaging")
     files = [o["filename"] for i in all_items for o in i["options"][:5]]
     groups = ["groups/" + item["id"] + ".mp3" for item in all_items]
+    page = (HERE / "compare.html").read_text()
+    assert page.count("AUDITION_DATA") == 1
+    (folder / "listen.html").write_text(page.replace("AUDITION_DATA", raw))
     # The Notion workspace takes 5 MiB per file. Keep a complete local pack
     # and split the shared copies at the boundary between actions and edits.
     if ink:
         packs = [
-            ("G1-and-80-wavs", files),
+            ("G1-and-75-wavs", files),
             ("G1-and-02-12", files[:56]),
-            ("ink-13-17", files[56:]),
+            ("ink-13-16", files[56:]),
             ("ink-comparisons", groups),
             ("ink-player", ["listen.html"]),
         ]
     else:
         packs = [
-            ("snacklist-85-wavs", files),
+            ("snacklist-80-wavs", files),
             ("snacklist-01-12", files[:60]),
-            ("snacklist-13-17", files[60:]),
-            ("snacklist-17-comparisons", groups),
+            ("snacklist-13-16", files[60:]),
+            ("snacklist-16-comparisons", groups),
             ("snacklist-sound-player", ["listen.html"]),
         ]
     for name, contents in packs:

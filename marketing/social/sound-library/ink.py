@@ -1,8 +1,6 @@
 """The G1 study. All times are milliseconds from the visible action."""
 
-import runpy
 from functools import cache
-from pathlib import Path
 
 import numpy as np
 from sounds import R, decode
@@ -471,44 +469,6 @@ def landing(g, j):
     return s
 
 
-@cache
-def instrument():
-    return runpy.run_path(str(Path(__file__).resolve().parents[1] / "musical-notes.py"))
-
-
-def signature(g, j):
-    # Play the selected melody with its exact seven note onsets and five
-    # motion beats. Only articulation, balance and pen accompaniment change.
-    music = instrument()
-    skip, hands = music["marimba_studies"]()[2:4]
-    taps, chord = skip[3][:-1], hands[3][-3:]
-    name, shape, firmness, weights, tail = [
-        ("Ink on the check", [122, 108, 143, 121], 0.60, [45, 53, 77], 0.43),
-        ("Short taps", [61, 53, 70, 82], 0.42, [42, 51, 76], 0.34),
-        ("Lower hand", [116, 108, 129, 160], 0.36, [63, 66, 68], 0.23),
-        ("Three pen strokes", [93, 91, 100, 144], 0.31, [49, 53, 70], 0.4),
-        ("Long finish", [125, 126, 166, 181], 0.17, [40, 55, 80], 0.13),
-    ][j]
-    s = g(name, 127, 2400)
-    opening = [(k, t, d, v) for (k, t, _, v), d in zip(taps, shape)]
-    end = [
-        (k, t, d if j != 4 else d + 176, v) for (k, t, d, _), v in zip(chord, weights)
-    ]
-    score = music["marimba_part"](opening, firmness) + music["marimba_part"](end, tail)
-    if j == 4:
-        t = np.arange(len(score)) / R
-        score *= np.exp(1.74 * np.clip(t - 0.96, 0, 0.49))[:, None]
-    s.audio[:] = score / np.max(abs(score))
-    if j == 0:
-        s.mark(471, 161, 0.079)
-    if j == 3:
-        for i, t in enumerate([0, 134, 265]):
-            s.rub(t + 18, 18, 87, "tip>ink", 0.056, [-0.3, 0, 0.3][i])
-        s.mark(471, 204, 0.105)
-        s.rub(743, 85, 96, "ink>edge", 0.050)
-    return s
-
-
 def compose(number):
     if number == 1:
         selected = Gesture(1, "Clear", 0, 161)
@@ -537,6 +497,5 @@ def compose(number):
                 14: wipe,
                 15: turn,
                 16: landing,
-                17: signature,
             }[number](g, j)
-        yield "Marimba" if number == 17 else family, sound
+        yield family, sound

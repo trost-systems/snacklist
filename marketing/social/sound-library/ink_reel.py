@@ -1,4 +1,4 @@
-"""One suggested sequence across all 17 actions, using the original picture cuts."""
+"""One suggested sequence across all 16 actions, using the original picture cuts."""
 
 import json
 

@@ -29,15 +29,34 @@ module StoreRelease
     versions + uploads.uniq
   end
 
-  def play_snapshot(service, package)
-    %w[internal alpha beta production].to_h do |track|
-      releases = service.list_application_track_releases("applications/#{package}/tracks/#{track}").releases
-      rows = Array(releases).map do |r|
-        { state: r.release_lifecycle_state.to_s.delete_prefix("RELEASE_LIFECYCLE_STATE_"),
-          builds: Array(r.active_artifacts).map { |a| Integer(a.version_code.to_s, 10) } }
+  # For build numbers only. Edit status cannot establish review or publication.
+  # Read every track at once, including drafts, without using the much smaller
+  # release-summary quota. The caller holds play-edits until cleanup succeeds.
+  def play_snapshot(client)
+    tracks = client.client.list_edit_tracks(client.current_package_name, client.current_edit.id,
+                                            fields: "tracks(track,releases(status,versionCodes))").tracks
+    raise "Missing Play track inventory" unless tracks.is_a?(Array)
+
+    snapshot = {}
+    tracks.each do |track|
+      name = track.track
+      raise "Missing or duplicate Play track" unless name.is_a?(String) && !name.strip.empty? && !snapshot.key?(name)
+
+      # A track without releases (for example beta) can omit the field.
+      snapshot[name] = Array(track.releases).map do |release|
+        codes = release.version_codes
+        unless %w[draft inProgress halted completed].include?(release.status) && codes.is_a?(Array) &&
+               !codes.empty? && codes.all? { |code| code.to_s.match?(/\A[1-9]\d{0,9}\z/) }
+          raise "Incomplete Play track release"
+        end
+        { state: release.status, builds: codes.map { |code| Integer(code.to_s, 10) } }
       end
-      [track, rows]
     end
+    raise "Incomplete Play track inventory" unless (%w[internal alpha beta production] - snapshot.keys).empty?
+
+    snapshot
+  ensure
+    client.abort_current_edit
   end
 
   # Supply's default commit may cancel a production review. The policy must be

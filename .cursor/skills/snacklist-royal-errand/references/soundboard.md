@@ -22,7 +22,7 @@ Open `studio/sounds/index.html` beside the films for a dry audition or a scene w
 | 14-A | The midpoint of a phone reveal or a cut from chat to list. |
 | 15-A | A physical change of direction, such as Sir Biscuit turning back. |
 | 16 | Tailor impacts to the material and timing in the scene. There is no shared WAV. |
-| 17-R | The whole 2.4 s “On the taps” at the first logo frame. The exporter handles this. |
+| 17-DW | Start the full [Dewdrop WAV](../../../../design/brand/market/dewdrop/dewdrop.wav) at frame zero of the close. Use one copy across all export steps. |
 
 ## Set timing and level
 
@@ -40,4 +40,4 @@ python3 "$studio/soundboard.py" 02 07
 python3 "$studio/soundboard.py" --board
 ```
 
-The first command prints contact times and exact 44.1 kHz start samples. The second refreshes the offline player from the cue sheet, actions and screening room. Use the [studio workflow](studio.md) to render or remix. The pilot has its own `studio/pilot/score.py`. Listen in stereo and mono, including the first frame after each edit, and verify 17-R against the exported tail. After promoting the individual cuts, rebuild any reels that include them and check the chapter joins.
+The first command prints contact times and exact 44.1 kHz start samples. The second refreshes the offline player from the cue sheet, actions and screening room. Use the [studio workflow](studio.md) to render or remix. The pilot has its own `studio/pilot/score.py`. Listen in stereo and mono, including the first frame after each edit, and verify 17-DW against the exported tail. After promoting the individual cuts, rebuild any reels that include them and check the chapter joins.
