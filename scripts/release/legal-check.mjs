@@ -189,7 +189,9 @@ const currencies = new Set(Intl.supportedValuesOf('currency'));
 function plainComment(line, marker) {
   const [, prefix, body] = /^[ \t]*(\/\/|#) +([A-Za-z][A-Za-z ,'-]*\.?)$/.exec(line) ?? [];
   return prefix === marker &&
-    !/licen|copyright|rights reserved|privacy|pric(?:e|ing)|currency|dollar|euro|pound|yen|franc|cent|preis|ignore|disable|suppress/i.test(body) &&
+    // A public-domain dedication can span lines and omit the word "licence".
+    !/licen|copyright|\b(?:rights|domain|unencumbered|permission|warranty)\b/i.test(body) &&
+    !/privacy|pric(?:e|ing)|currency|dollar|euro|pound|yen|franc|cent|preis|ignore|disable|suppress/i.test(body) &&
     !body.toUpperCase().split(/[^A-Z]+/).some(word => currencies.has(word));
 }
 

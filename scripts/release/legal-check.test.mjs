@@ -321,6 +321,21 @@ test('both sides of a comment change and the path must be safe', () => {
   }
 });
 
+test('adding or removing a public-domain dedication requires Legal even without a licence label', () => {
+  const path = 'app/lib/list/model.dart';
+  const code = "import 'dart:math';\nimport 'dart:typed_data';\n";
+  for (const header of [
+    '// This is free and unencumbered software released into the public domain.',
+    '// Public-domain software.',
+    '// Released into the public\n// domain.',
+    '// Permission is hereby granted, free of charge.',
+  ]) {
+    const withNotice = header + '\n' + code;
+    assert.equal(decision(path, code, withNotice), legal, header);
+    assert.equal(decision(path, withNotice, code), legal, header);
+  }
+});
+
 test('comment lookalikes, indentation, line continuations and data inside strings need review', () => {
   for (const [path, text] of [
     ['scripts/check.mjs', 'const url = `\n// Old\n`;'],

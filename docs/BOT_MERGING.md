@@ -78,7 +78,8 @@ full commit SHAs still applies.
 
 **C. Plain comments or whitespace in code or CI.** Both removed and added
 comments must be free of URLs, email addresses, ©, “licen”, “privacy”,
-prices and currencies. The checker accepts simple standalone comments and
+prices and currencies. Public-domain dedications and permission notices
+also require review. The checker accepts simple standalone comments and
 unambiguous spacing. It limits shell, Python, Ruby and CI edits to header
 comments and blank lines, where it can distinguish them from data.
 Docs, public copy, translations, store listings, legal and policy files,
