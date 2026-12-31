@@ -1,8 +1,8 @@
 {
-  "version": "1.0.8",
-  "build": 1756,
-  "run": "52250067933",
-  "attempt": "2",
-  "sha": "3315cf6c8abc3f346296e028d38ffb54d09406b0",
-  "sha256": "2dfeddb8398b2d11cb53501bd71edf5522bbb70542e2f84f90ad1e70cbcb9b4f"
+  "version": "1.0.10",
+  "build": 1803,
+  "run": "52875532823",
+  "attempt": "1",
+  "sha": "a41abb388d79a6ae6d0ac6d00be8ff0e2996b2a9",
+  "sha256": "21b547c865fe6cc3f842de5d65118db5029721c0db062d00f9e788a4c63f8b68"
 }

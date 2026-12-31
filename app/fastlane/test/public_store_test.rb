@@ -301,10 +301,11 @@ class PublicStoreTest < Minitest::Test
   YEARLY = "2e262e8c-3936-4ae2-9bea-115122b99ecb"
   APPROVED = "49e8af11-bd6e-4c47-b516-33e123f29c5f"
   BOTH = "subscription:6854010581,subscription:6832759834"
+  TEST_BUILD = 999999
 
   def publication_inputs(ids, action: "submit", play: false)
     notes = { "app_store" => { "en" => "A fix", "de" => "Ein Fix" } }
-    candidate = { version: "1.0.10", build: 1803, identity: "a" * 64, store: notes }
+    candidate = { version: "1.0.10", build: TEST_BUILD, identity: "a" * 64, store: notes }
     env = { "CANDIDATE_FILE" => "candidate.json" }
     env.merge!("STORE_ACTION" => action, "PUBLICATION_GRANT" => candidate[:identity]) unless action == "inspect"
     env["IAP_IDS"] = ids if ids
@@ -393,11 +394,11 @@ class PublicStoreTest < Minitest::Test
   def submit_review(ids, final:, staged: nil, pages: subscription_pages)
     @review = Review.new("new")
     items = [staged, final].compact.map { |data| data.is_a?(Array) ? page(*data) : data }
-    target = Struct.new(:id, :version, :app_version, :processing_state, :expired).new("b8", "1803", "1.0.10", "VALID", false)
+    target = Struct.new(:id, :version, :app_version, :processing_state, :expired).new("b8", TEST_BUILD.to_s, "1.0.10", "VALID", false)
     app_staged = staged && items.first.fetch("data").any? do |item|
       item.dig("relationships", "appStoreVersion", "data", "id") == "v10"
     end
-    selected = { "type" => "builds", "id" => "b8", "attributes" => { "version" => "1803" } } if app_staged
+    selected = { "type" => "builds", "id" => "b8", "attributes" => { "version" => TEST_BUILD.to_s } } if app_staged
     locales = app_staged ? @version.texts : [LocalText.new("en-US"), LocalText.new("de-DE")]
     @draft = DraftVersion.new("v10", "1.0.10", "PREPARE_FOR_SUBMISSION", "MANUAL", app_staged ? target : nil, locales)
     app = ReviewApp.new("app", @draft, @review, @live, !staged.nil?)
