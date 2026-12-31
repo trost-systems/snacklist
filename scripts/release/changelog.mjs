@@ -155,9 +155,9 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const mentions = (word, text) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(word)}`, 'iu').test(text.replace(/\u00AD/g, ''));
 
 // The word of a hold not released yet that a public text mentions, as { key, word }, or null.
-export function heldWordIn(text, gates) {
+export function heldWordIn(text, gates, allowedHolds) {
   for (const [key, hold] of Object.entries(gates.holds)) {
-    if (hold.released) continue;
+    if (hold.released || allowedHolds?.has(key)) continue;
     const word = (hold.match ?? []).find((w) => mentions(w, text));
     if (word) return { key, word };
   }
@@ -166,8 +166,9 @@ export function heldWordIn(text, gates) {
 
 // What a draft or an override would publish while a gate is closed: an item whose flag or hold is
 // closed now (flipped back since the draft, or moved there by hand), or a title or store text
-// that mentions a held word. The changelog gate and record.mjs refuse it.
-export function closedInPublic({ title, items = {}, store }, gates) {
+// that mentions a held word. Only the exact field supplied by this version's override can
+// use its allow-held-words list. Items always go through gateOf unchanged.
+export function closedInPublic({ title, items = {}, store }, gates, override = null) {
   const problems = [];
   for (const category of CATEGORIES) {
     for (const item of items[category] ?? []) {
@@ -182,10 +183,13 @@ export function closedInPublic({ title, items = {}, store }, gates) {
       if (!gate.open) problems.push(`"${item.en}" is public, but ${gate.matched ? `it mentions "${gate.matched.word}" (hold ${gate.matched.key})` : gateLabel(item)} is not open in releases/flags.json`);
     }
   }
-  const texts = [...Object.entries(title ?? {}).map(([lang, t]) => [`title.${lang}`, t]), ...Object.entries(store ?? {}).flatMap(([name, langs]) => Object.entries(langs).map(([lang, t]) => [`${name}.${lang}`, t]))];
-  for (const [path, text] of texts) {
-    const hit = heldWordIn(text, gates);
+  const checkText = (path, text, expected) => {
+    const hit = heldWordIn(text, gates, text === expected ? override?.allowedHolds : undefined);
     if (hit) problems.push(`${path} mentions "${hit.word}", held by ${hit.key} (${gates.holds[hit.key].note})`);
+  };
+  for (const [lang, text] of Object.entries(title ?? {})) checkText(`title.${lang}`, text, override?.title[lang]);
+  for (const [name, langs] of Object.entries(store ?? {})) {
+    for (const [lang, text] of Object.entries(langs)) checkText(`${name}.${lang}`, text, override?.store[name][lang]);
   }
   return problems;
 }
@@ -278,20 +282,32 @@ const OVERRIDE_FILE = /^(.+)\.override\.md$/;
 // replace the generated ones (docs/CHANGELOG.md, "Override"). `## de` and `## en`, each a
 // `title:` line, then one text for both stores or a `### play` and an `### app_store` block.
 // A `status: draft` line before them marks it as not approved: record.mjs refuses to publish it.
-export function parseOverride(text, source) {
+export function parseOverride(text, source, gates) {
   const fail = (reason) => {
     throw new RecordError(`${source}: ${reason}`);
   };
   let status = null;
+  const allowedHolds = new Set();
   let current = null;
   const sections = {};
   for (const line of text.replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, ' ').split('\n')) {
     const h2 = /^##[ \t]+(.*?)[ \t]*$/.exec(line);
+    const allow = /^allow-held-words[ \t]*:(.*)$/i.exec(line);
     if (h2) {
       const lang = h2[1].toLowerCase();
       if (!['de', 'en'].includes(lang)) fail(`"${line}": a section is "## de" or "## en"`);
+      if (lang === 'en' && !sections.de) fail('"## de" must come before "## en"');
       if (lang in sections) fail(`two "## ${lang}" sections`);
       current = sections[lang] = [];
+    } else if (allow) {
+      if (current) fail('allow-held-words must come before "## de"');
+      if (allowedHolds.size) fail('two allow-held-words lines');
+      for (const key of allow[1].split(',').map((s) => s.trim())) {
+        if (!key) fail('allow-held-words: expected a hold key');
+        if (!Object.hasOwn(gates?.holds ?? {}, key)) fail(`allow-held-words: unknown hold "${key}" in releases/flags.json`);
+        if (allowedHolds.has(key)) fail(`allow-held-words: duplicate hold "${key}"`);
+        allowedHolds.add(key);
+      }
     } else if (current) {
       current.push(line);
     } else if (/^status[ \t]*:/i.test(line)) {
@@ -299,7 +315,7 @@ export function parseOverride(text, source) {
       if (status) fail('two status lines');
       status = 'draft';
     } else if (line.trim() !== '' && !/^#[ \t]/.test(line)) {
-      fail(`"${line}" comes before "## de"; only a "# " heading and a "status: draft" line may`);
+      fail(`"${line}" comes before "## de"; only a "# " heading, "status: draft" and "allow-held-words:" may`);
     }
   }
   const block = (lines) => sanitize(lines.map((l) => l.trimEnd()).join('\n')).replace(/\n{3,}/g, '\n\n');
@@ -347,14 +363,15 @@ export function parseOverride(text, source) {
       if (n > limit) fail(`${where[lang][name]}: ${n} ${unit}, above ${name}'s limit of ${limit}`);
     }
   }
-  return { status, title, store };
+  return { status, title, store, allowedHolds };
 }
 
-export function loadOverride(dir, version) {
+export function loadOverride(dir, version, gates) {
   const file = join(dir, overrideName(version));
   if (!existsSync(file)) return null;
   const label = relative(process.cwd(), file) || file;
-  return { ...parseOverride(readFileSync(file, 'utf8'), label), file, label };
+  gates ??= loadGates(resolve(dir, '../flags.json'));
+  return { ...parseOverride(readFileSync(file, 'utf8'), label, gates), file, label };
 }
 
 // --- store texts -------------------------------------------------------------------------------
@@ -641,7 +658,7 @@ function draftCommand(argv) {
   for (const { item, word } of matched) {
     console.error(`WARNING: "${item.en}" (${item.sha.slice(0, 7)}) mentions "${word}" but has no "hold: ${item.hold}" line; held anyway until releases/flags.json releases that hold`);
   }
-  const override = loadOverride(dir, opts.version);
+  const override = loadOverride(dir, opts.version, gates);
   const changelog = { title: override?.title ?? { de: '', en: '' }, items };
   const draft = {
     version: opts.version,
@@ -712,8 +729,8 @@ function draftsCommand(argv) {
   for (const f of overrides) {
     const version = OVERRIDE_FILE.exec(f)[1];
     if (!isVersion(version)) refuse(`${relative(process.cwd(), join(dir, f)) || f}: name it <version>.override.md (MAJOR.MINOR.PATCH)`);
-    const override = loadOverride(dir, version);
-    const closed = closedInPublic(override, gates);
+    const override = loadOverride(dir, version, gates);
+    const closed = closedInPublic(override, gates, override);
     if (closed.length) refuse(`${override.label} would publish what is held back:\n  ${closed.join('\n  ')}`);
   }
   const pending = loadPending(dir);
@@ -724,9 +741,9 @@ function draftsCommand(argv) {
     if (f !== `${draft.version}.json`) refuse(`${label} holds version ${draft.version}; name it ${draft.version}.json`);
     keysKnown(draft.held ?? [], label);
     if (!draft.held && pending.items.length) refuse(`${label} has no "held" (a draft from before job 40) while ${PENDING_FILE} has items; redraft it with --force`);
-    const closed = closedInPublic(draft, gates);
+    const override = loadOverride(dir, draft.version, gates);
+    const closed = closedInPublic(draft, gates, override);
     if (closed.length) refuse(`${label} would publish what is held back; redraft with --force (or fix releases/flags.json):\n  ${closed.join('\n  ')}`);
-    const override = loadOverride(dir, draft.version);
     const stale = staleStoreTexts(draft, draft.version, override);
     if (stale.length) refuse(staleMessage(label, stale, draft.version, override));
   }

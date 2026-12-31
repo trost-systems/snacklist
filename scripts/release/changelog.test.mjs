@@ -425,6 +425,45 @@ describe('gated items, pending.json and the override', () => {
     assert.equal(r.status, 0, r.stderr);
   });
 
+  test('drafts allows only the named hold in matching override fields, never in items', (t) => {
+    const file = path('1.0.0.override.md');
+    const body = `## de\ntitle: Alexa ist da\n\n${alexa}\n\n## en\ntitle: Alexa is here\n\nAdd items with Alexa.\n`;
+    const header = 'allow-held-words: alexa-certification\n';
+    t.after(() => {
+      rmSync(file, { force: true });
+      rmSync(path('1.0.0.json'), { force: true });
+      flags();
+    });
+    flags({ 'ios-widget': { released: false, match: ['widget'] } });
+    const refuses = (text, reason) => {
+      writeFileSync(file, text);
+      const result = run('drafts');
+      assert.equal(result.code, 1);
+      assert.match(result.stderr, reason);
+    };
+    refuses(body, /title\.de mentions "alexa", held by alexa-certification/);
+    refuses(`allow-held-words: smart-lists\n${body}`, /unknown hold "smart-lists"/);
+    refuses(header + body.replace('Alexa is here', 'Alexa widget'), /title\.en mentions "widget", held by ios-widget/);
+
+    writeFileSync(file, header + body);
+    assert.equal(run('draft', '--version', '1.0.0', '--sha', 'main').code, 0);
+    assert.equal(run('drafts').code, 0);
+    const draft = readDraft('1.0.0');
+    assert.ok(draft.held.some((i) => i.pr === 3));
+    assert.doesNotMatch(JSON.stringify(draft.items), /alexa/i);
+
+    // Even text copied from another field must fail the word check before the stale check.
+    draft.title.en = draft.title.de;
+    draft.store.play.de = draft.store.play.en;
+    draft.items.new.push({ de: alexa, en: 'Add items with Alexa.', pr: 3, sha: shas['Alexa skill (#3)'] });
+    writeFileSync(path('1.0.0.json'), JSON.stringify(draft));
+    const refused = run('drafts');
+    assert.equal(refused.code, 1);
+    assert.match(refused.stderr, /title\.en mentions "alexa"/);
+    assert.match(refused.stderr, /play\.de mentions "alexa"/);
+    assert.match(refused.stderr, /"Add items with Alexa\." is public, but it mentions "alexa"/);
+  });
+
   test('record keeps the held items in pending.json; once the flag is full the next draft takes them and they leave pending.json', () => {
     assert.equal(run('draft', '--version', '1.0.0', '--sha', 'main').code, 0);
     let r = record('--version', '1.0.0', '--sha', 'main', '--build', '1', '--date', '2026-11-01');
@@ -641,9 +680,21 @@ describe('two holds on one item', () => {
 });
 
 describe('parseOverride', () => {
-  const parse = (text) => parseOverride(text, 'x.override.md');
+  const parse = (text) => parseOverride(text, 'x.override.md', { holds: { one: {}, two: {} } });
   const fails = (text, pattern) => assert.throws(() => parse(text), (e) => e instanceof RecordError && pattern.test(e.message), String(pattern));
   const both = (de, en) => `## de\ntitle: T\n\n${de}\n\n## en\ntitle: T\n\n${en}\n`;
+
+  test('allow-held-words accepts one header with distinct, known hold keys', () => {
+    const body = both('A', 'B');
+    const header = 'allow-held-words: one, two\n';
+    assert.deepEqual(parse(`# Heading\nstatus: draft\n${header}${body}`).allowedHolds, new Set(['one', 'two']));
+    fails(`allow-held-words: one, unknown\n${body}`, /unknown hold "unknown"/);
+    fails(`allow-held-words: one, one\n${body}`, /duplicate hold "one"/);
+    fails(`allow-held-words:\n${body}`, /expected a hold key/);
+    fails(`allow-held-words: one,\n${body}`, /expected a hold key/);
+    fails(header + header + body, /two allow-held-words lines/);
+    fails(body + header, /must come before "## de"/);
+  });
 
   test('separate play and app_store blocks; comments, emoji and "<" go', () => {
     const o = parse('<!-- guidance -->\n# Heading\n\n## de\ntitle: Hallo\n### play\nKurz 🎉.\n### app_store\nLänger <b>.\n\n\n\nMehr.\n## en\ntitle: Hi\n### app_store\nLonger.\n### play\nShort.\n');
@@ -659,6 +710,7 @@ describe('parseOverride', () => {
   });
 
   test('structure errors', () => {
+    fails('## en\ntitle: T\nText\n## de\ntitle: T\nText\n', /"## de" must come before "## en"/);
     fails('## de\ntitle: T\n\nText\n', /no "## en" section; both languages are required/);
     fails('## de\nText\n## en\ntitle: T\nText\n', /## de: the first line is "title: <headline>"/);
     fails('## de\ntitle:\nText\n## en\ntitle: T\nText\n', /## de: the first line is "title: <headline>"/);
