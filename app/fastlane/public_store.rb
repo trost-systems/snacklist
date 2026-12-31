@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "set"
 require_relative "store_release"
 require_relative "apple_assets"
 require_relative "play_assets"
@@ -13,9 +14,14 @@ module PublicStore
 
   APPLE_LIVE = %w[READY_FOR_DISTRIBUTION READY_FOR_SALE].freeze
   REVIEW = %w[WAITING_FOR_REVIEW IN_REVIEW ACCEPTED].freeze
+  REVIEW_ITEM_STATES = %w[READY_FOR_REVIEW ACCEPTED APPROVED REJECTED REMOVED].freeze
   RELEASING = %w[PENDING_APPLE_RELEASE PROCESSING_FOR_DISTRIBUTION PROCESSING_FOR_APP_STORE].freeze
   DRAFT = %w[PREPARE_FOR_SUBMISSION READY_FOR_REVIEW].freeze
   LOCALES = { "de-DE" => "de", "en-US" => "en" }.freeze
+  PURCHASES = {
+    "subscription" => %w[v1/subscriptions subscriptionVersion],
+    "iap" => %w[v2/inAppPurchases inAppPurchaseVersion]
+  }.freeze
 
   def inputs(play: false)
     candidate = JSON.parse(File.read(ENV.fetch("CANDIDATE_FILE")))
@@ -31,6 +37,19 @@ module PublicStore
     package = ListingPackage.for_submission(candidate) if action == "submit" || candidate.key?("listing")
     options = { version: version, build: build, action: action, notes: candidate["store"], digest: candidate["aab"], package: package }
     options[:upload] = PlayUpload.receipt(candidate) if play
+    if !play && %w[inspect submit].include?(action)
+      ids = ENV.fetch("IAP_IDS", "").split(",", -1).map do |entry|
+        kind, value = entry.split(":", 2)
+        id, pin = value&.split("@", 2)
+        raise "Invalid Apple purchase ID" unless PURCHASES.key?(kind) && id&.match?(/\A[1-9]\d*\z/)
+        raise "Invalid Apple purchase version ID" if pin && !pin.match?(/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/)
+
+        [kind, id, pin].compact
+      end
+      raise "Duplicate Apple purchase ID" unless ids.uniq { |_, id| id } == ids
+
+      options[:iap_ids] = ids
+    end
     options
   end
 
@@ -76,7 +95,7 @@ module PublicStore
     response.to_models.fetch(0)
   end
 
-  def apple(app, build:, version:, action:, notes:, digest: nil, package: nil)
+  def apple(app, build:, version:, action:, notes:, digest: nil, package: nil, iap_ids: [])
     raise "Unknown Apple operation" unless %w[inspect submit release].include?(action)
 
     versions = app.get_app_store_versions(filter: { platform: "IOS" }, includes: nil)
@@ -96,16 +115,22 @@ module PublicStore
       unless verified_notes?(notes, "app_store", v.get_app_store_version_localizations) { |l| [l.locale, l.whats_new] }
         return current.merge(state: "blocked", reason: "changed-release-notes")
       end
-      if APPLE_LIVE.include?(state) && v == live
-        AppleAssets.new(app, v, package).verify! if package
-        return current.merge(state: "live")
+      is_live = APPLE_LIVE.include?(state) && v == live
+      releasing = RELEASING.include?(state)
+      in_review = REVIEW.include?(state)
+      unless is_live || releasing
+        return current.merge(state: "blocked", reason: "automatic-release") unless v.release_type == "MANUAL"
+        return current.merge(state: "blocked", reason: state) unless in_review || state == "PENDING_DEVELOPER_RELEASE"
       end
-      return current.merge(state: "processing") if RELEASING.include?(state)
-      return current.merge(state: "blocked", reason: "automatic-release") unless v.release_type == "MANUAL"
-      return current.merge(state: "review") if REVIEW.include?(state)
-      return current.merge(state: "blocked", reason: state) unless state == "PENDING_DEVELOPER_RELEASE"
+
+      # On a submit retry, inspection may be the only Apple lane before Play.
+      verify_submitted_scope(app, v.id, iap_ids, in_review: in_review) unless iap_ids.empty?
+      return current.merge(state: "processing") if releasing
+      return current.merge(state: "review") if in_review
 
       AppleAssets.new(app, v, package).verify! if package
+      return current.merge(state: "live") if is_live
+
       if action == "release"
         v.create_app_store_version_release_request
         return current.merge(state: "processing")
@@ -125,7 +150,7 @@ module PublicStore
     end
     raise "Apple has not approved this build" if action != "submit"
 
-    submit_apple(app, v, version, build, notes, live: live, package: package)
+    submit_apple(app, v, version, build, notes, live: live, package: package, iap_ids: iap_ids)
     current.merge(state: "review")
   end
 
@@ -160,8 +185,140 @@ module PublicStore
     result
   end
 
-  def review_items(submission)
-    Spaceship::ConnectAPI::ReviewSubmissionItem.all(review_submission_id: submission.id, includes: "appStoreVersion")
+  # Spaceship 2.241.2 drops purchase relationships when converting to models.
+  # Its all_pages also treats a nil response to links.next as the last page.
+  # Check distinct resource IDs and reported totals before filtering any rows.
+  def review_rows(response, type, included: nil)
+    error = "Cannot verify Apple #{type}"
+    rows = []
+    totals = []
+    seen_ids = Set.new
+    seen_urls = Set.new
+    loop do
+      body = response&.body
+      raise error unless response&.status == 200 && body.is_a?(Hash)
+
+      data = body["data"]
+      raise error unless data.is_a?(Array)
+
+      data.each do |row|
+        raise error unless row.is_a?(Hash) && row["type"] == type
+
+        id = row["id"]
+        raise error unless id.is_a?(String) && !id.strip.empty? && seen_ids.add?(id)
+
+        rows << row
+      end
+      meta = body.fetch("meta", {})
+      links = body["links"]
+      raise error unless meta.is_a?(Hash) && links.is_a?(Hash)
+
+      included&.concat(body.fetch("included", []))
+      paging = meta.fetch("paging", {})
+      raise error unless paging.is_a?(Hash)
+
+      totals << paging["total"] if paging.key?("total")
+      url = links["next"]
+      break if url.nil? && paging["nextCursor"].to_s.empty?
+      raise error unless url.is_a?(String) && !url.strip.empty? && seen_urls.add?(url)
+
+      response = response.next_page
+    end
+    raise error unless totals.all? { |total| rows.size.eql?(total) }
+
+    rows
+  end
+
+  def purchase_versions(iap_ids, states: DRAFT)
+    purchases = iap_ids.map do |kind, id, pin|
+      path, relationship = PURCHASES.fetch(kind)
+      response = Spaceship::ConnectAPI.tunes_request_client.get("#{path}/#{id}/versions")
+      versions = review_rows(response, "#{relationship}s").select do |row|
+        states.include?(row.fetch("attributes").fetch("state"))
+      end
+      raise "Expected one #{states == DRAFT ? 'draft' : 'submitted'} version for #{kind}:#{id}" unless versions.one?
+
+      version_id = versions.first.fetch("id")
+      raise "Apple purchase does not match pinned version for #{kind}:#{id}" if pin && version_id != pin
+
+      [relationship, version_id]
+    end
+    raise "Duplicate Apple purchase version" unless purchases.uniq == purchases
+
+    purchases
+  end
+
+  def review_items(submission_id, ignore_removed:, draft: true)
+    response = Spaceship::ConnectAPI.get_review_submission_items(
+      review_submission_id: submission_id, includes: "appStoreVersion,subscriptionVersion,inAppPurchaseVersion"
+    )
+    included = []
+    active = review_rows(response, "reviewSubmissionItems", included: included).reject do |item|
+      # App-only submissions count every item, even if Apple omits its state.
+      next false unless ignore_removed
+
+      attributes = item["attributes"]
+      raise "Cannot verify Apple reviewSubmissionItems" unless attributes.is_a?(Hash) && REVIEW_ITEM_STATES.include?(attributes["state"])
+
+      attributes["state"] == "REMOVED"
+    end
+    active.map do |item|
+      # Keep unrecognizable items in the scope so they fail both checks.
+      next unless item["relationships"].is_a?(Hash)
+
+      links = item["relationships"].transform_values { |link| link["data"] }.compact
+      next unless links.size == 1
+
+      name, data = links.first
+      next unless data.is_a?(Hash) && data["type"] == "#{name}s" && data["id"]
+
+      if draft && %w[subscriptionVersion inAppPurchaseVersion].include?(name)
+        [data, *included].each do |version|
+          next unless version["type"] == data["type"] && version["id"] == data["id"]
+
+          attributes = version.fetch("attributes", {})
+          raise "Staged purchase is no longer a draft" if attributes.key?("state") && !DRAFT.include?(attributes["state"])
+        end
+      end
+      [name, data["id"]]
+    end
+  end
+
+  def verify_scope(submission_id, version_id, purchases, draft: true)
+    expected = [["appStoreVersion", version_id], *purchases]
+    actual = review_items(submission_id, ignore_removed: !purchases.empty?, draft: draft)
+    raise "Submission scope changed" unless actual.tally == expected.tally
+  end
+
+  # A retry must find this version's review even after release. Its
+  # purchases have left draft.
+  def verify_submitted_scope(app, version_id, iap_ids, in_review:)
+    states = in_review ? %w[WAITING_FOR_REVIEW IN_REVIEW] : %w[COMPLETING COMPLETE]
+    response = Spaceship::ConnectAPI.get_review_submissions(
+      app_id: app.id, filter: { platform: "IOS", state: states.join(",") }, includes: "appStoreVersionForReview"
+    )
+    submissions = review_rows(response, "reviewSubmissions").select do |row|
+      version = row.dig("relationships", "appStoreVersionForReview", "data")
+      states.include?(row.dig("attributes", "state")) && row.dig("attributes", "platform") == "IOS" &&
+        version == { "type" => "appStoreVersions", "id" => version_id }
+    end
+    raise "Expected one review submission for this app version" unless submissions.one?
+
+    purchases = purchase_versions(iap_ids, states: in_review ? REVIEW : %w[ACCEPTED APPROVED])
+    verify_scope(submissions.first.fetch("id"), version_id, purchases, draft: false)
+  end
+
+  def add_purchase(submission, relationship, id)
+    body = {
+      data: {
+        type: "reviewSubmissionItems",
+        relationships: {
+          reviewSubmission: { data: { type: "reviewSubmissions", id: submission.id } },
+          relationship => { data: { type: "#{relationship}s", id: id } }
+        }
+      }
+    }
+    Spaceship::ConnectAPI.tunes_request_client.post("v1/reviewSubmissionItems", body, tries: 1)
   end
 
   def apple_build(app, version, build)
@@ -174,14 +331,18 @@ module PublicStore
     target
   end
 
-  def submit_apple(app, version_row, version, build, notes, live: nil, package: nil)
+  def submit_apple(app, version_row, version, build, notes, live: nil, package: nil, iap_ids: [])
     texts = LOCALES.transform_values { |lang| text(notes, "app_store", lang) }
     target = apple_build(app, version, build)
+    purchases = purchase_versions(iap_ids)
+
     submission = app.get_ready_review_submission(platform: "IOS")
-    existing = submission ? review_items(submission) : []
-    if existing.any? && !(existing.length == 1 && version_row && existing.first.app_store_version&.id == version_row.id)
+    existing = submission ? review_items(submission.id, ignore_removed: !purchases.empty?) : []
+    app_item = ["appStoreVersion", version_row&.id]
+    unless existing.uniq == existing && (existing - purchases - [app_item]).empty?
       raise "Another item is staged for review"
     end
+    app_staged = existing.include?(app_item)
     unless version_row
       # Never use ensure_version! here. It can rename an unrelated editable version.
       Spaceship::ConnectAPI.post_app_store_version(app_id: app.id, attributes: {
@@ -192,7 +353,7 @@ module PublicStore
     raise "Version missing or no longer editable" unless version_row && DRAFT.include?(apple_state(version_row))
     selected = selected_build(version_row)
     raise "Refusing to replace another build" if selected && selected.id != target.id
-    if existing.empty?
+    unless app_staged
       version_row.update(attributes: { releaseType: "MANUAL" }) unless version_row.release_type == "MANUAL"
       if package
         fresh = app.get_app_store_versions(filter: { platform: "IOS" }, includes: nil).find { |v| v.id == version_row.id }
@@ -213,10 +374,11 @@ module PublicStore
     end
     AppleAssets.new(app, verified, package).verify! if package
     submission ||= app.create_review_submission(platform: "IOS")
-    submission.add_app_store_version_to_review_items(app_store_version_id: verified.id) if existing.empty?
-    items = review_items(submission)
-    raise "Submission scope changed" unless items.length == 1 && items.first.app_store_version&.id == verified.id
+    submission.add_app_store_version_to_review_items(app_store_version_id: verified.id) unless app_staged
+    (purchases - existing).each { |relationship, id| add_purchase(submission, relationship, id) }
+    raise "Purchase draft changed" unless purchase_versions(iap_ids) == purchases
 
+    verify_scope(submission.id, verified.id, purchases)
     submission.submit_for_review
   end
 

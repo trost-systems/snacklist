@@ -291,8 +291,9 @@ Deno.test('dispatch checks the matched release, health, Premium and backend befo
     inputs: Record<string, { required: boolean; options?: string[]; default?: string }>;
   } } };
   const inputs = doc.on.workflow_dispatch.inputs;
-  assertEquals(Object.keys(inputs), ['action', 'release_run', 'build']);
-  assert(Object.values(inputs).every(i => i.required));
+  assertEquals(Object.keys(inputs), ['action', 'release_run', 'build', 'iap_ids']);
+  assertEquals(Object.keys(inputs).filter(key => inputs[key]?.required), ['action', 'release_run', 'build']);
+  assertEquals(inputs['iap_ids']?.default, '');
   assertEquals(inputs.action?.options, ['health', 'submit', 'rollout', 'publish', 'reconcile', 'cancel']);
   assertEquals(inputs.action?.default, 'health');
   const { health, reconcile } = read('production');
@@ -336,6 +337,26 @@ Deno.test('only an explicit Android-only build can upload without a successful T
     "&& ((needs.select.outputs.platform == 'both' && needs.ios.result == 'success')",
     "|| (needs.select.outputs.platform == 'android' && needs.ios.result == 'skipped'))",
   ].join(' '));
+});
+
+Deno.test('only Apple inspection for submit and the Apple submission receive the purchase allowlist', () => {
+  const { reconcile } = read('production');
+  assert(reconcile);
+  const steps = reconcile.steps;
+  const [inspect, submit] = steps.filter(s => s.run === 'bundle exec fastlane ios publication');
+  assert(inspect && submit);
+  assert(steps.indexOf(inspect) < steps.findIndex(s => s.id === 'qualify'));
+  assertEquals(inspect.env?.STORE_ACTION, undefined);
+  assertEquals(steps.filter(s => s.env?.IAP_IDS), [inspect, submit]);
+  const inputs = { 'iap_ids': 'subscription:123@v1,iap:456' };
+  for (const action of ['health', 'submit', 'rollout', 'publish', 'reconcile', 'cancel']) {
+    const context = { inputs: { ...inputs, action } };
+    assertEquals(evaluate(inspect.env?.IAP_IDS, context), action === 'submit' ? inputs['iap_ids'] : '');
+  }
+  for (const operation of ['submit-apple', 'release-apple']) {
+    const context = { steps: { qualify: { outputs: { operation } } }, inputs };
+    assertEquals(evaluate(submit.env?.IAP_IDS, context), operation === 'submit-apple' ? inputs['iap_ids'] : '');
+  }
 });
 
 Deno.test('Production reserves before submission and a hold acquired after planning skips Play auth and upload', () => {
