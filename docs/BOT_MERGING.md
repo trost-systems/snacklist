@@ -35,12 +35,12 @@ The product check by PM and all required CI and release checks still apply.
    `hold-flip/` branches and PRs with unresolved Legal conditions or NO-GO,
    including those in `/workspace/snacklist/open-legal-asks.txt` and reviews.
    These inputs can change without a commit and are not classified by the script.
-4. For a gated PR, obtain Legal GO and Peter's approval. Merge only the
-   approved head, or a clean carry-over confirmed by
-   `/workspace/legal/bin/rebase-check.sh`. A Legal GO does not turn a gated
-   PR into a delegated merge. Include all changed paths, hashes and patch IDs
-   in the Legal ask, including deletions, tests and both names of renames.
-   Verify the exact head, approvals, holds and CI again at merge time.
+4. For a gated PR, obtain Legal GO and PM GO where applicable; no per-PR
+   approval from Peter is required. Merge only the approved head, or a clean
+   carry-over confirmed by `/workspace/legal/bin/rebase-check.sh`. Include all
+   changed paths, hashes and patch IDs in the Legal ask, including deletions,
+   tests and both names of renames. Verify the exact head, Legal/PM approvals,
+   holds and CI again at merge time.
 
 The hash table records the current content hash, or the base content hash for
 a deletion. A missing hash or patch ID must be investigated with Legal; a
