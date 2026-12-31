@@ -592,24 +592,72 @@ function evaluate(source: string | undefined, context: Record<string, unknown>):
   return new Evaluator(expression, values).evaluate().coerceString();
 }
 
-for (const [missing, reused] of [['ios', 'ios-storekit'], ['ios-storekit', 'ios']] as const) {
-  Deno.test(`requeue reusing ${reused} requires ${missing} to pass or verify this run's Mac receipt for ci-ok`, () => {
+Deno.test('the Mac offer is limited to trusted same-repo PRs and protected main runs', () => {
+  const offer = read('ci').mac?.steps.find(s => s.id === 'offer');
+  const offered = (event: string, context: Record<string, unknown>) => evaluate(offer?.if, {
+    github: { 'repository_id': String(repoId), 'event_name': event, 'actor_id': '17020705', ...context },
+    steps: { source: { outcome: 'success' } },
+  });
+  const pr = (author: number, actor: number, repo = repoId) => offered('pull_request', {
+    'actor_id': String(actor),
+    event: { 'pull_request': { user: { id: author }, head: { repo: { id: repo } }, base: { ref: 'main' } } },
+  });
+  for (const id of [17020705, 341616691]) {
+    assertEquals(pr(id, id), 'true');
+    assertEquals(pr(id, id, 42), 'false');
+    for (const other of [49699333, 42]) {
+      assertEquals(pr(other, id), 'false');
+      assertEquals(pr(id, other), 'false');
+    }
+  }
+  const main = { ref: 'refs/heads/main', 'ref_protected': true };
+  for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+    assertEquals(offered(event, main), 'true');
+    assertEquals(offered(event, { ...main, 'ref_protected': false }), 'false');
+    assertEquals(offered(event, { ...main, ref: 'refs/heads/other' }), 'false');
+  }
+  assertEquals(offered('workflow_dispatch', { ...main, 'actor_id': '341616691' }), 'false');
+  assertEquals(offered('merge_group', main), 'false');
+  assertEquals(offered('pull_request_target', main), 'false');
+});
+
+for (const [missing, other] of [['ios', 'ios-storekit'], ['ios-storekit', 'ios']] as const) {
+  Deno.test(`a merge group reusing ${other} must run ${missing} on a hosted Mac`, () => {
     const jobs = read('ci');
-    const run = { id: 101, attempt: 1, event: 'merge_group', sha: 'a'.repeat(40) };
-    const github = { 'repository_id': String(repoId), 'event_name': run.event, 'run_attempt': String(run.attempt) };
+    const github = { 'repository_id': String(repoId), 'event_name': 'merge_group', 'run_attempt': '1' };
     const needs = {
-      changes: { result: 'success', outputs: { native: 'true', 'reused_ios': reused } },
+      changes: { result: 'success', outputs: { native: 'true', 'reused_ios': other } },
       android: { result: 'success', outputs: { reused: 'success' } },
-      [reused]: { result: 'skipped', outputs: {} },
+      mac: { result: 'success', outputs: {} },
+      [other]: { result: 'skipped', outputs: {} },
     };
     const job = jobs[missing];
     assert(job);
     const offer = jobs.mac?.steps.find(s => s.id === 'offer');
     assertEquals(evaluate(jobs.mac?.if, { needs }), 'true');
-    assertEquals(evaluate(offer?.if, { needs, github, steps: { source: { outcome: 'success' } } }), 'true');
-    assertEquals(evaluate(jobs[reused]?.if, { needs }), 'false');
+    assertEquals(evaluate(offer?.if, { needs, github, steps: { source: { outcome: 'success' } } }), 'false');
+    assertEquals(evaluate(jobs[other]?.if, { needs }), 'false');
     assertEquals(evaluate(job.if, { needs }), 'true');
+    assertEquals(evaluate(job['runs-on'], { needs, github }), 'xcode-27');
+    const stop = jobs['ci-ok']?.steps[0]?.if;
+    assertEquals(evaluate(stop, { needs }), 'true');
+    for (const tested of ['skipped', 'failure', 'success']) {
+      assertEquals(evaluate(stop, { needs: { ...needs, [missing]: { result: 'success', outputs: { tested } } } }),
+        String(tested !== 'success'));
+    }
+  });
 
+  Deno.test(`a PR requires ${missing} to pass or verify this run's Mac receipt for ci-ok`, () => {
+    const jobs = read('ci');
+    const run = { id: 101, attempt: 1, event: 'pull_request', sha: 'a'.repeat(40) };
+    const github = { 'repository_id': String(repoId), 'event_name': run.event, 'run_attempt': String(run.attempt) };
+    const needs = {
+      changes: { result: 'success', outputs: { native: 'true' } },
+      android: { result: 'success', outputs: { tested: 'success' } },
+      [other]: { result: 'success', outputs: { tested: 'success' } },
+    };
+    const job = jobs[missing];
+    assert(job);
     const keys = generateKeyPairSync('ed25519');
     const signed = (id: number, state: string) =>
       sign(null, message({ ...run, id }, state), keys.privateKey).toString('base64url');

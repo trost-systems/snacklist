@@ -16,7 +16,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual, promisify } from 'node:util';
 import { context, message, owner, receipt, repo, repoId, sha, target, workflow } from './receipt.mjs';
-import { authorize, decisionVerifier, eligible, merged, protectedTrunk } from './trust.mjs';
+import { authorize, eligible, protectedTrunk } from './trust.mjs';
 
 const root = join(homedir(), 'Library/Application Support/SnacklistNativeCI');
 const lib = join(root, 'lib');
@@ -26,7 +26,6 @@ const archive = slot => join(root, 'job-' + slot + '.tar.gz');
 const marker = slot => join(root, 'rehearsed-' + slot);
 const baseTree = '5a1c0f909d6bd6882e4c6e4046adb72630c7cd69';
 const base = '/repos/' + repo;
-const vault = '/repos/trost-systems/snacklist-release-state';
 const clean = { HOME: join(root, 'home'), PATH: '/usr/bin:/bin:/usr/sbin:/sbin', LANG: 'en_US.UTF-8' };
 const space = () => {
   const disk = statfsSync(root);
@@ -66,20 +65,33 @@ async function available() {
 
 const gh = async (path, ...args) => JSON.parse((await exec('/opt/homebrew/bin/gh', [
   'api', '--hostname', 'github.com', path, ...args,
-], { cwd: root, timeout: 15000, maxBuffer: 8 * 1024 * 1024,
+], { cwd: root, timeout: args.includes('--paginate') ? 90000 : 15000,
+  maxBuffer: (args.includes('--paginate') ? 32 : 8) * 1024 * 1024,
   env: { ...clean, HOME: homedir(), GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1' } })).stdout);
-const read = path => gh(base + path);
+
+// Refresh branch activity and live refs on every recheck. Only comparisons
+// between two full commit IDs are immutable.
+export function repositoryReader(request) {
+  const comparisons = new Map();
+  return async (path, { paginate = false } = {}) => {
+    if (paginate) {
+      const pages = await request(path, '--paginate', '--slurp');
+      if (!Array.isArray(pages) || !pages.length || !pages.every(p => Array.isArray(p) && p.length)) {
+        throw new Error('Invalid activity');
+      }
+      return pages.flat();
+    }
+    if (!/^\/compare\/[a-f0-9]{40}\.\.\.[a-f0-9]{40}\?per_page=100&page=\d+$/.test(path)) return request(path);
+    if (!comparisons.has(path)) {
+      const result = await request(path);
+      // Only the commit metadata is needed for tree verification.
+      comparisons.set(path, { ...result, files: undefined });
+    }
+    return comparisons.get(path);
+  };
+}
+const read = repositoryReader((path, ...args) => gh(base + path, ...args));
 const paired = async key => (await read('/actions/variables/SNACKLIST_MAC_CI_KEY')).value === encode(key);
-const snapshot = ref => gh(vault + '/contents/guard.json?ref=' + ref, '-H', 'Accept: application/vnd.github.raw+json');
-const verify = decisionVerifier(time => {
-  const date = offset => encodeURIComponent(new Date(time + offset).toISOString());
-  return gh(vault + '/commits?sha=main&path=guard.json&per_page=20&since=' + date(-5000) + '&until=' + date(30000));
-}, snapshot);
-const readGuard = async () => {
-  const box = await gh(vault);
-  if (box.id !== 1503200288 || box.private !== true || box.default_branch !== 'main') throw new Error('Guard unavailable');
-  return { requests: (await snapshot('main')).requests, verify };
-};
 const encode = key => createPublicKey(key).export({ type: 'spki', format: 'der' }).toString('base64url');
 
 function log(line) {
@@ -269,7 +281,7 @@ export async function fill(active, limit, ids, inspect, start) {
   const claimed = new Set([...active.values()].map(item => item.id));
   const waiting = [...new Set(ids)].filter(id => !claimed.has(id));
   // Inspect at most one candidate per free worker. A stale run, a missing
-  // queue ref or a transient GitHub error must not strand the other slots.
+  // branch ref or a transient GitHub error must not strand the other slots.
   while (waiting.length && active.size < limit) {
     const batch = waiting.splice(0, Math.min(slots.length, limit) - active.size);
     if (!batch.length) break;
@@ -291,7 +303,7 @@ async function runOnce(key) {
   process.once('SIGTERM', stop);
   const inspect = async id => {
     if (stopped) return;
-    const job = await authorize(id, read, readGuard);
+    const job = await authorize(id, read);
     if (!job) return;
     if (receipt(await statuses(job), job, createPublicKey(key)) || !await paired(key)) return;
     await preflight();
@@ -299,7 +311,7 @@ async function runOnce(key) {
   };
   const start = async (slot, job) => {
     const current = async () => !stopped && await paired(key) &&
-      isDeepStrictEqual(await authorize(job.id, read, readGuard), job);
+      isDeepStrictEqual(await authorize(job.id, read), job);
     const path = archive(slot);
     try {
       if (stopped) return;
@@ -366,11 +378,7 @@ async function main(mode, slot) {
   if (mode === 'pair') console.log(encode(key));
   else if (mode === 'doctor') {
     const tip = await preflight();
-    const state = await readGuard();
-    if (!state.requests) throw new Error('Missing Guard state');
-    const number = await merged(tip, state, read);
-    console.log('Verified account, GitHub protection and private Guard on ' + tip +
-      (number ? ' (#' + number + ')' : ' (hosted only for this tip)'));
+    console.log('Verified account, repository and main protections on ' + tip);
     const capacity = await available().catch(() => 0);
     const completed = slots.filter(n => existsSync(marker(n)) && readFileSync(marker(n), 'utf8') === baseTree + '\n');
     const matching = await paired(key).catch(() => false);

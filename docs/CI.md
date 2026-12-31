@@ -1009,12 +1009,12 @@ on GitHub. No new environment, runner group or public webhook is needed.
 
 On a native change, `mac` runs alongside the other jobs. When
 `SNACKLIST_MAC_CI_KEY` is set, eligible PRs have up to ten minutes
-for pickup. Queue and main runs have two minutes. A PR
+for pickup. Main runs have two minutes. A PR
 can get one more two-minute offer on attempt two if GitHub Actions or
 Peter retries the offer. The Mac independently verifies the same tree,
 and both original runner shortage annotations.
-A PR retry with one missing job goes straight to hosted CI. A requeued
-merge group starts a new run with its own offer. Receipts from earlier
+A PR retry with one missing job goes straight to hosted CI. Merge
+groups cannot use the local Mac. Receipts from earlier
 runs or attempts never count. A signed claim starts a separate 57-minute
 window for both simulator gates.
 
@@ -1025,24 +1025,12 @@ start, failed tests and missing final evidence fail CI. Use GitHub's
 **Re-run failed jobs** to run on hosted Macs. This preserves the first
 failure in the run history.
 
-The installed service checks the repository and workflow IDs, live job,
-protected main and required check providers. For PR runs it accepts open,
-non-draft, non-stack PRs authored by `peter-trost` or `petertrost-bot` in
-this repository, without a Guard approval or a limit on commits. It verifies
-the live PR and branch ref, rejecting forks, moved or missing refs and holds.
-The offered SHA may be the verified branch head or GitHub's live PR merge
-commit, including one GitHub has since replaced when refreshing the merge ref.
-For a merge commit, its second parent must be that head and its first
-parent must be current main or an ancestor of current main. The exact offered
-commit's tree is used and the signed receipt names that SHA. These checks are
-repeated during execution.
-
-Queue and main runs retain the existing Guard checks: a queue candidate needs
-an owner-approved single-commit revision on current main, the live queue ref
-and the Guard app's successful group check. A main run requires the exact
-merged approval record and signed decision history. These paths also accept
-official Dependabot changes under their existing rules. Forks, stack layers,
-mixed groups and holds stay on hosted CI.
+The installed service checks the repository, workflow, live job and
+protections on `main`. For same-repository PRs it verifies the author,
+run actor, branch activity since the latest creation and the offered tree.
+Main runs require the current protected tip. The service repeats these
+checks during execution. See [what can run](MAC_CI.md#what-can-run) for
+the trusted IDs, branch history and merge-tree checks.
 
 The controller exports the verified public tree from local Git objects
 when possible, otherwise it fetches the exact commit archive from GitHub.

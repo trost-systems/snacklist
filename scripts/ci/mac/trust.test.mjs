@@ -4,76 +4,91 @@ import test from 'node:test';
 import {
   confirm, context, identity, message, offer, owner, publicKey, receipt, repoId, target, workflow,
 } from './receipt.mjs';
-import { authorize, decisionVerifier } from './trust.mjs';
+import { authorize, eligible, protectedTrunk } from './trust.mjs';
 import { deliver } from './service.mjs';
 
-const now = 1800000000000;
 const main = 'a'.repeat(40);
 const head = 'b'.repeat(40);
 const tree = 'c'.repeat(40);
 const merge = 'd'.repeat(40);
-const app = 6298472;
+const bot = 341616691;
+const dependabot = 49699333;
 const number = 10;
 const repo = { id: repoId };
 const branch = 't3/work';
+const activityPath = '/activity?ref=refs%2Fheads%2Ft3%2Fwork&direction=desc&per_page=100';
+const zero = '0'.repeat(40);
+const mergeRef = '/git/ref/pull/10/merge';
+const comparePath = (base, tip, page = 1) => '/compare/' + base + '...' + tip + '?per_page=100&page=' + page;
 const id = 100;
 const job = { sha: merge, id, attempt: 1, event: 'pull_request' };
 
+function comparison(base, revisions, common = base) {
+  return {
+    'base_commit': { sha: base }, 'merge_base_commit': { sha: common },
+    status: common === base ? 'ahead' : 'diverged',
+    'total_commits': revisions.length,
+    commits: revisions.map(sha => ({ sha, commit: { tree: { sha: tree } } })),
+  };
+}
+
 function fixture(event = 'pull_request') {
-  const queue = event === 'merge_group';
-  const landed = !queue && event !== 'pull_request';
-  const group = 'gh-readonly-queue/main/pr-10-' + main;
-  const sha = landed ? main : merge;
+  const pull = event === 'pull_request';
+  const sha = pull ? merge : main;
   const pr = { number, user: { id: owner, login: 'peter-trost' }, base: { repo, ref: 'main', sha: main },
     head: { repo, ref: branch, sha: head }, draft: false, state: 'open', labels: [], commits: 1, 'merge_commit_sha': merge };
   const run = { id, 'workflow_id': workflow, path: '.github/workflows/ci.yml', 'run_attempt': 1,
-    actor: { id: owner }, 'head_sha': landed || queue ? sha : head, status: 'in_progress', event,
-    'head_branch': landed ? 'main' : queue ? group : branch, repository: repo, 'head_repository': repo,
-    'pull_requests': [{ number, head: { ref: branch, sha: head }, base: { ref: 'main', sha: main } }] };
+    actor: { id: owner }, 'head_sha': pull ? head : main, status: 'in_progress', event,
+    'head_branch': pull ? branch : 'main', repository: repo, 'head_repository': repo,
+    'pull_requests': pull ? [{ number, head: { ref: branch, sha: head }, base: { ref: 'main', sha: main } }] : [] };
   const broker = { 'run_id': id, 'run_attempt': 1, status: 'in_progress', name: 'mac', 'head_sha': run.head_sha,
     labels: ['ubuntu-24.04'], steps: [{ name: 'Offer native CI ' + sha, status: 'in_progress' }] };
   const jobs = { 'total_count': 1, jobs: [broker] };
-  const row = { number, identity: '7'.repeat(64), status: 'approved', approvedBy: owner, approvedAt: now - 10000, author: owner,
-    branch, head, base: main, open: true, hold: false, commits: 1 };
-  const parent = landed ? 'e'.repeat(40) : main;
-  const after = { ...row, base: parent };
-  const before = { ...after, status: 'pending', approvedBy: undefined, approvedAt: undefined };
-  const change = { sha: '8'.repeat(40), parents: [{ sha: '9'.repeat(40) }], author: { id: 371076044 },
-    commit: { verification: { verified: true } } };
-  const history = [change];
-  const verify = decisionVerifier(time => {
-    assert.equal(time, now - 10000);
-    return history;
-  }, ref => ({ requests: { [number]: ref === change.sha ? after : before } }));
-  if (landed) {
-    Object.assign(pr, { state: 'closed', merged: true, 'merge_commit_sha': main, 'merged_at': new Date(now - 1000).toISOString() });
-    Object.assign(row, { status: 'closed', previous: 'approved', merged: main, mergedAt: now - 1000 });
-  }
-  const state = { requests: { [number]: row }, verify };
-  const checks = [{ context: 'ci-ok', 'integration_id': 15368 },
-    { context: 'Snacklist release authorization', 'integration_id': app }];
+  const checks = [{ context: 'ci-ok', 'integration_id': 15368 }];
   const trunk = { name: 'main', protected: true, commit: { sha: main } };
-  const rules = [{ type: 'pull_request' }, { type: 'required_status_checks', parameters: { 'required_status_checks': checks } }];
-  const tip = { sha, tree: { sha: tree }, parents: queue || landed ? [{ sha: parent }] : [{ sha: parent }, { sha: head }] };
-  const revision = { sha: head, tree: { sha: tree }, parents: [{ sha: parent }] };
-  const ref = { ref: 'refs/heads/' + group, object: { sha } };
-  const check = { name: 'Snacklist release authorization', app: { id: app }, 'head_sha': sha,
-    status: 'completed', conclusion: 'success' };
+  const rules = [
+    { type: 'required_status_checks', 'ruleset_id': 29980917, parameters: {
+      'required_status_checks': checks, 'strict_required_status_checks_policy': false,
+    } },
+    { type: 'deletion', 'ruleset_id': 29973576 },
+    { type: 'non_fast_forward', 'ruleset_id': 29973576 },
+    { type: 'pull_request', 'ruleset_id': 29973576, parameters: { 'required_approving_review_count': 0 } },
+  ];
+  const tip = { sha, tree: { sha: tree }, parents: pull ? [{ sha: main }, { sha: head }] : [{ sha: 'e'.repeat(40) }] };
+  const ref = { ref: 'refs/heads/' + branch, object: { sha: head, type: 'commit' } };
+  const activity = [
+    { ref: ref.ref, 'activity_type': 'branch_creation', before: zero, after: head, actor: { id: owner, login: 'peter-trost' } },
+  ];
   const api = new Map([
     ['/actions/runs/100', run], ['/actions/runs/100/attempts/1/jobs?per_page=100', jobs],
-    ['/branches/main', trunk], ['/rules/branches/main?per_page=100', rules], ['/pulls/10', pr],
-    ['/git/ref/heads/' + branch, { ref: 'refs/heads/' + branch, object: { sha: head, type: 'commit' } }],
-    ['/git/commits/' + sha, tip], ['/git/commits/' + head, revision], ['/git/ref/heads/' + group, ref],
-    ['/commits/' + merge + '/check-runs?check_name=Snacklist%20release%20authorization&filter=all&per_page=2',
-      { 'total_count': 1, 'check_runs': [check] }],
+    ['/branches/main', trunk], ['/rules/branches/main?per_page=100', rules], ['/git/commits/' + sha, tip],
   ]);
-  const inspect = () => authorize(id, path => {
+  if (pull) {
+    api.set('/pulls/10', pr);
+    api.set('/git/ref/heads/' + branch, ref);
+    api.set(activityPath, activity);
+    api.set('/git/commits/' + head, { sha: head, tree: { sha: tree }, parents: [{ sha: main }] });
+    api.set(comparePath(main, head), comparison(main, [head]));
+  }
+  const inspect = () => authorize(id, (path, options) => {
     assert.ok(api.has(path), 'unexpected read ' + path);
-    return Promise.resolve(api.get(path));
-  }, () => state, now);
-  return { api, inspect, pr, run, broker, row, state, trunk, checks, rules, tip, revision, ref, check, jobs,
-    history, change, before, after };
+    if (path === activityPath) assert.equal(options?.paginate, true);
+    return api.get(path);
+  });
+  return { api, inspect, pr, run, broker, trunk, checks, rules, tip, ref, activity, jobs };
 }
+
+test('main needs the Actions ci-ok check and protection against deletion and force pushes', () => {
+  const { trunk, rules } = fixture();
+  assert.equal(protectedTrunk(trunk, rules), true);
+  assert.equal(protectedTrunk(trunk, rules.slice(0, 3)), true);
+  for (const type of ['required_status_checks', 'deletion', 'non_fast_forward']) {
+    assert.equal(protectedTrunk(trunk, rules.filter(r => r.type !== type)), false, type);
+  }
+  for (const malformed of [undefined, {}, [null], [{ type: 'required_status_checks' }, ...rules.slice(1)]]) {
+    assert.equal(protectedTrunk(trunk, malformed), false);
+  }
+});
 
 function retry() {
   const f = fixture();
@@ -96,17 +111,18 @@ function retry() {
   return { ...f, prior: jobs, annotation, step };
 }
 
-test('a second PR offer needs a fresh decision check and two confirmed unassigned hosted jobs', async () => {
+test('a second PR offer needs fresh push evidence and two confirmed unassigned hosted jobs', async () => {
   const f = retry();
   assert.deepEqual(await f.inspect(), { ...job, attempt: 2, number, tree });
   f.run.triggering_actor.id = owner;
   assert.ok(await f.inspect());
   for (const change of [
-    g => g.run.triggering_actor.id = 1, g => g.run.run_attempt++, g => g.broker.run_attempt--,
+    g => g.run.actor.id = 1, g => g.run.triggering_actor.id = 1,
+    g => g.run.run_attempt++, g => g.broker.run_attempt--,
     g => g.prior[3].conclusion = 'success', g => g.prior[4].steps.push({ name: 'test' }),
     g => g.prior[3].runner_id++, g => g.prior[1].conclusion = 'failure', g => g.prior[2].head_sha = main,
     g => g.prior.pop(), g => g.annotation.message = 'cancelled', g => g.step.name = 'Offer native CI ' + main,
-    g => g.step.conclusion = 'skipped',
+    g => g.step.conclusion = 'skipped', g => g.activity[0].actor.id = 1,
   ]) {
     const wrong = retry();
     change(wrong);
@@ -114,66 +130,53 @@ test('a second PR offer needs a fresh decision check and two confirmed unassigne
   }
 });
 
-for (const event of ['merge_group', 'push', 'schedule', 'workflow_dispatch']) {
-  test('accepts a single owner-approved ' + event + ' on current protected main', async () => {
-    const result = await fixture(event).inspect();
-    assert.deepEqual(result, { ...job, event, number, tree, sha: ['pull_request', 'merge_group'].includes(event) ? merge : main });
-  });
-  test('an approval carried from another revision cannot execute locally on ' + event, async () => {
+for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+  test(event + ' trusts only the current protected main tree without looking up a PR', async () => {
+    const f = fixture(event);
+    if (event === 'push') f.run.actor.id = 123;
+    assert.deepEqual(await f.inspect(), { ...job, event, tree, sha: main });
     for (const mutate of [
-      f => f.after.head = main, f => f.after.base = head, f => f.after.identity = '3'.repeat(64),
-      f => f.after.approvedBy = 341616691, f => f.after.approvedAt--, f => f.before.status = 'approved',
-      f => f.before.hold = true, f => f.before.head = main, f => f.change.author.id++,
-      f => f.change.commit.verification.verified = false, f => f.history.pop(),
-      f => f.change.parents.push({ sha: main }), f => f.change.parents[0].sha = 'other',
+      g => g.trunk.commit.sha = head, g => g.trunk.protected = false,
+      g => g.rules.splice(1, 1), g => g.run.head_branch = branch,
+      g => g.run.head_sha = g.broker.head_sha = head,
+      g => g.broker.steps[0].name = 'Offer native CI ' + head,
+      g => g.tip.sha = head, g => delete g.tip.tree,
     ]) {
-      const f = fixture(event);
-      mutate(f);
-      assert.equal(await f.inspect(), undefined);
+      const wrong = fixture(event);
+      mutate(wrong);
+      assert.equal(await wrong.inspect(), undefined, String(mutate));
     }
   });
 }
 
-function dependency(event) {
-  const f = fixture(event);
-  f.pr.user = { id: 49699333, login: 'dependabot[bot]', type: 'Bot' };
-  f.row.author = f.pr.user.id;
-  f.row.source = 'external';
-  f.pr.head.ref = f.row.branch = 'dependabot/pub/app/pub-major-41273fac47';
-  if (event === 'pull_request') {
-    f.run.actor.id = f.pr.user.id;
-    f.run.head_branch = f.run.pull_requests[0].head.ref = f.pr.head.ref;
+test('only the owner can dispatch, and a merge group cannot be offered or signed', async () => {
+  const manual = fixture('workflow_dispatch');
+  manual.run.actor.id = bot;
+  assert.equal(await manual.inspect(), undefined);
+  const f = fixture('merge_group');
+  for (const branch of ['gh-readonly-queue/main/pr-10-' + main, 'main']) {
+    f.run.head_branch = branch;
+    assert.equal(eligible(f.run), false);
+    assert.equal(await f.inspect(), undefined);
   }
-  return f;
-}
-
-for (const event of ['merge_group', 'push']) {
-  test('official Dependabot needs an owner-approved same-repo revision on ' + event, async () => {
-    const f = dependency(event);
-    assert.ok(await f.inspect());
-    if (event === 'pull_request') {
-      f.run.actor.id = owner;
-      assert.ok(await f.inspect());
-    }
-    for (const change of [g => delete g.row.approvedBy, g => g.row.approvedBy = 49699333,
-      g => g.pr.head.repo = { id: 123 }, g => g.pr.user.type = 'User',
-      g => g.pr.user.login = 'dependabot', g => g.pr.user.id = 123,
-      g => g.pr.head.ref = 'other', g => g.pr.head.sha = 'e'.repeat(40),
-      g => g.revision.tree.sha = 'f'.repeat(40)]) {
-      const wrong = dependency(event);
-      change(wrong);
-      assert.equal(await wrong.inspect(), undefined);
-    }
-  });
-}
+  assert.throws(() => message({ ...job, event: 'merge_group' }, 'pending'), /Invalid native CI identity/);
+});
 
 for (const [reason, change] of Object.entries({
   'foreign workflow': f => f.run.workflow_id++,
   'altered path': f => f.run.path = 'build.yml',
   'other repository': f => f.run.repository = { id: 1 },
   'fork run': f => f.run.head_repository = { id: 1 },
-  'fork PR even if the owner approved it': f => f.pr.head.repo = { id: 1 },
-  'external contributor': f => f.row.author = f.pr.user.id = 1,
+  'fork PR from a trusted account': f => f.pr.head.repo = { id: 1 },
+  'wrong base repository': f => f.pr.base.repo = { id: 1 },
+  'third-party run actor': f => f.run.actor.id = 1,
+  'missing run actor ID': f => delete f.run.actor.id,
+  'Dependabot actor': f => f.run.actor.id = dependabot,
+  'Dependabot PR': f => f.pr.user = { id: dependabot, login: 'dependabot[bot]' },
+  'matching login with the wrong ID': f => f.pr.user.id = 1,
+  'bot login with the wrong ID': f => f.pr.user = { id: 1, login: 'petertrost-bot' },
+  'missing author ID': f => delete f.pr.user.id,
+  'non-numeric identity': f => f.pr.user.id = String(owner),
   'PR target': f => f.run.event = 'pull_request_target',
   'manual rerun': f => f.run.run_attempt++,
   'cancelled': f => f.run.status = 'completed',
@@ -184,10 +187,13 @@ for (const [reason, change] of Object.entries({
   'malformed offer': f => f.broker.steps[0].name += ' unsafe',
   'multiple offers': f => f.broker.steps.push(f.broker.steps[0]),
   'unprotected trunk': f => f.trunk.protected = false,
-  'wrong provider': f => f.checks[1].integration_id++,
+  'wrong provider': f => f.checks[0].integration_id++,
   'missing ci-ok': f => f.checks.shift(),
-  'unprotected direct pushes': f => f.rules.shift(),
+  'incorrect status name': f => f.checks[0].context = 'other',
+  'wrong protected branch': f => f.trunk.name = 'other',
+  'invalid trunk revision': f => f.trunk.commit.sha = 'invalid',
   'retargeted PR': f => f.pr.base.ref = 'other',
+  'main as its own PR head': f => f.pr.head.ref = f.run.head_branch = f.run.pull_requests[0].head.ref = 'main',
   'stack layer': f => f.pr.stack = { number: 42 },
   'held': f => f.pr.labels.push({ name: 'do-not-merge' }),
   'draft': f => f.pr.draft = true,
@@ -213,15 +219,55 @@ test('a regenerated merge ref remains valid after main advances, but a moved bra
   assert.equal(await f.inspect(), undefined);
 });
 
+test('a base already included in the PR head must produce exactly the head tree', async () => {
+  const f = fixture();
+  f.tip.tree.sha = '1'.repeat(40);
+  assert.equal(await f.inspect(), undefined);
+  f.pr.merge_commit_sha = '2'.repeat(40);
+  assert.equal(await f.inspect(), undefined);
+});
+
+test('divergent parents need an independent GitHub merge with the same parents and tree', async () => {
+  const f = fixture();
+  const generated = '1'.repeat(40);
+  const old = '2'.repeat(40);
+  const mergedTree = '3'.repeat(40);
+  f.api.set(comparePath(main, head), comparison(main, [head], old));
+  f.api.get('/git/commits/' + head).parents[0].sha = old;
+  f.api.set(mergeRef, { ref: 'refs/pull/10/merge', object: { type: 'commit', sha: generated } });
+  f.pr.merge_commit_sha = generated;
+  f.tip.tree.sha = mergedTree;
+  const canonical = { ...structuredClone(f.tip), sha: generated };
+  f.api.set('/git/commits/' + generated, canonical);
+  assert.deepEqual(await f.inspect(), { ...job, number, tree: mergedTree });
+  f.tip.tree.sha = tree;
+  assert.equal(await f.inspect(), undefined);
+  f.tip.tree.sha = mergedTree;
+  canonical.parents[0].sha = old;
+  assert.equal(await f.inspect(), undefined);
+  canonical.parents[0].sha = main;
+  canonical.parents[1].sha = old;
+  assert.equal(await f.inspect(), undefined);
+  canonical.parents[1].sha = head;
+  f.api.get(mergeRef).ref = 'refs/pull/11/merge';
+  assert.equal(await f.inspect(), undefined);
+  f.api.set(mergeRef, undefined);
+  assert.equal(await f.inspect(), undefined);
+});
+
 test('missing refs deny authorization while transient API failures propagate', async () => {
-  for (const path of ['/git/ref/heads/' + branch, '/compare/' + main + '...' + 'f'.repeat(40)]) {
+  const newer = 'f'.repeat(40);
+  const ancestry = '/compare/' + main + '...' + newer;
+  for (const path of [activityPath, '/git/ref/heads/' + branch, ancestry, comparePath(main, head), mergeRef]) {
     const f = fixture();
-    f.trunk.commit.sha = 'f'.repeat(40);
+    f.trunk.commit.sha = newer;
+    f.api.set(ancestry, { status: 'ahead' });
+    if (path === mergeRef) f.api.set(comparePath(main, head), comparison(main, [head], '2'.repeat(40)));
     const inspect = error => authorize(id, requested => {
       if (requested === path) throw error;
       assert.ok(f.api.has(requested), 'unexpected read ' + requested);
       return f.api.get(requested);
-    }, () => f.state, now);
+    });
     for (const error of [{ status: 404 }, { stderr: 'gh: Not Found (HTTP 404)\n' }]) {
       assert.equal(await inspect(error), undefined);
     }
@@ -231,14 +277,128 @@ test('missing refs deny authorization while transient API failures propagate', a
   }
 });
 
-test('trusted authors and multiple commits need no Guard decision', async () => {
-  for (const [id, login] of [[owner, 'peter-trost'], [341616691, 'petertrost-bot']]) {
+test('accepts trusted same-repo PRs, including rebases and multi-commit pushes', async () => {
+  for (const [id, login] of [[owner, 'peter-trost'], [bot, 'petertrost-bot']]) {
     const f = fixture();
     f.pr.user = { id, login };
-    f.pr.commits = 7;
-    f.state.requests = {};
+    f.run.actor.id = id;
+    const revisions = ['1', '2', '3', '4', '5', '6'].map(c => c.repeat(40)).concat(head);
+    f.pr.commits = revisions.length;
+    f.api.set(comparePath(main, head), comparison(main, revisions));
+    f.activity[0].actor.id = id;
     assert.deepEqual(await f.inspect(), { ...job, number, tree });
+    const first = '1'.repeat(40);
+    f.activity[0].after = first;
+    f.activity.unshift({ ref: f.ref.ref, 'activity_type': 'force_push', before: first, after: head, actor: { id: bot } });
+    assert.deepEqual(await f.inspect(), { ...job, number, tree });
+    f.activity[0].actor.id = 1;
+    assert.equal(await f.inspect(), undefined);
   }
+});
+
+test('a long branch history must reach creation and check earlier activity beyond the first page', async () => {
+  const f = fixture();
+  const creation = f.activity.pop();
+  for (let i = 1; i <= 100; i++) {
+    const before = i.toString(16).padStart(40, '0');
+    f.activity.push({ ref: f.ref.ref, 'activity_type': 'push', before, after: creation.after, actor: { id: owner } });
+    creation.after = before;
+  }
+  f.activity.push(creation);
+  assert.ok(await f.inspect());
+  creation.actor.id = 1;
+  assert.equal(await f.inspect(), undefined);
+  f.activity.pop();
+  assert.equal(await f.inspect(), undefined);
+});
+
+test('only the latest lifetime of a deleted and recreated PR branch counts', async () => {
+  for (const offered of [head, merge]) {
+    const f = fixture();
+    f.broker.steps[0].name = 'Offer native CI ' + offered;
+    const creation = f.activity[0];
+    const first = '1'.repeat(40);
+    f.activity.push(
+      { ref: f.ref.ref, 'activity_type': 'branch_deletion', before: head, after: zero, actor: { id: owner } },
+      { ref: f.ref.ref, 'activity_type': 'push', before: first, after: head, actor: { id: dependabot } },
+      { ...creation, after: first, actor: { id: bot } },
+    );
+    assert.deepEqual(await f.inspect(), { ...job, sha: offered, number, tree });
+    f.activity[2].actor.id = owner;
+    creation.actor.id = dependabot;
+    assert.equal(await f.inspect(), undefined);
+    // Without the recreation, the older lifetime cannot vouch for the live head.
+    f.activity.shift();
+    assert.equal(await f.inspect(), undefined);
+  }
+});
+
+test('ignores activity on main and every other ref, even at the same SHA', async () => {
+  const f = fixture();
+  const creation = f.activity[0];
+  creation.after = main;
+  f.activity.unshift(
+    { ref: f.ref.ref, 'activity_type': 'push', before: main, after: head, actor: { id: bot } },
+    { ref: 'refs/heads/main', 'activity_type': 'push', before: main, after: head, actor: { id: dependabot } },
+    { ...creation, ref: f.ref.ref + '-other', after: head, actor: { id: dependabot } },
+    { ref: 'refs/tags/' + branch, 'activity_type': 'branch_deletion' },
+  );
+  assert.deepEqual(await f.inspect(), { ...job, number, tree });
+  // Another ref's creation cannot fill in a missing creation on the PR ref.
+  creation.ref = 'refs/heads/main';
+  assert.equal(await f.inspect(), undefined);
+});
+
+test('incomplete PR commit comparisons still fail closed', async () => {
+  const f = fixture();
+  f.pr.commits = 2;
+  assert.equal(await f.inspect(), undefined);
+  const first = '1'.repeat(40);
+  f.api.set(comparePath(main, head), comparison(main, [first, '2'.repeat(40)]));
+  assert.equal(await f.inspect(), undefined);
+  const page = comparison(main, [first]);
+  page.total_commits = 2;
+  f.api.set(comparePath(main, head), page);
+  f.api.set(comparePath(main, head, 2), undefined);
+  assert.equal(await f.inspect(), undefined);
+  f.api.set(comparePath(main, head, 2), page);
+  assert.equal(await f.inspect(), undefined);
+  const last = comparison(main, [head]);
+  last.total_commits = 2;
+  f.api.set(comparePath(main, head, 2), last);
+  assert.ok(await f.inspect());
+  last.total_commits++;
+  assert.equal(await f.inspect(), undefined);
+});
+
+test('each push to the live PR branch needs a trusted numeric actor and a complete ref history', async () => {
+  const f = fixture();
+  const first = '1'.repeat(40);
+  const second = '2'.repeat(40);
+  f.activity[0].after = first;
+  f.activity.unshift(
+    { ref: f.ref.ref, 'activity_type': 'push', before: second, after: head, actor: { id: owner } },
+    { ref: f.ref.ref, 'activity_type': 'push', before: first, after: second, actor: { id: bot } },
+  );
+  assert.ok(await f.inspect());
+  for (const change of [
+    rows => rows[0].actor.id = 1, rows => rows[1].actor.id = dependabot,
+    rows => rows[2].actor.id = 1, rows => rows[1].actor = null,
+    rows => rows[1].actor = { login: 'peter-trost' }, rows => rows[2].before = main,
+    rows => rows[0].after = main, rows => rows[1].ref = 'refs/heads/another',
+    rows => rows[1].actor.id = String(owner), rows => rows[1].activity_type = 'pr_merge',
+    rows => rows[1].activity_type = 'branch_deletion', rows => rows[1].before = 'malformed',
+    rows => rows[1].before = zero, rows => rows[1].before = main,
+    rows => rows[2].activity_type = 'push', rows => rows[2].after = zero,
+    rows => rows.splice(1, 1), rows => rows.pop(), rows => rows.length = 0,
+  ]) {
+    const rows = structuredClone(f.activity);
+    change(rows);
+    f.api.set(activityPath, rows);
+    assert.equal(await f.inspect(), undefined, String(change));
+  }
+  f.api.set(activityPath, undefined);
+  assert.equal(await f.inspect(), undefined);
 });
 
 test('merge base must be an ancestor of live main and head must match the live branch', async () => {
@@ -248,6 +408,7 @@ test('merge base must be an ancestor of live main and head must match the live b
   f.tip.parents[0].sha = base;
   f.pr.base.sha = base;
   f.api.set(path, { status: 'ahead' });
+  f.api.set(comparePath(base, head), comparison(base, [head]));
   assert.ok(await f.inspect());
   for (const status of ['behind', 'diverged']) {
     f.api.set(path, { status });
@@ -259,7 +420,6 @@ test('merge base must be an ancestor of live main and head must match the live b
     g => g.api.get('/git/ref/heads/' + branch).object.sha = main,
     g => g.api.get('/git/ref/heads/' + branch).ref = 'refs/heads/other',
     g => delete g.api.get('/git/ref/heads/' + branch).object.type,
-    g => g.pr.user.login = 'someone-else',
     g => g.pr.head.repo = null,
   ]) {
     const wrong = fixture();
@@ -272,26 +432,8 @@ test('accepts an offered direct PR head and binds its tree', async () => {
   const f = fixture();
   f.broker.steps[0].name = 'Offer native CI ' + head;
   assert.deepEqual(await f.inspect(), { ...job, sha: head, number, tree });
-});
-
-test('queue must still be a single live checked revision', async () => {
-  for (const change of [f => f.ref.object.sha = main, f => f.check.app.id++, f => f.check.conclusion = 'failure',
-    f => f.tip.parents[0].sha = head, f => f.row.status = 'pending', f => f.revision.tree.sha = main]) {
-    const f = fixture('merge_group');
-    change(f);
-    assert.equal(await f.inspect(), undefined);
-  }
-});
-
-test('main does not accept a missing, mismatched or unapproved merge receipt', async () => {
-  for (const change of [f => f.row.merged = merge, f => f.row.previous = 'rejected',
-    f => f.pr.merge_commit_sha = head, f => f.pr.head.repo = { id: 1 }, f => f.row.mergedAt++,
-    f => f.run.head_branch = branch, f => f.run.actor.id++, f => f.revision.tree.sha = merge,
-    f => f.tip.parents.push({ sha: head }), f => f.revision.parents[0].sha = main]) {
-    const f = fixture('workflow_dispatch');
-    change(f);
-    assert.equal(await f.inspect(), undefined);
-  }
+  f.activity[0].actor.id = dependabot;
+  assert.equal(await f.inspect(), undefined);
 });
 
 const keys = generateKeyPairSync('ed25519');
@@ -367,7 +509,7 @@ test('no signed claim or an unavailable Mac selects hosted, a real failure stays
   confirm(job, key, await run(() => Promise.resolve(responses.shift())));
 });
 
-test('a later owner approval can still claim the PR and gets the full test window', async () => {
+test('a late Mac claim still gets the full test window', async () => {
   let ms = 0;
   const result = await offer(job, key, () => {
     if (ms < 9 * 60000) return Promise.resolve([]);
@@ -375,7 +517,7 @@ test('a later owner approval can still claim the PR and gets the full test windo
   }, () => ms, n => { ms += n; });
   confirm(job, key, result);
   assert.equal(ms, 64 * 60000);
-  for (const [event, minutes] of [['pull_request', 10], ['merge_group', 2], ['push', 2]]) {
+  for (const [event, minutes] of [['pull_request', 10], ['push', 2]]) {
     ms = 0;
     assert.equal(await offer({ ...job, event }, key, () => Promise.resolve([]), () => ms, n => { ms += n; }), undefined);
     assert.equal(ms, minutes * 60000);
