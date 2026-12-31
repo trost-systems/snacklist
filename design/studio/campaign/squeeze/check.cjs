@@ -43,16 +43,16 @@ async function pictures(page,size,lang) {
         const touch = get('finger').getBoundingClientRect();
         if (!inside(touch,5*ratio) || touch.width<10*ratio) fail(n,'tap clipped');
       }
-      if (n>time.press+21 && n<time.orchard+4) {
+      if (n>time.press+21 && n<time.dewdrop+4) {
         const row = get('phone').getBoundingClientRect();
         if (row.width>box.width+.1) fail(n,'cropped app width');
         steady.push(row.top);
       }
-      if (n>=time.hold && n<time.orchard+4) {
+      if (n>=time.hold && n<time.dewdrop+4) {
         const tooth = get('thanks').querySelector('[data-part="enamel"]').getBoundingClientRect();
         if (!tooth.width || !inside(tooth,4*ratio)) fail(n,'smile clipped');
       }
-      if (n>=time.orchard+4) {
+      if (n>=time.dewdrop+4) {
         const svg = get('apple').innerHTML;
         if (n===time.end-20) hold=svg;
         if (hold && svg!==hold) fail(n,'closing mark shifted');

@@ -3,13 +3,12 @@ import { Buffer } from 'node:buffer';
 // the approved brand and video masters alone. All offsets are in seconds.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { outroFrames } from './signoff-sound.mjs';
-import { collection, set } from './sound-set.mjs';
+import { collection, sampleFrames, set } from './sound-set.mjs';
 
 const { root } = set;
 const library = collection === 'pencil' ? 'out/sound-desk/takes' : root + '/takes';
 const rate = 48000;
-const frames = (outroFrames * rate) / 30;
+const frames = (sampleFrames * rate) / 30;
 const stereo = ['-ar', '48000', '-ac', '2'];
 const raw = ['-f', 'f32le', ...stereo];
 const tau = 2 * Math.PI;
@@ -23,7 +22,6 @@ const samples = (t) => Math.round(t * rate);
 for (const d of ['wav', 'video']) mkdirSync(root + '/' + d, { recursive: true });
 const takes = JSON.parse(readFileSync(library + '/index.json', 'utf8'));
 const source = (i) => library + '/' + takes[i - 1].file;
-const original = 'out/brand/snacklist-outro-feed.mp4';
 
 let mix;
 function layer(clip, at, level, pan = 0) {
@@ -84,23 +82,7 @@ function synth(at, duration, level, sound, pan = 0) {
   }
   layer(clip, at, level, pan);
 }
-function knock(at, f, level, pan = 0) {
-  synth(
-    at,
-    0.29,
-    level,
-    (t, _u, _osc, rnd) => {
-      const x = tau * f * t;
-      const modes =
-        Math.sin(x) * Math.exp(-t * 24) +
-        0.62 * Math.sin(1.76 * x) * Math.exp(-t * 54) +
-        0.4 * Math.sin(3.21 * x) * Math.exp(-t * 68) +
-        0.23 * rnd() * Math.exp(-t * 258);
-      return modes * smooth(t / 0.0017);
-    },
-    pan,
-  );
-}
+
 function air(at, f, level, duration = 0.13, pan = 0) {
   synth(
     at,
@@ -111,14 +93,7 @@ function air(at, f, level, duration = 0.13, pan = 0) {
   );
 }
 // Narrow the widest takes so the chord remains clear on a single phone speaker.
-function width(amount) {
-  for (let i = 0; i < mix.length; i += 2) {
-    const mid = (mix[i] + mix[i + 1]) / 2;
-    const side = (amount * (mix[i] - mix[i + 1])) / 2;
-    mix[i] = mid + side;
-    mix[i + 1] = mid - side;
-  }
-}
+
 function space(wet) {
   // A few very quiet, asymmetrical reflections give the dry close-ups depth.
   const dry = mix.slice();
@@ -144,8 +119,7 @@ function originalStrokes() {
   take(1, 0.18, -16, { from: 0.177, to: 0.36, speed: 1.13, lp: 8200, pan: 0.1, release: 0.025 });
 }
 
-// The check draws on frames 3–10. Take 01 has a sharp pencil pass at the
-// start and a softer pass after 0.8 s. Cut individual strokes at the lifts.
+// Cut the pencil takes at the lifts.
 const checks = [
   [
     'Clean check',
@@ -287,8 +261,6 @@ const checks = [
   ],
 ];
 
-// The bend is visible on frame 5, and the long arm reaches the top around
-// frame 7. Place each cue's defining transient on that upward motion.
 const confirmations = [
   [
     'Switch on',
@@ -363,168 +335,6 @@ const confirmations = [
   ],
 ];
 
-const options = [
-  [
-    'Pencil check',
-    'Two pencil strokes and a wooden stamp',
-    () => {
-      originalStrokes();
-      knock(0.34, 225, -12);
-      knock(0.388, 379, -22, 0.07);
-      space(0.2);
-    },
-  ],
-  [
-    'In the bag',
-    'Paper rustles and the groceries land',
-    () => {
-      take(2, 0.01, -14, { from: 0.305, to: 1.11, hp: 135, lp: 9500, speed: 1.34, pan: -0.1 });
-      knock(0.42, 132, -12);
-      knock(0.5, 198, -20, 0.22);
-      take(2, 0.54, -23, { from: 0.782, to: 1.08, speed: 0.83, hp: 260, lp: 6800, pan: 0.18 });
-      space(0.12);
-    },
-  ],
-  [
-    'Market marimba',
-    'Three bouncing notes on rosewood',
-    () => {
-      for (const [at, n, db, pan] of [
-        [0.055, 7, -14, -0.16],
-        [0.208, 4, -16, 0.09],
-        [0.406, 12, -12, 0.14],
-        [0.416, 0, -23, -0.12],
-      ]) {
-        take(3, at, db, { speed: 2 ** (n / 12), pan, attack: 0.0015 });
-      }
-      space(0.2);
-    },
-  ],
-  [
-    'Sunday strum',
-    'A quick snap and a sunny acoustic chord',
-    () => {
-      take(4, 0.05, -17, { from: 0.065, to: 0.14, hp: 1600, attack: 0.001, release: 0.019, speed: 0.88 });
-      knock(0.074, 430, -21, -0.1);
-      take(4, 0.207, -12, { from: 0.047, speed: 1.08, hp: 105, release: 0.24, attack: 0.018 });
-      space(0.32);
-    },
-  ],
-  [
-    'Jar pop',
-    'A vacuum pop and a little glass clink',
-    () => {
-      air(0.073, 426, -13, 0.122, -0.08);
-      take(5, 0.113, -18, { to: 0.12, speed: 0.7, lp: 6400, attack: 0.0008, pan: -0.14 });
-      take(5, 0.32, -14, { from: 0.356, to: 0.86, speed: 0.81, hp: 160, lp: 7500, pan: 0.12 });
-      knock(0.367, 258, -24);
-      space(0.14);
-    },
-  ],
-  [
-    'Felt piano',
-    'A soft pickup resolving into a warm chord',
-    () => {
-      take(6, 0.044, -16, { to: 0.545, speed: 0.749, lp: 2200, pan: -0.19, release: 0.135 });
-      take(6, 0.295, -12, { speed: 1, hp: 85, attack: 0.005, pan: 0.08 });
-      take(6, 0.302, -22, { speed: 0.5, to: 0.61, lp: 660, attack: 0.018, release: 0.29 });
-      width(0.49);
-      space(0.45);
-    },
-  ],
-  [
-    'Clean sweep',
-    'An airy lift into a soft synth chord',
-    () => {
-      take(7, 0.006, -19, {
-        from: 0.16,
-        to: 0.69,
-        speed: 1.82,
-        hp: 500,
-        reverse: true,
-        attack: 0.18,
-        release: 0.026,
-      });
-      take(7, 0.221, -13, { hp: 74, speed: 1.092, attack: 0.041, release: 0.29 });
-      space(0.12);
-    },
-  ],
-  [
-    'Cart drift',
-    'A shopping cart skids to a squeaky stop',
-    () => {
-      // A sliding rubber wheel, then the clatter of the actual cart.
-      synth(
-        0.018,
-        0.4,
-        -16,
-        (t, u, osc, rnd) => {
-          const f = 565 + 370 * Math.sin(u * Math.PI) - 254 * u + 19 * Math.sin(241 * t) + 7 * rnd();
-          const carrier = osc(f);
-          return (
-            (carrier + 0.34 * Math.sin(3 * Math.asin(carrier)) + 0.075 * rnd()) *
-            smooth(u * 4) *
-            smooth((1 - u) * 7)
-          );
-        },
-        -0.16,
-      );
-      take(8, 0.103, -13, {
-        hp: 148,
-        lp: 6800,
-        speed: 1.33,
-        fx: 'equalizer=f=1900:width_type=o:w=1:g=-5',
-        pan: 0.16,
-      });
-      knock(0.438, 121, -13);
-      for (const [at, dur, hz] of [
-        [0.815, 0.129, 400],
-        [0.97, 0.203, 523],
-      ]) {
-        synth(
-          at,
-          dur,
-          -15,
-          (_t, u, osc) => {
-            const wave = osc(hz * (0.88 + 0.12 * smooth(u * 6) - 0.23 * u ** 6));
-            return Math.tanh(2.2 * wave) * smooth(u * 9) * smooth((1 - u) * 5);
-          },
-          0.13,
-        );
-      }
-      space(0.24);
-    },
-  ],
-  [
-    'Snack monster',
-    'A cartoon crunch followed by a tiny squeal',
-    () => {
-      take(9, 0.04, -14, { to: 0.567, hp: 93, speed: 1.16, lp: 10200, pan: -0.07 });
-      take(9, 0.534, -14, { from: 0.788, to: 1.46, speed: 0.935, hp: 97, lp: 11600, pan: 0.07 });
-      space(0.14);
-    },
-  ],
-  [
-    'Aisle hallelujah',
-    'A full choir for one very small victory',
-    () => {
-      take(10, 0.02, -21, {
-        from: 0.12,
-        to: 0.51,
-        reverse: true,
-        speed: 1.82,
-        hp: 400,
-        attack: 0.17,
-        release: 0.016,
-      });
-      take(10, 0.22, -13, { speed: 1.08, hp: 110, attack: 0.018, release: 0.2 });
-      take(10, 0.237, -25, { speed: 0.54, to: 0.71, hp: 89, lp: 1040, attack: 0.03, release: 0.41 });
-      width(0.78);
-      space(0.37);
-    },
-  ],
-];
-
 const bin = (clip) => Buffer.from(clip.buffer, clip.byteOffset, clip.byteLength);
 function measure(clip) {
   const report = spawnSync(
@@ -544,7 +354,7 @@ function master(clip) {
   return limited.map((x) => x * correction);
 }
 const manifest = [];
-const selected = { original: options, pencil: checks, confirm: confirmations }[collection];
+const selected = { pencil: checks, confirm: confirmations }[collection];
 for (const [i, [name, description, compose]] of selected.entries()) {
   mix = new Float32Array(2 * frames);
   compose();
@@ -559,15 +369,17 @@ for (const [i, [name, description, compose]] of selected.entries()) {
   });
   ff(
     '-i',
-    original,
-    '-i',
     wav,
+    '-filter_complex',
+    'color=c=0xfff8e9:s=1080x1350:r=30:d=' + sampleFrames / 30 + '[paper];' +
+      '[0:a]showwavespic=s=928x450:colors=0x29151c:scale=sqrt[wave];' +
+      '[paper][wave]overlay=x=76:y=450,format=yuv420p[v]',
     '-map',
-    '0:v:0',
+    '[v]',
     '-map',
-    '1:a:0',
+    '0:a:0',
     '-c:v',
-    'copy',
+    'libx264',
     '-c:a',
     'aac',
     '-b:a',
@@ -580,7 +392,7 @@ for (const [i, [name, description, compose]] of selected.entries()) {
     key,
     name,
     description,
-    group: set.group ?? (i < 7 ? 'Everyday' : 'Wild'),
+    group: set.group,
     lufs: +input_i,
     dbtp: +input_tp,
   });

@@ -37,7 +37,7 @@ def media_bytes(path, *args):
 
 
 def check_signoff(path, directory, count):
-    """Compare the exported tail against both local On the taps masters."""
+    """Compare the exported tail against the Dewdrop picture and lossless mix."""
     from array import array
 
     if count <= 60:
@@ -45,7 +45,7 @@ def check_signoff(path, directory, count):
     first = count - 60
     scale = "scale=108:135:flags=area,format=rgb24"
     raw = ("-an", "-frames:v", "60", "-f", "rawvideo")
-    ref = media_bytes(directory / "on-the-taps.mp4", "-vf", "fps=25:round=near," + scale, *raw)
+    ref = media_bytes(directory / "dewdrop-4x5.mp4", "-vf", "fps=25:round=near," + scale, *raw)
     act = media_bytes(path, "-vf", f"trim=start_frame={first},setpts=PTS-STARTPTS," + scale, *raw)
     stride = 108 * 135 * 3
     if len(ref) != 60 * stride or len(act) != len(ref):
@@ -58,7 +58,7 @@ def check_signoff(path, directory, count):
     # Compare decoded samples at the exact join. AAC introduces small errors.
     # A missing tap, different gain or shifted phrase must fail this check.
     pcm = ("-vn", "-ac", "2", "-ar", "44100", "-f", "s16le")
-    expected = array("h", media_bytes(directory / "on-the-taps.wav", *pcm))
+    expected = array("h", media_bytes(directory / "dewdrop.wav", *pcm))
     received = array("h", media_bytes(path, "-af",
                      f"atrim=start_sample={first * 1764}:end_sample={count * 1764}", *pcm))
     if len(expected) != 2 * 60 * 1764 or len(received) != len(expected):
@@ -66,14 +66,14 @@ def check_signoff(path, directory, count):
     power = sum(a * a for a in expected)
     noise = sum((a - b) ** 2 for a, b in zip(expected, received))
     if not power or noise / power > 0.01:
-        raise SystemExit("Check marimba timing, level and source at the end of the score")
-    print(f"Sign-off matches at {first / 25:.2f} s, 60 frames and 2.4 s of stereo marimba")
+        raise SystemExit("Check Dewdrop timing, level and source at the end of the score")
+    print(f"Sign-off matches at {first / 25:.2f} s, 60 frames and 2.4 s of stereo Dewdrop audio")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("film", type=Path)
-    parser.add_argument("--signoff", type=Path, help="directory with the approved on-the-taps MP4 and WAV")
+    parser.add_argument("--signoff", type=Path, help="directory with the approved Dewdrop MP4 and WAV")
     parser.add_argument("--original", type=Path, help="require an unchanged video stream")
     parser.add_argument("--sheets", type=Path, help="new sheets in this directory")
     parser.add_argument("--at", type=float, nargs="+", help="seconds for close inspection")

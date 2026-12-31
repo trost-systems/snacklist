@@ -4,11 +4,11 @@ export const cuts = {
   x: { width:640, height:360, pixels:1600 },
 };
 
-// Each interval ends at the next start. The first four Orchard frames are
+// Each interval ends at the next start. The first four Dewdrop frames are
 // transparent. They play over the final hold, just as in Last drop.
 export const time = {
   fps:30, joke:60, enter:112, press:158, release:164, trim:6, shift:189,
-  hold:242, orchard:258, end:330,
+  hold:242, dewdrop:258, end:330,
 };
 
 export const copy = {

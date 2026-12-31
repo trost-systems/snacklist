@@ -7,7 +7,7 @@ import zipfile
 
 import numpy as np
 
-from build import FPS, OUT, SOCIAL, WORK
+from build import DEWDROP, FPS, OUT, SIGNATURE, WORK
 from catalog import CATALOG
 from sounds import R, decode
 
@@ -64,9 +64,8 @@ def main():
         samples = decode(wav)
         assert 0.01 < np.max(abs(samples)) < 0.999, wav
         if cue.slug == "signature":
-            assert (
-                wav.read_bytes() == (SOCIAL / "out/marimba-check/mix.wav").read_bytes()
-            )
+            assert wav.read_bytes() == SIGNATURE.read_bytes()
+            assert item["lead"] == 0.128
         for j, (shot, cut) in enumerate(zip(cue.shots, item["shots"]), 1):
             row = rows[count]
             count += 1
@@ -104,6 +103,10 @@ def main():
     ]:
         with zipfile.ZipFile(OUT / ("snacklist-" + pack + ".zip")) as z:
             assert z.testzip() is None
+            if pack == "sounds":
+                assert z.read("wav/17-signature.wav") == SIGNATURE.read_bytes()
+                for name in ("dewdrop-4x5.mp4", "dewdrop-9x16.mp4", "dewdrop.mov", "dewdrop.mid"):
+                    assert z.read("brand/" + name) == (DEWDROP / name).read_bytes()
             assert sum(p.endswith("." + ext) for p in z.namelist()) == total
             assert z.read("GUIDE.md") == (OUT / "GUIDE.md").read_bytes()
     print(

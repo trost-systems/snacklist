@@ -2,9 +2,10 @@
 // production frames and generation metadata private.
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, rmSync } from 'node:fs';
+import { checkDewdrop, outroFrames } from './dewdrop.mjs';
 import { selectedCut } from './quick.mjs';
 
-const folder = 'out/signoff/';
+const folder = 'out/dewdrop-cuts/';
 const order = [
   ['call-eryn', 'C · The call', selectedCut('call')],
   ['camping', 'B · Four speakers', selectedCut('camping')],
@@ -89,6 +90,7 @@ for (const [name, title, story] of order) {
       Math.abs(Number(audio.duration) - count / 30) > 0.005
     )
       throw new Error('Check footage for ' + base);
+    if (story.outroAt) checkDewdrop(base + '.mp4', format === 'vertical', count - outroFrames);
     files.push(base + '.mp4', base + '-cover.png');
   }
 }

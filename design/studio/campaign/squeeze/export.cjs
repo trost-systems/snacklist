@@ -22,7 +22,7 @@ const real = process.argv.includes('--all-frames');
 const filename = (tmp,n) => join(tmp,'frame-'+String(n).padStart(3,'0')+'.png');
 const sequence = tmp => join(tmp,'frame-%03d.png');
 const bytes = (tmp,n) => readFileSync(filename(tmp,n));
-const activeEnd = time.orchard+4;
+const activeEnd = time.dewdrop+4;
 
 // Compression chunks can vary. Always require identical decoded pixels.
 function sameImage(a,b) {
@@ -38,13 +38,13 @@ function master(tmp,width,height,paper) {
   const back = `color=c=${paper}:s=${width}x${height}:r=30:d=2.4,format=rgb24`;
   const filter = `[0:v]scale=${size}:${size}:flags=lanczos,format=rgba[art];`+
     '[1:v][art]overlay=x=(W-w)/2:y=(H-h)/2:format=rgb,trim=start_frame=4,setpts=PTS-STARTPTS,format=rgb24';
-  assert.equal(time.end-time.orchard,72);
-  ffmpeg('-i',join(root,'orchard','orchard-sprig.mov'),'-f','lavfi','-i',back,
+  assert.equal(time.end-time.dewdrop,72);
+  ffmpeg('-i',join(__dirname, '../../../brand/market/dewdrop/dewdrop.mov'),'-f','lavfi','-i',back,
     '-filter_complex',filter,'-frames:v',String(time.end-activeEnd),
     '-start_number',String(activeEnd),sequence(tmp));
   const settled = bytes(tmp,time.end-21);
   for (let n=time.end-20;n<time.end;n++) {
-    assert(sameImage(bytes(tmp,n),settled),'Orchard moved on the hold at '+n);
+    assert(sameImage(bytes(tmp,n),settled),'Dewdrop moved on the hold at '+n);
   }
   assert.equal(settled.readUInt32BE(16),width);
   assert.equal(settled.readUInt32BE(20),height);

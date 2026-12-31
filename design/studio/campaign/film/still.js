@@ -4,8 +4,7 @@ const element = (id) => document.getElementById(id);
 const choice = { lang: 'en', size: 'feed', name: 'sprig' };
 const movie = element('movie');
 const { art } = draft;
-const apple = globalThis.makeApple(draft.orchard);
-const { lettering } = globalThis.makeLift(draft.orchard);
+const drawDewdrop = globalThis.makeDewdrop(draft.dewdrop);
 const words = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const place = (svg, x, y, w, h = w) =>
   svg.replace('<svg ', `<svg x="${x}" y="${y}" width="${w}" height="${h}" `);
@@ -13,7 +12,7 @@ const path = (glyph, x, y) =>
   `<path d="${glyph}" transform="translate(${x} ${y}) scale(.054 -.054) translate(-256 -256)"/>`;
 const texture = Array.from({ length: 20 }, (_, i) => `<circle cx="${i * 18 + 9}" cy="0" r="9.05"/>`).join('');
 const bottle = place(art.oil, -21, -21, 42);
-const logo = (frame) => apple(frame) + lettering(frame, 'apple', choice.name);
+const logo = (frame) => drawDewdrop(frame, choice.name);
 const spritz = Array.from(
   { length: 5 },
   () => '<ellipse fill="var(--yellow)" stroke="var(--ink)" stroke-width="2.6" rx="4" ry="7"/>',

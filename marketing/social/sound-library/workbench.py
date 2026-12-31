@@ -10,8 +10,8 @@ from pathlib import Path
 
 import focus
 import numpy as np
-from auditions import BASE, INK, b64, balance, slug, weighted
-from build import reel_picture
+from auditions import INK, actions, b64, slug, weighted
+from build import SIGNATURE, reel_picture, require_dewdrop, signature_item
 from retakes import FACTORY, LEVEL, OUT, make, old
 from sounds import R, decode, encode, n
 from variations import ms
@@ -19,8 +19,8 @@ from variations import ms
 VERSION = 7
 HERE = Path(__file__).parent
 WORK = OUT / "work"
-CHOSEN = {"01": "G1", "02": "C", "05": "A", "07": "A", "08": "A", "14": "A", "17": "R"}
-ORIGINALS = {"03": ["B", "E"], "06": ["A"], "15": ["D"], "17": ["C"]}
+CHOSEN = {"01": "G1", "02": "C", "05": "A", "07": "A", "08": "A", "14": "A", "17": "DW"}
+ORIGINALS = {"03": ["B", "E"], "06": ["A"], "15": ["D"]}
 SUGGEST = {
     "03": "B2",
     "06": "A2",
@@ -43,7 +43,7 @@ TIPS = {
     "12": "Hear each answer after its matching send sound from 11.",
     "13": "Five short accents at the end of the zoom. No swishes.",
     "15": "A and B are single sweeps. C, D and E turn back at three speeds.",
-    "17": "The original keeps the three taps clear. C brings out the lower hand.",
+    "17": "Use Dewdrop once, with its mix starting on frame zero.",
 }
 # These are source frames in the 30 fps quantity clip, not approximations.
 FIELD = [5 / 30]
@@ -52,6 +52,7 @@ TYPE = [16 / 30, 25 / 30]
 
 def catalog():
     source = json.loads((INK / "work/data.json").read_text())
+    source["items"] = [*actions(source), signature_item()]
     pages, scenes, sounds, bank, sheet = {}, {}, {}, {}, []
     sprite = []
     cursor = 0
@@ -96,8 +97,7 @@ def catalog():
                 shutil.copyfile(master, path)
             else:
                 encode(master, "-c:a", "pcm_s24le", path)
-            raw = decode(path)
-            y = balance(raw, -19.2) if uid == "17-R" else raw
+            y = decode(path)
             length = round(len(y) * 1000 / R)
             assert len(y) == ms(length) and np.max(abs(y)) < 0.86
             assert np.max(abs(y[0])) < 0.002 and np.max(abs(y[-1])) < 0.002, uid
@@ -155,6 +155,9 @@ def catalog():
                         ]
                     )
 
+        if key == "17":
+            add("DW", "Dewdrop", round(item["lead"] * 1000), SIGNATURE, "Current", SIGNATURE.name)
+            return
         if key in FACTORY:
             for label, s, y in make(key):
                 add(label, s.name, s.lead, y, "New", ", ".join(sorted(s.sources)))
@@ -177,7 +180,7 @@ def catalog():
                 )
                 continue
             opt = next(o for o in item["options"] if o["letter"] == label)
-            master = BASE / "wav/17-signature.wav" if label == "R" else old(num + label)
+            master = old(num + label)
             add(
                 label,
                 opt["title"],
@@ -335,7 +338,7 @@ def audio_comparison(data, bank):
         ),
         ("13 highlight A to E", data["pages"]["13"]["options"]),
         ("15 original D, then A to E", ["15-D-old", *data["pages"]["15"]["options"]]),
-        ("17 original then C", ["17-R", "17-C-old"]),
+        ("17 Dewdrop", ["17-DW"]),
     ]
     if VERSION == 8:
         groups = focus.groups(data)
@@ -376,6 +379,7 @@ def publish():
     css = (HERE / "compare.html").read_text().split("<style>")[1].split("</style>")[0]
     content = (HERE / "workbench.html").read_text().replace("/* SHARED */", css)
     raw = (WORK / "data.json").read_text()
+    require_dewdrop(json.loads(raw), OUT)
     assert content.count("PANEL_DATA") == 1
     (OUT / "listen.html").write_text(content.replace("PANEL_DATA", raw))
     files = [o["file"] for o in json.loads(raw)["sounds"].values()]

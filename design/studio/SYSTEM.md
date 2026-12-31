@@ -42,7 +42,7 @@ The list-only launch scope covers the live independent-list app, joining, invita
 
 **Before release.** [Measure coverage](products/MEASUREMENT.md) on independent names across store types. Matching a curated dictionary alone does not establish coverage. Check the pictures at row size in light and dark themes and count a wrong match as a miss. [Every item in a video](products/README.md#every-product-in-a-video-needs-its-own-illustration) needs a dedicated illustration, including suggestions, props and spoken items. Stop filming on a single missing picture.
 
-**Working symbol and motion, 19 December 2026.** Carry [B, the two-leaf apple](identity/README.md), across themes. The shop sign, runner and supporting colours can change. Retire the smiling bag because the face felt too close to another shopping app. Use [2 · Orchard](identity/README.md#apple-motion) for the three strokes. Green, gold and ink land at the first point of the final check. Draw it once in place and let the fruit grow behind it. Use Sprig lettering. Sound for this close is deferred. Published work still uses the [existing brand masters](../brand/README.md).
+**Symbol and motion.** Carry [the two-leaf apple](identity/README.md) across themes. The shop sign, runner and supporting colours can change. In [Dewdrop](../brand/market/README.md) three seeds in green, gold and ink land on the first point of the check. Draw it once in place and let the fruit grow behind it. The two leaves open in succession as the Sprig name settles. Use the complete jingle once at a branded close. Keep app launch and automatic website loops quiet.
 
 ## Selected direction · 20 December 2026
 
@@ -50,7 +50,7 @@ The list-only launch scope covers the live independent-list app, joining, invita
 
 | Area | Selected | What must survive a change |
 | --- | --- | --- |
-| [Identity](lettering/README.md) | B · Sprig in the header, end frame and post. Use the compact Sprig cut in small headers. | Keep the two-leaf apple, fixed check and Orchard rhythm. Select the appropriate compact or reversed drawing. |
+| [Identity](lettering/README.md) | B · Sprig in the header, end frame and post. Use the compact Sprig cut in small headers. | Keep the two-leaf apple, fixed check and Dewdrop rhythm. Select the appropriate compact or reversed drawing. |
 | [Personal theme](colour/README.md) | B · Whole list. Use the personal theme on the paper, sign, rows and field. | Keep the theme personal. Retain the shared content, brand, status vocabulary and separate focus roles on paper and the sign. |
 | [Selection](selection/README.md) | B · Colour. Put the accent on checked controls. Show the check, dot or thumb position too. | Preserve selection and focus as different states. A choice row can use a single full-row target. An editable item has two different actions. |
 | [Campaign](campaign/README.md) | A · Last drop. The empty bottle is the reminder to add the next one. Save B for a recurring cook. | The same unchecked item appears in the campaign and list. A person adds it. Check it only when bought. |

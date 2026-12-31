@@ -17,21 +17,21 @@ from variations import ms
 def main(ink=False):
     folder = INK if ink else OUT
     work = folder / "work"
-    total = 81 if ink else 85
+    total = 76 if ink else 80
     raw = (work / "data.json").read_text()
     assert raw in (folder / "listen.html").read_text()
     data = json.loads(raw)
     assert base64.b64decode(data["audio"]) == (work / "sounds.flac").read_bytes()
     audio = decode(work / "sounds.flac")
-    reel = decode(folder / ("G1-and-80.mp3" if ink else "all-85.mp3"))
+    reel = decode(folder / ("G1-and-75.mp3" if ink else "all-80.mp3"))
     assert np.max(abs(reel)) < 1
     with (folder / "cue-sheet.csv").open(encoding="utf-8-sig") as file:
         rows = list(csv.DictReader(file))
     items = data["items"]
     assert (
-        len(items) == 17
+        len(items) == 16
         and len(rows) == total
-        and sum(len(c["shots"]) for c in items) == 25
+        and sum(len(c["shots"]) for c in items) == 24
     )
     digests = {
         hashlib.sha256(p.read_bytes()).digest() for p in (BASE / "wav").glob("*.wav")
@@ -95,26 +95,32 @@ def main(ink=False):
                     np.corrcoef(wav[:, 0], mix[at : at + len(wav), 0])[0, 1] > 0.95
                 ), code
         assert np.ptp(values) < 0.1, (cue["name"], values)
-    assert len(digests) == before + total
+    # The chosen pen and undo are current masters as well as action examples.
+    if ink:
+        for index, option in [(0, 0), (1, 2)]:
+            cue = items[index]
+            expected = BASE / "wav" / (cue["id"] + ".wav")
+            assert (folder / cue["options"][option]["filename"]).read_bytes() == expected.read_bytes()
+    assert len(digests) == before + total - (2 if ink else 0)
     if ink:
         packs = [
-            ("G1-and-80-wavs", files),
+            ("G1-and-75-wavs", files),
             ("G1-and-02-12", files[:56]),
-            ("ink-13-17", files[56:]),
+            ("ink-13-16", files[56:]),
             ("ink-comparisons", groups),
             ("ink-player", ["listen.html"]),
         ]
     else:
         packs = [
-            ("85-wavs", files),
-            ("17-comparisons", groups),
+            ("80-wavs", files),
+            ("16-comparisons", groups),
             ("sound-player", ["listen.html"]),
             ("01-12", files[:60]),
-            ("13-17", files[60:]),
+            ("13-16", files[60:]),
         ]
     for name, filelist in packs:
         path = folder / (("" if ink else "snacklist-") + name + ".zip")
-        if name != "85-wavs":
+        if name != "80-wavs":
             assert path.stat().st_size < 5 * 1024**2
         with zipfile.ZipFile(path) as z:
             assert z.testzip() is None
@@ -127,7 +133,7 @@ def main(ink=False):
             for file in filelist:
                 assert z.read(file) == (folder / file).read_bytes()
     print(
-        f"{total} unique WAVs, {16 if ink else 17} references, 25 scene timelines, 17 MP3 groups, one continuous reel and five ZIPs verified."
+        f"{total} unique WAVs, {15 if ink else 16} references, 24 scene timelines, 16 MP3 groups, one continuous reel and five ZIPs verified."
     )
 
 

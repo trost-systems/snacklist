@@ -4,7 +4,7 @@ Open listen.html offline. The review starts with the five real keyboards. Pick a
 
 ## Decisions
 
-Keep **03 E1** for its playful, light placement, **06 A2** for the release without the sharp opening and **15 A** for the quick pivot. The other current choices are G1, 02C, 05A, 07A, 08A, 14A and the original On the taps. Choose the landing in 16 for each individual object.
+Keep **03 E1** for its playful, light placement, **06 A2** for the release without the sharp opening and **15 A** for the quick pivot. The other current choices are G1, 02C, 05A, 07A, 08A, 14A and 17-DW Dewdrop. Choose the landing in 16 for each individual object.
 
 ## This round
 

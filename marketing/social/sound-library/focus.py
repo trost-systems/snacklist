@@ -26,14 +26,13 @@ CHOSEN = {
     "08": "A",
     "14": "A",
     "15": "A",
-    "17": "R",
+    "17": "DW",
 }
 ORIGINALS = {
     "10": ["C"],
     "11": ["D", "A", "10E"],
     "12": ["D", "A"],
     "13": ["B", "E"],
-    "17": ["C"],
 }
 SUGGEST = {
     "04": "G",
@@ -53,7 +52,7 @@ TIPS = {
     "11": "The glide of D with the two notes of A. Try 10E here as well.",
     "12": "Five possible replies, one for each new send sound. Listen in pairs.",
     "13": "The sound builds into focus. B and E from the last round are below.",
-    "17": "Keep the original. C is the softer alternative.",
+    "17": "Use Dewdrop once at the end of the story.",
 }
 LEVEL = {
     "04": -23,

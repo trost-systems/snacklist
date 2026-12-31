@@ -1,12 +1,6 @@
 import process from 'node:process';
 // The mixer and the offline player must target the same audition directory.
 const sets = {
-  original: {
-    root: 'out/sound-desk',
-    stem: 'snacklist-ten-sounds',
-    title: 'Ten sounds',
-    storage: 'snacklist-sounds-v1',
-  },
   pencil: {
     root: 'out/check-off',
     stem: 'snacklist-five-checks',
@@ -25,7 +19,10 @@ const sets = {
   },
 };
 
-const flag = process.argv[2] ?? '--original';
-if (!['--original', '--pencil', '--confirm'].includes(flag)) throw Error('Unknown audition ' + flag);
+const flag = process.argv[2] ?? '--pencil';
+if (!['--pencil', '--confirm'].includes(flag)) throw Error('Unknown audition ' + flag);
 export const collection = flag.slice(2);
 export const set = sets[collection];
+
+// Independent foley tests use a short waveform with no brand animation.
+export const sampleFrames = 48;
