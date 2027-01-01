@@ -601,6 +601,11 @@ function binaryOf(parent, name, pkg, owner) {
     pkg.version === owner.version && pkg.license === owner.license;
 }
 
+// Unrecognized project configuration could select another package manager,
+// workspace, registry or lock. Admit only fields understood by DR1.
+const npmFields = new Set(['name', 'version', 'description', 'private', 'type', 'license',
+  'main', 'scripts', 'engines', ...dependencyFields]);
+
 function dr1Npm(change, manifest) {
   const a = json(change.before);
   const b = json(change.after);
@@ -610,7 +615,8 @@ function dr1Npm(change, manifest) {
   requireDiff(same(old.scripts, next.scripts) && (!('scripts' in old) || stringMap(old.scripts)), 'npm scripts changed or invalid');
   for (const [lock, pkg] of [[a, old], [b, next]]) {
     requireDiff(record(lock) && [2, 3].includes(lock.lockfileVersion) && record(lock.packages) &&
-      record(lock.packages['']) && !('dependencies' in lock) && !('overrides' in pkg), 'unsupported npm lock or manifest');
+      record(lock.packages['']) && !('dependencies' in lock) && Object.keys(pkg).every(key => npmFields.has(key)),
+    'unsupported npm lock or manifest');
     for (const field of dependencyFields) {
       requireDiff((!(field in pkg) || stringMap(pkg[field])) &&
         isDeepStrictEqual(pkg[field], lock.packages[''][field]), 'manifest and lock disagree');
@@ -716,12 +722,10 @@ function denoPackages(lock, manifest) {
     requireDiff(strings(workspace) && new Set(workspace).size === workspace.length &&
       workspace.every(pin => Object.hasOwn(lock.specifiers, pin)), 'inconsistent Deno workspace');
   }
-  if (manifest !== undefined) {
-    requireDiff(record(manifest) && stringMap(manifest.imports) &&
-      !['scopes', 'importMap', 'workspace', 'links', 'patch'].some(key => key in manifest) &&
-      Object.values(manifest.imports).every(pin => Object.hasOwn(lock.specifiers, pin) &&
-        (!workspace || workspace.includes(pin))), 'inconsistent Deno imports');
-  }
+  requireDiff(validFields(manifest, { imports: stringMap, lock: value => value === true }) &&
+    stringMap(manifest.imports), 'missing Deno manifest or unsupported lock configuration');
+  requireDiff(Object.values(manifest.imports).every(pin => Object.hasOwn(lock.specifiers, pin) &&
+    (!workspace || workspace.includes(pin))), 'inconsistent Deno imports');
   const reached = new Set();
   while (pending.length) {
     const key = pending.pop();
@@ -742,11 +746,8 @@ function denoPackages(lock, manifest) {
 function denoManifest(change, dir, base) {
   if (change.unchangedManifest !== undefined) return change.unchangedManifest;
   if (!base) return;
-  const entries = text(run(['--literal-pathspecs', 'ls-tree', '-z', base, '--',
-    dir + 'deno.json', dir + 'deno.jsonc']));
-  if (!entries) return;
-  requireDiff(entries.startsWith('100644 blob ') && entries.split('\0').length === 2 &&
-    entries.endsWith('\t' + dir + 'deno.json\0'), 'unsupported Deno manifest');
+  const entry = text(run(['--literal-pathspecs', 'ls-tree', '-z', base, '--', dir + 'deno.json']));
+  requireDiff(entry.startsWith('100644 blob '), 'missing or unsupported Deno manifest');
   return text(run(['cat-file', 'blob', base + ':' + dir + 'deno.json']));
 }
 
@@ -755,7 +756,8 @@ function dr1Deno(change, manifest, dir, base) {
   const b = json(change.after);
   const unchanged = manifest ? undefined : denoManifest(change, dir, base);
   const source = manifest ? manifest.before : unchanged;
-  const old = source === undefined ? undefined : json(source);
+  requireDiff(typeof source === 'string', 'missing Deno manifest');
+  const old = json(source);
   const next = manifest ? json(manifest.after) : old;
   const before = denoPackages(a, old);
   const after = denoPackages(b, next);
@@ -784,6 +786,43 @@ function dr1Deno(change, manifest, dir, base) {
   requireDiff(count && isDeepStrictEqual(a, b) && same(old, next), 'unverified Deno change or missing licence');
 }
 
+// Path checks cannot identify arbitrary included build scripts. Verify the
+// patch against both snapshots before trusting its added and removed lines.
+const nativeDeclarations = [
+  /\.\s*(?:package|product|target|binaryTarget)\s*\(|swift-tools-version|PackageDescription/i,
+  /(?:implementation|api|compileOnly|runtimeOnly|annotationProcessor|classpath|kapt|ksp)\s*(?:\(|["']|libs\.|project\b|platform\b)/i,
+  /\b(?:compileOnly|runtimeOnly|classpath|buildscript|mavenCentral|pluginManagement|includeBuild|dependencyResolutionManagement|versionCatalogs)\b/i,
+  /\blibs\s*\.\s*versions|\b(?:google|maven|dependencies|repositories|plugins)\s*[({]/i,
+];
+
+function declaresNativeDependency(change) {
+  const { status, before, after, patch } = change;
+  const matches = line => nativeDeclarations.some(pattern => pattern.test(line));
+  if (status === 'M') {
+    requireDiff(typeof before === 'string' && typeof after === 'string' && typeof patch === 'string' &&
+      completePatch(patch, before, after), 'cannot inspect changed lines');
+    const lines = patch.slice(patch.indexOf('\n@@')).split('\n');
+    return ['+', '-'].some(sign => matches(lines.filter(line => line.startsWith(sign))
+      .map(line => line.slice(1)).join('\n')));
+  }
+  // Every line changes in an addition or deletion. Other statuses such
+  // as copies and renames lack independently verified snapshots here.
+  requireDiff(['A', 'D', 'untracked'].includes(status) && typeof change.dr1Content === 'string',
+    'cannot inspect file content');
+  return matches(change.dr1Content);
+}
+
+// An unchanged sibling can still override the default lock or registry.
+// Changed siblings already require review through dependencyPath.
+function checkLockContext(base, dir, lock) {
+  if (!base) return;
+  const conflicts = lock === 'deno.lock' ? ['deno.jsonc', 'package.json'] : ['npm-shrinkwrap.json', '.npmrc'];
+  const paths = conflicts.map(name => dir + name);
+  if (dir && lock === 'package-lock.json') paths.push('.npmrc');
+  requireDiff(!run(['--literal-pathspecs', 'ls-tree', '-z', base, '--', ...paths]).length,
+    'conflicting dependency configuration');
+}
+
 const lockFor = new Map([['package.json', 'package-lock.json'], ['pubspec.yaml', 'pubspec.lock'],
   ['pubspec_overrides.yaml', 'pubspec.lock'], ['deno.jsonc', 'deno.lock'],
   ['deno.json', 'deno.lock'], ['Gemfile', 'Gemfile.lock']]);
@@ -797,6 +836,7 @@ export function dr1Report(changes, base) {
   try {
     paths = changes.flatMap(change => change.paths);
     const files = new Map();
+    const nativeContent = new Set();
     for (const change of changes) {
       requireDiff(Array.isArray(change.paths) && change.paths.length && change.paths.every(p =>
         typeof p === 'string' && !/[\\\0\r\n]|(?:^|\/)\.{0,2}(?:\/|$)/.test(p)), 'invalid change path');
@@ -805,7 +845,13 @@ export function dr1Report(changes, base) {
         const value = change[key];
         requireDiff(!value || (Array.isArray(value) && !value.length), 'inspection reported ' + key);
       }
-      if (!change.paths.some(dependencyPath)) continue;
+      if (!change.paths.some(dependencyPath)) {
+        if (declaresNativeDependency(change)) {
+          nativeContent.add(path);
+          reasons.push({ path, trigger: 'native dependency declaration' });
+        }
+        continue;
+      }
       requireDiff(change.status === 'M' && change.paths.length === 1 && !files.has(path) &&
         typeof change.before === 'string' && typeof change.after === 'string' && change.before !== change.after &&
         typeof change.patch === 'string' && completePatch(change.patch, change.before, change.after),
@@ -822,6 +868,7 @@ export function dr1Report(changes, base) {
         requireDiff(dr1VerifiablePath(file), 'native or unsupported dependency file requires Legal');
         // Validate manifests with their sibling lock, independent of diff order.
         if (lock) continue;
+        checkLockContext(base, dir, name);
         if (name === 'package-lock.json') {
           dr1Npm(change, files.get(dir + 'package.json'));
         } else if (name === 'deno.lock') {
@@ -834,7 +881,7 @@ export function dr1Report(changes, base) {
       }
     }
     const verdict = reasons.length ? 'ask' : files.size ? 'skip' : 'not_applicable';
-    return { verdict, reasons, protectedPaths: dr1ProtectedPaths(paths, verdict) };
+    return { verdict, reasons, protectedPaths: dr1ProtectedPaths(paths, verdict, nativeContent) };
   } catch (error) {
     return { verdict: 'ask', reasons: [{ path, trigger: error.message }], protectedPaths: paths };
   }
@@ -952,6 +999,7 @@ function collect(base, head) {
         change.sha256 = createHash('sha256').update(bytes).digest('hex');
       }
       change.patch = text(patch);
+      if (['A', 'D', 'untracked'].includes(change.status)) change.dr1Content = text(bytes);
       if (change.status === 'M') {
         change.before = text(run(['cat-file', 'blob', `${mergeBase}:${change.paths[0]}`]));
         change.after = text(bytes);

@@ -1981,6 +1981,46 @@ test('DR1 always sends Swift, Gradle and native configurations to Legal', () => 
   }
 });
 
+test('DR1 detects native build structures and source files outside known folders', () => {
+  for (const path of ['native/build.gradle.dcl', 'build-logic/src/main/kotlin/Libs.kt',
+    'tools/build-logic/unknown', 'included-builds/plugin/file', 'includedBuild/custom',
+    'vendor/SwiftPackages/unknown', 'other/gradlePlugins/config',
+    ...'dcl kt kts java groovy swift m mm h plist xcconfig xcfilelist cpp hpp'.split(' ').map(ext => 'src/file.' + ext)]) {
+    const report = dr1Report([drLock(), edit(path, 'old', 'new')]);
+    assert.equal(report.verdict, 'ask', path);
+    assert.ok(report.protectedPaths.includes(path), path);
+  }
+});
+
+test('DR1 scans additions and removals in otherwise unrelated files', () => {
+  const path = 'tools/unknown.format';
+  for (const declaration of ['.package(url: "url")', '// swift-tools-version: 6', 'import PackageDescription',
+    'implementation("a")', 'api("b")', 'compileOnly', 'runtimeOnly', 'classpath', 'libs.versions',
+    'buildscript', 'mavenCentral()', 'google()', 'pluginManagement', 'includeBuild("tools")',
+    "testImplementation 'org:lib:1'", 'implementation libs.core', '.package\n(url: "url")', 'dependencies {']) {
+    for (const item of [edit(path, 'old', declaration), edit(path, declaration, 'new')]) {
+      const result = dr1Report([drLock(), item]);
+      assert.equal(result.verdict, 'ask', declaration);
+      assert.ok(result.protectedPaths.includes(path), declaration);
+    }
+  }
+  for (const status of ['A', 'D', 'untracked']) {
+    const item = { status, paths: [path], dr1Content: 'implementation("a")' };
+    assert.equal(dr1Report([drLock(), item]).verdict, 'ask');
+    assert.equal(dr1Report([drLock(), { ...item, dr1Content: 'ordinary text' }]).verdict, 'skip');
+  }
+  for (const fields of [{ patch: '' }, { before: undefined }, { after: undefined }]) {
+    assert.equal(dr1Report([drLock(), { ...edit(path, 'old', 'new'), ...fields }]).verdict, 'ask');
+  }
+});
+
+test('DR1 refuses npm lock overrides even in unchanged configuration', () => {
+  for (const config of [{ 'package-lock': false }, { packageLock: false }, { workspaces: ['other'] },
+    { config: { 'package-lock': false } }, { packageManager: 'pnpm@9' }]) {
+    assert.equal(dr1Report([{ ...drLock(), unchangedManifest: JSON.stringify(config) }]).verdict, 'ask');
+  }
+});
+
 test('DR1 fails closed offline for Pub, gems, JSR and Deno npm without recorded licences', () => {
   for (const [file, source] of [
     ['pubspec.lock', 'packages:\n  http:\n    version: "1.2.3"'],
@@ -1995,8 +2035,13 @@ test('DR1 fails closed offline for Pub, gems, JSR and Deno npm without recorded 
       npm: { ['ws@' + version]: { integrity, license } } });
   }
   for (const license of [undefined, 'MIT']) {
-    assert.equal(dr1Report([edit('deno.lock', deno('1.2.3', license), deno('1.2.4', license))]).verdict,
-      license ? 'skip' : 'ask');
+    const item = edit('deno.lock', deno('1.2.3', license), deno('1.2.4', license));
+    assert.equal(dr1Report([item]).verdict, 'ask');
+    for (const setting of [undefined, true, false, 'custom.lock', { path: 'deno.lock' }, null]) {
+      const unchangedManifest = JSON.stringify({ imports: {}, lock: setting });
+      const expected = license && (setting === undefined || setting === true) ? 'skip' : 'ask';
+      assert.equal(dr1Report([{ ...item, unchangedManifest }]).verdict, expected);
+    }
   }
 });
 
@@ -2020,6 +2065,11 @@ test('DR1 validates both Deno graphs before comparing upgraded pins', () => {
   }
   assert.equal(report(() => {}).verdict, 'skip');
   assert.equal(report(() => {}, true).verdict, 'ask');
+  assert.equal(report((_, config) => { config.lock = true; }).verdict, 'skip');
+  for (const settings of [{ lock: false }, { lock: 'custom.lock' }, { lock: { frozen: true } },
+    { importMap: 'elsewhere' }, { nodeModulesDir: 'manual' }, { workspace: [] }]) {
+    assert.equal(report((_, config) => Object.assign(config, settings)).verdict, 'ask');
+  }
   for (const mutate of [
     graph => { graph.specifiers['npm:ws@^1'] = '1.2.3'; },
     graph => { graph.workspace.dependencies.push('npm:ws@1.2.3'); },

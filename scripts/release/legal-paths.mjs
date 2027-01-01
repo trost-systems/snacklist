@@ -166,7 +166,7 @@ export const dependencyManifest = path => manifests.has(path.split('/').at(-1));
 
 // Native build trees override the basename, even for an otherwise
 // verifiable package-lock.json. No checkout or project discovery is needed.
-const nativeTree = /^app\/(?:android|ios|macos)\/|(?:^|\/)(?:gradle|buildSrc|\.gradle|\.swiftpm|[^/]+\.(?:xcodeproj|xcworkspace))\//i;
+const nativeTree = /^app\/(?:android|ios|macos)\/|gradle|build[-_ ]?(?:src|logic)|included?[-_ ]?build|swift|\.xc[^/]*\//i;
 const verifiable = new Set(['package.json', 'package-lock.json', 'deno.json', 'deno.lock']);
 export const dr1VerifiablePath = path => !nativeTree.test(path) && verifiable.has(path.split('/').at(-1));
 
@@ -174,7 +174,7 @@ export const dr1VerifiablePath = path => !nativeTree.test(path) && verifiable.ha
 // have arbitrary names. Treat TOML as potential build configuration.
 const dependencyNames = [
   /^Package\.resolved$/i,
-  /\.(?:swift|pbxproj|xcconfig|podspec(?:\.json)?|toml|gradle(?:\.kts)?|kts|cmake|bazel)$/i,
+  /\.(?:dcl|kts?|java|groovy|scala|swift|m|mm|[ch](?:pp|xx|c|h)?|plist|xc.*|pbxproj|podspec(?:\.json)?|toml|cmake|bazel)$/i,
   /^(?:settings\.gradle.*|gradle(?:-wrapper)?\.properties|gradlew.*|Podfile.*|Cartfile.*)$/i,
   /^(?:AndroidManifest\.xml|Info\.plist|.*\.entitlements)$/i,
   /^(?:CMakeLists\.txt|Makefile|Dockerfile|BUILD|WORKSPACE|build)(?:$|\.(?:[cm]?[jt]s|py|rb|sh|xml|ya?ml|json|sbt))$/i,
@@ -189,8 +189,8 @@ export function dependencyPath(path) {
 }
 
 const otherPatterns = legalPaths.filter(path => !['site/**', 'marketing/**'].includes(path)).map(compile);
-export function dr1ProtectedPaths(paths, verdict) {
+export function dr1ProtectedPaths(paths, verdict, nativeContent = new Set()) {
   return paths.filter(path => verdict === 'skip' && dr1VerifiablePath(path)
     ? otherPatterns.some(re => re.test(path))
-    : matchesLegalPath(path) || dependencyPath(path));
+    : nativeContent.has(path) || matchesLegalPath(path) || dependencyPath(path));
 }
