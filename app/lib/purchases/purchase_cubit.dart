@@ -91,6 +91,7 @@ class PurchaseCubit(
 }) extends Cubit<PurchaseState> {
   this : super(PurchaseState(noSale: _store.withoutStore)) {
     _user = _userOf(_session.state);
+    _observeServerRenewal();
     _sessions = _session.stream.listen(_onSession);
     _unlocks = _entitlements.stream.listen((_) => _onEntitlements());
   }
@@ -100,7 +101,7 @@ class PurchaseCubit(
   RevenueCatUserId? _user;
   Timer? _unlockTimeout;
   RenewalWatch? _watch;
-  SubscriptionPeriod? _confirmedCancellation;
+  SubscriptionPeriod? _serverCancellation;
   // The ledger exposes no update timestamp. Keep the first observation of
   // renewed billing so repeated ledger reads don't hide a later cancellation.
   DateTime? _renewalObservedAt;
@@ -113,12 +114,10 @@ class PurchaseCubit(
     }
     _watch = store.watchCancellations(user, (cancellations, requested) {
       final renewed = _renewalObservedAt;
-      if (!cancellations.contains(_confirmedCancellation) ||
-          (renewed != null && requested.isAfter(renewed))) {
+      if (renewed != null && requested.isAfter(renewed)) {
         _renewalObservedAt = null;
-        _confirmedCancellation = null;
+        _serverCancellation = null;
       }
-      _confirmCancellation(cancellations);
       emit(
         PurchaseState(
           noSale: state.noSale,
@@ -138,7 +137,7 @@ class PurchaseCubit(
     _watch?.dispose();
     _watch = null;
     _renewalObservedAt = null;
-    _confirmedCancellation = null;
+    _serverCancellation = null;
   }
 
   SubscriptionPeriod? get _ownPeriod => switch (_entitlements.ownPremium) {
@@ -154,15 +153,15 @@ class PurchaseCubit(
     _ => null,
   };
 
-  void _confirmCancellation(Set<SubscriptionPeriod> cancellations) {
+  void _observeServerRenewal() {
+    final period = _ownPeriod;
+    if (period == null) {
+      return;
+    }
     if (_entitlements.ownPremium case ActivePremium(renews: false)) {
-      final period = _ownPeriod;
-      if (cancellations.contains(period)) {
-        _confirmedCancellation = period;
-        _renewalObservedAt = null;
-      }
-    } else if (_confirmedCancellation != null &&
-        _ownPeriod == _confirmedCancellation) {
+      _serverCancellation = period;
+      _renewalObservedAt = null;
+    } else if (period == _serverCancellation) {
       _renewalObservedAt ??= _entitlements.clock;
     }
   }
@@ -171,7 +170,7 @@ class PurchaseCubit(
   /// flag. Supabase still decides access, expiry and what can be bought.
   bool get subscriptionEnding {
     final period = _ownPeriod;
-    return period != _confirmedCancellation &&
+    return period != _serverCancellation &&
         state.cancellations.contains(period);
   }
 
@@ -253,11 +252,16 @@ class PurchaseCubit(
   }
 
   void _onEntitlements() {
-    _confirmCancellation(state.cancellations);
+    _observeServerRenewal();
     if ((state.flow is FlowUnlocking ||
             state.flow is FlowUnlockDelayed ||
             state.flow is FlowAwaitingApproval) &&
         _arrived) {
+      if (state.flow is FlowAwaitingApproval && _plan.subscription) {
+        if (_user case final user?) {
+          _watchRenewals(user);
+        }
+      }
       _unlockTimeout?.cancel();
       _emit(flow: const FlowIdle());
     }

@@ -221,13 +221,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.premiumStatusRenews(end)), findsOneWidget);
 
-    native.willRenew = true;
+    native
+      ..requestDate = DateTime.now()
+          .toUtc()
+          .add(const Duration(minutes: 1))
+          .toIso8601String()
+      ..willRenew = true;
     await native.notifyCustomerInfo();
     await tester.pumpAndSettle();
     native.willRenew = false;
     await native.notifyCustomerInfo();
     await tester.pumpAndSettle();
     expect(find.text(l10n.premiumStatusEnds(end)), findsOneWidget);
+  });
+
+  testWidgets('server renewal precedes the first delayed SDK cancellation', (
+    tester,
+  ) async {
+    final l10n = await subscribed(tester);
+    final end = native.expiration!;
+    final row = subscribedRows.userRows['peter']!.single;
+    row['auto_renew'] = false;
+    subscribedRows.change();
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.premiumStatusEnds(end)), findsOneWidget);
+    row['auto_renew'] = true;
+    subscribedRows.change();
+    await tester.pumpAndSettle();
+
+    native.willRenew = false;
+    await native.notifyCustomerInfo();
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.premiumStatusRenews(end)), findsOneWidget);
+  });
+
+  testWidgets('an approved pending subscription watches cancellations', (
+    tester,
+  ) async {
+    native
+      ..fail = 20
+      ..failAt = 'purchaseProduct';
+    final l10n = await subscribed(tester);
+    native.owned['peter'] = [yearlyProductId];
+    native.willRenew = false;
+    await native.notifyCustomerInfo();
+    await tester.pumpAndSettle();
+    expect(
+      find.text(l10n.premiumStatusEnds(native.expiration!)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a fresh cancellation wins even if the SDK missed renewal', (
