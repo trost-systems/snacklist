@@ -184,6 +184,7 @@ property and `$lib: hummlist-app`; no query reads them.
 
 | Event | When | Properties |
 | --- | --- | --- |
+| `install_attribution` | Android only, after identify and a current yes. The layered-consent change ships the notice, version bump and policy §9 first. Cancel on withdrawal or session change and recheck before capture. An empty file in Android’s `noBackupFilesDir` reserves the Binder call once per install. Honor the pre-#363 preference on upgrade. | `utm_medium` must be `organic`, `utm_content` a post in `site/public/store-links.js` (regenerate with `node site/scripts/generate-post-slots.mjs`), `utm_campaign` and `utm_source` its second and third parts. Each must occur once. |
 | `first_open` | the first yes on an install, after identify, and after tester groups when the install is not already internal | none |
 | `app_opened` | each time the app is shown, including that session; a second one within 5 seconds is not sent | none |
 | `household_created` | the server created the household; once, also when a retry finds the household a lost answer made (job 22) | `store_count` (0 to 50: how many stores were picked or typed in onboarding, job 58; never their names); `default_stores` from builds before job 58 (true: dm, Lidl and Edeka; false: Skip); `context` (job 169b: `onboarding`, or `switcher` for the switcher's "Neuer Haushalt"; missing from builds before it). A retry with the same request id answers the same household, which is counted once |

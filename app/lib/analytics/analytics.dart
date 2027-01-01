@@ -4,6 +4,7 @@ import 'package:family_groceries/analytics/consent_version.dart';
 import 'package:family_groceries/analytics/events.dart';
 import 'package:family_groceries/analytics/exceptions.dart';
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/analytics/install_attribution.dart';
 import 'package:family_groceries/analytics/install_signals.dart';
 import 'package:family_groceries/analytics/internal.dart';
 import 'package:family_groceries/analytics/posthog_client.dart';
@@ -37,6 +38,9 @@ class const AnalyticsState({
 /// install id and the `first_open` mark exist only while the consent is yes
 /// (TDDDG §25).
 abstract interface class AnalyticsStore() {
+  /// Builds before #363 already read Play on some installations.
+  Future<bool> legacyReferrerRead();
+
   Future<String?> installId();
 
   Future<void> saveInstallId(String id);
@@ -351,6 +355,7 @@ class Analytics(
   /// already internal from the build or the device. Stays in force for
   /// every later sign-in in this process.
   void holdFirstOpenForGroups() {
+    _cancelReferrer();
     _waitForGroups = true;
     _groupsReady = false;
   }
@@ -481,6 +486,11 @@ class Analytics(
   /// does not.
   void setUser(AnalyticsUser? user) {
     final wanted = _sdkWanted;
+    if (user == null ||
+        user.userId != _user?.userId ||
+        (user.userId == null && user.email != _user?.email)) {
+      _cancelReferrer();
+    }
     _user = user;
     _restored = null;
     if (user == null) {
@@ -538,6 +548,7 @@ class Analytics(
     _textVersion = consentTextVersion;
     emit(_with(consent: granted));
     if (!granted) {
+      _cancelReferrer();
       // A no does not read the device, and drops marks a yes had read.
       _clearInstallSignals();
       // The server learns the no under the id it had (job 31) before it goes.
@@ -593,8 +604,56 @@ class Analytics(
     if (!_groupsReady && !internalNow) {
       return;
     }
+    final generation = _referrerGeneration;
     await _identify();
     await _emitFirstOpen();
+    if (_config.platform == 'android' &&
+        generation == _referrerGeneration &&
+        !_checkingReferrer &&
+        !_closing) {
+      _checkingReferrer = true;
+      unawaited(_attributeInstall(generation));
+    }
+  }
+
+  var _referrerGeneration = 0;
+  var _checkingReferrer = false;
+  var _closing = false;
+
+  void _cancelReferrer() {
+    _referrerGeneration++;
+    if (_checkingReferrer) {
+      _checkingReferrer = false;
+      unawaited(cancelInstallAttribution());
+    }
+  }
+
+  Future<void> _attributeInstall(int generation) async {
+    final id = _installId;
+    final userId = _user?.userId;
+    bool eligible() =>
+        generation == _referrerGeneration &&
+        _live &&
+        hasCurrentConsent &&
+        _installId == id &&
+        _user?.userId == userId &&
+        !_holdEvents;
+    try {
+      // Only native claims the installation, just before the Binder call.
+      if (!eligible() || await _store.legacyReferrerRead() || !eligible()) {
+        return;
+      }
+      final tags = await readInstallAttribution();
+      if (tags != null && eligible()) {
+        track('install_attribution', tags);
+      }
+    } on Object {
+      // Fail closed on storage errors. Never report referrer details.
+    } finally {
+      if (generation == _referrerGeneration) {
+        _checkingReferrer = false;
+      }
+    }
   }
 
   /// The account id becomes the distinct id, with only the two yes/no
@@ -1157,6 +1216,8 @@ class Analytics(
 
   @override
   Future<void> close() async {
+    _closing = true;
+    _cancelReferrer();
     _posthog?.cancelFlagUpdates();
     await flags.close();
     await super.close();

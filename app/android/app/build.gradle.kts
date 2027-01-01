@@ -74,6 +74,7 @@ flutter {
 }
 
 dependencies {
+    implementation("com.android.installreferrer:installreferrer:2.2")
     // MainActivity's price reader (job 49). Must be the Play Billing version
     // purchases-android brings (RevenueCat 11.0.0: 9.1.0), or Gradle resolves
     // one library for both and RevenueCat runs on a version it was not built for.

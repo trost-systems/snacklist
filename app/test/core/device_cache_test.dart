@@ -69,6 +69,21 @@ void main() {
     },
   );
 
+  test(
+    'honors the legacy Play marker without writing a new preference',
+    () async {
+      expect(await cache.legacyReferrerRead(), isFalse);
+      expect(await SharedPreferencesAsync().getKeys(), isEmpty);
+      await SharedPreferencesAsync().setBool('invite.referrer_read', true);
+      await cache.forgetInstallId();
+      await cache.forgetConsent();
+      expect(
+        await DeviceCache(SharedPreferencesAsync()).legacyReferrerRead(),
+        isTrue,
+      );
+    },
+  );
+
   test('an update waits for pending edits in every cached list', () async {
     expect(await cache.hasPendingListWrites(), isFalse);
     await cache.remember('peter', households: [home, work], shown: home.id);
