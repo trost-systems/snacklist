@@ -2,6 +2,7 @@ package com.snacklist.app
 
 import android.content.Context
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import com.android.installreferrer.api.InstallReferrerClient
 import com.android.installreferrer.api.InstallReferrerStateListener
@@ -12,12 +13,19 @@ import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 // Serialize claims across engines, including a cancellation racing file creation.
 private val worker = Executors.newSingleThreadExecutor()
 
-// Main-looper confined, like the channel handlers. A new engine may load a
+// One background looper orders cancellation and Binder entry across engines.
+// Keep the disk worker separate: it waits for this looper during a claim.
+private val play by lazy {
+    Handler(HandlerThread("InstallReferrer").apply { start() }.looper)
+}
+
+// Play-looper confined. A new engine may load a
 // stored yes, but withdrawal fences even engines created during the disk write.
 // Only an explicit yes can join the new generation.
 internal class ReferrerConsent {
@@ -66,49 +74,63 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
     private val main = Handler(Looper.getMainLooper())
     private var pending: Request? = null
 
-    private val engine = consent.Engine { pending?.finish(null) }
+    private lateinit var engine: ReferrerConsent.Engine
 
     init {
+        play.post { engine = consent.Engine { pending?.finish(null) } }
         channel.setMethodCallHandler { call, result ->
-            when (call.method) {
-                "grant" -> {
-                    engine.grant()
-                    result.success(null)
-                }
-                "withdraw" -> {
-                    engine.withdraw()
-                    result.success(null)
-                }
-                "current" -> result.success(consent.canSend)
-                "read" -> {
-                    pending?.finish(null)
-                    if (!engine.begin()) {
-                        result.success(null)
-                        return@setMethodCallHandler
-                    }
-                    val request = Request(result)
-                    pending = request
-                    request.start()
-                }
-                "cancel" -> {
-                    val request = pending
-                    if (request == null) result.success(null) else request.finish(null, result)
-                }
-                else -> result.notImplemented()
+            play.post { handle(call.method, result) }
+        }
+    }
+
+    private fun handle(method: String, result: MethodChannel.Result) {
+        when (method) {
+            "grant" -> {
+                engine.grant()
+                result.success(null)
             }
+            "withdraw" -> {
+                engine.withdraw()
+                result.success(null)
+            }
+            "current" -> result.success(consent.canSend)
+            "read" -> {
+                pending?.finish(null)
+                if (!engine.begin()) {
+                    result.success(null)
+                    return
+                }
+                val request = Request(result)
+                pending = request
+                request.start()
+            }
+            "cancel" -> {
+                val request = pending
+                if (request == null) result.success(null) else request.finish(null, result)
+            }
+            else -> result.notImplemented()
         }
     }
 
     fun close() {
         channel.setMethodCallHandler(null)
-        pending?.finish(null)
+        play.post { pending?.finish(null) }
     }
 
     private inner class Request(private val result: MethodChannel.Result) : InstallReferrerStateListener {
-        private val gate = ReadGate { check(main.post(it)) }
+        private val gate = ReadGate { check(play.post(it)) }
         private lateinit var marker: File
         private var client: InstallReferrerClient? = null
-        private val timeout = Runnable { finish(null) }
+        // The watchdog must still reply if Play blocks its own looper. It
+        // never touches clients or consent state, and late replies are dropped.
+        private val replied = AtomicBoolean()
+        private val timeout = Runnable {
+            if (replied.compareAndSet(false, true)) {
+                gate.finish()
+                result.success(null)
+                play.post { finish(null) }
+            }
+        }
 
         fun start() {
             main.postDelayed(timeout, 10_000L)
@@ -117,7 +139,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
                     marker = File(context.noBackupFilesDir, "install-referrer-read")
                     !marker.exists()
                 }.getOrDefault(false)
-                main.post {
+                play.post {
                     if (gate.state.get() == ReadState.PENDING && needed) {
                         try {
                             client = InstallReferrerClient.newBuilder(context).build()
@@ -134,7 +156,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
 
         override fun onInstallReferrerSetupFinished(code: Int) {
             if (code != InstallReferrerClient.InstallReferrerResponse.OK) {
-                main.post { finish(null) }
+                play.post { finish(null) }
                 return
             }
             worker.execute {
@@ -143,24 +165,25 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
                     gate,
                     read = { client?.installReferrer?.installReferrer },
                 )
-                main.post { finish(raw) }
+                play.post { finish(raw) }
             }
         }
 
         override fun onInstallReferrerServiceDisconnected() {
-            main.post { finish(null) }
+            play.post { finish(null) }
         }
 
-        // All completion paths run on main. Late callbacks never reply twice.
+        // The Play looper owns connection cleanup, including after a timeout.
         fun finish(raw: String?, cancel: MethodChannel.Result? = null) {
             if (pending !== this) return
             gate.finish()
-            engine.finish(delivered = raw != null)
+            val deliver = replied.compareAndSet(false, true)
+            engine.finish(delivered = deliver && raw != null)
             main.removeCallbacks(timeout)
             pending = null
             disconnect()
             cancel?.success(null)
-            result.success(raw)
+            if (deliver) result.success(raw)
         }
 
         private fun disconnect() {
@@ -172,7 +195,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
 
 internal enum class ReadState { PENDING, CLAIMED, READING, FINISHED }
 
-internal class ReadGate(val main: Executor) {
+internal class ReadGate(val dispatcher: Executor) {
     val state = AtomicReference(ReadState.PENDING)
 
     fun finish() {
@@ -197,8 +220,8 @@ internal fun readOnce(
                 if (!state.compareAndSet(ReadState.PENDING, ReadState.CLAIMED)) return null
                 afterClaim()
                 // Only the serial worker waits, keeping retries behind marker cleanup.
-                // The final check and synchronous Play call run in one main looper turn.
-                // Main-thread cancellation cannot interleave between them.
+                // The final check and synchronous Play call run in one background looper turn.
+                // Channel cancellation cannot interleave between them.
                 CompletableFuture.supplyAsync({
                     if (!state.compareAndSet(ReadState.CLAIMED, ReadState.READING)) {
                         null
@@ -206,7 +229,7 @@ internal fun readOnce(
                         started = true
                         read().takeIf { state.get() == ReadState.READING }
                     }
-                }, gate.main).join()
+                }, gate.dispatcher).join()
             } finally {
                 if (!started) releaseMarker(marker)
             }

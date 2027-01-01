@@ -98,8 +98,8 @@ class InstallReferrerTest {
     @Test
     fun cancellationBeforeQueuedPlayInvocationReleasesMarkerWithoutReading() {
         val marker = File(folder.root, "read")
-        val main = LinkedBlockingQueue<Runnable>()
-        val gate = ReadGate { main.add(it) }
+        val queue = LinkedBlockingQueue<Runnable>()
+        val gate = ReadGate { queue.add(it) }
         var reads = 0
         val worker = FutureTask {
             readOnce(marker, gate) { reads++; "private" }
@@ -107,7 +107,7 @@ class InstallReferrerTest {
         Thread(worker).apply { isDaemon = true }.start()
         // The worker has committed to dispatching the read. Process cancellation
         // on the same thread that will now run the queued Play invocation.
-        val invoke = checkNotNull(main.poll(5, TimeUnit.SECONDS))
+        val invoke = checkNotNull(queue.poll(5, TimeUnit.SECONDS))
         assertEquals(ReadState.CLAIMED, gate.state.get())
         gate.finish()
         invoke.run()
@@ -116,16 +116,20 @@ class InstallReferrerTest {
         assertEquals(ReadState.FINISHED, gate.state.get())
         assertFalse(marker.exists())
 
-        // A successful retry must invoke Play on the cancellation thread too.
-        val cancellationThread = Thread.currentThread()
+        // Retry on a dedicated dispatcher, never on the channel caller.
+        val caller = Thread.currentThread()
+        val dispatcher = Thread {
+            checkNotNull(queue.poll(5, TimeUnit.SECONDS)).run()
+        }.apply { isDaemon = true }
         val retry = FutureTask {
-            readOnce(marker, ReadGate { main.add(it) }) {
-                assertEquals(cancellationThread, Thread.currentThread())
+            readOnce(marker, ReadGate { queue.add(it) }) {
+                assertEquals(dispatcher, Thread.currentThread())
+                assertFalse(caller === Thread.currentThread())
                 "retry"
             }
         }
         Thread(retry).apply { isDaemon = true }.start()
-        checkNotNull(main.poll(5, TimeUnit.SECONDS)).run()
+        dispatcher.start()
         assertEquals("retry", retry.get(5, TimeUnit.SECONDS))
     }
 
