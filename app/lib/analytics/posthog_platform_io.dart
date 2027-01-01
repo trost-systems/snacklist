@@ -10,6 +10,7 @@ Future<void> loadPostHogJs({
   required String host,
   required String projectKey,
   required String? installId,
+  required bool Function(String) referralConsent,
 }) async {}
 
 /// Deletes what the native SDK keeps on the device (its anonymous and

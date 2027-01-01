@@ -1,3 +1,7 @@
+import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { expect, type Locator, type Page, test } from './fixtures';
 import {
   addField,
@@ -9,6 +13,7 @@ import {
   type Collector,
   collectorMark,
   createInviteCode,
+  decodeEvents,
   eventNames,
   expectOnlyNoConsentFlags,
   fakeCollector,
@@ -20,10 +25,12 @@ import {
   testAccountEmail,
   openTab,
   password,
+  publishableKey,
   putBack,
   screenshot,
   signUp,
   signUpWithHousehold,
+  supabaseUrl,
   tick,
   typeInto, createShoppingList, confirmJoin,
   openEmailSignIn,
@@ -40,6 +47,73 @@ import {
 
 /** Long enough to catch a regression to posthog-js' default three-second queue. */
 const flushWindow = 7_000;
+
+// Exercise the bundled JS transport below Dart's admission filter. A 503
+// normally schedules a retry after 3–6 seconds without another before_send.
+test('web answers and Skip never retry after another tab removes anonymity or withdraws consent', async ({ page, context }, testInfo) => {
+  // Signed-out release web has no internal device signal. Build the preview
+  // variant for this page only so the rest of the suite keeps release rules.
+  test.setTimeout(300_000);
+  const output = testInfo.outputPath('internal-web');
+  await promisify(execFile)('flutter', [
+    'build', 'web', '--release', '--no-web-resources-cdn', '--wasm', '--no-pub',
+    `--output=${output}`, `--dart-define=SUPABASE_URL=${supabaseUrl}`,
+    `--dart-define=SUPABASE_PUBLISHABLE_KEY=${publishableKey}`,
+    '--dart-define-from-file=config/e2e.json', '--dart-define=ANALYTICS_INTERNAL_BUILD=true',
+  ], { cwd: new URL('../../app/', import.meta.url) });
+  await page.route('**/main.dart.{wasm,mjs,js}', (route) =>
+    route.fulfill({ path: join(output, new URL(route.request().url()).pathname) }));
+
+  const version = readFileSync(new URL('../../app/lib/analytics/consent_version.dart', import.meta.url), 'utf8')
+    .match(/const consentTextVersion = '([^']+)'/)?.[1];
+  if (!version) throw new Error('missing consentTextVersion');
+  const other = await context.newPage();
+  await other.goto('/version.json');
+  const install = await other.evaluate((text) => {
+    const id = crypto.randomUUID();
+    localStorage.setItem('analytics.consent', 'true');
+    localStorage.setItem('analytics.consent_text_version', JSON.stringify(text));
+    localStorage.setItem('analytics.install_id', JSON.stringify(id));
+    localStorage.setItem('analytics.anonymous_install_id', JSON.stringify(id));
+    return id;
+  }, version);
+
+  const attempts: unknown[] = [];
+  await fakeCollector(context);
+  await page.route('https://posthog.invalid/**', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (!body || new URL(route.request().url()).pathname.startsWith('/flags')) return route.fallback();
+    const answers = decodeEvents(body).filter((event) => event.event === 'heard_about_answered');
+    if (!answers.length) return route.fallback();
+    attempts.push(...answers.map((event) => event.properties.source));
+    await route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => Reflect.get(window, 'posthog')?.__loaded);
+  const capture = () => page.evaluate((id) => {
+    const sdk = Reflect.get(window, 'posthog');
+    for (const source of ['other', 'skipped']) {
+      sdk.capture('heard_about_answered', { install_id: id, source });
+    }
+  }, install);
+  await capture();
+  await expect.poll(() => [...attempts].sort()).toEqual(['other', 'skipped']);
+  await other.evaluate(() => localStorage.removeItem('analytics.anonymous_install_id'));
+  await capture();
+  await page.waitForTimeout(flushWindow);
+  expect(attempts.sort()).toEqual(['other', 'skipped']);
+
+  // Prove consent is still live before testing withdrawal on its own.
+  await other.evaluate((id) => localStorage.setItem('analytics.anonymous_install_id', JSON.stringify(id)), install);
+  await capture();
+  const expected = ['other', 'other', 'skipped', 'skipped'];
+  await expect.poll(() => [...attempts].sort()).toEqual(expected);
+  await other.evaluate(() => localStorage.removeItem('analytics.consent_text_version'));
+  await capture();
+  await other.evaluate(() => localStorage.setItem('analytics.consent', 'false'));
+  await page.waitForTimeout(flushWindow);
+  expect(attempts.sort()).toEqual(expected);
+});
 
 /** Waits out a flush, then asserts that only no-consent flag requests came [since]. */
 async function quietFor(page: Page, collector: Collector, since = collectorMark(collector)) {

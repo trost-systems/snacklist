@@ -1,3 +1,4 @@
+import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/list/catalog/catalog_loader.dart';
 import 'package:family_groceries/list/item_icons_remote.dart';
@@ -10,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import '../analytics/fakes.dart';
 
 void main() {
   late DeviceCache cache;
@@ -306,10 +309,57 @@ void main() {
     );
   });
 
+  for (final silent in [true, false]) {
+    test(
+      'failed marker removal blocks every identify (silent: $silent)',
+      () async {
+        final native = NativePostHog()..install();
+        const account = AnalyticsUser(
+          userId: '11111111-1111-4111-8111-111111111111',
+        );
+        var fail = true;
+        final prefs = _FailingRemoval(silent, () => fail);
+        final device = DeviceCache(prefs);
+        final analytics = Analytics(testClient(), device, releaseConfig);
+        addTearDown(analytics.close);
+        await analytics.load();
+        await analytics.decide(granted: true);
+        expect(analytics.anonymousInstall, isTrue);
+        for (var attempt = 0; attempt < 2; attempt++) {
+          analytics.setUser(account);
+          await analytics.flush();
+          expect(native.methods, isNot(contains('identify')));
+          analytics.setUser(null);
+          await analytics.flush();
+          expect(analytics.anonymousInstall, isFalse);
+        }
+        expect(await device.anonymousInstallId(), isNotNull);
+        fail = false;
+        analytics.setUser(account);
+        await analytics.flush();
+        expect(native.methods, contains('identify'));
+        final restarted = Analytics(
+          testClient(),
+          DeviceCache(SharedPreferencesAsync()),
+          releaseConfig,
+        );
+        addTearDown(restarted.close);
+        await restarted.load();
+        await restarted.flush();
+        expect(restarted.anonymousInstall, isFalse);
+      },
+    );
+  }
+
   test('analytics state is per install and survives sign-outs', () async {
     expect(await cache.installId(), isNull);
     expect(await cache.consent(), isNull);
     await cache.saveInstallId('id-1');
+    await cache.saveAnonymousInstallId('id-1');
+    expect(await cache.anonymousInstallId(), 'id-1');
+    await cache.saveAnonymousInstallId(null);
+    expect(await cache.anonymousInstallId(), isNull);
+    await cache.saveAnonymousInstallId('id-1');
     await cache.saveConsent(granted: false, textVersion: '2026-11-01');
     await cache.saveFirstOpenSentFor('id-1');
     await cache.remember('peter', households: [home], shown: home.id);
@@ -319,6 +369,7 @@ void main() {
     expect(await cache.firstOpenSentFor(), 'id-1');
 
     await cache.forgetInstallId();
+    expect(await cache.anonymousInstallId(), isNull);
     expect(await cache.installId(), isNull);
     expect(await cache.firstOpenSentFor(), isNull);
     expect(await cache.consent(), isFalse, reason: 'the answer stays');
@@ -494,5 +545,19 @@ class const _CountedSnapshot({
   String encode() {
     _encodes++;
     return super.encode();
+  }
+}
+
+class _FailingRemoval(final bool silent, final bool Function() fail)
+    extends SharedPreferencesAsync {
+  @override
+  Future<void> remove(String key) async {
+    if (fail() && key == 'analytics.anonymous_install_id') {
+      if (silent) {
+        return;
+      }
+      throw StateError('remove failed');
+    }
+    await super.remove(key);
   }
 }

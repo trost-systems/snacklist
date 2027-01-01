@@ -1628,6 +1628,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardingNext => 'Continue';
 
   @override
+  String get heardAboutTitle => 'Where did you first hear about Snacklist?';
+
+  @override
+  String get heardAboutReason =>
+      'This helps us see which posts and recommendations bring people here.';
+
+  @override
+  String get heardAboutX => 'X';
+
+  @override
+  String get heardAboutLinkedin => 'LinkedIn';
+
+  @override
+  String get heardAboutInstagram => 'Instagram';
+
+  @override
+  String get heardAboutYoutube => 'YouTube';
+
+  @override
+  String get heardAboutTiktok => 'TikTok';
+
+  @override
+  String get heardAboutFriend => 'Friend or family';
+
+  @override
+  String get heardAboutStore => 'App Store or Google Play search';
+
+  @override
+  String get heardAboutGoogle => 'Google search';
+
+  @override
+  String get heardAboutAi => 'ChatGPT or another AI assistant';
+
+  @override
+  String get heardAboutForum => 'Reddit or another forum';
+
+  @override
+  String get heardAboutOther => 'Other';
+
+  @override
   String get onboardingSkip => 'Skip';
 
   @override

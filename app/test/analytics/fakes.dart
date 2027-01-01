@@ -212,6 +212,24 @@ class MemoryAnalyticsStore() implements AnalyticsStore {
   @override
   Future<void> saveInstallId(String id) async => this.id = id;
 
+  String? anonymousId;
+
+  @override
+  Future<String?> anonymousInstallId() async => anonymousId;
+
+  @override
+  bool stillAnonymous(String id) => anonymousId == id;
+
+  @override
+  bool stillConsenting(String install, String version) =>
+      decided == true && textVersion == version && id == install;
+
+  @override
+  Stream<void> get referralChanges => const Stream.empty();
+
+  @override
+  Future<void> saveAnonymousInstallId(String? id) async => anonymousId = id;
+
   /// While set, deleting the install id waits for it.
   Completer<void>? forgetHold;
 
@@ -219,6 +237,7 @@ class MemoryAnalyticsStore() implements AnalyticsStore {
   Future<void> forgetInstallId() async {
     await forgetHold?.future;
     id = null;
+    anonymousId = null;
     firstOpen = null;
   }
 

@@ -110,7 +110,7 @@ function describe(action: Action): string {
         action.body.filters.groups[0]?.properties?.[0]?.key === 'tester_groups'
           ? 'tester group'
           : 'is_internal = true'
-      }, 100 %)`;
+      }, 100 %${action.body.active ? '' : ', inactive'})`;
     case 'update-flag-filters':
       return `update flag ${action.key}: ${describeGroups(action.before.groups)} -> ${
         describeGroups(action.after.groups)

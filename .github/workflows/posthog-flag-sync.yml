@@ -1,5 +1,6 @@
 # Makes PostHog's feature flags match main (job 332, docs/ANALYTICS.md "Flags from main and minimum
-# versions"): a new key in app/lib/analytics/flags.dart becomes a flag for internal installs, a
+# versions"): new flags target internal installs or their tester group. rollout: off creates
+# them inactive. Existing activation settings stay under manual control. A
 # min_version in releases/flags.json becomes version conditions on that flag.
 # scripts/posthog/sync-flags.ts only creates flags and adds conditions; it never deletes or switches
 # a flag off. It also runs once daily. Without the ops secret POSTHOG_PERSONAL_API_KEY it says

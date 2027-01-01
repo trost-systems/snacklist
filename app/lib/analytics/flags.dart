@@ -62,6 +62,9 @@ const inputStableRowsFlag = 'input-stable-rows';
 /// comes with each resync, and every key shows the rows the server would.
 const onDeviceCatalogFlag = 'on-device-catalog';
 
+/// HA2. Target only is_internal = true in PostHog.
+const heardAboutFlag = 'onboarding-heard-about';
+
 /// Optional first trip after saving a private list, before any store offer.
 const marketFirstTripFlag = 'market-first-trip';
 

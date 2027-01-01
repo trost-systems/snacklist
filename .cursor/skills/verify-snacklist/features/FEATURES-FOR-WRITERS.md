@@ -160,6 +160,15 @@ stores if useful. Share later from the list menu. When joining, review the
 list and confirm. If approval is required, you can start a private list
 while waiting.
 
+**Internal pilot.** With `onboarding-heard-about` enabled and a yes to the current usage data notice,
+continue with a private list. Choose where you first heard about Snacklist or
+tap **Skip**. Go back from account creation and continue again. The question
+appears only once per draft. Joining by code or link bypasses it.
+An earlier yes requires a new decision. Withdrawing consent closes the question
+without sending an answer or Skip. A signed-out install previously linked to
+an account bypasses the question.
+Verified in Flutter tests on 1 January 2027 against `eb398134` with HA2 changes.
+
 Items you enter before signing in go on a new private list, even if your
 account already shares a list. If several updates arrive during sign-up,
 setup waits for the latest one and opens your list. Each item appears once.

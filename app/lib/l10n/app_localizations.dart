@@ -2738,6 +2738,84 @@ abstract class AppLocalizations {
   /// **'Weiter'**
   String get onboardingNext;
 
+  /// Optional first-list referral question, Title.
+  ///
+  /// In de, this message translates to:
+  /// **'Wo hast du zuerst von Snacklist gehört?'**
+  String get heardAboutTitle;
+
+  /// Optional first-list referral question, Reason.
+  ///
+  /// In de, this message translates to:
+  /// **'So sehen wir, über welche Beiträge und Empfehlungen Leute zu uns kommen.'**
+  String get heardAboutReason;
+
+  /// Optional first-list referral question, X.
+  ///
+  /// In de, this message translates to:
+  /// **'X'**
+  String get heardAboutX;
+
+  /// Optional first-list referral question, Linkedin.
+  ///
+  /// In de, this message translates to:
+  /// **'LinkedIn'**
+  String get heardAboutLinkedin;
+
+  /// Optional first-list referral question, Instagram.
+  ///
+  /// In de, this message translates to:
+  /// **'Instagram'**
+  String get heardAboutInstagram;
+
+  /// Optional first-list referral question, Youtube.
+  ///
+  /// In de, this message translates to:
+  /// **'YouTube'**
+  String get heardAboutYoutube;
+
+  /// Optional first-list referral question, Tiktok.
+  ///
+  /// In de, this message translates to:
+  /// **'TikTok'**
+  String get heardAboutTiktok;
+
+  /// Optional first-list referral question, Friend.
+  ///
+  /// In de, this message translates to:
+  /// **'Freunde oder Familie'**
+  String get heardAboutFriend;
+
+  /// Optional first-list referral question, Store.
+  ///
+  /// In de, this message translates to:
+  /// **'Suche im App Store oder bei Google Play'**
+  String get heardAboutStore;
+
+  /// Optional first-list referral question, Google.
+  ///
+  /// In de, this message translates to:
+  /// **'Google-Suche'**
+  String get heardAboutGoogle;
+
+  /// Optional first-list referral question, Ai.
+  ///
+  /// In de, this message translates to:
+  /// **'ChatGPT oder ein anderer KI-Assistent'**
+  String get heardAboutAi;
+
+  /// Optional first-list referral question, Forum.
+  ///
+  /// In de, this message translates to:
+  /// **'Reddit oder ein anderes Forum'**
+  String get heardAboutForum;
+
+  /// Optional first-list referral question, Other.
+  ///
+  /// In de, this message translates to:
+  /// **'Sonstiges'**
+  String get heardAboutOther;
+
   /// Guided start: skip this question
   ///
   /// In de, this message translates to:

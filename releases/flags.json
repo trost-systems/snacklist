@@ -92,6 +92,10 @@
       "rollout": "off",
       "note": "The Market preview carries a personal colour through the list, full-height suggestions with saved matches, editor, notices, navigation, list picker and invitations. Independent sharing has its own pilot. It requires add-feedback-list, add-sheet-compact, add-match-rows and add-ae2-list-peeks. Keep these notes out of the public changelog until the preview is available to everyone."
     },
+    "onboarding-heard-about": {
+      "rollout": "off",
+      "note": "Optional first-list referral question (HA2). Intended PostHog condition is_internal = true. Requires analytics consent and excludes joiners."
+    },
     "market-first-trip": {
       "tester_group": "market-first-trip",
       "rollout": "off",
