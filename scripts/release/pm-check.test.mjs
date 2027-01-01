@@ -81,6 +81,20 @@ for (const [rule, paths] of Object.entries(groups)) {
   });
 }
 
+test('Release Guard public copy and listing plan need review even alongside internal tooling', t => {
+  const { commit, check } = fixture(t);
+  commit({});
+  const internal = 'ops/release-guard/lib/ci.mjs';
+  commit({ [internal]: 'initial' });
+  check('pm_not_required');
+  for (const name of ['repair-pr.mjs', 'record.mjs', 'store-listing.json']) {
+    const path = 'ops/release-guard/lib/' + name;
+    commit({ [path]: name });
+    assert.deepEqual(check('pm_uncertain').reasons, [{ path, rule: 'publicOrLegal' }]);
+  }
+  check('pm_uncertain', 'HEAD~4');
+});
+
 test('unlisted scripts and docs each default to uncertain', t => {
   const { commit, check } = fixture(t);
   commit({});

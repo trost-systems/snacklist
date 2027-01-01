@@ -12,8 +12,10 @@ const internalPrefixes = [
   '.github/workflows/', 'scripts/ci/', 'scripts/gates/', 'scripts/release/',
   'scripts/checks/', 'ops/', 'app/test/',
 ];
-// Keep public text generators out of the internal tooling exemption.
+// Exclude public copy, its generators and the plan that selects the reviewed store listing.
 const exceptions = new Set([
+  'ops/release-guard/lib/repair-pr.mjs', 'ops/release-guard/lib/record.mjs',
+  'ops/release-guard/lib/store-listing.json',
   'scripts/release/changelog.mjs', 'scripts/release/record.mjs',
   'scripts/hold-flip-draft.sh', 'scripts/store-screenshots.sh', 'scripts/waitlist/invite.ts',
   'scripts/iap/product.ts', 'scripts/iap/apple_product.ts', 'scripts/iap/google_product.ts',
