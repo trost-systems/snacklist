@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -17,6 +18,48 @@ class InstallReferrerTest {
     @get:Rule val folder = TemporaryFolder()
 
     private fun directGate() = ReadGate { it.run() }
+
+    @Test
+    fun idleEngineWithdrawsAfterAnotherEngineClaims() {
+        val consent = ReferrerConsent()
+        val gate = directGate()
+        val marker = File(folder.root, "read")
+        lateinit var reader: ReferrerConsent.Engine
+        reader = consent.Engine {
+            gate.finish()
+            reader.finish(delivered = false)
+        }
+        val idle = consent.Engine { error("no pending request") }
+        assertTrue(reader.begin())
+        val withdraw = {
+            assertEquals(ReadState.CLAIMED, gate.state.get())
+            idle.withdraw()
+        }
+        assertNull(readOnce(marker, gate, withdraw) { throw AssertionError("read after withdrawal") })
+        assertFalse(marker.exists())
+        assertFalse(reader.begin())
+        assertFalse(consent.Engine {}.begin())
+        idle.grant()
+        assertFalse(reader.begin())
+        assertTrue(idle.begin())
+        assertEquals("retry", readOnce(marker, directGate()) { "retry" })
+    }
+
+    @Test
+    fun withdrawalInvalidatesDeliveredValueEvenAfterAnotherYes() {
+        val consent = ReferrerConsent()
+        val reader = consent.Engine { error("already delivered") }
+        val other = consent.Engine {}
+        assertTrue(reader.begin())
+        assertTrue(other.begin())
+        other.finish(delivered = false) // Local close leaves the reader alone.
+        reader.finish(delivered = true)
+        assertTrue(consent.canSend)
+        other.withdraw()
+        assertFalse(consent.canSend)
+        other.grant()
+        assertFalse(consent.canSend)
+    }
 
     @Test
     fun cancellationDuringClaimLeavesNoMarkerOrRead() {
@@ -42,7 +85,7 @@ class InstallReferrerTest {
     fun cancellationAfterClaimReleasesMarkerWithoutReading() {
         val marker = File(folder.root, "read")
         val gate = directGate()
-        val cancel: () -> Unit = {
+        val cancel = {
             assertEquals(ReadState.CLAIMED, gate.state.get())
             gate.finish()
         }
@@ -62,7 +105,8 @@ class InstallReferrerTest {
             readOnce(marker, gate) { reads++; "private" }
         }
         Thread(worker).apply { isDaemon = true }.start()
-        // Cancel before the main queue drains and the worker resumes.
+        // The worker has committed to dispatching the read. Process cancellation
+        // on the same thread that will now run the queued Play invocation.
         val invoke = checkNotNull(main.poll(5, TimeUnit.SECONDS))
         assertEquals(ReadState.CLAIMED, gate.state.get())
         gate.finish()
@@ -72,11 +116,11 @@ class InstallReferrerTest {
         assertEquals(ReadState.FINISHED, gate.state.get())
         assertFalse(marker.exists())
 
-        // The main queue only authorizes the retry. Binder stays on the worker.
+        // A successful retry must invoke Play on the cancellation thread too.
         val cancellationThread = Thread.currentThread()
         val retry = FutureTask {
             readOnce(marker, ReadGate { main.add(it) }) {
-                assertFalse(cancellationThread === Thread.currentThread())
+                assertEquals(cancellationThread, Thread.currentThread())
                 "retry"
             }
         }

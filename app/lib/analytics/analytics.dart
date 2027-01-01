@@ -440,6 +440,7 @@ class Analytics(
     final consent = outdated ? null : decided;
     _textVersion = consent == null ? null : version;
     if (outdated) {
+      _cancelReferrer(withdraw: true);
       await _store.forgetConsent();
     }
     if (consent == true) {
@@ -548,7 +549,7 @@ class Analytics(
     _textVersion = consentTextVersion;
     emit(_with(consent: granted));
     if (!granted) {
-      _cancelReferrer();
+      _cancelReferrer(withdraw: true);
       // A no does not read the device, and drops marks a yes had read.
       _clearInstallSignals();
       // The server learns the no under the id it had (job 31) before it goes.
@@ -568,6 +569,9 @@ class Analytics(
         await _serially(_stop);
       }
       return;
+    }
+    if (_config.platform == 'android') {
+      unawaited(setReferrerConsent(granted: true));
     }
     // A yes signed out (the guided start) starts the SDK even after a test
     // account; one while a test account is signed in does not.
@@ -620,9 +624,12 @@ class Analytics(
   var _checkingReferrer = false;
   var _closing = false;
 
-  void _cancelReferrer() {
+  void _cancelReferrer({bool withdraw = false}) {
     _referrerGeneration++;
-    if (_checkingReferrer) {
+    if (withdraw && _config.platform == 'android') {
+      _checkingReferrer = false;
+      unawaited(setReferrerConsent(granted: false));
+    } else if (_checkingReferrer) {
       _checkingReferrer = false;
       unawaited(cancelInstallAttribution());
     }

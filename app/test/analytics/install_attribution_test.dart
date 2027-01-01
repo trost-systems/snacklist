@@ -31,7 +31,13 @@ void main() {
         .setMockMethodCallHandler(
           const MethodChannel('familygroceries/install_referrer'),
           (call) async {
-            if (call.method == 'cancel') {
+            if (call.method == 'grant') {
+              return null;
+            }
+            if (call.method == 'current') {
+              return true;
+            }
+            if (call.method == 'cancel' || call.method == 'withdraw') {
               cancels++;
               return null;
             }
@@ -81,6 +87,7 @@ void main() {
     await store.saveConsent(granted: true, textVersion: '2026-12-12');
     final analytics = await start();
     expect(analytics.asksConsent, isTrue);
+    expect(cancels, 1);
     expect(reads, 0);
     await allow(analytics);
     expect(reads, 1);
@@ -190,7 +197,13 @@ void main() {
       messenger.setMockMethodCallHandler(
         const MethodChannel('familygroceries/install_referrer'),
         (call) async {
-          if (call.method == 'cancel') {
+          if (call.method == 'grant') {
+            return null;
+          }
+          if (call.method == 'current') {
+            return true;
+          }
+          if (call.method == 'cancel' || call.method == 'withdraw') {
             cancels++;
             return null;
           }
@@ -217,6 +230,39 @@ void main() {
       expect(reads, 1);
     },
   );
+
+  test('idle engine withdraws after Dart has parsed the value', () async {
+    final idle = await start();
+    final reader = await start();
+    final parsed = Completer<void>();
+    final resume = Completer<void>();
+    var withdrawn = false;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('familygroceries/install_referrer'),
+          (call) async {
+            switch (call.method) {
+              case 'read':
+                return valid;
+              case 'current':
+                parsed.complete();
+                await resume.future;
+                return !withdrawn;
+              case 'withdraw':
+                withdrawn = true;
+            }
+            return null;
+          },
+        );
+    await allow(reader);
+    await parsed.future;
+    await idle.decide(granted: false);
+    expect(withdrawn, isTrue);
+    expect(reader.hasCurrentConsent, isTrue);
+    resume.complete();
+    await pumpEventQueue();
+    expect(native.calls.toString(), isNot(contains('install_attribution')));
+  });
 
   test('withdrawal during the read discards the result', () async {
     final pending = Completer<String>();

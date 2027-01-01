@@ -86,7 +86,6 @@ dependencies {
     testImplementation("org.json:json:20250517")
     // posthog_flutter 6.7.0 requires posthog-android [4.4.0, 5.0.0). Keep this pin
     // in range: Gradle can package an older SDK than the plugin compiled against.
-    constraints {
-        implementation("com.posthog:posthog-android") { version { strictly("4.7.0") } }
-    }
+    // The referrer guard uses the native beforeSend API.
+    implementation("com.posthog:posthog-android") { version { strictly("4.7.0") } }
 }

@@ -3,9 +3,14 @@ import 'package:flutter/services.dart';
 
 const _channel = MethodChannel('familygroceries/install_referrer');
 
-Future<void> cancelInstallAttribution() async {
+Future<void> setReferrerConsent({required bool granted}) =>
+    _notify(granted ? 'grant' : 'withdraw');
+
+Future<void> cancelInstallAttribution() => _notify('cancel');
+
+Future<void> _notify(String method) async {
   try {
-    await _channel.invokeMethod<void>('cancel');
+    await _channel.invokeMethod<void>(method);
   } on Object {
     // The engine may already be detached.
   }
@@ -29,7 +34,8 @@ Future<Map<String, Object>?> readInstallAttribution() async {
       tags[key] = values.single;
     }
     checkEvent('install_attribution', tags);
-    return tags;
+    // Another engine may have withdrawn since Play replied.
+    return await _channel.invokeMethod<bool>('current') == true ? tags : null;
   } on Object {
     // Platform and decoding errors can contain the raw referrer. Drop them.
     return null;
