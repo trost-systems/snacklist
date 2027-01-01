@@ -30,6 +30,44 @@ the yearly total by twelve and rounds to the nearest cent.
   preference fields and personalized chat are absent from v6.
   There is no analytics consent or consent version change.
 
+## OB-R2 and OB-R2B · Terra fixes after 668f9f84
+
+Proposed copy only, pending Legal review. This section supersedes the earlier
+phone disclaimer and direct-to-list description for OB-R2B. The prototype
+never sends or persists answers or consent choices. Decline and abandonment
+must produce no analytics events. Both choices are initially unselected.
+
+### Phone
+
+| English | Deutsch | Status |
+| --- | --- | --- |
+| May we use your answers to improve onboarding? | Dürfen wir deine Antworten nutzen, um den Einstieg zu verbessern? | unchanged, needs Legal check |
+| We’d use your answer about who shops in your household and whether you pasted or typed a list. We’d exclude all list contents. | Wir würden auswerten, wer bei euch einkauft und ob du eine Liste eingefügt oder eingetippt hast. Den Inhalt deiner Liste würden wir nicht verwenden. | needs Legal check |
+| With your consent, we’d send these answers to PostHog in the EU under an anonymous ID. We’d link them to your account only if you sign up later. | Mit deiner Zustimmung würden wir diese Antworten unter einer anonymen ID an PostHog in der EU senden. Nur wenn du dich später registrierst, würden wir sie mit deinem Konto verknüpfen. | needs Legal check |
+| If you decline or make no choice, we store nothing. | Wenn du ablehnst oder nichts auswählst, speichern wir nichts. | needs Legal check |
+| Accept / Decline | Zustimmen / Ablehnen | unchanged, needs Legal check |
+| Join with a code | Mit Code beitreten | verbatim joinWithCode, also at entry |
+| Share preview | Vorschau zum Teilen | verbatim, also in jump controls |
+| Demo only. Nothing sent. | Nur eine Demo. Es wurde nichts gesendet. | verbatim text preview |
+| No items yet | Noch keine Artikel | verbatim empty state |
+| Continue | Weiter | verbatim onboardingNext |
+| Back | Zurück | verbatim back label, now visible on text previews |
+
+### Comparison panel
+
+| English | Deutsch | Status |
+| --- | --- | --- |
+| Only “We take turns” or “Shop together” triggers the offer. “Just me” goes straight to consent. Everyone sees consent before the list. | Nur „Wir wechseln uns ab“ oder „Wir gehen zusammen“ führt zum Angebot. Bei „Nur ich“ folgt direkt die Einwilligungsfrage. Alle sehen sie vor der Liste. | needs Legal check |
+
+### Open Legal questions
+
+May the proposed events cover only the household choice and entry method,
+excluding all list contents and invite codes? May a later sign-up link
+consented events via identify? The proposal excludes linking an account
+already created for sharing or joining. Confirm the wording and timing for
+that case and for users who choose neither paste nor typing. The same
+consent screen now follows setup directly when OB-R2B skips Premium.
+
 ## OB-R2 and OB-R2B mini explainers · 2027-01-01 · 21:53 CET
 
 These are the same in motion and as still frames. The Premium example

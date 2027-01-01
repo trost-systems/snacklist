@@ -166,7 +166,7 @@ function sharing() {
   const open = s.items.filter((x) => !s.checked?.includes(x));
   return `<section class="list-share">
  ${btn("shareText", t("Share as text", "Als Text teilen"), "", "link", `aria-expanded="${!!s.share}"`)}
- ${s.share ? p(t("Preview only · ", "Nur Vorschau · ") + (open.map(name).join(", ") || t("No items yet", "Noch keine Artikel"))) : ""}
+ ${s.share ? p(t("Preview only · ", "Nur Vorschau · ") + (open.map(name).join(", ") || t("No items yet", "Noch keine Artikel"))) + btn("shareText", t("Back", "Zurück"), "", "secondary") : ""}
  </section>`;
 }
 function shareScreen(c) {
@@ -466,6 +466,7 @@ function winnerScreen(c) {
       );
     case "paste":
       return (
+        btn("handoff", c.joinWithCode, "join", "secondary") +
         h(t("From WhatsApp or Notes", "Aus WhatsApp oder Notizen")) +
         p(
           t(
@@ -479,20 +480,24 @@ function winnerScreen(c) {
         btn("example", t("Use example", "Beispiel einsetzen")) +
         primary(c.onboardingNext, "go", "partner")
       );
-    case "labor":
+    case "text":
       return (
-        img("pickle", "art") +
-        h(s.share ? t("Share preview", "Vorschau zum Teilen") : c.listMain) +
-        result() +
-        (s.share
-          ? p(
-              t(
-                "Demo only. Nothing sent.",
-                "Nur eine Demo. Es wurde nichts gesendet.",
-              ),
-            )
-          : "")
+        h(t("Share preview", "Vorschau zum Teilen")) +
+        p(
+          t(
+            "Demo only. Nothing sent.",
+            "Nur eine Demo. Es wurde nichts gesendet.",
+          ),
+        ) +
+        p(
+          s.items.map(name).join(", ") ||
+            t("No items yet", "Noch keine Artikel"),
+        ) +
+        primary(c.onboardingNext, "go", "labor") +
+        btn("back", t("Back", "Zurück"), "", "secondary")
       );
+    case "labor":
+      return img("pickle", "art") + h(c.listMain) + result();
     case "consent":
       return (
         h(
@@ -503,8 +508,20 @@ function winnerScreen(c) {
         ) +
         p(
           t(
-            "This demo sends and saves nothing.",
-            "Diese Demo sendet und speichert nichts.",
+            "We’d use your answer about who shops in your household and whether you pasted or typed a list. We’d exclude all list contents.",
+            "Wir würden auswerten, wer bei euch einkauft und ob du eine Liste eingefügt oder eingetippt hast. Den Inhalt deiner Liste würden wir nicht verwenden.",
+          ),
+        ) +
+        p(
+          t(
+            "With your consent, we’d send these answers to PostHog in the EU under an anonymous ID. We’d link them to your account only if you sign up later.",
+            "Mit deiner Zustimmung würden wir diese Antworten unter einer anonymen ID an PostHog in der EU senden. Nur wenn du dich später registrierst, würden wir sie mit deinem Konto verknüpfen.",
+          ),
+        ) +
+        p(
+          t(
+            "If you decline or make no choice, we store nothing.",
+            "Wenn du ablehnst oder nichts auswählst, speichern wir nichts.",
           ),
         ) +
         `<label class="choice"><input type="radio" name="analytics" value="yes">${t("Accept", "Zustimmen")}</label>

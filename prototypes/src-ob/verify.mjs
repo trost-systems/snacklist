@@ -214,6 +214,16 @@ try {
   const consent = async (choice) => {
     assert.equal(step(), "consent");
     assert.equal(await phone.locator("input:checked").count(), 0);
+    assert.ok(await button("consent").isDisabled());
+    assert.match(await phone.innerText(), /PostHog.*EU/);
+    assert.doesNotMatch(
+      await phone.innerText(),
+      /6 eggs|This demo sends|Diese Demo sendet/,
+    );
+    assert.equal(
+      await page.evaluate(() => localStorage.length + sessionStorage.length),
+      0,
+    );
     assert.equal(await phone.locator("input[type=radio]").count(), 2);
     await phone.locator("input[value=" + choice + "]").check();
     await click("consent");
@@ -224,6 +234,29 @@ try {
     );
   };
   for (const lang of ["en", "de"]) {
+    for (const variant of ["obw", "obr2b"]) {
+      await page.goto(
+        baseUrl + "?o=" + variant + "&lang=" + lang + "&text=150",
+      );
+      await click("handoff", "join");
+      assert.equal(step(), "join");
+      assert.equal(await phone.locator("input").count(), 0);
+      await click("sign", "join");
+      await phone.locator("input").fill("246810");
+      await phone.locator("input").press("Enter");
+      assert.equal(step(), "partner");
+      await click("answer", 2);
+      assert.equal(step(), "labor");
+      await page.waitForURL(
+        (u) =>
+          u.searchParams.get("step") ===
+          (variant === "obw" ? "pay" : "consent"),
+        { timeout: 1800 },
+      );
+      if (variant === "obw") await phone.locator(".close").click();
+      await consent("no");
+      assert.equal(await button("check").count(), 2);
+    }
     for (const [variant, answer, path, offer] of [
       ["obw", 0, "live", true],
       ["obr2b", 2, "live", false],
@@ -288,6 +321,15 @@ try {
         await share(false);
         await click("handoff", "live");
       } else await click("handoff", path);
+      if (path === "text") {
+        assert.equal(step(), "text");
+        await layout();
+        assert.match(await phone.innerText(), /6 eggs/);
+        await click("back");
+        assert.equal(step(), "handoff");
+        await click("handoff", "text");
+        await click("go", "labor");
+      }
       if (path === "join") {
         await layout();
         assert.equal(await phone.locator("input").count(), 0);
@@ -303,7 +345,7 @@ try {
       assert.equal(step(), "labor");
       await layout();
       await page.waitForURL(
-        (u) => u.searchParams.get("step") === (offer ? "pay" : "list"),
+        (u) => u.searchParams.get("step") === (offer ? "pay" : "consent"),
         { timeout: 1800 },
       );
       if (offer) {
@@ -315,24 +357,23 @@ try {
         } else assert.match(chat, /6 eggs/);
         await layout();
         await phone.locator(".close").click();
-        await layout();
-        await consent(path === "text" ? "yes" : "no");
       }
+      await layout();
+      await consent(path === "text" ? "yes" : "no");
       assert.equal(
         await button("check").count(),
         path === "join" ? 2 : filled ? 3 : 0,
       );
-      if (path === "text")
-        assert.equal(
-          await button("shareText").getAttribute("aria-expanded"),
-          "true",
-        );
       assert.equal(await phone.locator(".row s").count(), 0);
       if (path === "text") {
         await click("shareText");
-        await click("shareText");
-        assert.equal(step(), "list");
         assert.match(await phone.locator(".list-share").innerText(), /6 eggs/);
+        await phone.locator(".list-share .secondary").click();
+        assert.equal(step(), "list");
+        assert.equal(
+          await button("shareText").getAttribute("aria-expanded"),
+          "false",
+        );
       }
       await share(path === "live" || path === "join", path === "join");
       await click("back");

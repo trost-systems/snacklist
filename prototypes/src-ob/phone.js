@@ -58,10 +58,10 @@ function handle(act, v) {
       return render();
     case "answer":
       s.partner = i;
-      return go("handoff");
+      return go(historySteps.at(-1) === "join" ? "labor" : "handoff");
     case "handoff":
       s.handoff = v;
-      return go(v === "join" ? "join" : "labor");
+      return go(["join", "text"].includes(v) ? v : "labor");
     case "join":
       if (!s.signed || v !== "246810") {
         s.notice = t(
@@ -70,7 +70,9 @@ function handle(act, v) {
         );
         break;
       }
-      return go("labor");
+      // An invitation opened from entry still needs the household answer.
+      s.handoff = "join";
+      return go(historySteps.at(-1) === "paste" ? "partner" : "labor");
     case "example":
       s.raw = example();
       break;

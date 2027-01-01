@@ -60,10 +60,10 @@ function handle(act, v) {
       return render();
     case "answer":
       s.partner = i;
-      return go("handoff");
+      return go(historySteps.at(-1) === "join" ? "labor" : "handoff");
     case "handoff":
       s.handoff = v;
-      return go(v === "join" ? "join" : "labor");
+      return go(["join", "text"].includes(v) ? v : "labor");
     case "join":
       if (!s.signed || v !== "246810") {
         s.notice = t(
@@ -72,7 +72,9 @@ function handle(act, v) {
         );
         break;
       }
-      return go("labor");
+      // An invitation opened from entry still needs the household answer.
+      s.handoff = "join";
+      return go(historySteps.at(-1) === "paste" ? "partner" : "labor");
     case "example":
       s.raw = example();
       break;
@@ -412,7 +414,7 @@ function sharing() {
   const open = s.items.filter((x) => !s.checked?.includes(x));
   return `<section class="list-share">
  ${btn("shareText", t("Share as text", "Als Text teilen"), "", "link", `aria-expanded="${!!s.share}"`)}
- ${s.share ? p(t("Preview only · ", "Nur Vorschau · ") + (open.map(name).join(", ") || t("No items yet", "Noch keine Artikel"))) : ""}
+ ${s.share ? p(t("Preview only · ", "Nur Vorschau · ") + (open.map(name).join(", ") || t("No items yet", "Noch keine Artikel"))) + btn("shareText", t("Back", "Zurück"), "", "secondary") : ""}
  </section>`;
 }
 function shareScreen(c) {
@@ -712,6 +714,7 @@ function winnerScreen(c) {
       );
     case "paste":
       return (
+        btn("handoff", c.joinWithCode, "join", "secondary") +
         h(t("From WhatsApp or Notes", "Aus WhatsApp oder Notizen")) +
         p(
           t(
@@ -725,20 +728,24 @@ function winnerScreen(c) {
         btn("example", t("Use example", "Beispiel einsetzen")) +
         primary(c.onboardingNext, "go", "partner")
       );
-    case "labor":
+    case "text":
       return (
-        img("pickle", "art") +
-        h(s.share ? t("Share preview", "Vorschau zum Teilen") : c.listMain) +
-        result() +
-        (s.share
-          ? p(
-              t(
-                "Demo only. Nothing sent.",
-                "Nur eine Demo. Es wurde nichts gesendet.",
-              ),
-            )
-          : "")
+        h(t("Share preview", "Vorschau zum Teilen")) +
+        p(
+          t(
+            "Demo only. Nothing sent.",
+            "Nur eine Demo. Es wurde nichts gesendet.",
+          ),
+        ) +
+        p(
+          s.items.map(name).join(", ") ||
+            t("No items yet", "Noch keine Artikel"),
+        ) +
+        primary(c.onboardingNext, "go", "labor") +
+        btn("back", t("Back", "Zurück"), "", "secondary")
       );
+    case "labor":
+      return img("pickle", "art") + h(c.listMain) + result();
     case "consent":
       return (
         h(
@@ -749,8 +756,20 @@ function winnerScreen(c) {
         ) +
         p(
           t(
-            "This demo sends and saves nothing.",
-            "Diese Demo sendet und speichert nichts.",
+            "We’d use your answer about who shops in your household and whether you pasted or typed a list. We’d exclude all list contents.",
+            "Wir würden auswerten, wer bei euch einkauft und ob du eine Liste eingefügt oder eingetippt hast. Den Inhalt deiner Liste würden wir nicht verwenden.",
+          ),
+        ) +
+        p(
+          t(
+            "With your consent, we’d send these answers to PostHog in the EU under an anonymous ID. We’d link them to your account only if you sign up later.",
+            "Mit deiner Zustimmung würden wir diese Antworten unter einer anonymen ID an PostHog in der EU senden. Nur wenn du dich später registrierst, würden wir sie mit deinem Konto verknüpfen.",
+          ),
+        ) +
+        p(
+          t(
+            "If you decline or make no choice, we store nothing.",
+            "Wenn du ablehnst oder nichts auswählst, speichern wir nichts.",
           ),
         ) +
         `<label class="choice"><input type="radio" name="analytics" value="yes">${t("Accept", "Zustimmen")}</label>
@@ -831,7 +850,7 @@ function winnerScreen(c) {
 function notes() {
   return `<section class="panel"><h2>${t("Compare the paths", "Wege im Vergleich")}</h2>
  <p><b>OB-R2</b> · ${t("Everyone sees Premium after list setup. Close, purchase or restore leads to optional consent, then the list.", "Nach dem Listenaufbau sehen alle Premium. Nach Schließen, Kauf oder Wiederherstellung folgt die freiwillige Einwilligung, dann die Liste.")}</p>
- <p><b>OB-R2B</b> · ${t("Only “We take turns” or “Shop together” triggers the offer. “Just me” goes straight to the list. No other signals.", "Nur „Wir wechseln uns ab“ oder „Wir gehen zusammen“ führt zum Angebot. „Nur ich“ führt direkt zur Liste. Keine weiteren Signale.")}</p>
+ <p><b>OB-R2B</b> · ${t("Only “We take turns” or “Shop together” triggers the offer. “Just me” goes straight to consent. Everyone sees consent before the list.", "Nur „Wir wechseln uns ab“ oder „Wir gehen zusammen“ führt zum Angebot. Bei „Nur ich“ folgt direkt die Einwilligungsfrage. Alle sehen sie vor der Liste.")}</p>
  <p>${t("Future research only — import from other list apps or parse free text with a fast, inexpensive model. This demo just splits pasted items and removes duplicates.", "Später untersuchen — Import aus anderen Listen-Apps oder Freitextanalyse mit einem schnellen, günstigen Modell. Die Demo trennt nur eingefügte Artikel und entfernt Duplikate.")}</p>
  <p><b>Legal</b> · ${t("Proposed only, pending review. With consent, send answer events to PostHog EU project 319492 under the anonymous ID. At sign-up, identify links them to the user ID. Without consent, store nothing. This replaces the device-only assumption. The demo neither saves nor sends answers.", "Vorschlag zur Prüfung. Mit Einwilligung gehen Antworten als Ereignisse unter der anonymen ID an PostHog EU, Projekt 319492. Bei Registrierung verknüpft identify sie mit der Nutzer-ID. Ohne Zustimmung nichts speichern. Das ersetzt die bisherige rein lokale Speicherung. Die Demo speichert und sendet keine Antworten.")}</p>
  <p>${[6, 5, 4].map((v) => `<a href="../ob-v${v}/?o=obw">OB-W v${v}</a>`).join(" · ")}</p></section>`;
@@ -858,6 +877,7 @@ const steps = {
   partner: ["Who shops?", "Wer kauft ein?"],
   handoff: ["Handoff", "Übergabe"],
   join: ["Join", "Beitreten"],
+  text: ["Share preview", "Vorschau zum Teilen"],
   share: ["Share list", "Liste teilen"],
   labor: ["Labor", "Aufbau"],
   pay: ["Paywall", "Preise"],
@@ -890,7 +910,7 @@ function jump(key) {
   if (key === "success") s.paid = 0;
   if (["list", "more", "setup"].includes(key)) finish();
   if (key === "setup") step = "list";
-  if (key === "share" || key === "join") step = "handoff";
+  if (["share", "join", "text"].includes(key)) step = "handoff";
   go(key);
 }
 function finish() {
@@ -914,7 +934,6 @@ function go(key) {
       s.title = t("Shared list", "Gemeinsame Liste");
     } else {
       s.items = parse(s.raw ?? "");
-      s.share = s.handoff === "text";
     }
   }
   s.notice = "";
@@ -991,8 +1010,7 @@ function render(keep = false) {
     timer = setTimeout(
       () => {
         const offer = o === 0 || s.partner === 0 || s.partner === 1;
-        if (!offer) finish();
-        go(offer ? "pay" : "list");
+        go(offer ? "pay" : "consent");
       },
       Math.max(0, s.deadline - performance.now()),
     );

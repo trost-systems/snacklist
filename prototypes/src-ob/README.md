@@ -11,14 +11,17 @@ OB-R2B uses /onboarding/ob/?o=obr2b. Both start with the OB5 paste field.
 The preview updates as you type. Blank Continue leaves the list empty.
 OB3 household choices follow. Share list opens simulated account creation
 when signed out, then immediately shows the demo invitation. Text export
-requires no account. Join requires sign-in and code 246810. A nonempty
+requires no account. Continue advances from the text preview and Back
+returns to handoff. The inline preview has its own Back control.
+Join is available at entry and handoff. It requires sign-in and code 246810.
+Joining from entry asks the household question after code validation. A nonempty
 private draft stays separate and accessible after joining. Only the owner
 or an admin can invite others. A joined member can still export text.
 The paywall illustrates the assistant tick_items action on open items.
 It labels sample data for empty and demo joined lists and never changes
 the actual list or calls an assistant.
 Setup shows the actual result for 1.2 seconds. OB-R2 always shows Premium.
-OB-R2B goes directly to the list for Just me. The other answers show Premium.
+OB-R2B goes directly to consent for Just me. The other answers show Premium.
 Close or continue free leads through optional consent to the editable list.
 Purchases and restores show the simulated result first. No answers are
 persisted or transmitted. Jump controls reset the demo with sample data.
@@ -38,7 +41,7 @@ The clips use local assets and never control navigation or setup timing.
 - The optional store editor shows milk and toothpaste grouped by store type.
 
 Entry, household and handoff decisions all precede setup. The only automatic
-transition is from setup to the offer or the existing OB-R2B direct list path.
+transition is from setup to the offer or, for OB-R2B without an offer, to consent.
 
 ### Frozen versions
 

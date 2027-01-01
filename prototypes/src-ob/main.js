@@ -19,6 +19,7 @@ const steps = {
   partner: ["Who shops?", "Wer kauft ein?"],
   handoff: ["Handoff", "Übergabe"],
   join: ["Join", "Beitreten"],
+  text: ["Share preview", "Vorschau zum Teilen"],
   share: ["Share list", "Liste teilen"],
   labor: ["Labor", "Aufbau"],
   pay: ["Paywall", "Preise"],
@@ -51,7 +52,7 @@ function jump(key) {
   if (key === "success") s.paid = 0;
   if (["list", "more", "setup"].includes(key)) finish();
   if (key === "setup") step = "list";
-  if (key === "share" || key === "join") step = "handoff";
+  if (["share", "join", "text"].includes(key)) step = "handoff";
   go(key);
 }
 function finish() {
@@ -75,7 +76,6 @@ function go(key) {
       s.title = t("Shared list", "Gemeinsame Liste");
     } else {
       s.items = parse(s.raw ?? "");
-      s.share = s.handoff === "text";
     }
   }
   s.notice = "";
@@ -152,8 +152,7 @@ function render(keep = false) {
     timer = setTimeout(
       () => {
         const offer = o === 0 || s.partner === 0 || s.partner === 1;
-        if (!offer) finish();
-        go(offer ? "pay" : "list");
+        go(offer ? "pay" : "consent");
       },
       Math.max(0, s.deadline - performance.now()),
     );
