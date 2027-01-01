@@ -599,12 +599,14 @@ String? _linkHere(Uri uri) {
 class RedirectMemory() {
   Session? _last;
   Uri? _signedOutAt;
+  RouteInformation? _signOutSource;
   String? _next;
 
   /// [authRedirect] with what this remembers.
   String? redirect(
     Session session,
     Uri uri, {
+    RouteInformation? source,
     bool askConsent = false,
     String? pendingInvite,
     OnboardingDraft? draft,
@@ -617,10 +619,17 @@ class RedirectMemory() {
         session is SignedOut &&
         (_last is NeedsHousehold ||
             _last is InHousehold ||
-            uri == _signedOutAt);
+            (uri == _signedOutAt && identical(source, _signOutSource)));
     _last = session;
-    // At the start screen itself the sign-out has arrived.
-    _signedOutAt = justSignedOut && uri.path != startPath ? uri : null;
+    // GoRouter checks /start before publishing it. A refresh in that gap
+    // replays the old route. A later link has its own RouteInformation.
+    if (justSignedOut && uri.path != startPath) {
+      _signedOutAt = uri;
+      _signOutSource = source;
+    } else if (source == null || !identical(source, _signOutSource)) {
+      _signedOutAt = null;
+      _signOutSource = null;
+    }
     if (justSignedOut) {
       _next = null;
     } else if (session is SignedOut) {
@@ -863,6 +872,7 @@ GoRouter buildRouter(
       final target = memory.redirect(
         session.state,
         state.uri,
+        source: GoRouter.of(context).routeInformationProvider.value,
         askConsent: analytics.asksConsent,
         pendingInvite: pendingInvite.code,
         draft: onboarding.state,

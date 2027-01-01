@@ -181,7 +181,7 @@ void main() {
     },
   );
 
-  testWidgets('a sign-out in More goes to the plain start screen', (
+  testWidgets('signing back in after signing out in More opens the list', (
     tester,
   ) async {
     await pumpRouter(tester, household);
@@ -189,8 +189,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(location(), '/more');
     sessions.add(const SignedOut());
+    // Another refresh before the start screen has rendered.
+    await tester.idle();
+    router.refresh();
     await tester.pumpAndSettle();
     expect(location(), '/start');
+    await tester.tap(find.byKey(const ValueKey('start-log-in')));
+    await tester.pumpAndSettle();
+    sessions.add(household);
+    await tester.pumpAndSettle();
+    expect(location(), '/');
+    expect(
+      tester
+          .widget<StatefulNavigationShell>(find.byType(StatefulNavigationShell))
+          .currentIndex,
+      0,
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('a new More link after sign-out still opens More', (
+    tester,
+  ) async {
+    await pumpRouter(tester, household);
+    router.go('/more');
+    await tester.pumpAndSettle();
+    sessions.add(const SignedOut());
+    await tester.pumpAndSettle();
+    expect(location(), '/start');
+    router.go('/more');
+    await tester.pumpAndSettle();
+    expect(location(), '/login?next=%2Fmore');
+    sessions.add(household);
+    await tester.pumpAndSettle();
+    expect(location(), '/more');
     await unmount(tester);
   });
 
