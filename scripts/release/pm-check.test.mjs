@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import process from 'node:process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -43,12 +44,12 @@ const groups = {
   product: ['app/lib/list.dart', 'app/l10n/en.arb', 'app/lib/l10n/app.dart', 'site/content/index.md',
     'site/public/text', 'app/web/index.html', 'app/fastlane/metadata/en/title.txt',
     'releases/changelog/v.json', '.cursor/skills/verify-snacklist/features/FEATURES-FOR-WRITERS.md'],
-  public_or_legal: ['docs/ANALYTICS.md', 'docs/PRIVACY_DATA_MAP.md', 'docs/consent/a', 'docs/legal/b',
+  publicOrLegal: ['docs/ANALYTICS.md', 'docs/PRIVACY_DATA_MAP.md', 'docs/consent/a', 'docs/legal/b',
     'docs/store/c', 'docs/CHANGELOG.md', 'scripts/release/changelog.mjs', 'scripts/release/record.mjs',
     'scripts/write-public-text.sh', 'scripts/store-screenshots.sh', 'scripts/hold-flip-draft.sh',
     'scripts/waitlist/invite.ts', 'scripts/iap/product.ts', 'scripts/iap/apple_product.ts',
     'scripts/iap/google_product.ts'],
-  sensitive_golden: ['app/test/terms.png', 'app/test/design/goldens/consent.txt', 'app/test/onboarding/screen_golden_test.dart'],
+  sensitiveGolden: ['app/test/terms.png', 'app/test/design/goldens/consent.txt', 'app/test/onboarding/screen_golden_test.dart'],
   unknown: ['site/scripts/build.js', 'supabase/config.toml', 'app/fastlane/Fastfile', 'releases/releases.json',
     'marketing/post.md', 'app/library/file', 'README.md'],
 };

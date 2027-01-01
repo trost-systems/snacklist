@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import process from 'node:process';
 import { parseArgs } from 'node:util';
 
 const product = [
@@ -19,11 +20,11 @@ function ruleFor(path, binary) {
   if (binary) return 'binary';
   if (exceptions.has(path) || /^docs\/(consent|legal|store|public)\//.test(path) ||
       /^scripts\/.*(public[-_]?(text|copy|notes)|(?:write|generate)[-_]?(copy|changelog|release[-_]notes|store[-_]listing))/i.test(path)) {
-    return 'public_or_legal';
+    return 'publicOrLegal';
   }
   if (path.startsWith('app/test/') && /golden|\.png$/i.test(path) &&
       /consent|privacy|legal|terms|cookie|billing|refund|telemetry|onboarding|paywall|premium|purchase|subscription|settings|analytics|auth|login|permission|tracking|checkout|pricing/i.test(path)) {
-    return 'sensitive_golden';
+    return 'sensitiveGolden';
   }
   return internal.some(prefix => path.startsWith(prefix)) ? 'internal' : 'unknown';
 }
