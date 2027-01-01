@@ -11,7 +11,7 @@ import { Buffer } from 'node:buffer';
 // A. A name pattern cannot identify every section 4.6 SDK. Only admit known
 // non-SDK registry identities. Unknown names, scopes, aliases and case variants
 // require review, including when nested under another package.
-const eligible = new Set(['npm:ws', 'npm:lodash', 'npm:semver', 'npm:parse5', 'jsr:@std/assert']);
+const eligible = new Set(['npm:ws', 'npm:lodash', 'npm:semver', 'npm:parse5']);
 function licensed(name, from, to) {
   return eligible.has(name) && typeof from.license === 'string' &&
     from.license.trim() !== '' && from.license === to.license;
@@ -47,12 +47,26 @@ function sri(value) {
   return bytes.length * 8 === Number(match[1]) && bytes.toString('base64') === match[2];
 }
 
-function validVersion(value) {
-  return typeof value === 'string' && version.test(value);
+// Load only for rule A. A missing parser is caught by inspect and requires review.
+let parser;
+function semver() {
+  parser ??= createRequire(import.meta.url)('../../site/node_modules/semver');
+  return parser;
 }
 
-function validDependencies(pkg) {
-  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+function validVersion(value) {
+  return typeof value === 'string' && version.test(value) && semver().valid(value) === value;
+}
+
+const directFields = ['dependencies', 'devDependencies', 'optionalDependencies'];
+const dependencyFields = [...directFields, 'peerDependencies'];
+
+function validPackage(pkg) {
+  if (!record(pkg) || ('name' in pkg && typeof pkg.name !== 'string') ||
+      ('version' in pkg && !validVersion(pkg.version)) ||
+      ('license' in pkg && typeof pkg.license !== 'string') ||
+      ('resolved' in pkg && typeof pkg.resolved !== 'string')) return false;
+  for (const field of dependencyFields) {
     if (!(field in pkg)) continue;
     if (!record(pkg[field])) return false;
     for (const spec of Object.values(pkg[field])) {
@@ -64,12 +78,12 @@ function validDependencies(pkg) {
 
 const npmEntry = /^(?:node_modules\/(?:@[\w.-]+\/)?[\w.-]+\/)*node_modules\/((?:@[\w.-]+\/)?[\w.-]+)$/;
 function validNpm(lock) {
-  if (![2, 3].includes(lock.lockfileVersion) || !record(lock.packages) || !record(lock.packages[''])) return false;
+  if (!validPackage(lock) || ![2, 3].includes(lock.lockfileVersion) || !record(lock.packages) || !record(lock.packages[''])) return false;
   // A second legacy dependency tree could disagree with the packages map.
-  if ('dependencies' in lock || 'integrity' in lock || ('version' in lock && !validVersion(lock.version))) return false;
+  if (dependencyFields.some(field => field in lock) || 'integrity' in lock ||
+      ('requires' in lock && typeof lock.requires !== 'boolean')) return false;
   for (const [key, pkg] of Object.entries(lock.packages)) {
-    if (!record(pkg) || (key && !npmEntry.test(key)) || !validDependencies(pkg)) return false;
-    if ((key || 'version' in pkg) && !validVersion(pkg.version)) return false;
+    if (!validPackage(pkg) || (key && (!npmEntry.test(key) || !('version' in pkg)))) return false;
     if ('integrity' in pkg && !sri(pkg.integrity)) return false;
   }
   return true;
@@ -78,8 +92,8 @@ function validNpm(lock) {
 // Direct manifest edits require matching root specs and actual upgraded
 // packages in the sibling lock. Never infer a licence from the manifest.
 function directBump(a, b, oldLock, newLock) {
-  if (!validDependencies(a) || !validDependencies(b)) return false;
-  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+  if (!validPackage(a) || !validPackage(b)) return false;
+  for (const field of directFields) {
     for (const [name, old] of Object.entries(a[field] ?? {})) {
       const next = b[field]?.[name];
       if (old === next) continue;
@@ -95,83 +109,41 @@ function directBump(a, b, oldLock, newLock) {
   return same(a, b);
 }
 
-function npmBump(a, b) {
+function satisfiesAll(packages, name, resolved) {
+  return packages.every(pkg => dependencyFields.every(field => {
+    const range = pkg[field]?.[name];
+    return range === undefined || semver().satisfies(resolved, range);
+  }));
+}
+
+function npmBump(a, b, manifest) {
   if (!validNpm(a) || !validNpm(b)) return false;
+  const declarations = Object.values(b.packages);
+  if (manifest) {
+    const next = json(manifest.after);
+    if (!directBump(json(manifest.before), next, a.packages, b.packages)) return false;
+    declarations.push(next);
+  }
+  // Normalize only verified leaves, then compare the entire ordered trees.
   if (!directBump(a.packages[''], b.packages[''], a.packages, b.packages)) return false;
   let changed = false;
   for (const [key, from] of Object.entries(a.packages)) {
     const to = b.packages[key];
     if (!key || same(from, to)) continue;
     const name = npmEntry.exec(key)?.[1];
-    if (!name ||
+    if (!name || !to ||
         'name' in from || 'link' in from || !licensed('npm:' + name, from, to) ||
         !bump(from.version, to.version)) return false;
     const tarball = version => 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + version + '.tgz';
     if (from.resolved !== tarball(from.version) || to.resolved !== tarball(to.version)) return false;
+    if (!from.integrity || !to.integrity || from.integrity === to.integrity ||
+        !satisfiesAll(declarations, name, to.version)) return false;
     from.resolved = to.resolved;
-    if ('integrity' in from && 'integrity' in to) from.integrity = to.integrity;
+    from.integrity = to.integrity;
     from.version = to.version;
     changed = true;
   }
   return changed && same(a, b);
-}
-
-const denoPin = /^((?:@[\w.-]+\/)?[\w.-]+)@([\d.]+)$/;
-function validDeno(lock) {
-  if (lock.version !== '5' || !record(lock.specifiers)) return false;
-  for (const [key, value] of Object.entries(lock.specifiers)) {
-    const spec = /^(npm|jsr):((?:@[\w.-]+\/)?[\w.-]+)@[~^]?\d+(?:\.\d+){0,2}$/.exec(key);
-    if (!spec || !validVersion(value) || !record(lock[spec[1]]?.[spec[2] + '@' + value])) return false;
-  }
-  const dependencies = pkg => !('dependencies' in pkg) ||
-    (Array.isArray(pkg.dependencies) && pkg.dependencies.every(d => typeof d === 'string' && d.length > 0));
-  if ('workspace' in lock && (!record(lock.workspace) || !dependencies(lock.workspace))) return false;
-  for (const registry of ['npm', 'jsr']) {
-    if (!(registry in lock)) continue;
-    if (!record(lock[registry])) return false;
-    for (const [key, pkg] of Object.entries(lock[registry])) {
-      if (!validVersion(denoPin.exec(key)?.[2]) || !record(pkg) || !dependencies(pkg)) return false;
-      if ('license' in pkg && typeof pkg.license !== 'string') return false;
-      if (typeof pkg.integrity !== 'string' ||
-          !(registry === 'npm' ? sri(pkg.integrity) : /^[a-f0-9]{64}$/.test(pkg.integrity))) return false;
-    }
-  }
-  return true;
-}
-
-// Deno includes the version in the package key. Only rewrite exact
-// references to the same upgraded package, never arbitrary strings.
-function denoBump(a, b) {
-  if (!validDeno(a) || !validDeno(b)) return false;
-  const upgrade = (old, next) => {
-    const from = denoPin.exec(old);
-    const to = denoPin.exec(next);
-    return from && to && from[1] === to[1] && bump(from[2], to[2]);
-  };
-  const replacements = new Map();
-  for (const registry of ['npm', 'jsr']) {
-    if (!a[registry]) continue;
-    const keys = Object.keys(b[registry]);
-    if (keys.length !== Object.keys(a[registry]).length) return false;
-    a[registry] = Object.fromEntries(Object.entries(a[registry]).map(([key, pkg], i) => {
-      const next = keys[i];
-      if (key === next) return [key, pkg];
-      if ('name' in pkg || !upgrade(key, next) || !licensed(registry + ':' + denoPin.exec(key)[1], pkg, b[registry][next])) throw new Error('unknown Deno pin');
-      replacements.set(registry + ':' + key, registry + ':' + next);
-      return [next, { ...pkg, integrity: b[registry][next].integrity }];
-    }));
-  }
-  const replace = key => replacements.get(key) ?? key;
-  if (a.specifiers) {
-    if (Object.keys(a.specifiers).length !== Object.keys(b.specifiers).length) return false;
-    a.specifiers = Object.fromEntries(Object.entries(a.specifiers).map(([key, value]) => {
-      const name = key.slice(0, key.lastIndexOf('@') + 1);
-      const next = replacements.get(name + value);
-      return [replace(key), next ? next.slice(name.length) : value];
-    }));
-  }
-  if (a.workspace?.dependencies) a.workspace.dependencies = a.workspace.dependencies.map(replace);
-  return replacements.size > 0 && same(a, b);
 }
 
 // B. Only trust ancestry on a locally supplied ref for this action repository.
@@ -224,20 +196,22 @@ function actionBump(before, after) {
   return expected === after && same(a, b);
 }
 
-function allowed(path, before, after, changes) {
+function allowed(path, before, after, changes, unchangedManifest) {
   if (!before || !after || before === after || /[\0\r\u2028\u2029]/.test(before + after)) return false;
   if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(path)) return actionBump(before, after);
   const file = path.split('/').at(-1);
-  if (!['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'deno.lock'].includes(file)) return false;
-  const a = json(before);
-  const b = json(after);
-  if (same(a, b)) return false;
-  if (file === 'deno.lock') return denoBump(a, b);
-  if (file !== 'package.json') return npmBump(a, b);
-  const sibling = path.slice(0, -file.length) + 'package-lock.json';
-  const locks = changes.filter(change => change.paths?.[0] === sibling);
-  if (locks.length !== 1) return false;
-  return directBump(a, b, json(locks[0].before).packages, json(locks[0].after).packages);
+  if (file !== 'package.json' && file !== 'package-lock.json') return false;
+  const dir = path.slice(0, -file.length);
+  const siblings = name => changes.filter(change => change.paths?.[0] === dir + name);
+  // Validate both files together when visiting the lock, regardless of diff order.
+  if (file === 'package.json') {
+    return siblings('package-lock.json').length === 1 && !same(json(before), json(after));
+  }
+  const manifests = siblings('package.json');
+  if (manifests.length > 1 || siblings(file).length !== 1) return false;
+  const manifest = manifests[0] ?? (unchangedManifest === undefined ? null :
+    { before: unchangedManifest, after: unchangedManifest });
+  return npmBump(json(before), json(after), manifest);
 }
 
 // Verify every hunk's declared line counts; an incomplete patch must never pass.
@@ -290,7 +264,7 @@ function inspect(changes) {
   if (!Array.isArray(changes)) throw new Error('expected file list');
   const reasons = [];
   if (!changes.length) reasons.push({ path: null, trigger: 'no changes to inspect' });
-  for (const { paths, status, patch, before, after, undecidable } of changes) {
+  for (const { paths, status, patch, before, after, undecidable, unchangedManifest } of changes) {
     const path = paths?.at(-1);
     let trigger = undecidable;
     if (!trigger) {
@@ -300,7 +274,7 @@ function inspect(changes) {
         trigger = 'missing, incomplete or uninspectable change';
       } else {
         try {
-          if (allowed(path, before, after, changes)) continue;
+          if (allowed(path, before, after, changes, unchangedManifest)) continue;
           trigger = 'outside the dependency and action ref exceptions';
         } catch { trigger = 'cannot verify both file versions'; }
       }
@@ -366,6 +340,12 @@ function collect(base, head) {
       if (change.status === 'M') {
         change.before = text(run(['cat-file', 'blob', `${mergeBase}:${change.paths[0]}`]));
         change.after = text(bytes);
+        if (change.paths[0].split('/').at(-1) === 'package-lock.json') {
+          const sibling = change.paths[0].slice(0, -'package-lock.json'.length) + 'package.json';
+          if (!changes.some(c => c.paths[0] === sibling)) {
+            change.unchangedManifest = text(run(['cat-file', 'blob', mergeBase + ':' + sibling]));
+          }
+        }
       }
       change.patch_id = patchId(patch);
       if (!change.patch_id && !/^(?:similarity index|rename from|rename to|old mode|new mode)/m.test(change.patch)) throw new Error('missing patch-id');

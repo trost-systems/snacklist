@@ -62,29 +62,27 @@ two exceptions below. The checker compares the complete files at the
 merge base and the proposed head. A single unexplained edit sends the
 whole PR to Legal.
 
-**A. A patch or minor increase of an existing dependency.** Both lock
-entries must record the same nonempty licence. Only stable three-part
-versions qualify. Major changes, downgrades, new packages, source changes
-and changes to the dependency graph require review. The corresponding npm
-registry URL and integrity digest may change. For example, #1021 updated
-`ws` from 8.23.3 to 8.23.4 with MIT recorded on both sides.
+**A. An npm patch or minor increase.** Only existing `ws`, `lodash`,
+`semver` and `parse5` entries in `package-lock.json` v2 or v3 qualify.
+Both entries must record the same nonempty licence, stable three-part
+versions, canonical npm tarball URLs for those versions and different
+valid integrity digests. For example, #1021 updated `ws` from 8.23.3 to
+8.23.4 with MIT recorded on both sides. Major changes, downgrades,
+aliases and section 4.6 SDKs always require review.
 
-Section 4.6 SDKs always require review, direct or transitive, including
-purchases, analytics, authentication, push, email, speech, camera, location,
-AI and device identifiers. The classifier admits only known non-SDK
-identities (`npm:ws`, `npm:lodash`, `npm:semver`, `npm:parse5` and
-`jsr:@std/assert`). Unknown packages, aliases and other scopes go to Legal.
+The checker validates both snapshots of the lock and its sibling
+`package.json`. It requires plain objects for the lock, package entries
+(including the root) and manifest, string names, valid versions when
+present and dependency maps of strings. The new version must satisfy
+every declaring range in the lock root, parent packages and manifest.
+Malformed data, a parallel legacy dependency tree, unsupported ranges
+or a missing `semver` parser send the change to Legal.
 
-The checker requires an npm packages map with a root object and no
-parallel legacy dependency tree. Each upgraded entry needs its canonical
-npm registry tarball URL on both sides, including nested packages. Aliases,
-unsupported ranges and malformed integrity digests require review.
-For Deno, only version 5 locks with typed specifiers and registry entries
-qualify.
-A package.json dependency change must match the corresponding root and
-package versions in a changed sibling package-lock.json. Key order must
-stay intact, including conditional exports. Standalone manifests, Pub,
-Gem and Swift locks, and npm or Deno entries without licences require review.
+Only version, resolved URL and integrity may change in upgraded entries.
+Matching dependency range edits in the lock root and sibling manifest
+may accompany the bump. All other fields and key order must stay intact,
+including conditional exports. Standalone manifests, every `deno.lock`
+change and all other lock formats require review.
 
 **B. A verified forward GitHub Action update.** In a workflow under
 `.github/workflows/`, only an existing step's full 40-hex commit SHA may

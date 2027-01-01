@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -184,6 +185,7 @@ function lock(version, name = 'ws', license = 'MIT', parent = '') {
   return JSON.stringify({ lockfileVersion: 3, packages: {
     '': {},
     [parent + 'node_modules/' + name]: { version, license,
+      integrity: 'sha512-' + createHash('sha512').update(version).digest('base64'),
       resolved: 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + version + '.tgz' },
   } });
 }
@@ -199,6 +201,8 @@ test('direct and nested npm bumps require canonical identity and plain dependenc
     };
     const check = (...args) => decision('package-lock.json', file('1.2.3', ...args), file('1.2.4', ...args));
     assert.equal(check('^1.2.3'), safe);
+    assert.equal(check('1.2.3'), legal);
+    assert.equal(check('~1.2.3'), safe);
     assert.equal(check('^1.2.3', false), legal);
     assert.equal(check('npm:posthog-js@^1.2.3', false), legal);
     assert.equal(check('npm:posthog-js@^1.2.3'), legal);
@@ -208,6 +212,10 @@ test('direct and nested npm bumps require canonical identity and plain dependenc
 
 test('malformed unchanged npm metadata holds a licensed bump', () => {
   for (const corrupt of [
+    p => { p[''] = { name: false }; },
+    p => { p[''].version = []; },
+    p => { p[''].devDependencies = []; },
+    p => { p[''].optionalDependencies = { ws: false }; },
     p => { p[''] = false; }, p => { delete p['']; }, p => { p[''] = []; },
     p => { p['node_modules/ws'].integrity = 'broken'; },
     p => { p['node_modules/ws'].integrity = 'sha512-AAAA'; },
@@ -223,7 +231,56 @@ test('malformed unchanged npm metadata holds a licensed bump', () => {
   }
 });
 
-test('Deno rejects invalid lock versions, non-string specifiers and malformed entries', () => {
+test('every root and parent range must admit the new resolution', () => {
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+    const file = (version, root, parent) => {
+      const data = JSON.parse(lock(version));
+      data.lockfileVersion = 2;
+      data.packages[''][field] = { ws: root };
+      data.packages['node_modules/foo'] = { version: '2.0.0', [field]: { ws: parent } };
+      return JSON.stringify(data);
+    };
+    const check = (...args) => decision('package-lock.json', file('1.2.3', ...args), file('1.3.0', ...args));
+    assert.equal(check('^1.2.3', '>=1.2.3'), safe);
+    assert.equal(check('1.2.3', '^1.2.3'), legal);
+    assert.equal(check('^1.2.3', '~1.2.3'), legal);
+  }
+});
+
+test('npm requires changed integrity, canonical tarballs and no unrelated edits', () => {
+  const before = lock('1.2.3');
+  const after = lock('1.2.4');
+  const check = (a, b) => decision('package-lock.json', a, b);
+  const omit = s => s.replace(/,"integrity":"[^"]+"/, '');
+  assert.equal(check(omit(before), omit(after)), legal);
+  assert.equal(check(before, before.replaceAll('1.2.3', '1.2.4')), legal);
+  assert.equal(check(before, after.replace('ws-1.2.4.tgz', 'ws-1.2.3.tgz')), legal);
+  assert.equal(check(before, after.replace('"MIT"', '"MIT","dev":true')), legal);
+  assert.equal(decision('npm-shrinkwrap.json', before, after), legal);
+  for (const name of ['ws', 'lodash', 'semver', 'parse5']) {
+    assert.equal(check(lock('1.2.3', name), lock('1.2.4', name)), safe);
+  }
+});
+
+test('sibling manifests must be well formed and satisfy even unchanged ranges', () => {
+  const file = v => {
+    const data = JSON.parse(lock(v));
+    data.packages[''].dependencies = { ws: v };
+    return JSON.stringify(data);
+  };
+  const pair = edit('package-lock.json', file('1.2.3'), file('1.2.4'));
+  for (const extra of [{ version: [] }, { version: 'invalid' }, { name: false },
+    { devDependencies: [] }, { optionalDependencies: { ws: 42 } }, { peerDependencies: { ws: '1.2.3' } }]) {
+    const manifest = v => JSON.stringify({ ...extra, dependencies: { ws: v } });
+    assert.equal(classify([edit('package.json', manifest('1.2.3'), manifest('1.2.4')), pair]).decision, legal);
+  }
+  const check = unchangedManifest => classify([{ ...pair, unchangedManifest }]).decision;
+  assert.equal(check('{"dependencies":{"ws":"1.2.3"}}'), legal);
+  assert.equal(check('{"dependencies":{"ws":"^1.2.3"}}'), safe);
+  assert.equal(check('[]'), legal);
+});
+
+test('all Deno locks require review, including valid npm bumps', () => {
   const file = (v, mutate = () => {}) => {
     const data = { version: '5', specifiers: { 'npm:ws@^1.2.3': v }, npm: {
       ['ws@' + v]: { license: 'MIT', integrity: 'sha512-' + Buffer.alloc(64, Number(v.at(-1))).toString('base64') },
@@ -232,7 +289,7 @@ test('Deno rejects invalid lock versions, non-string specifiers and malformed en
     return JSON.stringify(data);
   };
   const path = 'deno.lock';
-  assert.equal(decision(path, file('1.2.3'), file('1.2.4')), safe);
+  assert.equal(decision(path, file('1.2.3'), file('1.2.4')), legal);
   for (const corrupt of [
     d => { d.version = 'oops'; }, d => { d.specifiers = []; },
     (d, v) => { d.npm['ws@' + v].dependencies = [false]; },
@@ -298,7 +355,7 @@ test('Pub files have no recorded licence', () => {
   }
 });
 
-test('Deno pins must keep their registry, name, dependency graph and licence', () => {
+test('Deno JSR changes always require review, including inconsistent ranges and malformed remote', () => {
   const lock = (v, digest) => JSON.stringify({
     version: '5', specifiers: { ['jsr:@std/assert@' + v]: v },
     jsr: { ['@std/assert@' + v]: { integrity: digest.repeat(64), license: 'MIT' } },
@@ -306,7 +363,13 @@ test('Deno pins must keep their registry, name, dependency graph and licence', (
   });
   const a = lock('1.0.19', 'a');
   const b = lock('1.0.20', 'b');
-  assert.equal(decision('scripts/deno.lock', a, b), safe);
+  assert.equal(decision('scripts/deno.lock', a, b), legal);
+  const ranged = (v, remote) => JSON.stringify({
+    version: '5', specifiers: { 'jsr:@std/assert@~1.2.3': v }, remote,
+    jsr: { ['@std/assert@' + v]: { integrity: (v === '1.2.3' ? 'a' : 'b').repeat(64), license: 'MIT' } },
+  });
+  assert.equal(decision('deno.lock', ranged('1.2.3'), ranged('1.3.0')), legal);
+  assert.equal(decision('deno.lock', ranged('1.2.3', false), ranged('1.2.4', false)), legal);
   const missing = s => s.replace(',"license":"MIT"', '');
   assert.equal(decision('scripts/deno.lock', missing(a), missing(b)), legal);
   assert.equal(decision('scripts/deno.lock', missing(a), b), legal);
