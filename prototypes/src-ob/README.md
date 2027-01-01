@@ -19,7 +19,17 @@ Only OB-W’s explicit Save writes preferences to this browser’s local storage
 Clear saved preferences in More removes them. All other state is in memory.
 No analytics, real sharing, authentication or payments are involved.
 Restore simulates an existing yearly purchase when none was made.
-Prices use the German storefront in app/ios/Snacklist.storekit for both languages.
+OB-W v4 defaults to US for English and DE for German. Use the Storefront
+control or append &store=DE, &store=US, &store=GB or &store=AU to pin
+a storefront across language changes. Remove store from the URL to follow
+the language again. See [LEGAL-COPY.md](LEGAL-COPY.md) for all pricing
+sources, example amounts and the bilingual review inventory. The older
+comparisons retain their German storefront.
+
+Groceries go to the first selected grocery store. Recognized household
+items prefer the first selected drugstore. If neither has a suitable match,
+the first stop wins. This keeps similar items together without guessing
+which store stocks which item. Move to store overrides the default per item.
 Use ?o=obw&step=pay&billed=1 to simulate a still-billed subscription and
 select Lifetime to exercise the second confirmation.
 
@@ -28,4 +38,4 @@ plan selection. It chooses the first row for single-choice questions, one
 starter where needed, two pantry items for OB2, two stores and two staples
 for OB4, and the six-item sample for OB5. It declines consent and defers
 sharing. Decision groups are a manual design count. Times are modeled.
-Screenshots are written to docs/screenshots/ob.
+Screenshots are written to prototypes/src-ob/node_modules/.cache/ob to leave tracked docs untouched.

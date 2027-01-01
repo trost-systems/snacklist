@@ -345,7 +345,7 @@ function plans() {
     ["Yearly", "Monthly", "Lifetime"],
     ["Jährlich", "Monatlich", "Lifetime"],
   );
-  return names.map((label, i) => label + " · " + euro(cents[i]));
+  return names.map((label, i) => label + " · " + price(i) + examplePrice(i));
 }
 const restore = () =>
   btn("restore", t("Restore purchases", "Käufe wiederherstellen"), "", "link");
@@ -353,8 +353,10 @@ const free = () =>
   btn("go", t("Continue free", "Weiter kostenlos nutzen"), "list", "secondary");
 function paywall() {
   const c = copy[t("en", "de")];
-  const monthly = euro(cents[1]);
-  const equivalent = euro(Math.round(cents[0] / 12));
+  const monthly = price(1);
+  const equivalent = winner()
+    ? price(0, true)
+    : euro(Math.round(cents[0] / 12));
   const detail = t(
     `About ${equivalent} per month, billed yearly.`,
     `Rechnerisch rund ${equivalent} pro Monat, abgerechnet jährlich.`,
@@ -369,45 +371,71 @@ function paywall() {
   ][s.plan];
   const buy = [c.premiumBuyYearly, c.premiumBuyMonthly, c.premiumBuyLifetime][
     s.plan
-  ].replace("{price}", euro(cents[s.plan]));
+  ].replace("{price}", price(s.plan));
   if (winner() && s.confirming) return lifetimeWarning(c);
-  return (
-    h("Snacklist Premium") +
-    p(connect()) +
-    p(
-      t(
-        "Lists, sharing, Siri and Alexa are free.",
-        "Listen, Teilen, Siri und Alexa sind kostenlos.",
-      ),
-    ) +
-    (winner() ? free() : "") +
-    "<small>" +
-    t("German store prices", "Preise im deutschen Store") +
-    "</small>" +
-    plans()
-      .map((x, i) =>
-        select(
-          "plan",
-          i
-            ? x
-            : `<span><strong class="year-total">${x}</strong><small>${detail}</small></span>`,
-          i,
-          i === s.plan,
-        ),
-      )
-      .join("") +
+  const limits =
     "<small class='limits'>" +
     t(
       "Up to 1,000 requests per account per day across assistants and API keys. Each assistant call counts. Resets at 00:00 UTC. Each API key allows 20 requests in a burst, refilling at 60 per minute. Create up to 50 items per request.",
       "Bis zu 1.000 Anfragen pro Konto und Tag für Assistenten und API-Schlüssel zusammen. Jeder Assistentenaufruf zählt. Neustart um 00:00 UTC. Pro API-Schlüssel 20 Anfragen direkt hintereinander, danach kommen 60 pro Minute hinzu. Pro Anfrage bis zu 50 Artikel anlegen.",
     ) +
-    "</small>" +
-    reassurance() +
+    "</small>";
+  const actions =
     '<small aria-live="polite" class="renewal">' +
     legal +
     "</small>" +
     primary(buy, "buy") +
-    free()
+    free();
+  const tiles = plans()
+    .map((x, i) =>
+      select(
+        "plan",
+        i
+          ? x
+          : `<span>${winner() ? t("Yearly", "Jährlich") + ' <strong class="year-total">' + price(0) + "</strong>" + examplePrice(0) : '<strong class="year-total">' + x + "</strong>"}<small>${detail}</small></span>`,
+        i,
+        i === s.plan,
+      ),
+    )
+    .join("");
+  const included = p(
+    t(
+      "Lists, sharing, Siri and Alexa are free.",
+      "Listen, Teilen, Siri und Alexa sind kostenlos.",
+    ),
+  );
+  const title = h("Snacklist Premium");
+  if (!winner())
+    return (
+      title +
+      p(legacyConnect()) +
+      included +
+      "<small>" +
+      t("German store prices", "Preise im deutschen Store") +
+      "</small>" +
+      tiles +
+      limits +
+      reassurance() +
+      actions
+    );
+  const examples =
+    storePrices[storefront()].examples.length > 1
+      ? '<small class="examples">' +
+        t(
+          "Includes example prices. Plans may vary by store.",
+          "Enthält Beispielpreise. Tarife können je nach Store variieren.",
+        ) +
+        "</small>"
+      : "";
+  return (
+    title +
+    p(connect()) +
+    included +
+    examples +
+    tiles +
+    actions +
+    reassurance() +
+    limits
   );
 }
 function screen(c) {

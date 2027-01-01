@@ -10,6 +10,11 @@ let de = params.get("lang") === "de",
   dark = params.get("theme") !== "light",
   big = params.get("text") === "150";
 const t = (en, ger) => (de ? ger : en);
+// Only persist an explicit choice. Unpinned links follow language changes.
+let pinnedStore = Object.hasOwn(storePrices, params.get("store"))
+  ? params.get("store")
+  : null;
+const storefront = () => pinnedStore ?? t("US", "DE");
 const flows = [
   "today account invite pay list",
   "entry item staples store home labor consent bridge pay list",
@@ -119,6 +124,7 @@ function render(keep = false) {
     theme: root.dataset.theme,
     text: big ? 150 : 100,
     step,
+    ...(pinnedStore ? { store: pinnedStore } : {}),
     ...(s.billed ? { billed: "1" } : {}),
   });
   history.replaceState(null, "", url);
@@ -151,7 +157,17 @@ function render(keep = false) {
      ["150", t("Largest", "Maximal") + " · 150%"],
    ],
    big ? "150" : "100",
- )}</section>
+ )}
+ ${
+   winner()
+     ? pills(
+         t("Storefront", "Store-Region"),
+         "storefront",
+         Object.keys(storePrices).map((code) => [code, code]),
+         storefront(),
+       )
+     : ""
+ }</section>
  <div class="stage"><aside><div class="options">${names.map((name, i) => `<button data-act="option" data-value="${i}" aria-pressed="${i === o}">${i === 6 ? "" : `<b>${i ? "OB" + i : "●"}</b>`}<strong>${name}</strong>${i === 6 ? "<small>" + t("Recommended", "Empfohlen") + "</small>" : ""}</button>`).join("")}</div>
  <div class="panel">${pills(
    t("Jump to", "Direkt zu"),
@@ -180,6 +196,9 @@ main.onclick = (e) => {
       break;
     case "jump":
       return jump(value);
+    case "storefront":
+      pinnedStore = value;
+      break;
     case "lang":
       de = value === "de";
       break;

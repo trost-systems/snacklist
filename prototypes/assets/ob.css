@@ -965,3 +965,40 @@ progress {
   gap: calc(14px * var(--ts));
   line-height: 1.45;
 }
+[data-obw] [data-act="plan"],
+[data-obw] [data-act="buy"] {
+  font-weight: 500;
+}
+[data-obw] .year-total {
+  display: inline-block;
+  margin-inline-start: 4px;
+  font-size: 1.55em;
+  font-weight: 750;
+}
+[data-obw] [data-act="plan"] small {
+  display: block;
+}
+[data-obw] .renewal {
+  margin-top: 6px;
+  color: inherit;
+}
+[data-obw] .recovery,
+[data-obw] .limits {
+  border-top: 1px solid var(--mk-divider);
+  padding-top: 18px;
+  margin-top: 8px;
+  line-height: 1.55;
+}
+[data-obw] .recovery button {
+  margin-top: 6px;
+}
+.store-item .link {
+  padding-inline: 0;
+  font-size: calc(var(--mk-detail-size) * var(--ts));
+}
+.store-item .link::after {
+  content: " ⌄";
+}
+.store-item .link[aria-expanded="true"]::after {
+  content: " ⌃";
+}

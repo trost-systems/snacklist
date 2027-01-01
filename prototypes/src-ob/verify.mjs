@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { extname, resolve } from "node:path";
 const base = fileURLToPath(new URL("../", import.meta.url));
 const output = fileURLToPath(
-  new URL("../../docs/screenshots/ob/", import.meta.url),
+  new URL("./node_modules/.cache/ob/", import.meta.url),
 );
 await mkdir(output, { recursive: true });
 const types = {
@@ -73,6 +73,12 @@ try {
       JSON.parse(localStorage.getItem("snacklist.obw.preferences")),
     );
   const prices = ["24,99 €", "3,99 €", "149,99 €"];
+  const markets = {
+    DE: [...prices, "2,08 €"],
+    US: ["$24.99", "$3.99", "$149.99", "$2.08"],
+    AU: ["A$39.99", "A$6.99", "A$229.99", "A$3.33"],
+    GB: ["£8.99", "£3.49", "£24.99", "£0.75"],
+  };
   const arb = async (lang) =>
     JSON.parse(
       await readFile(resolve(base, "../app/l10n/app_" + lang + ".arb")),
@@ -104,7 +110,7 @@ try {
     if (await phone.locator("[data-obw]").count())
       assert.doesNotMatch(
         await phone.innerText(),
-        /Zahlungspflichtig|24[ -]?(hours?|Stunden)|USD|\$\d|MCP|ChatGPT|Claude|free forever/i,
+        /Zahlungspflichtig|24[ -]?(hours?|Stunden)|MCP|ChatGPT|free forever/i,
       );
     checked++;
   }
@@ -118,6 +124,7 @@ try {
       await phone.locator("form input").press("Enter");
     };
     const german = lang === "de";
+    const prices = german ? markets.DE : markets.US;
     const c = await arb(lang);
     const note = german
       ? "Kein Konto nötig. Ohne Anmeldung bleibt deine Liste nur auf diesem Gerät. Käufe wiederherstellen geht mit deinem Apple- oder Google-Konto. Melde dich später an, um die Liste zu sichern. Alle Preise inkl. MwSt."
@@ -130,7 +137,7 @@ try {
         ]
       : [
           "Renews automatically every year until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid year.",
-          "3,99 € per month. Renews automatically every month until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid month.",
+          "$3.99 per month. Renews automatically every month until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid month.",
           "One-time payment. Does not renew.",
         ];
     for (const dinner of [true, false]) {
@@ -177,11 +184,8 @@ try {
         await groups.locator("h4").allTextContents(),
         dinner ? ["Aldi", "Market & Co"] : ["Aldi", "Market & Co", "Rossmann"],
       );
-      assert.equal(await groups.nth(1).locator(".row").count(), 1);
-      assert.equal(
-        await phone.locator(".store-item [role=group]").count(),
-        dinner ? 2 : 3,
-      );
+      assert.equal(await groups.nth(1).locator(".row").count(), 0);
+      assert.equal(await button("chooseStore").count(), dinner ? 2 : 3);
       assert.match(
         await groups.first().innerText(),
         /Move to store|Zu einem Laden verschieben/,
@@ -189,6 +193,9 @@ try {
       if (!dinner) {
         assert.match(await groups.first().innerText(), /Milk|Milch/);
         assert.match(await groups.last().innerText(), /Toothpaste|Zahnpasta/);
+        assert.equal(await button("move").count(), 0);
+        await click("chooseStore", 0);
+        await layout();
         await click("move", "0:1");
         assert.match(await groups.nth(1).innerText(), /Milk|Milch/);
       }
@@ -230,14 +237,14 @@ try {
       assert.equal(await phone.locator(".recovery p").innerHTML(), note);
       assert.match(
         await phone.innerText(),
-        /External AI is separate and optional|Externe KI ist separat und freiwillig/,
+        /Sign in to Snacklist|Melde dich bei Snacklist an/,
       );
-      assert.match(await phone.innerText(), /Snacklist.API/);
+      assert.match(await phone.innerText(), /Claude/);
       assert.match(
         await phone.locator(".limits").innerText(),
         /1[.,]000.*00:00 UTC.*20.*60.*50/s,
       );
-      assert.match(await button("plan", 0).innerText(), /2,08 €/);
+      assert.ok((await button("plan", 0).innerText()).includes(prices[3]));
       for (const i of [2, 1, 0]) {
         await press("plan", i);
         assert.ok((await button("plan", i).innerText()).includes(prices[i]));
@@ -258,6 +265,9 @@ try {
         assert.match(await phone.innerText(), /Kiwi/);
         assert.match(await phone.innerText(), /live list|Live-Liste/);
         assert.match(await groups.nth(1).innerText(), /Milk|Milch/);
+        assert.equal(await button("move").count(), 0);
+        await click("chooseStore", 0);
+        await layout();
         await click("move", "0:2");
         assert.match(await groups.last().innerText(), /Milk|Milch/);
         await layout();
@@ -414,7 +424,7 @@ try {
       assert.deepEqual(await saved(), { stores: ["Aldi"] });
       await click("next");
       await click("plan", 2);
-      assert.match(await button("buy").innerText(), /149,99 €/);
+      assert.ok((await button("buy").innerText()).includes("$149.99"));
       await click("buy");
       await click("sign", "list");
       await click("go", "more");
@@ -477,11 +487,19 @@ try {
     await click("buy");
     await click("buy");
     assert.equal(step(), "success");
-    assert.match(await phone.innerText(), /149,99 €/);
+    assert.ok(
+      (await phone.innerText()).includes(
+        lang === "de" ? prices[2] : markets.US[2],
+      ),
+    );
     await click("go", "list");
     await click("go", "more");
     assert.equal(await button("manage").count(), 1);
-    assert.match(await phone.innerText(), /149,99 €/);
+    assert.ok(
+      (await phone.innerText()).includes(
+        lang === "de" ? prices[2] : markets.US[2],
+      ),
+    );
   }
   await page.goto(
     "http://127.0.0.1:" + server.address().port + "/onboarding/ob/?o=obw",
@@ -510,11 +528,15 @@ try {
   await click("shop", "Tesco");
   await click("next");
   await page.waitForURL(/step=preview/);
+  assert.equal(await button("move").count(), 0);
+  await click("chooseStore", 0);
+  await layout();
   await click("move", "0:1");
   await click("back");
   await click("shop", "Costco");
   await click("next");
   await page.waitForURL(/step=preview/);
+  await click("chooseStore", 0);
   assert.equal(
     await button("move", "0:1").getAttribute("aria-pressed"),
     "true",
@@ -547,6 +569,95 @@ try {
   await click("option", 2);
   await jump("pay");
   await shot("paywall");
+  const press = async (a, v) =>
+    button(a, v)
+      .first()
+      .evaluate((b) => b.click());
+  for (const lang of ["en", "de"]) {
+    const c = await arb(lang);
+    for (const theme of ["light", "dark"])
+      for (const size of [100, 150]) {
+        for (const [code, amounts] of Object.entries(markets)) {
+          await page.goto(
+            `http://127.0.0.1:${server.address().port}/onboarding/ob/?o=obw&step=pay&lang=${lang}&store=${code}&theme=${theme}&text=${size}`,
+          );
+          assert.equal(
+            await button("storefront", code).getAttribute("aria-pressed"),
+            "true",
+          );
+          assert.equal(
+            await button("plan", 0).getAttribute("aria-pressed"),
+            "true",
+          );
+          assert.ok((await button("plan", 0).innerText()).includes(amounts[3]));
+          assert.equal(
+            await phone.locator(".examples").count(),
+            Number(["AU", "GB"].includes(code)),
+          );
+          assert.equal(await button("go", "list").count(), 1);
+          assert.equal(
+            await phone
+              .locator(
+                ".renewal + [data-act=buy] + [data-value=list] + .recovery + .limits",
+              )
+              .count(),
+            1,
+          );
+          for (const sel of [".renewal", ".limits", ".recovery p"])
+            assert.ok(await phone.locator(sel).isVisible());
+          for (const i of [0, 1, 2]) {
+            await press("plan", i);
+            const example = code === "GB" || (code === "AU" && i !== 1);
+            const checkPrice = async (locator) => {
+              const value = await locator.innerText();
+              assert.ok(value.includes(amounts[i]), value);
+              assert.equal(/Example price|Beispielpreis/.test(value), example);
+            };
+            await checkPrice(button("plan", i));
+            assert.equal(
+              await button("buy").innerText(),
+              [c.premiumBuyYearly, c.premiumBuyMonthly, c.premiumBuyLifetime][
+                i
+              ].replace("{price}", amounts[i]),
+            );
+            if (i !== 2)
+              assert.equal(
+                await phone.locator(".renewal").innerText(),
+                i
+                  ? c.premiumMonthlyRenewal.replace("{price}", amounts[i])
+                  : c.premiumRenewal,
+              );
+            await layout();
+            await press("buy");
+            await checkPrice(phone);
+            await layout();
+            await press("go", "list");
+            await press("go", "more");
+            await checkPrice(phone);
+            await press("restore");
+            await checkPrice(phone);
+            await layout();
+            await press("jump", "pay");
+          }
+          await press("restore");
+          assert.ok((await phone.innerText()).includes(amounts[0]));
+        }
+      }
+  }
+  await press("jump", "pay");
+  await press("storefront", "AU");
+  await press("lang", "en");
+  await page.reload();
+  assert.equal(step(), "pay");
+  assert.equal(new URL(page.url()).searchParams.get("store"), "AU");
+  assert.ok((await phone.innerText()).includes("A$"));
+  await page.goto(
+    "http://127.0.0.1:" + server.address().port + "/onboarding/ob/?step=pay",
+  );
+  await press("lang", "de");
+  assert.ok((await button("buy").innerText()).includes(prices[0]));
+  await press("lang", "en");
+  assert.ok((await button("buy").innerText()).includes(markets.US[0]));
   await page.setViewportSize({ width: 1280, height: 1100 });
   await click("option", 6);
   await page.evaluate(() => scrollTo(0, 0));

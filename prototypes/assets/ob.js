@@ -347,7 +347,7 @@ function plans() {
     ["Yearly", "Monthly", "Lifetime"],
     ["Jährlich", "Monatlich", "Lifetime"],
   );
-  return names.map((label, i) => label + " · " + euro(cents[i]));
+  return names.map((label, i) => label + " · " + price(i) + examplePrice(i));
 }
 const restore = () =>
   btn("restore", t("Restore purchases", "Käufe wiederherstellen"), "", "link");
@@ -355,8 +355,10 @@ const free = () =>
   btn("go", t("Continue free", "Weiter kostenlos nutzen"), "list", "secondary");
 function paywall() {
   const c = copy[t("en", "de")];
-  const monthly = euro(cents[1]);
-  const equivalent = euro(Math.round(cents[0] / 12));
+  const monthly = price(1);
+  const equivalent = winner()
+    ? price(0, true)
+    : euro(Math.round(cents[0] / 12));
   const detail = t(
     `About ${equivalent} per month, billed yearly.`,
     `Rechnerisch rund ${equivalent} pro Monat, abgerechnet jährlich.`,
@@ -371,45 +373,71 @@ function paywall() {
   ][s.plan];
   const buy = [c.premiumBuyYearly, c.premiumBuyMonthly, c.premiumBuyLifetime][
     s.plan
-  ].replace("{price}", euro(cents[s.plan]));
+  ].replace("{price}", price(s.plan));
   if (winner() && s.confirming) return lifetimeWarning(c);
-  return (
-    h("Snacklist Premium") +
-    p(connect()) +
-    p(
-      t(
-        "Lists, sharing, Siri and Alexa are free.",
-        "Listen, Teilen, Siri und Alexa sind kostenlos.",
-      ),
-    ) +
-    (winner() ? free() : "") +
-    "<small>" +
-    t("German store prices", "Preise im deutschen Store") +
-    "</small>" +
-    plans()
-      .map((x, i) =>
-        select(
-          "plan",
-          i
-            ? x
-            : `<span><strong class="year-total">${x}</strong><small>${detail}</small></span>`,
-          i,
-          i === s.plan,
-        ),
-      )
-      .join("") +
+  const limits =
     "<small class='limits'>" +
     t(
       "Up to 1,000 requests per account per day across assistants and API keys. Each assistant call counts. Resets at 00:00 UTC. Each API key allows 20 requests in a burst, refilling at 60 per minute. Create up to 50 items per request.",
       "Bis zu 1.000 Anfragen pro Konto und Tag für Assistenten und API-Schlüssel zusammen. Jeder Assistentenaufruf zählt. Neustart um 00:00 UTC. Pro API-Schlüssel 20 Anfragen direkt hintereinander, danach kommen 60 pro Minute hinzu. Pro Anfrage bis zu 50 Artikel anlegen.",
     ) +
-    "</small>" +
-    reassurance() +
+    "</small>";
+  const actions =
     '<small aria-live="polite" class="renewal">' +
     legal +
     "</small>" +
     primary(buy, "buy") +
-    free()
+    free();
+  const tiles = plans()
+    .map((x, i) =>
+      select(
+        "plan",
+        i
+          ? x
+          : `<span>${winner() ? t("Yearly", "Jährlich") + ' <strong class="year-total">' + price(0) + "</strong>" + examplePrice(0) : '<strong class="year-total">' + x + "</strong>"}<small>${detail}</small></span>`,
+        i,
+        i === s.plan,
+      ),
+    )
+    .join("");
+  const included = p(
+    t(
+      "Lists, sharing, Siri and Alexa are free.",
+      "Listen, Teilen, Siri und Alexa sind kostenlos.",
+    ),
+  );
+  const title = h("Snacklist Premium");
+  if (!winner())
+    return (
+      title +
+      p(legacyConnect()) +
+      included +
+      "<small>" +
+      t("German store prices", "Preise im deutschen Store") +
+      "</small>" +
+      tiles +
+      limits +
+      reassurance() +
+      actions
+    );
+  const examples =
+    storePrices[storefront()].examples.length > 1
+      ? '<small class="examples">' +
+        t(
+          "Includes example prices. Plans may vary by store.",
+          "Enthält Beispielpreise. Tarife können je nach Store variieren.",
+        ) +
+        "</small>"
+      : "";
+  return (
+    title +
+    p(connect()) +
+    included +
+    examples +
+    tiles +
+    actions +
+    reassurance() +
+    limits
   );
 }
 function screen(c) {
@@ -858,11 +886,19 @@ function handleWinner(act, v) {
       s.items = [];
       next();
       break;
+    case "chooseStore":
+      s.moving = s.moving === s.items[+v] ? null : s.items[+v];
+      render(true);
+      main.querySelector(`[data-act="chooseStore"][data-value="${v}"]`).focus();
+      break;
     case "move": {
       const [item, store] = v.split(":").map(Number);
       (s.moves ??= new Map()).set(s.items[item], s.stops[store]);
+      s.moving = null;
       render(true);
-      main.querySelector(`[data-act="move"][data-value="${v}"]`).focus();
+      main
+        .querySelector(`[data-act="chooseStore"][data-value="${item}"]`)
+        .focus();
       break;
     }
     case "remember":
@@ -975,8 +1011,7 @@ function runSetup() {
       s.items = recipe().filter((x) => !s.home.includes(x));
     if (s.phase === 1) {
       s.stops = [...s.stores];
-      s.assignments = new Map();
-      assignStores(s.stops);
+      s.moving = null;
     }
     if (++s.phase === 3) {
       return next();
@@ -1017,23 +1052,15 @@ function assignStores(stops) {
     /\b(toothpaste|zahnpasta|soap|seife|shampoo|detergent|waschmittel|toilet paper|toilettenpapier|dish soap|spülmittel|cleaner|reiniger)\b/i;
   const groceries = stops.filter((x) => !drugstore.test(x));
   const pharmacies = stops.filter((x) => drugstore.test(x));
-  const assigned = (s.assignments ??= new Map());
-  const counts = new Map(stops.map((x) => [x, 0]));
-  const count = (store) => counts.set(store, counts.get(store) + 1);
+  s.assignments = new Map();
   for (const item of s.items) {
     const moved = s.moves?.get(item);
-    if (counts.has(moved)) assigned.set(item, moved);
-    if (counts.has(assigned.get(item))) count(assigned.get(item));
-  }
-  for (const item of s.items) {
-    if (counts.has(assigned.get(item))) continue;
     const preferred =
       item === "paste" || household.test(item) ? pharmacies : groceries;
-    const store = (preferred.length ? preferred : stops).reduce((a, b) =>
-      counts.get(a) <= counts.get(b) ? a : b,
+    s.assignments.set(
+      item,
+      stops.includes(moved) ? moved : (preferred[0] ?? stops[0]),
     );
-    assigned.set(item, store);
-    count(store);
   }
 }
 function groupedRows(edit) {
@@ -1048,17 +1075,23 @@ function groupedRows(edit) {
           const row = rows(edit, [item]);
           if (stops.length === 1) return row;
           const label = t("Move to store", "Zu einem Laden verschieben");
-          const chips = stops
-            .map((x, i) =>
-              select(
-                "move",
-                esc(x),
-                s.items.indexOf(item) + ":" + i,
-                x === store,
-              ),
-            )
-            .join("");
-          return `<div class="store-item">${row}<div role="group" aria-label="${name(item)} · ${label}"><small>${label}</small><div class="store-options">${chips}</div></div></div>`;
+          const index = s.items.indexOf(item);
+          const open = s.moving === item;
+          const trigger = btn(
+            "chooseStore",
+            label,
+            index,
+            "link",
+            `aria-expanded="${open}" aria-label="${label} · ${name(item)}"`,
+          );
+          const chips = open
+            ? stops
+                .map((x, i) =>
+                  select("move", esc(x), index + ":" + i, x === store),
+                )
+                .join("")
+            : "";
+          return `<div class="store-item">${row}${trigger}${open ? `<div class="store-options" role="group" aria-label="${label} · ${name(item)}">${chips}</div>` : ""}</div>`;
         })
         .join("");
       return `<section class="store-group"><h4>${esc(store)}</h4>${content || p(t("No items yet", "Noch keine Artikel"))}</section>`;
@@ -1068,15 +1101,47 @@ function groupedRows(edit) {
 const sharing = () =>
   p(
     t(
-      "Share as text right away (free), or sign in anytime for a live list you both edit together.",
-      "Sofort kostenlos als Text teilen — oder jederzeit anmelden für eine Live-Liste, die ihr gemeinsam bearbeitet.",
+      "A text copy won’t update. Sign in to edit a live list together.",
+      "Eine Textkopie bleibt unverändert. Melde dich an, um eine Live-Liste gemeinsam zu bearbeiten.",
     ),
   );
-const connect = () =>
+const legacyConnect = () =>
   t(
     "Use a compatible AI assistant or the Snacklist API to access your list where available. External AI is separate and optional. To connect an assistant, sign in and approve access. Check that your assistant’s plan supports list updates.",
     "Wo verfügbar, kannst du über einen kompatiblen KI-Assistenten oder die Snacklist-API auf deine Liste zugreifen. Externe KI ist separat und freiwillig. Um einen Assistenten zu verbinden, melde dich an und erlaube den Zugriff. Prüfe, ob dein KI-Tarif Listenänderungen unterstützt.",
   );
+const connect = () =>
+  t(
+    "With Premium, you can ask Claude to add groceries to your list. Sign in to Snacklist and allow access to connect Claude. External AI is separate and optional.",
+    "Mit Premium kannst du Claude bitten, Artikel auf deine Liste zu setzen. Melde dich bei Snacklist an und erlaube den Zugriff, um Claude zu verbinden. Externe KI ist separat und freiwillig.",
+  );
+const trust = () =>
+  p(
+    t(
+      "Your list stays free. No account needed to try it.",
+      "Deine Liste bleibt kostenlos. Zum Ausprobieren brauchst du kein Konto.",
+    ),
+  );
+// origin/main 4646a805 scripts/iap/product.ts. Historical and illustrative amounts
+// are marked per plan. See LEGAL-COPY.md for provenance.
+const storePrices = {
+  DE: { amounts: cents, examples: [] },
+  US: { amounts: [2499, 399, 14999], examples: [] },
+  GB: { amounts: [899, 349, 2499], examples: [0, 1, 2] },
+  AU: { amounts: [3999, 699, 22999], examples: [0, 2] },
+};
+function price(index, equivalent = false) {
+  if (!winner()) return euro(cents[index]);
+  const code = storefront();
+  const amount = storePrices[code].amounts[index];
+  const value = equivalent ? Math.round(amount / 12) : amount;
+  if (code === "DE") return euro(value);
+  return { US: "$", GB: "£", AU: "A$" }[code] + (value / 100).toFixed(2);
+}
+const examplePrice = (i) =>
+  winner() && storePrices[storefront()].examples.includes(i)
+    ? " · " + t("Example price", "Beispielpreis")
+    : "";
 function reassurance() {
   const note = t(
     "No account needed. Without sign-in, your list stays only on this device. Restore purchases with your Apple or Google account, or sign in later to back up the list.",
@@ -1164,6 +1229,7 @@ function winnerScreen(c) {
     case "entry":
       return (
         h(t("Start your list", "Starte deine Liste")) +
+        trust() +
         `<section class="meal-card"><h4>${t("Plan a dinner", "Ein Gericht planen")}</h4>
  ${btn("meal", img("pasta") + t("Tomato pasta", "Tomatenpasta"), 0)}
  ${btn("meal", img("bread") + t("Avocado toast", "Avocadotoast"), 1)}</section>` +
@@ -1176,7 +1242,8 @@ function winnerScreen(c) {
           t("Join a shared list with a code", "Mit Einladungscode beitreten"),
           "join",
           "secondary",
-        )
+        ) +
+        sharing()
       );
     case "ingredients":
       if (s.meal != null)
@@ -1410,6 +1477,11 @@ let de = params.get("lang") === "de",
   dark = params.get("theme") !== "light",
   big = params.get("text") === "150";
 const t = (en, ger) => (de ? ger : en);
+// Only persist an explicit choice. Unpinned links follow language changes.
+let pinnedStore = Object.hasOwn(storePrices, params.get("store"))
+  ? params.get("store")
+  : null;
+const storefront = () => pinnedStore ?? t("US", "DE");
 const flows = [
   "today account invite pay list",
   "entry item staples store home labor consent bridge pay list",
@@ -1519,6 +1591,7 @@ function render(keep = false) {
     theme: root.dataset.theme,
     text: big ? 150 : 100,
     step,
+    ...(pinnedStore ? { store: pinnedStore } : {}),
     ...(s.billed ? { billed: "1" } : {}),
   });
   history.replaceState(null, "", url);
@@ -1551,7 +1624,17 @@ function render(keep = false) {
      ["150", t("Largest", "Maximal") + " · 150%"],
    ],
    big ? "150" : "100",
- )}</section>
+ )}
+ ${
+   winner()
+     ? pills(
+         t("Storefront", "Store-Region"),
+         "storefront",
+         Object.keys(storePrices).map((code) => [code, code]),
+         storefront(),
+       )
+     : ""
+ }</section>
  <div class="stage"><aside><div class="options">${names.map((name, i) => `<button data-act="option" data-value="${i}" aria-pressed="${i === o}">${i === 6 ? "" : `<b>${i ? "OB" + i : "●"}</b>`}<strong>${name}</strong>${i === 6 ? "<small>" + t("Recommended", "Empfohlen") + "</small>" : ""}</button>`).join("")}</div>
  <div class="panel">${pills(
    t("Jump to", "Direkt zu"),
@@ -1580,6 +1663,9 @@ main.onclick = (e) => {
       break;
     case "jump":
       return jump(value);
+    case "storefront":
+      pinnedStore = value;
+      break;
     case "lang":
       de = value === "de";
       break;
