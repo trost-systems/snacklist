@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import * as signup from '../api/waitlist/index.mjs';
 import * as confirm from '../api/waitlist/confirm.mjs';
 import * as unsubscribe from '../api/waitlist/unsubscribe.mjs';
+import middleware from '../middleware.js';
 import * as getApp from '../api/get.mjs';
 import * as report from '../api/report.mjs';
 
@@ -60,6 +61,10 @@ async function callFunction(module, req, res) {
   const request = new Request(`http://${req.headers.host}${req.url}`, { method: req.method, headers, body: hasBody ? Buffer.concat(chunks) : undefined });
   // An unexported method still reaches the shared handler, which answers 405 with allow.
   const response = await (module[req.method] ?? module.POST)(request);
+  return sendResponse(response, res);
+}
+
+async function sendResponse(response, res) {
   res.statusCode = response.status;
   for (const [key, value] of response.headers) res.setHeader(key, value);
   res.end(Buffer.from(await response.arrayBuffer()));
@@ -77,7 +82,7 @@ function fileFor(dir, path) {
 export function startPreview({ dir = join(SITE_DIR, 'dist'), port = 55990, host = '127.0.0.1' } = {}) {
   const config = JSON.parse(readFileSync(join(SITE_DIR, 'vercel.json'), 'utf8'));
   const root = normalize(dir);
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://preview');
     const path = decodeURIComponent(url.pathname);
     for (const rule of config.headers ?? []) {
@@ -97,6 +102,8 @@ export function startPreview({ dir = join(SITE_DIR, 'dist'), port = 55990, host 
         return redirect(rule.statusCode ?? (rule.permanent === false ? 307 : 308), location);
       }
     }
+    const result = await middleware({ url: url.href, method: req.method });
+    if (result.headers.get('x-middleware-next') !== '1') return sendResponse(result, res);
     if (FUNCTIONS[path]) {
       return callFunction(FUNCTIONS[path], req, res).catch(() => res.writeHead(500).end());
     }

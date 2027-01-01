@@ -285,13 +285,13 @@ privacy.delete:
   status: draft
   source: "Job 82 Addendum 6: no menu path on the landing page."
 privacy.website:
-  de: "**Diese Website ist leise:** keine Cookies, kein Tracking, nichts von fremden Servern. Trägst du dich ein, liegt deine E-Mail-Adresse in unserer Datenbank bei Supabase in Frankfurt. Unser Hoster Vercel und unser Mail-Dienst Resend sind US-Firmen; Resend speichert unsere Mails in den USA. Nur für die Warteliste und die Einladung."
-  en: "**This website is quiet:** no cookies, no tracking, nothing loaded from other servers. If you sign up, your email address is kept in our database at Supabase in Frankfurt. Our host Vercel and our email service Resend are US companies; Resend stores our emails in the USA. Only for the waitlist and the invite."
+  de: "**Diese Website ist leise:** keine Cookies, nichts von fremden Servern. Unser Server zählt Aufrufe über unsere Beiträge und Klicks auf die Store-Links, ohne dich zu identifizieren. Trägst du dich ein, liegt deine E-Mail-Adresse in unserer Datenbank bei Supabase in Frankfurt. Unser Hoster Vercel und unser Mail-Dienst Resend sind US-Firmen; Resend speichert unsere Mails in den USA. Nur für die Warteliste und die Einladung."
+  en: "**This website is quiet:** no cookies, nothing loaded from other servers. Our server counts visits from our posts and clicks on the store links, without identifying you. If you sign up, your email address is kept in our database at Supabase in Frankfurt. Our host Vercel and our email service Resend are US companies; Resend stores our emails in the USA. Only for the waitlist and the invite."
   status: draft
   source: "Legal Review handoff 2026-11-02 21:55 (W5, N-49), word for word."
 privacy.website-launch:
-  de: "**Diese Website ist leise:** keine Cookies, kein Tracking, nichts von fremden Servern."
-  en: "**This website is quiet:** no cookies, no tracking, nothing loaded from other servers."
+  de: "**Diese Website ist leise:** keine Cookies, nichts von fremden Servern. Unser Server zählt Aufrufe über unsere Beiträge und Klicks auf die Store-Links, ohne dich zu identifizieren."
+  en: "**This website is quiet:** no cookies, nothing loaded from other servers. Our server counts visits from our posts and clicks on the store links, without identifying you."
   status: draft
   source: "Job 402: privacy.website in the launch stage, which has no sign-up form: Legal's first sentence (W5, N-49) without the sign-up sentences. Needs Legal's GO before the launch PR."
 privacy.more:

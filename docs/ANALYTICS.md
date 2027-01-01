@@ -41,6 +41,25 @@ decisions in [DECISIONS.md](DECISIONS.md), "Job 19" and "Job 44"; open steps in
   CSP allows `https://eu.i.posthog.com` only, not `eu-assets.i.posthog.com`). The native SDKs
   do read it; only native exception autocapture depends on it (on in the project).
 
+## Campaign counts on snacklist.app
+
+Count requests by slot, including repeat visits and bots. There is no visitor ID,
+browser analytics SDK or device storage. Only complete, single organic UTM tags
+matching a planned slot in `site/public/store-links.js` qualify.
+
+| Event | When | Fields |
+| --- | --- | --- |
+| `site_visit` | Routing Middleware before the static landing page | `slot`, `page` (de/en) |
+| `store_click` | Mobile `/get` or a tagged badge via `/go/{store}` with one allowed slot | `slot`, `store` (apple/google) |
+
+The server requires the project key and EU host above at runtime. It sends
+`distinct_id=snacklist-site`, `$process_person_profile=false`, `$ip=null` and
+`$geoip_disable=true`. During event sanitization, PostHog replaces a falsy
+`$ip` (including `null`) with the capture IP, which is Vercel's egress IP.
+The project's `anonymize_ips` setting discards that IP from stored events.
+The server uses a fixed User-Agent and forwards no visitor IP, incoming
+headers or raw queries. Counts time out after 500 ms and are never retried.
+
 ## How it is built
 
 Since job 44 the app runs PostHog's official SDK, **posthog_flutter 6.7.0** (pinned), with
