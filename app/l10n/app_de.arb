@@ -1475,6 +1475,7 @@
   "@settingsFeedback": {
     "description": "Settings (job 267): section label above the shake switch"
   },
+  "startListsCollapsed": "Listen beim Start eingeklappt",
   "shakeToFeedback": "Schütteln für Feedback",
   "@shakeToFeedback": {
     "description": "Settings (job 267, iOS and Android): switch, on by default"

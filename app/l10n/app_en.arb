@@ -1249,6 +1249,7 @@
   "feedbackAnnotateTextHint": "Type here",
   "feedbackAnnotateDone": "Done",
   "settingsFeedback": "Feedback",
+  "startListsCollapsed": "Start with lists collapsed",
   "shakeToFeedback": "Shake to send feedback",
   "shakeToFeedbackHint": "Shake your phone to report a problem with the screen.",
   "feedbackHubRow": "Feedback & ideas",

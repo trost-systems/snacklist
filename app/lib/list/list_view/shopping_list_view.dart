@@ -301,7 +301,7 @@ class ShoppingListViewState() extends State<ShoppingListView> {
     return shownSections(_sectionsOf(state))
         .where(
           (s) =>
-              !state.prefs.folded.contains(s.key) &&
+              !state.prefs.storeFolded(s.key) &&
               s.blocks.any((b) => b.items.any((i) => i.id == id)),
         )
         .firstOrNull;
@@ -368,7 +368,7 @@ class ShoppingListViewState() extends State<ShoppingListView> {
   /// are built lazily, so a far divider may not be there yet: the list
   /// jumps toward it and looks again, a few frames at most.
   Future<void> _reveal(StoreSection section) async {
-    if (_cubit.state.prefs.folded.contains(section.key)) {
+    if (_cubit.state.prefs.storeFolded(section.key)) {
       _cubit.toggleFold(section.key);
     }
     // Until the divider is there and stays at the top: rows laid out for
@@ -448,7 +448,7 @@ class ShoppingListViewState() extends State<ShoppingListView> {
 
   /// A folded section occupies one row, an open one adds its item count.
   double Function(StoreSection section) _weightIn(ListState state) =>
-      (s) => state.prefs.folded.contains(s.key) ? 1 : 1.0 + s.count;
+      (s) => state.prefs.storeFolded(s.key) ? 1 : 1.0 + s.count;
 
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _snack(
     String text, {
@@ -734,7 +734,7 @@ class ShoppingListViewState() extends State<ShoppingListView> {
     final frame = ShoppingListView.frameOf(width, shown.length);
     final columnCount = frame.columns;
     final side = frame.side;
-    bool folded(StoreSection s) => state.prefs.folded.contains(s.key);
+    bool folded(StoreSection s) => state.prefs.storeFolded(s.key);
     final columns = columnsOf(shown, columnCount, _weightIn(state));
     final cubit = context.read<ListCubit>();
     // Partners: SeenMark fresh. Voice / own MCP: Market spotlight.

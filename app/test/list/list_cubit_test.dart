@@ -5,6 +5,7 @@ import 'package:family_groceries/core/network.dart';
 import 'package:family_groceries/list/catalog/household_index.dart';
 import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/entry.dart';
+import 'package:family_groceries/list/list_cache.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_repository.dart';
 import 'package:family_groceries/list/list_view/sections.dart';
@@ -13,6 +14,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_repository.dart';
 import 'memory_cache.dart';
+
+class _DelayedPrefs() extends MemoryListCache {
+  final read = Completer<ListPrefs?>();
+
+  @override
+  Future<ListPrefs?> loadPrefs() => read.future;
+}
 
 void main() {
   late FakeRepository repo;
@@ -49,6 +57,52 @@ void main() {
   });
 
   tearDown(() => cubit.close());
+
+  test('resume waits for delayed folds and shares the startup fetch', () async {
+    final device = _DelayedPrefs();
+    final server = FakeRepository()
+      ..lists = const [
+        HouseholdList(id: 'one', name: 'One', position: 0),
+        HouseholdList(id: 'two', name: 'Two', position: 1),
+      ]
+      ..remoteAdd('Milch', storeId: 'dm');
+    final list = ListCubit(server, device, userId: 'user')
+      ..start()
+      ..hidden();
+    addTearDown(list.close);
+    final resumed = list.resumed();
+    await settle();
+    expect(list.state.loaded, isFalse);
+    expect(server.itemFetches, 0);
+
+    device.read.complete(const ListPrefs(expandedThisSession: {}));
+    expect(await resumed, isTrue);
+    expect(server.itemFetches, 1);
+    expect(list.state.loaded, isTrue);
+    expect(list.state.prefs.storeFolded('dm'), isTrue);
+    list
+      ..toggleFold('dm')
+      ..toggleFold(noStoreKey)
+      ..showList('two');
+    await settle();
+    expect(list.state.shownList?.id, 'two');
+    expect(list.state.prefs.storeFolded('dm'), isFalse);
+    expect(list.state.prefs.storeFolded(noStoreKey), isFalse);
+  });
+
+  test(
+    'a failed preference read still lets startup and resume finish',
+    () async {
+      final device = _DelayedPrefs();
+      final list = ListCubit(FakeRepository(), device, userId: 'user')..start();
+      addTearDown(list.close);
+      final resumed = list.resumed();
+      device.read.completeError(StateError('Storage unavailable'));
+      expect(await resumed, isTrue);
+      expect(list.state.loaded, isTrue);
+      expect(list.state.prefs.storeFolded('dm'), isFalse);
+    },
+  );
 
   test('an add shows at once, then takes the server category', () async {
     repo.gate = Completer();

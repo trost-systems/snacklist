@@ -2456,6 +2456,12 @@ abstract class AppLocalizations {
   /// **'Feedback'**
   String get settingsFeedback;
 
+  /// No description provided for @startListsCollapsed.
+  ///
+  /// In de, this message translates to:
+  /// **'Listen beim Start eingeklappt'**
+  String get startListsCollapsed;
+
   /// Settings (job 267, iOS and Android): switch, on by default
   ///
   /// In de, this message translates to:

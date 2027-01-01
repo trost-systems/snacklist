@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show CheckedState;
+import 'dart:ui' show CheckedState, Tristate;
 
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/market_preference.dart';
@@ -82,6 +83,7 @@ void main() {
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
+          RepositoryProvider<DeviceCache>.value(value: cache),
           BlocProvider(create: (_) => Flags(forced: flags)),
           BlocProvider(create: (_) => ThemeCubit(cache, ThemeMode.system)),
           BlocProvider(create: (_) => LanguageCubit(cache, null)),
@@ -151,6 +153,31 @@ void main() {
       expect(checked(tester, 'berry'), CheckedState.isTrue);
     },
   );
+
+  testWidgets('start collapsed changes immediately and reverts on failure', (
+    tester,
+  ) async {
+    final cache = PaletteCache()..write = Completer<void>();
+    await pumpSettings(tester, cache);
+    final toggle = find.byKey(const ValueKey('settings-start-collapsed'));
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    bool on() =>
+        tester
+            .getSemantics(toggle)
+            .getSemanticsData()
+            .flagsCollection
+            .isToggled ==
+        Tristate.isTrue;
+    expect(on(), isFalse);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(on(), isTrue);
+    cache.write!.completeError(StateError('Storage unavailable'));
+    await tester.pumpAndSettle();
+    expect(on(), isFalse);
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
 
   for (final (width, scale, mode, lang) in const [
     (358.0, 1.0, Brightness.light, 'en'),

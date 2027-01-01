@@ -1447,6 +1447,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsFeedback => 'Feedback';
 
   @override
+  String get startListsCollapsed => 'Start with lists collapsed';
+
+  @override
   String get shakeToFeedback => 'Shake to send feedback';
 
   @override

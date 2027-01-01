@@ -194,6 +194,9 @@ const recentlyUsedFoldKey = 'recently-used';
 @immutable
 class const ListPrefs({
   final Set<String> folded = const {},
+
+  /// Non-null when starting collapsed. Never written to disk.
+  final Set<String>? expandedThisSession,
   final bool hintDismissed = false,
   final String? shownList,
 
@@ -229,6 +232,11 @@ class const ListPrefs({
     },
   );
 
+  bool storeFolded(String key) => switch (expandedThisSession) {
+    final expanded? => !expanded.contains(key),
+    null => folded.contains(key),
+  };
+
   Map<String, Object?> toJson() => {
     'folded': [...folded],
     'hint_dismissed': hintDismissed,
@@ -247,6 +255,7 @@ class const ListPrefs({
 
   ListPrefs copyWith({
     Set<String>? folded,
+    Set<String>? expandedThisSession,
     bool? hintDismissed,
     String? shownList,
     bool? storeAppTipClosed,
@@ -254,6 +263,7 @@ class const ListPrefs({
     Map<String, StoreDoneDismissal>? storeDoneDismissed,
   }) => ListPrefs(
     folded: folded ?? this.folded,
+    expandedThisSession: expandedThisSession ?? this.expandedThisSession,
     hintDismissed: hintDismissed ?? this.hintDismissed,
     shownList: shownList ?? this.shownList,
     storeAppTipClosed: storeAppTipClosed ?? this.storeAppTipClosed,

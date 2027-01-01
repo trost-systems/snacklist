@@ -450,6 +450,7 @@ class ListCubit(
   /// only then, and only then may a save before the first load replace it.
   var _cacheRead = false;
   Future<void>? _opening;
+  late final Future<bool> _initialSync;
 
   /// The ticks whose rows still close, by item: saved with the queue from
   /// the tap on ([willTick]), enqueued when the row has closed ([tick]).
@@ -490,7 +491,7 @@ class ListCubit(
     final (cached, seen, prefs) = await (
       _cache.load(),
       _cache.loadSeen(),
-      _cache.loadPrefs(),
+      _loadPrefs(),
     ).wait;
     if (prefs != null) {
       emit(state.copyWith(prefs: prefs));
@@ -518,7 +519,16 @@ class ListCubit(
     _beginGrace();
     _network = _networkChanges?.listen(_onNetwork);
     _watch();
-    unawaited(resync());
+    _initialSync = resync();
+  }
+
+  Future<ListPrefs?> _loadPrefs() async {
+    try {
+      return await _cache.loadPrefs();
+    } on Object {
+      // A failed preference read must not block the queue or first fetch.
+      return null;
+    }
   }
 
   /// The app is hidden: in the background, or on the web another tab.
@@ -1508,11 +1518,16 @@ class ListCubit(
 
   /// Folds or unfolds the section [key] (a store id, or [noStoreKey]).
   void toggleFold(String key) {
-    final folded = {...state.prefs.folded};
-    if (!folded.remove(key)) {
-      folded.add(key);
+    final prefs = state.prefs;
+    final keys = {...(prefs.expandedThisSession ?? prefs.folded)};
+    if (!keys.remove(key)) {
+      keys.add(key);
     }
-    _setPrefs(state.prefs.copyWith(folded: folded));
+    _setPrefs(
+      prefs.expandedThisSession == null
+          ? prefs.copyWith(folded: keys)
+          : prefs.copyWith(expandedThisSession: keys),
+    );
   }
 
   /// Sets the section [key] folded or not, whatever it was.
@@ -1887,6 +1902,15 @@ class ListCubit(
 
   /// False when the list could not be fetched.
   Future<bool> resync() async {
+    // Resume can arrive while the device is still reading folds and queued
+    // edits. Join startup's fetch so no rows appear before those are applied.
+    if (!_cacheRead && _opening != null) {
+      await _opening;
+      if (_closing) {
+        return false;
+      }
+      return await _initialSync;
+    }
     final number = ++_resyncsStarted;
     final heard = _Heard();
     _resyncsHeard.add(heard);

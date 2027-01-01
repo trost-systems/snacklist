@@ -212,6 +212,26 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
         : _prefs.setString(_themeKey, name),
   );
 
+  static const _collapsedKey = 'startListsCollapsed';
+
+  // Snapshot before the first list read or settings change. A list can be
+  // disposed and reopened during the same app session.
+  late final _collapsedAtLaunch = startListsCollapsed();
+  final _expanded = <String, Set<String>>{};
+
+  Future<bool> startListsCollapsed() async {
+    try {
+      return await _prefs.getBool(_collapsedKey) ?? false;
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> saveStartListsCollapsed({required bool on}) async {
+    await _collapsedAtLaunch;
+    await _prefs.setBool(_collapsedKey, on);
+  }
+
   /// Whether a shake opens feedback; on unless switched off.
   Future<bool> shakeToFeedback() async {
     try {
@@ -628,16 +648,19 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   });
 
   @override
-  Future<void> forget() => _write(
-    () => _removeWhere(
-      (k) =>
-          k.startsWith(_householdPrefix) ||
-          k.startsWith(_listPrefix) ||
-          k.startsWith(_seenPrefix) ||
-          k.startsWith(_prefsPrefix) ||
-          k.startsWith(_tripPrefix),
-    ),
-  );
+  Future<void> forget() {
+    _expanded.clear();
+    return _write(
+      () => _removeWhere(
+        (k) =>
+            k.startsWith(_householdPrefix) ||
+            k.startsWith(_listPrefix) ||
+            k.startsWith(_seenPrefix) ||
+            k.startsWith(_prefsPrefix) ||
+            k.startsWith(_tripPrefix),
+      ),
+    );
+  }
 
   @override
   Future<bool> postponedNameFor(String userId) async {
@@ -716,14 +739,25 @@ class _PrefsListCache(
   );
 
   @override
-  Future<ListPrefs?> loadPrefs() =>
-      _read(DeviceCache._prefsKey(_userId, _householdId), ListPrefs.fromJson);
+  Future<ListPrefs?> loadPrefs() async {
+    final key = DeviceCache._prefsKey(_userId, _householdId);
+    final prefs = await _read(key, ListPrefs.fromJson);
+    if (!await _device._collapsedAtLaunch) {
+      return prefs;
+    }
+    return (prefs ?? const ListPrefs()).copyWith(
+      expandedThisSession: _device._expanded[key] ?? const {},
+    );
+  }
 
   @override
-  Future<void> savePrefs(ListPrefs prefs) => _store(
-    DeviceCache._prefsKey(_userId, _householdId),
-    () => jsonEncode(prefs.toJson()),
-  );
+  Future<void> savePrefs(ListPrefs prefs) {
+    final key = DeviceCache._prefsKey(_userId, _householdId);
+    if (prefs.expandedThisSession case final expanded?) {
+      _device._expanded[key] = expanded;
+    }
+    return _store(key, () => jsonEncode(prefs.toJson()));
+  }
 
   Future<T?> _read<T>(
     String key,

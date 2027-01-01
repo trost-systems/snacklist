@@ -12,6 +12,14 @@ class PaletteCache({String? name}) extends Fake implements DeviceCache {
   final fail = <String>{};
 
   @override
+  Future<bool> startListsCollapsed() async => false;
+
+  @override
+  Future<void> saveStartListsCollapsed({required bool on}) async {
+    await write?.future;
+  }
+
+  @override
   Future<String?> listTheme() async {
     await read?.future;
     return saved;

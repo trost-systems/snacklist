@@ -1462,6 +1462,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsFeedback => 'Feedback';
 
   @override
+  String get startListsCollapsed => 'Listen beim Start eingeklappt';
+
+  @override
   String get shakeToFeedback => 'Schütteln für Feedback';
 
   @override

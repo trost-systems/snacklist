@@ -475,6 +475,8 @@ Items are still classified automatically. The shopping list has no category head
 
 ## Stores, walk order and the sections of the list
 
+In More → Settings → Lists, turn on „Listen beim Start eingeklappt“ / “Start with lists collapsed” to fold all store sections when you launch the app. It defaults to off and applies only on this device. Tap any divider to open it. On this device, your lists in the same household share which stores are open, including “No store”. Last verified locally on 1 January 2027 with Flutter tests based on `4dd1e5a9`.
+
 > **Market.** Both store pickers track the latest search. The store-app step is optional. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 
 At large text sizes, the item count and arrow can move below the store name so the name stays readable. Last verified in the private Market pilot on 21 December 2026 at `5d21b541`.
