@@ -9,6 +9,7 @@ enum OnboardingStep() {
   join,
   stores,
   need,
+  heardAbout,
   account,
   setup;
 
@@ -70,6 +71,9 @@ class const OnboardingDraft({
   /// instead of its step until „Los geht's“ takes it up again.
   final bool parked = false,
 
+  /// Position in the private flow, or null until shown. Never store an answer.
+  final int? heardAboutPosition,
+
   /// Set before sign-in. A flag change must not send private items to a group.
   final bool privateList = false,
 }) {
@@ -94,6 +98,7 @@ class const OnboardingDraft({
     String? ownHouseholdFor,
     String? requestId,
     bool? parked,
+    int? heardAboutPosition,
     bool? privateList,
   }) => OnboardingDraft(
     step: step ?? this.step,
@@ -105,11 +110,17 @@ class const OnboardingDraft({
     ownHouseholdFor: ownHouseholdFor ?? this.ownHouseholdFor,
     requestId: requestId ?? this.requestId,
     parked: parked ?? this.parked,
+    heardAboutPosition: heardAboutPosition ?? this.heardAboutPosition,
     privateList: privateList ?? this.privateList,
   );
 
+  /// HA2 is a single visit. Both route exits and restarts resume past it.
+  OnboardingStep get resumeStep =>
+      step == OnboardingStep.heardAbout ? OnboardingStep.account : step;
+
   Map<String, Object?> toJson() => {
-    'step': step.name,
+    'step': resumeStep.name,
+    'heard_about_position': ?heardAboutPosition,
     'name': name,
     'stores': [for (final s in stores) s.toJson()],
     'items': [
@@ -156,6 +167,11 @@ class const OnboardingDraft({
             _ => null,
           },
           parked: json['parked'] == true,
+          heardAboutPosition: switch (json['heard_about_position']) {
+            2 => 2,
+            3 => 3,
+            _ => null,
+          },
           privateList: json['private_list'] == true,
         );
       }
@@ -175,6 +191,7 @@ class const OnboardingDraft({
       other.ownHouseholdFor == ownHouseholdFor &&
       other.requestId == requestId &&
       other.parked == parked &&
+      other.heardAboutPosition == heardAboutPosition &&
       other.privateList == privateList;
 
   @override
@@ -188,6 +205,7 @@ class const OnboardingDraft({
     ownHouseholdFor,
     requestId,
     parked,
+    heardAboutPosition,
     privateList,
   );
 }

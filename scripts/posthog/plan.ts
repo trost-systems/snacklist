@@ -19,6 +19,7 @@ export interface MinVersion {
 export interface DesiredFlag {
   readonly key: string;
   readonly description: string;
+  readonly rolloutOff?: boolean;
   readonly minVersion?: MinVersion;
   /** A new flag targets this tester group (person property tester_groups), not is_internal. */
   readonly testerGroup?: string;
@@ -62,7 +63,7 @@ export interface ExistingFlag {
 export interface CreateFlagBody {
   readonly key: string;
   readonly name: string;
-  readonly active: true;
+  readonly active: boolean;
   readonly filters: { readonly groups: readonly Group[] };
 }
 
@@ -205,10 +206,12 @@ export function desiredFlags(flagsDart: string, flagsJson: string): readonly Des
     minVersions.set(key, parseMinVersion(entry['min_version'], where));
   }
   return fromDart.map((flag) => {
+    const entry = entries[flag.key];
     const minVersion = minVersions.get(flag.key);
     const testerGroup = testerGroups.get(flag.key);
     return {
       ...flag,
+      ...(isRecord(entry) && entry['rollout'] === 'off' ? { rolloutOff: true } : {}),
       ...(minVersion === undefined ? {} : { minVersion }),
       ...(testerGroup === undefined ? {} : { testerGroup }),
     };
@@ -489,7 +492,7 @@ export function plan(
         body: {
           key: flag.key,
           name: flag.description,
-          active: true,
+          active: !flag.rolloutOff,
           filters: {
             groups: [{
               properties: [

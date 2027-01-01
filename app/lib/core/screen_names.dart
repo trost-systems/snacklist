@@ -28,6 +28,7 @@ const screenNames = {
   'onboarding_join',
   'onboarding_stores',
   'onboarding_need',
+  'onboarding_heard_about',
   'onboarding_account',
   'onboarding_setup',
   'onboarding_invite',

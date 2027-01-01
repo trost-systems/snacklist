@@ -79,8 +79,20 @@ List<RouteBase> onboardingStepRoutes() => [
   for (final step in OnboardingStep.values)
     GoRoute(
       path: step.name,
+      // Public pages and invite links can replace HA2 without a button tap.
+      // Keep explicit Back, answer and discard transitions intact.
+      onExit: step == OnboardingStep.heardAbout
+          ? (context, _) {
+              final onboarding = context.read<OnboardingCubit>();
+              final draft = onboarding.state;
+              if (draft != null && draft.step == step) {
+                onboarding.at(draft.resumeStep);
+              }
+              return true;
+            }
+          : null,
       pageBuilder: (_, state) => MaterialPage(
-        key: countedSteps.contains(step)
+        key: transitionSteps.contains(step)
             ? const ValueKey('onboarding-steps')
             : state.pageKey,
         child: onboardingStepScreen(step),
@@ -193,6 +205,9 @@ String joinPath(String code) => '/join/$code';
 /// `/settings` link's section (it redirects to Zugänge or Konto).
 String screenNameOf(Uri location) {
   if (onboardingStepOf(location) case final step?) {
+    if (step == OnboardingStep.heardAbout) {
+      return 'onboarding_heard_about';
+    }
     return 'onboarding_${step.name}';
   }
   return _screenNameOfPath(location);

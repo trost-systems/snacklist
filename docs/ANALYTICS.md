@@ -111,8 +111,9 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   `authRedirect`, sends a signed-in user to `/analytics-consent` while the install has not
   decided; an invite (`?invite=` or `/join/<code>`) rides along, so the link still ends on joining.
   A browser tab authorizing an MCP client (`next=/oauth/consent…`) is not interrupted; the app
-  asks the next time it is opened. Signed out, nothing is captured, not even errors: the login
-  screen sends nothing.
+  asks the next time it is opened. The login screen sends nothing. The only event allowed before
+  sign-in is an explicit HA2 answer or Skip after current consent on an internal install.
+  A shared flag response alone never enables the question.
 - **Per install**: a later sign-in on the same install (another account included) is not asked
   again. More → Nutzungsdaten switches it; on asks the consent question first in a sheet and only „Erlauben“ says yes (Legal N-298, job 317). Off stops the SDK at once and deletes the install id,
   ours and the SDK's: after `close()` the app deletes the native SDK's files (ids, queue, flags;
@@ -229,6 +230,7 @@ property and `$lib: hummlist-app`; no query reads them.
 | `hint_acted` | job 168b: a hint's button (Einladen, Zugänge verwalten, Haushalt erstellen) on the List tab; not on More → Tipps | `hint_id` |
 | `checklist_step_done` | job 168b: an item of the „Erste Schritte“ card is done while the card is not hidden; once per user and step on the device | `step`: `invite` (a second member joined), `first_shop` (the user ticked an item off or saved an edit; until job 204, the user's tick emptied the list) |
 | `checklist_dismissed` | job 168b: the X on the „Erste Schritte“ card | `open_steps`: items still open, 0 to 3 |
+| `heard_about_answered` | HA2, once on tapping a choice or Skip after drafting the first private list. Requires current consent and `onboarding-heard-about` targeted to `is_internal = true`. Excludes invite flows. Back, exit and restart send nothing. | `source` only, one of `x`, `linkedin`, `instagram`, `youtube`, `tiktok`, `friend_family`, `store_search`, `google_search`, `ai`, `forum`, `other`, `skipped`. No text or person properties. |
 | `onboarding_completed` | job 168b: the guided start's invite step was left (the household made with the answers before the account); once per guided start. „Nur ich“ alone, which has no invite step, sends it when the setup ends. Not for someone whose draft went into a household they already had | `kind`: the first „Mit wem“ pick (`partner`, `family`, `flat`, `club`, `solo`, `other`) or `skipped`; `kind_count` 0-6; `item_count` 0-500 (things added on „Was fehlt gerade?“); `store_count` 0-50; `invited` (an invite was made on the step). Never the name, the „Andere“ words, stores or items |
 
 Rules that keep it one event per user action (AC3, AC9):
@@ -383,9 +385,9 @@ consent is yes.
 
 On the server: a test account's answer is not recorded (`record_analytics_consent` is not called
 while one is signed in), so no server event (Alexa, MCP, voice, API) follows a yes given on a test
-install; the server keeps that user's earlier answer, if any (least data). One contact is outside this rule: a yes before any account (the
-guided start's first step) starts the SDK, which asks PostHog for its flags with a fresh id before
-the account is known; it stops at the sign-in.
+install; the server keeps that user's earlier answer, if any (least data). Before an account is known, consent starts the SDK for flags with a fresh id.
+An eligible internal install can also send the optional HA2 answer then. Signing in to a
+reserved-domain account stops the SDK.
 
 Not stopped, only marked `is_internal`: debug and profile builds (also with a test account, so a
 local proof still sees its events), the tester group `internal`, `ANALYTICS_INTERNAL_HOUSEHOLDS`

@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/events.dart' show JoinMethod;
+import 'package:family_groceries/core/anonymous_marker_io.dart'
+    if (dart.library.js_interop) 'package:family_groceries/core/anonymous_marker_web.dart'
+    as marker;
 import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/list/catalog/catalog_loader.dart';
 import 'package:family_groceries/list/item_icons_remote.dart';
@@ -94,6 +97,7 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   /// builds before job 337 kept, deleted at start. [_testerGroupsKey] is
   /// the last user's tester groups (`{user, groups}`, job 337), for an
   /// offline start; deleted at sign-out.
+  static const _anonymousInstallKey = 'analytics.anonymous_install_id';
   static const _installIdKey = 'analytics.install_id';
   static const _consentKey = 'analytics.consent';
   static const _withdrawnKey = 'analytics.withdrawn';
@@ -323,10 +327,48 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
       _write(() => _prefs.setString(_installIdKey, id));
 
   @override
-  Future<void> forgetInstallId() => _write(() async {
-    await _prefs.remove(_installIdKey);
-    await _prefs.remove(_firstOpenKey);
+  Future<String?> anonymousInstallId() => _readString(_anonymousInstallKey);
+
+  @override
+  bool stillAnonymous(String id) => marker.matches(_anonymousInstallKey, id);
+
+  @override
+  bool stillConsenting(String id, String version) =>
+      _pendingWithdrawal == null &&
+      marker.matches(_withdrawnKey, null) &&
+      marker.matches(_consentKey, true) &&
+      marker.matches(_consentVersionKey, version) &&
+      marker.matches(_installIdKey, id);
+
+  @override
+  Stream<void> get referralChanges => marker.changes(const {
+    _anonymousInstallKey,
+    _withdrawnKey,
+    _consentKey,
+    _consentVersionKey,
+    _installIdKey,
   });
+
+  @override
+  Future<void> saveAnonymousInstallId(String? id) async {
+    if (id != null) {
+      await _write(() => _prefs.setString(_anonymousInstallKey, id));
+      return;
+    }
+    // Identification depends on this removal. Unlike ordinary cache writes,
+    // a failed or silently ignored delete must reach the caller.
+    await _prefs.remove(_anonymousInstallKey);
+    if (await _prefs.containsKey(_anonymousInstallKey)) {
+      throw StateError('Anonymous install marker still present');
+    }
+  }
+
+  @override
+  Future<void> forgetInstallId() async {
+    for (final key in [_anonymousInstallKey, _installIdKey, _firstOpenKey]) {
+      await _write(() => _prefs.remove(key));
+    }
+  }
 
   @override
   Future<bool?> consent() async {

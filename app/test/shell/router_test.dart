@@ -966,7 +966,12 @@ void main() {
   test('every guided start step has its screen name', () {
     for (final step in OnboardingStep.values) {
       final name = screenNameOf(Uri.parse(onboardingPath(step)));
-      expect(name, 'onboarding_${step.name}');
+      expect(
+        name,
+        step == OnboardingStep.heardAbout
+            ? 'onboarding_heard_about'
+            : 'onboarding_${step.name}',
+      );
       expect(screenNames, contains(name));
     }
     expect(screenNameOf(Uri.parse(startPath)), 'start');

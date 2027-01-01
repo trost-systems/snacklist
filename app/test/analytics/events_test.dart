@@ -36,6 +36,7 @@ void main() {
       'purchase_failed',
       'assistant_connected',
       'review_prompt_requested',
+      'heard_about_answered',
       'onboarding_completed',
       'hint_shown',
       'hint_dismissed',
@@ -49,6 +50,7 @@ void main() {
   });
 
   const allowed = <(String, Map<String, Object>)>[
+    ('heard_about_answered', {'source': 'skipped'}),
     ('first_open', {}),
     ('app_opened', {}),
     ('household_joined', {}),
@@ -195,6 +197,7 @@ void main() {
   }
 
   const refused = <(String, Map<String, Object>, String)>[
+    ('heard_about_answered', {'source': 'Kegelclub'}, 'free text'),
     ('onboarding_completed', {'kind': 'Kegelclub'}, 'the Andere words'),
     ('onboarding_completed', {'name': 'Familie Trost'}, 'the household name'),
     ('onboarding_completed', {'item_count': 501}, 'over 500 items'),

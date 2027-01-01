@@ -104,6 +104,21 @@ Deno.test('a key PostHog does not have is created for internal installs at 100 %
   }]);
 });
 
+Deno.test('off creates inactive and repeated sync never changes activation', () => {
+  const flags = desiredFlags(
+    dart('pilot', 'released'),
+    JSON.stringify({
+      flags: { pilot: { rollout: 'off' }, released: { rollout: 'full' } },
+    }),
+  );
+  const { actions } = plan(flags, []);
+  assertEquals(actions.map((a) => a.kind === 'create-flag' && a.body.active), [false, true]);
+  for (const active of [false, true]) {
+    const existing = flag('pilot', { groups: [internalGroup] }, { active });
+    assertEquals(plan(flags.slice(0, 1), [existing]).actions, []);
+  }
+});
+
 Deno.test('a deleted flag counts as missing and is created again', () => {
   const deleted = flag('gone', { groups: [everyone] }, { deleted: true });
   assertEquals(
@@ -508,7 +523,7 @@ Deno.test('a flag with a tester_group is created for that group, never for is_in
     body: {
       key: 'learned-order',
       name: 'learned-order',
-      active: true,
+      active: false,
       filters: {
         groups: [{
           properties: [{

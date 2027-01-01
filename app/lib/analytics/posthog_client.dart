@@ -46,6 +46,7 @@ class PostHogClient({
   /// passes [admit] first; [onFlags] runs when flags arrive.
   Future<String> start({
     required String? installId,
+    required bool Function(String) referralConsent,
     required Admit admit,
     required void Function() onFlags,
   }) async {
@@ -53,6 +54,7 @@ class PostHogClient({
       host: host,
       projectKey: projectKey,
       installId: installId,
+      referralConsent: referralConsent,
     );
     final config = PostHogConfig(projectKey)
       ..host = host

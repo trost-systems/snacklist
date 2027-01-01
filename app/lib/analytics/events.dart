@@ -298,6 +298,22 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
   // Job 155: the app asked the store for its rating prompt (the store may
   // not show it and never says). Nothing else: no gate, no counts.
   'review_prompt_requested': const {},
+  'heard_about_answered': const {
+    'source': OneOf({
+      'x',
+      'linkedin',
+      'instagram',
+      'youtube',
+      'tiktok',
+      'friend_family',
+      'store_search',
+      'google_search',
+      'ai',
+      'forum',
+      'other',
+      'skipped',
+    }),
+  },
   // Job 168b: the guided start's invite step was left, the household made.
   // What was answered, as counts and the first kind; never names or items.
   'onboarding_completed': const {

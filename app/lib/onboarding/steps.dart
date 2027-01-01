@@ -14,6 +14,7 @@ import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/first_list.dart';
 import 'package:family_groceries/onboarding/draft.dart';
+import 'package:family_groceries/onboarding/heard_about.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/onboarding/onboarding_frame.dart';
 import 'package:family_groceries/session/list_title.dart';
@@ -25,7 +26,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// The screen of the guided start's [step]: the counted steps in their
 /// shared [OnboardingSteps], join and setup on their own.
-Widget onboardingStepScreen(OnboardingStep step) => countedSteps.contains(step)
+Widget onboardingStepScreen(OnboardingStep step) =>
+    transitionSteps.contains(step)
     ? OnboardingSteps(step: step, body: _step)
     : _SignedInBackStays(child: _step(step));
 
@@ -36,6 +38,7 @@ Widget _step(OnboardingStep step) => switch (step) {
   OnboardingStep.join => const JoinCodeScreen(),
   OnboardingStep.stores => const _StoresStep(),
   OnboardingStep.need => const _NeedStep(),
+  OnboardingStep.heardAbout => const HeardAboutStep(),
   OnboardingStep.account => const _AccountStep(),
   OnboardingStep.setup => const _SetupStep(),
 };
@@ -289,11 +292,23 @@ class const _FirstGroceries({required final bool private})
     final name = draft.name?.trim();
     final listName = name == null || name.isEmpty ? t.listMain : name;
     void proceed() {
+      final ask =
+          private &&
+          draft.heardAboutPosition == null &&
+          heardAboutInstall(context) != null;
       final signedIn = context.read<SessionCubit>().state is! SignedOut;
       onboarding.update(
         (d) => d.copyWith(
           privateList: private || d.privateList,
-          step: signedIn ? OnboardingStep.setup : OnboardingStep.account,
+          // The router displays who for a resolved usage draft.
+          heardAboutPosition: ask
+              ? (d.step == OnboardingStep.usage ? 3 : 2)
+              : null,
+          step: ask
+              ? OnboardingStep.heardAbout
+              : signedIn
+              ? OnboardingStep.setup
+              : OnboardingStep.account,
         ),
       );
     }

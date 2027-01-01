@@ -37,6 +37,19 @@ class _SlowGrant(super.silent) extends _FailWithdrawal {
   }
 }
 
+class _FailMarkerRemoval(final bool silent) extends SharedPreferencesAsync {
+  @override
+  Future<void> remove(String key) async {
+    if (key == 'analytics.anonymous_install_id') {
+      if (silent) {
+        return;
+      }
+      throw StateError('marker deletion failed');
+    }
+    await super.remove(key);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -63,6 +76,32 @@ void main() {
   });
 
   for (final silent in [true, false]) {
+    test('startup retries a lone anonymous marker (silent: $silent)', () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      NativePostHog().install();
+      final cache = DeviceCache(_FailMarkerRemoval(silent));
+      const id = '0b9f8e3c-1d2a-4c5b-8e7f-123456789abc';
+      await cache.saveConsent(granted: true, textVersion: consentTextVersion);
+      await cache.saveInstallId(id);
+      await cache.saveFirstOpenSentFor(id);
+      await cache.saveAnonymousInstallId(id);
+      final analytics = Analytics(testClient(), cache, releaseConfig);
+      await analytics.load();
+      await analytics.decide(granted: false);
+      await analytics.close();
+      expect(await cache.installId(), isNull);
+      expect(await cache.firstOpenSentFor(), isNull);
+      expect(await cache.anonymousInstallId(), id);
+
+      final next = DeviceCache(SharedPreferencesAsync());
+      final restarted = Analytics(testClient(), next, releaseConfig);
+      await restarted.load();
+      expect(restarted.state.consent, isFalse);
+      expect(await next.anonymousInstallId(), isNull);
+      await restarted.close();
+    });
+
     test(
       'withdrawal overrides a stale yes until a new grant (silent: $silent)',
       () async {

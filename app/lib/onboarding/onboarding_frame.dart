@@ -14,8 +14,7 @@ import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The steps the progress counts: every screen of the guided start a user
-/// can see, in order. They share one page, [OnboardingSteps].
+/// Legacy drafts retain their original progress numbers.
 const countedSteps = [
   OnboardingStep.usage,
   OnboardingStep.who,
@@ -24,6 +23,14 @@ const countedSteps = [
   OnboardingStep.need,
   OnboardingStep.account,
 ];
+
+/// These screens share the animated page. The private-list question
+/// follows who and does not change the numbering of legacy drafts.
+final transitionSteps = [...countedSteps]
+  ..insert(
+    countedSteps.indexOf(OnboardingStep.account),
+    OnboardingStep.heardAbout,
+  );
 
 /// The app bar of [step]: the step its back button returns to (none on the
 /// first question), and whether it has the X that leaves the guided start
@@ -34,7 +41,8 @@ const countedSteps = [
       OnboardingStep.name => (back: OnboardingStep.who, exit: true),
       OnboardingStep.stores => (back: OnboardingStep.name, exit: true),
       OnboardingStep.need => (back: OnboardingStep.stores, exit: true),
-      OnboardingStep.account => (back: OnboardingStep.need, exit: true),
+      OnboardingStep.heardAbout ||
+      OnboardingStep.account => (back: OnboardingStep.who, exit: true),
       // Pages of their own, never in the shell.
       OnboardingStep.join || OnboardingStep.setup => (back: null, exit: true),
     };
@@ -101,7 +109,9 @@ class _OnboardingStepsState()
     FocusManager.instance.primaryFocus?.unfocus();
     final outgoing = (step: old.step, visit: _visit);
     _visit++;
-    _back = countedSteps.indexOf(widget.step) < countedSteps.indexOf(old.step);
+    _back =
+        transitionSteps.indexOf(widget.step) <
+        transitionSteps.indexOf(old.step);
     if (hlReduceMotion(context)) {
       _finishTransition();
     } else {
@@ -171,9 +181,7 @@ class _OnboardingStepsState()
     final palette = MarketPreference.of(context);
     final chrome = _chrome(widget.step);
     final exit = chrome.exit;
-    final back = widget.step == OnboardingStep.account
-        ? OnboardingStep.who
-        : chrome.back;
+    final back = chrome.back;
     void goBack() {
       if (back != null) {
         // Before the step changes: the arrow stays on screen, and a focus
@@ -317,13 +325,22 @@ class const OnboardingStepPage({
   );
 }
 
-/// „Schritt 3 von 7“.
-String onboardingProgressText(BuildContext context, OnboardingStep step) =>
-    AppLocalizations.of(
-      context,
-    ).onboardingProgress(countedSteps.indexOf(step) + 1, countedSteps.length);
+/// Count the private flow separately from older guided drafts.
+String onboardingProgressText(BuildContext context, OnboardingStep step) {
+  final t = AppLocalizations.of(context);
+  if (step == OnboardingStep.heardAbout) {
+    final position =
+        context.watch<OnboardingCubit>().state?.heardAboutPosition ?? 2;
+    final account = context.watch<SessionCubit>().state is SignedOut;
+    return t.onboardingProgress(position, position + (account ? 1 : 0));
+  }
+  return t.onboardingProgress(
+    countedSteps.indexOf(step) + 1,
+    countedSteps.length,
+  );
+}
 
-/// A step's question, the page's heading.
+/// A step’s question, the page heading.
 class const OnboardingHeading(final String text, {super.key})
     extends StatelessWidget {
   @override
@@ -397,8 +414,14 @@ class const OnboardingExitButton({super.key}) extends StatelessWidget {
     }
     switch (choice) {
       case _Leave.signIn:
+        if (onboarding.state?.step == OnboardingStep.heardAbout) {
+          onboarding.at(OnboardingStep.account);
+        }
         goToSignIn(context);
       case _Leave.signOut:
+        if (onboarding.state?.step == OnboardingStep.heardAbout) {
+          onboarding.at(OnboardingStep.who);
+        }
         await session.signOut();
       case _Leave.discard:
         onboarding.discard();

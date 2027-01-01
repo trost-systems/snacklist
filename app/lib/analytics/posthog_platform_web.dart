@@ -14,6 +14,7 @@ Future<void> loadPostHogJs({
   required String host,
   required String projectKey,
   required String? installId,
+  required bool Function(String) referralConsent,
 }) async {
   if (globalContext['posthog'] case final JSObject loaded
       when loaded['__loaded'].dartify() == true) {
@@ -61,7 +62,30 @@ Future<void> loadPostHogJs({
             if (installId != null) 'bootstrap': {'distinctID': installId},
           }.jsify()!
           as JSObject;
-  options['before_send'] = _keepAllowed.toJS;
+  options['before_send'] = ((JSObject event) {
+    final allowed = _keepAllowed(event);
+    if (allowed == null ||
+        allowed['event'].dartify() != 'heard_about_answered') {
+      return allowed;
+    }
+    final id = _asObject(allowed['properties'])?['install_id'].dartify();
+    if (id is! String || !referralConsent(id)) {
+      return null;
+    }
+    // Even unbatched captures retry without running either consent filter
+    // again. Use the pinned SDK's one-shot transport for answers and Skip,
+    // then drop the original so it never enters the retry queue.
+    (globalContext['posthog']! as JSObject).callMethod<JSAny?>(
+      '_send_request'.toJS,
+      {
+        'method': 'POST',
+        'url': '$host/e/',
+        'data': allowed,
+        'timestampMode': 'capture-body',
+      }.jsify(),
+    );
+    return null;
+  }).toJS;
   (globalContext['posthog']! as JSObject).callMethod<JSAny?>(
     'init'.toJS,
     projectKey.toJS,

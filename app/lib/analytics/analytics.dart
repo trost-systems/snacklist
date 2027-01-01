@@ -41,6 +41,20 @@ abstract interface class AnalyticsStore() {
 
   Future<void> saveInstallId(String id);
 
+  /// Only a fresh SDK identity can be known to be anonymous. Older builds
+  /// may have adopted an account's distinct id as the stored install id.
+  Future<String?> anonymousInstallId();
+
+  /// Recheck shared storage synchronously, including in beforeSend.
+  bool stillAnonymous(String id);
+
+  bool stillConsenting(String id, String version);
+
+  Stream<void> get referralChanges;
+
+  /// Clearing must throw if removal cannot be confirmed.
+  Future<void> saveAnonymousInstallId(String? id);
+
   /// Deletes the install id and the `first_open` mark.
   Future<void> forgetInstallId();
 
@@ -157,6 +171,8 @@ class _QueuedStep(final Future<void> Function() step) {
 /// Events and errors also need someone signed in. Every Dart-side event
 /// passes [checkEvent] and [checkContext] twice: here, and in the SDK's
 /// `beforeSend` ([_admit]), which also scrubs error reports.
+///
+/// The sole sign-in exception is [trackReferral] on an internal install.
 class Analytics(
   final PostHogClient? _posthog,
   final AnalyticsStore _store,
@@ -184,6 +200,26 @@ class Analytics(
   var _sharedRequest = 0;
 
   String? _installId;
+  String? _anonymousInstallId;
+
+  StreamSubscription<void>? _markerChanges;
+
+  bool get anonymousInstall {
+    final id = _installId;
+    return _running &&
+        id != null &&
+        _anonymousInstallId == id &&
+        _store.stillAnonymous(id);
+  }
+
+  /// A different tab can withdraw consent before its storage event arrives.
+  bool get hasReferralConsent {
+    final id = _installId;
+    return hasCurrentConsent &&
+        id != null &&
+        _store.stillConsenting(id, consentTextVersion);
+  }
+
   AnalyticsUser? _user;
 
   /// Who the auth client restored at start ([load]), until the session
@@ -423,6 +459,12 @@ class Analytics(
   /// frame, with the [user] the auth client restored, if any: a test
   /// account's install then starts no SDK at all ([setUser]).
   Future<void> load({AnalyticsUser? user}) async {
+    _markerChanges = _store.referralChanges.listen((_) {
+      // Rebuild an open question after identification or withdrawal.
+      if (!isClosed) {
+        emit(_with());
+      }
+    });
     _restored = user;
     final (stored, decided, version, firstOpen, _) = await (
       _store.installId(),
@@ -438,11 +480,14 @@ class Analytics(
       await _store.forgetConsent();
     }
     if (consent == true) {
+      _anonymousInstallId = await _store.anonymousInstallId();
       _firstOpenFor = firstOpen;
       _installId = stored != null && anyUuidPattern.hasMatch(stored)
           ? stored
           : null;
-    } else if (stored != null || firstOpen != null) {
+    } else {
+      // A failed delete can leave only the anonymous copy of the UUID.
+      // Retry all keys even when the reads above found nothing.
       await _store.forgetInstallId();
     }
     if (consent == false || outdated) {
@@ -474,7 +519,7 @@ class Analytics(
     }
   }
 
-  /// Signed in as [user], or signed out (null). Events need a user.
+  /// Signed in as [user], or signed out (null).
   /// A test account ([isTestAccount]) in a release build stops the SDK as
   /// a no would, without touching the answer, and gets the shared flags;
   /// the next signed-in user who is not one starts it again, signing out
@@ -542,6 +587,7 @@ class Analytics(
       _clearInstallSignals();
       // The server learns the no under the id it had (job 31) before it goes.
       _syncConsent(answered: true, installId: _installId);
+      _anonymousInstallId = null;
       _installId = null;
       _firstOpenFor = null;
       try {
@@ -606,6 +652,15 @@ class Analytics(
       return;
     }
     try {
+      // Sign-out does not reset PostHog. Close the anonymous path before
+      // identify can race a sign-out, time out or finish after a restart.
+      // Always retry the durable removal, even after a failed attempt
+      // cleared our local copy or a startup read failed.
+      _anonymousInstallId = null;
+      await _store.saveAnonymousInstallId(null);
+      if (!_live || _user?.userId != id) {
+        return;
+      }
       // A hung native identify must not hold the serial chain, or
       // first_open and later events never leave.
       await posthog
@@ -717,6 +772,8 @@ class Analytics(
       var id = await posthog.start(
         installId: seed,
         admit: _admit,
+        referralConsent: (id) =>
+            id == _installId && _canSendEvent('heard_about_answered'),
         onFlags: () => unawaited(_refreshFlags()),
       );
       if (fresh && id != seed) {
@@ -727,10 +784,16 @@ class Analytics(
         await posthog.stop();
         return;
       }
+      if (fresh) {
+        _anonymousInstallId = id;
+      }
       _running = true;
       if (id != _installId) {
         _installId = id;
         await _store.saveInstallId(id);
+        if (fresh && _anonymousInstallId == id) {
+          await _store.saveAnonymousInstallId(id);
+        }
         if (!fresh) {
           _syncConsent();
         }
@@ -847,6 +910,18 @@ class Analytics(
     if (!_willSend) {
       return;
     }
+    _trackEvent(event, properties);
+  }
+
+  /// The optional onboarding answer can precede sign-in on an internal install.
+  void trackReferral(String source) {
+    _trackEvent('heard_about_answered', {'source': source});
+  }
+
+  void _trackEvent(String event, Map<String, Object> properties) {
+    if (!_canSendEvent(event)) {
+      return;
+    }
     try {
       checkEvent(event, properties);
     } on RefusedEvent catch (e) {
@@ -855,6 +930,7 @@ class Analytics(
     }
     _whenRunning(
       (posthog, context) => posthog.capture(event, {...properties, ...context}),
+      event: event,
     );
   }
 
@@ -910,14 +986,15 @@ class Analytics(
 
   void _whenRunning(
     Future<void> Function(PostHogClient posthog, Map<String, Object> context)
-    send,
-  ) {
+    send, {
+    String? event,
+  }) {
     if (_holdEvents) {
       _heldSends.add(send);
       return;
     }
     void now() {
-      if (!_live) {
+      if (!_liveFor(event)) {
         return;
       }
       try {
@@ -929,7 +1006,7 @@ class Analytics(
       }
     }
 
-    if (_live) {
+    if (_liveFor(event)) {
       now();
     } else if (_queue.isNotEmpty || _pumping) {
       // Behind the set-up, in the same drain, so the event is not a
@@ -1012,17 +1089,29 @@ class Analytics(
     }
   }
 
-  /// Events are taken: the build can send, the answer is yes, someone is
-  /// signed in who is not a test account.
+  /// Ordinary events require consent and a signed-in non-test account.
   bool get _willSend =>
       _posthog != null && _sdkWanted && _user != null && !isClosed;
 
-  /// And the SDK runs with the install id.
-  bool get _live => _willSend && _running && _installId != null;
+  /// The only event allowed before an account. Even after sign-in it
+  /// requires a current yes and an internal install. Never queue for setup.
+  bool _canSendEvent(String? event) => event == 'heard_about_answered'
+      ? (_user != null || anonymousInstall) &&
+            hasReferralConsent &&
+            _sdkWanted &&
+            _running &&
+            _installId != null &&
+            !isClosed &&
+            internalNow
+      : _willSend;
+
+  bool _liveFor(String? event) =>
+      _canSendEvent(event) && _running && _installId != null;
+
+  bool get _live => _liveFor(null);
 
   Map<String, Object> _context() {
-    final user = _user!;
-    final household = user.householdId;
+    final household = _user?.householdId;
     return {
       'install_id': _installId!,
       'household_id': ?household,
@@ -1042,7 +1131,9 @@ class Analytics(
   /// since [track]; an error report keeps its context and the scrubbed
   /// `$exception_list` only, and comes only from [captureException].
   Map<String, Object>? _admit(String event, Map<String, Object> captured) {
-    if (!_live) {
+    if (!_liveFor(event) ||
+        (event == 'heard_about_answered' &&
+            captured['install_id'] != _installId)) {
       return null;
     }
     if (event == r'$identify') {
@@ -1158,6 +1249,7 @@ class Analytics(
   @override
   Future<void> close() async {
     _posthog?.cancelFlagUpdates();
+    await _markerChanges?.cancel();
     await flags.close();
     await super.close();
   }

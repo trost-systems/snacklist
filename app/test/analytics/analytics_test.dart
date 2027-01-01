@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/consent_version.dart';
 import 'package:family_groceries/analytics/events.dart';
 import 'package:family_groceries/analytics/install_signals.dart';
+import 'package:family_groceries/analytics/posthog_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 
@@ -571,8 +574,199 @@ void main() {
     });
   });
 
+  group('heard_about_answered', () {
+    void answer() => analytics.trackReferral('x');
+
+    const account = AnalyticsUser(
+      userId: '11111111-1111-4111-8111-111111111111',
+    );
+
+    for (final source in ['x', 'skipped']) {
+      void send(Analytics a) => a.trackReferral(source);
+
+      test('$source rechecks anonymity at web delivery', () async {
+        final client = _WebFilterClient(server);
+        final a = Analytics(client, store, releaseConfig);
+        addTearDown(a.close);
+        await a.load();
+        await a.decide(granted: true);
+        a.installSignals = const InstallSignals(testFlight: true);
+        send(a);
+        await a.flush();
+        expect(native.names, ['heard_about_answered']);
+        final id = store.id!;
+        expect(client.canDeliver(id), isTrue);
+        expect(client.canDeliver('different-install'), isFalse);
+
+        // Another tab identifies after Dart admission, before JS before_send.
+        store.anonymousId = null;
+        expect(a.hasReferralConsent, isTrue);
+        expect(client.canDeliver(id), isFalse);
+
+        a.setUser(account);
+        await a.flush();
+        expect(client.canDeliver(id), isTrue);
+      });
+
+      test('$source needs a new yes after a pre-layered restart', () async {
+        store
+          ..decided = true
+          ..textVersion = '2026-12-12'
+          ..id = account.userId
+          ..anonymousId = account.userId;
+        final a = await loadedAnalytics(store);
+        addTearDown(a.close);
+        a.installSignals = const InstallSignals(testFlight: true);
+        expect(a.hasReferralConsent, isFalse);
+        send(a);
+        a.setUser(account);
+        send(a);
+        await a.decide(granted: true);
+        expect(store.textVersion, consentTextVersion);
+        a.installSignals = const InstallSignals(testFlight: true);
+        send(a);
+        await a.flush();
+        expect(
+          native.names.where((e) => e == 'heard_about_answered'),
+          hasLength(1),
+        );
+      });
+
+      test('$source is dropped on withdrawal before SDK filtering', () async {
+        await analytics.decide(granted: true);
+        analytics.installSignals = const InstallSignals(testFlight: true);
+        send(analytics);
+        await analytics.decide(granted: false);
+        send(analytics);
+        await analytics.flush();
+        await pumpEventQueue();
+        expect(native.events, isEmpty);
+      });
+
+      test(
+        '$source rechecks shared consent beforeSend even signed in',
+        () async {
+          await analytics.decide(granted: true);
+          analytics
+            ..installSignals = const InstallSignals(testFlight: true)
+            ..setUser(account);
+          await analytics.flush();
+          send(analytics);
+          store.decided = false;
+          expect(analytics.hasReferralConsent, isFalse);
+          send(analytics);
+          await analytics.flush();
+          await pumpEventQueue();
+          expect(native.names, isNot(contains('heard_about_answered')));
+        },
+      );
+    }
+
+    test('another tab identifies while the question is open', () async {
+      final shared = _SharedStore();
+      addTearDown(shared.close);
+      final first = await loadedAnalytics(shared);
+      addTearDown(first.close);
+      await first.decide(granted: true);
+      first.installSignals = const InstallSignals(testFlight: true);
+      expect(first.anonymousInstall, isTrue);
+      final other = await loadedAnalytics(shared);
+      addTearDown(other.close);
+      other.setUser(account);
+      await other.flush();
+      expect(native.methods, contains('identify'));
+      other.setUser(null);
+      await other.flush();
+
+      // The tap can beat the browser's storage notification.
+      expect(first.anonymousInstall, isFalse);
+      first.trackReferral('x');
+      await first.flush();
+      expect(native.names, isNot(contains('heard_about_answered')));
+      final rebuild = first.stream.first;
+      shared.changes.add(null);
+      await rebuild;
+    });
+
+    test('sign-out blocks new answers and one awaiting beforeSend', () async {
+      await analytics.decide(granted: true);
+      analytics
+        ..installSignals = const InstallSignals(testFlight: true)
+        ..setUser(account);
+      await analytics.flush();
+      answer();
+      analytics.setUser(null);
+      answer();
+      await analytics.flush();
+      await pumpEventQueue();
+      expect(native.names, isNot(contains('heard_about_answered')));
+      analytics.setUser(account);
+      await analytics.flush();
+      answer();
+      await analytics.flush();
+      expect(
+        native.names.where((e) => e == 'heard_about_answered'),
+        hasLength(1),
+      );
+    });
+
+    test(
+      'only an anonymous SDK identity survives signed-out restarts',
+      () async {
+        await analytics.decide(granted: true);
+        for (final fresh in [true, false, false]) {
+          if (!fresh) {
+            native.storedId = account.userId;
+          }
+          final again = await loadedAnalytics(store);
+          again.installSignals = const InstallSignals(testFlight: true);
+          expect(again.anonymousInstall, fresh);
+          again.trackReferral('x');
+          await again.flush();
+          await again.close();
+        }
+        expect(native.names, ['heard_about_answered']);
+      },
+    );
+
+    test('an internal install needs current consent', () async {
+      analytics.installSignals = const InstallSignals(testFlight: true);
+      answer();
+      await analytics.decide(granted: false);
+      analytics.installSignals = const InstallSignals(testFlight: true);
+      answer();
+      await analytics.flush();
+      expect(native.events, isEmpty);
+    });
+
+    test('external installs cannot answer before or after sign-in', () async {
+      await analytics.decide(granted: true);
+      answer();
+      await analytics.flush();
+      expect(native.events, isEmpty);
+      analytics.setUser(customer);
+      answer();
+      await analytics.flush();
+      expect(native.names, ['first_open']);
+    });
+
+    test(
+      'only the referral answer can leave a signed-out internal install',
+      () async {
+        await analytics.decide(granted: true);
+        analytics.installSignals = const InstallSignals(testFlight: true);
+        answer();
+        analytics
+          ..track('item_ticked')
+          ..track('onboarding_completed');
+        await analytics.flush();
+        expect(native.names, ['heard_about_answered']);
+      },
+    );
+  });
+
   group('signed out', () {
-    test('nothing is captured without a user, not even errors', () async {
+    test('ordinary events and errors still require a user', () async {
       await analytics.decide(granted: true);
       analytics
         ..track('item_ticked')
@@ -1340,4 +1534,41 @@ void main() {
       await off.close();
     });
   });
+}
+
+class _SharedStore() extends MemoryAnalyticsStore {
+  final changes = StreamController<void>.broadcast();
+
+  Future<void> close() => changes.close();
+
+  @override
+  Stream<void> get referralChanges => changes.stream;
+}
+
+/// Capture the web filter callback while using the usual fake native SDK.
+class _WebFilterClient(FlagsServer server) extends PostHogClient {
+  this
+    : super(
+        host: 'https://posthog.invalid',
+        projectKey: 'phc_unit_test',
+        http: server.client,
+      );
+
+  late final bool Function(String) canDeliver;
+
+  @override
+  Future<String> start({
+    required String? installId,
+    required bool Function(String) referralConsent,
+    required Admit admit,
+    required void Function() onFlags,
+  }) {
+    canDeliver = referralConsent;
+    return super.start(
+      installId: installId,
+      referralConsent: referralConsent,
+      admit: admit,
+      onFlags: onFlags,
+    );
+  }
 }

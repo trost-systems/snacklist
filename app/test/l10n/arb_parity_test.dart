@@ -6,6 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 /// Keys whose English text is the same as the German one on purpose.
 const sameInBothLanguages = {
   'appTitle': 'brand name',
+  'heardAboutX': 'platform name',
+  'heardAboutLinkedin': 'platform name',
+  'heardAboutInstagram': 'platform name',
+  'heardAboutYoutube': 'platform name',
+  'heardAboutTiktok': 'platform name',
   'lifetimeTitle': 'product name',
   'premiumTitle': 'product name',
   'premiumStatusLifetime': 'product name',

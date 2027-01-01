@@ -634,7 +634,7 @@ function decodeBody(raw: string): unknown {
 }
 
 /** The events in one capture request body: one event or a list. */
-function decodeEvents(raw: string): Captured[] {
+export function decodeEvents(raw: string): Captured[] {
   const parsed = decodeBody(raw) as Captured | Captured[] | { batch: Captured[] };
   if (Array.isArray(parsed)) return parsed;
   if ('batch' in parsed) return parsed.batch;
