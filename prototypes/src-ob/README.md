@@ -18,7 +18,7 @@ or use the jump controls. Jumps reset the demo. Sample join code is 246810.
 Answers, access and list changes exist only in the page session. No analytics,
 real sharing, authentication, payment or storage APIs are involved.
 Restore simulates an existing yearly purchase when none was made.
-The Lifetime price follows round PP. The purchase flow assumes the App Store.
+OB-W tests a $49.99 USD one-time purchase in English. German prices and the other variants retain round PP pricing. The purchase flow assumes the App Store.
 
 verify.mjs measures screen and tap counts for the free walkthrough via
 plan selection. It chooses the first row for single-choice questions, one

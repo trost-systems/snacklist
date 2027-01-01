@@ -356,9 +356,11 @@ const restore = () =>
 const free = () =>
   btn("go", t("Continue free", "Weiter kostenlos nutzen"), "list", "secondary");
 function paywall() {
+  const usd = winner() ? " USD" : "";
+  const once = winner() ? "$49.99 USD" : "$149.99";
   const details = t(
     [
-      "Works out to about $2.08/month, billed yearly",
+      `Works out to about $2.08${usd}/month, billed yearly`,
       "No trial",
       "One payment, no subscription",
     ],
@@ -371,9 +373,9 @@ function paywall() {
   const legal =
     t(
       [
-        "$24.99 today. Renews automatically at $24.99 each year.",
-        "$3.99 today. Renews automatically at $3.99 each month.",
-        "Pay $149.99 once today. No renewal.",
+        `$24.99${usd} today. Renews automatically at $24.99${usd} each year.`,
+        `$3.99${usd} today. Renews automatically at $3.99${usd} each month.`,
+        `Pay ${once} once today. No renewal.`,
       ],
       [
         "Heute 24,99 EUR. Verlängert sich automatisch für 24,99 EUR pro Jahr.",
@@ -389,9 +391,9 @@ function paywall() {
         ));
   const buy = t(
     [
-      "Subscribe yearly · $24.99",
-      "Subscribe monthly · $3.99",
-      "Buy Lifetime · $149.99",
+      `Subscribe yearly · $24.99${usd}`,
+      `Subscribe monthly · $3.99${usd}`,
+      winner() ? `Buy once · ${once}` : "Buy Lifetime · $149.99",
     ],
     [
       "Zahlungspflichtig abonnieren · 24,99 EUR/Jahr",
@@ -864,6 +866,6 @@ function phone() {
   return `<section class="ak-phone" style="--ts:${big ? 1.5 : 1}"><div class="ak-phone-inner">
  <div class="ak-status">9:41<span class="ak-status-icons"><i class="ak-status-signal"></i><i class="ak-status-battery"></i></span></div>
  <header>${back}${img("sprig-full").replace('alt=""', 'alt="Snacklist"')}${index >= 0 && !post && o ? `<b>${index + 1}/${flows[o].length - 1}</b>` : ""}</header>
- <div class="scroll">${screen(c)}${s.notice ? p(s.notice) : ""}</div>
+ <div class="scroll"${winner() ? " data-obw" : ""}>${screen(c)}${s.notice ? p(s.notice) : ""}</div>
  ${post ? `<nav>${select("go", "☷ " + t("List", "Liste"), "list", step === "list")}${select("go", "••• " + t("More", "Mehr"), "more", step === "more")}</nav>` : ""}</div></section>`;
 }

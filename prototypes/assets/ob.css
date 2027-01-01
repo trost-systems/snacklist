@@ -920,3 +920,55 @@ progress {
 .recovery button {
   display: block;
 }
+.store-group h4 {
+  margin-bottom: 8px;
+}
+.store-group > .row {
+  width: 100%;
+}
+.store-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--mk-divider);
+}
+.store-item .row {
+  flex: 1 1 12em;
+  border: none;
+  padding-inline: 0;
+}
+.store-pill {
+  max-width: 100%;
+  margin-left: auto;
+  min-height: 44px;
+  border-radius: 24px;
+  padding: 6px 12px;
+  background: var(--mk-highlight);
+  font-weight: 650;
+}
+[data-obw] form {
+  flex-wrap: wrap;
+  padding: 6px;
+}
+[data-obw] form button {
+  flex-grow: 1;
+  padding-inline: 10px;
+}
+[data-obw] form input {
+  padding-inline: 6px;
+  flex: 3 1 8em;
+  min-height: 44px;
+}
+.recovery ul {
+  padding-left: 1.1em;
+  margin: 12px 0 6px;
+}
+.recovery li + li {
+  margin-top: 12px;
+}
+.scroll:has(.recovery) {
+  gap: calc(14px * var(--ts));
+  line-height: 1.45;
+}

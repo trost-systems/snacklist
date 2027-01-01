@@ -115,7 +115,7 @@ try {
       } else {
         await press("groceries");
         await press("toggle", "milk");
-        await press("toggle", "bread");
+        await press("toggle", "paste");
         await enter("Kiwi");
       }
       await layout();
@@ -128,12 +128,32 @@ try {
       );
       await press("shop", "Aldi");
       await enter("Market & Co");
+      if (!dinner) await enter("Rossmann");
       await press("household", dinner ? 0 : 1);
+      const sharing = phone.getByText(/live list|Live-Liste/);
+      assert.equal(await sharing.count(), dinner ? 0 : 1);
       await layout();
       await press("next");
       assert.equal(step(), "labor");
+      assert.match(
+        await phone.innerText(),
+        dinner
+          ? /Removing 2 pantry items|2 Vorräte/
+          : /Preparing 3 items|3 Artikel/,
+      );
+      await phone.getByText(/Aldi & Market & Co/).waitFor();
       await page.waitForURL(/step=preview/);
-      assert.match(await phone.innerText(), /Aldi · Market & Co/);
+      const groups = phone.locator(".store-group");
+      assert.deepEqual(
+        await groups.locator("h4").allTextContents(),
+        dinner ? ["Aldi", "Market & Co"] : ["Aldi", "Market & Co", "Rossmann"],
+      );
+      if (!dinner) {
+        assert.match(await groups.first().innerText(), /Milk|Milch/);
+        assert.match(await groups.last().innerText(), /Toothpaste|Zahnpasta/);
+        await press("move", 0);
+        assert.match(await groups.nth(1).innerText(), /Milk|Milch/);
+      }
       assert.equal(await button("remove").count(), dinner ? 2 : 3);
       if (dinner)
         assert.deepEqual(
@@ -150,12 +170,28 @@ try {
         "true",
       );
       assert.equal(await phone.locator(".recovery button").count(), 1);
+      assert.equal(await phone.locator(".recovery li").count(), 2);
+      assert.doesNotMatch(await phone.innerText(), /\bMCP\b/);
+      if (!german) {
+        assert.match(await phone.innerText(), /Shown in USD/);
+        assert.match(await phone.innerText(), /\$49\.99 USD one-time/);
+        assert.doesNotMatch(
+          await phone.innerText(),
+          /\$[0-9]+\.[0-9]{2}(?! USD)/,
+        );
+      }
       await layout();
       if (!dinner) {
         await press("go", "list");
         assert.match(await phone.innerText(), /Kiwi/);
+        assert.match(await phone.innerText(), /live list|Live-Liste/);
+        assert.match(await groups.nth(1).innerText(), /Milk|Milch/);
+        await press("move", 0);
+        assert.match(await groups.last().innerText(), /Milk|Milch/);
+        await layout();
         await press("go", "more");
         assert.equal(await phone.locator(".upgrade button").count(), 1);
+        assert.equal(await phone.locator(".recovery li").count(), 2);
         assert.match(
           await phone.innerText(),
           /Setup not saved|Auswahl nicht gespeichert/,
@@ -239,6 +275,16 @@ try {
         await verifyWinner(lang);
         console.log(lang, theme, size, checked);
       }
+  await page.setViewportSize({ width: 358, height: 844 });
+  for (const lang of ["en", "de"]) {
+    await click("lang", lang);
+    await jump("pay");
+    for (const plan of [0, 1, 2]) {
+      await click("plan", plan);
+      await layout();
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await click("lang", "en");
   await click("theme", "dark");
   await click("size", 100);
@@ -285,6 +331,7 @@ try {
       await phone.locator("#remember").check();
       await click("next");
       await click("plan", 2);
+      assert.match(await button("buy").innerText(), /\$49\.99 USD/);
       await click("buy");
       await click("sign", "list");
       await click("go", "more");

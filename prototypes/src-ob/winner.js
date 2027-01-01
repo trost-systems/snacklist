@@ -1,11 +1,21 @@
 function handleWinner(act, v) {
   switch (act) {
     case "groceries":
+      s.moves = null;
       s.meal = null;
       s.home = [];
       s.items = [];
       next();
       break;
+    case "move": {
+      const item = s.items[+v];
+      const stops = s.stops ?? s.stores;
+      const index = stops.indexOf(itemStore(item, stops));
+      (s.moves ??= new Map()).set(item, stops[(index + 1) % stops.length]);
+      render(true);
+      main.querySelector(`[data-act="move"][data-value="${v}"]`).focus();
+      break;
+    }
     case "shop":
       if (v) toggle(s.stores, v);
       render(true);
@@ -28,9 +38,12 @@ function handleWinner(act, v) {
       return false;
     case "add":
     case "remove":
+      if (act === "remove") s.moves?.delete(s.items[+v]);
       if (step === "preview") s.previewEdited = true;
       return false;
     case "meal":
+      s.moves = null;
+    // Fall through to reset the recipe edits.
     case "subtract":
       s.previewEdited = false;
       return false;
@@ -66,7 +79,12 @@ function runSetup() {
   timer = setTimeout(() => {
     if (s.phase === 0 && s.meal != null && !s.previewEdited)
       s.items = recipe().filter((x) => !s.home.includes(x));
-    if (s.phase === 1) s.stops = [...s.stores];
+    if (s.phase === 1) {
+      s.stops = [...s.stores];
+      s.assignments = new Map(
+        s.items.map((item) => [item, defaultStore(item, s.stops)]),
+      );
+    }
     if (++s.phase === 3) {
       return next();
     }
@@ -77,46 +95,108 @@ function setupProgress() {
   const tasks = [
     s.home.length && !s.previewEdited
       ? t(
-          `Removing ${s.home.length} already at home`,
-          `${s.home.length} Vorräte streichen`,
+          `Removing ${s.home.length} pantry item${s.home.length === 1 ? "" : "s"}`,
+          `${s.home.length} ${s.home.length === 1 ? "Vorrat" : "Vorräte"} streichen`,
         )
-      : count(),
+      : t(
+          `Preparing ${s.items.length} item${s.items.length === 1 ? "" : "s"}`,
+          `${s.items.length} Artikel vorbereiten`,
+        ),
     s.stores.length
-      ? t("Setting up ", "Läden einrichten · ") + s.stores.map(esc).join(" & ")
+      ? t("Grouping items under ", "Artikel zuordnen zu ") +
+        s.stores.map(esc).join(" & ")
       : t("No store selected", "Kein Laden ausgewählt"),
-    t("Building your editable list", "Bearbeitbare Liste erstellen"),
+    t("Setting up your editable list", "Bearbeitbare Liste erstellen"),
   ];
   return (
     img("bag", "art") +
     h(t("Your shopping list", "Deine Einkaufsliste")) +
     tasks
       .slice(0, s.phase + 1)
-      .map((x, i) => p((i < s.phase ? "✓ " : "… ") + x))
+      .map((x, i) => p(`${i + 1}. ${x}${i < s.phase ? " ✓" : "…"}`))
       .join("")
   );
 }
-function reassurance() {
-  return `<section class="summary recovery">${t(
-    "<strong>No account needed to buy.</strong> Your purchase is linked to your Apple / Google account — tap <b>Restore purchases</b> on a new phone anytime. Sign in later if you want to back up your list and sync across devices.",
-    "<strong>Kein Konto zum Kaufen nötig.</strong> Dein Kauf ist mit deinem Apple-/Google-Konto verknüpft — auf einem neuen Gerät jederzeit per <b>Käufe wiederherstellen</b> abrufbar. Melde dich später an, um deine Liste zu sichern und auf mehreren Geräten zu nutzen.",
-  )}${restore()}</section>`;
+function itemStore(item, stops) {
+  const moved = s.moves?.get(item);
+  if (stops.includes(moved)) return moved;
+  return s.assignments?.get(item) ?? defaultStore(item, stops);
 }
-const planNames = () => [
-  ...plans().slice(0, 2),
+function defaultStore(item, stops) {
+  const drugstore = /^(dm|rossmann|müller|boots|walgreens|cvs)\b/i;
+  const household =
+    /\b(paste|toothpaste|zahnpasta|soap|seife|shampoo|detergent|waschmittel|toilet paper|toilettenpapier|dish soap|spülmittel)\b/i;
+  const grocery = stops.find((store) => !drugstore.test(store)) ?? stops[0];
+  return household.test(item)
+    ? (stops.find((store) => drugstore.test(store)) ?? stops[1] ?? grocery)
+    : grocery;
+}
+function groupedRows(edit) {
+  const stops = s.stops ?? s.stores;
+  if (!stops.length) return rows(edit);
+  return stops
+    .map((store, index) => {
+      const items = s.items.filter((item) => itemStore(item, stops) === store);
+      const nextStore = stops[(index + 1) % stops.length];
+      const content = items
+        .map((item) => {
+          const row = rows(edit, [item]);
+          if (stops.length === 1) return row;
+          const label = t(
+            `Move ${name(item)} to ${esc(nextStore)}`,
+            `${name(item)} zu ${esc(nextStore)} verschieben`,
+          );
+          const pill = btn(
+            "move",
+            esc(store) + " ↻",
+            s.items.indexOf(item),
+            "store-pill",
+            `aria-label="${label}" title="${label}"`,
+          );
+          return `<div class="store-item">${row}${pill}</div>`;
+        })
+        .join("");
+      return `<section class="store-group"><h4>${esc(store)}</h4>${content || p(t("No items yet", "Noch keine Artikel"))}</section>`;
+    })
+    .join("");
+}
+const sharing = () =>
+  p(
+    t(
+      "Share as text right away (free), or sign in anytime for a live list you both edit together.",
+      "Sofort kostenlos als Text teilen — oder jederzeit anmelden für eine Live-Liste, die ihr gemeinsam bearbeitet.",
+    ),
+  );
+const connect = () =>
   t(
-    "One-time payment (yours to keep) · $149.99",
-    "Einmalig zahlen (dauerhaft) · 149,99 EUR",
-  ),
-];
+    "Connect ChatGPT or Claude directly to your list",
+    "ChatGPT oder Claude direkt mit deiner Liste verbinden",
+  );
+function reassurance() {
+  const purchase = t(
+    "<b>Purchase:</b> linked to your Apple / Google account — tap Restore purchases on a new phone anytime.",
+    "<b>Kauf:</b> mit deinem Apple-/Google-Konto verknüpft — auf einem neuen Handy jederzeit über „Käufe wiederherstellen“ abrufbar.",
+  );
+  const list = s.signed
+    ? t(
+        "<b>List:</b> signed in for backup and sync.",
+        "<b>Liste:</b> für Sicherung und Synchronisierung angemeldet.",
+      )
+    : t(
+        "<b>List:</b> stays on this phone until you sign in to back it up.",
+        "<b>Liste:</b> bleibt auf diesem Handy, bis du dich zum Sichern anmeldest.",
+      );
+  return `<section class="summary recovery"><strong>${t("No account needed to buy.", "Kein Konto zum Kaufen nötig.")}</strong><ul><li>${purchase}</li><li>${list}</li></ul>${restore()}</section>`;
+}
+const planNames = () =>
+  t(
+    ["$24.99 USD / year", "$3.99 USD / month", "$49.99 USD one-time"],
+    [...plans().slice(0, 2), "Einmalig zahlen (dauerhaft) · 149,99 EUR"],
+  );
 function winnerOffer(details, legal, buy) {
   return (
-    h(
-      t(
-        "Optional: Connect ChatGPT or Claude",
-        "Optional: Mit ChatGPT oder Claude verbinden",
-      ),
-    ) +
-    `<section class="summary"><strong>${t("“Add pasta & tomatoes to my Snacklist”", "„Setz Pasta & Tomaten auf meine Snacklist“")}</strong><br>→ ${t("appears straight on your shared list via MCP.", "landet direkt auf deiner Liste (per MCP).")}</section>` +
+    h(connect()) +
+    `<section class="summary"><strong>${t("“Add pasta & tomatoes to my Snacklist”", "„Setz Pasta & Tomaten auf meine Snacklist“")}</strong> → ${t("appears straight on your list.", "landet direkt auf deiner Liste.")}</section>` +
     p(
       t(
         "Lists, stores, sharing, Siri & Alexa stay free — no ads.",
@@ -131,7 +211,7 @@ function winnerOffer(details, legal, buy) {
     ) +
     "<h4>Snacklist Premium</h4><small>" +
     t(
-      "AI service sold separately.",
+      "AI service sold separately. Shown in USD; your App Store shows your local currency.",
       "KI-Dienst separat erhältlich. Preise inkl. MwSt.",
     ) +
     "</small>" +
@@ -149,15 +229,10 @@ function winnerOffer(details, legal, buy) {
     '<small aria-live="polite">' +
     legal +
     "</small>" +
-    primary(s.plan === 2 ? t("Buy once · $149.99", buy) : buy, "buy") +
+    primary(buy, "buy") +
     free()
   );
 }
-const backup = () =>
-  t(
-    "Back up list & keep it updated across devices",
-    "Liste sichern & auf allen Geräten aktuell halten",
-  );
 const signBackup = () =>
   t(
     "Sign in to back up & sync",
@@ -165,7 +240,7 @@ const signBackup = () =>
   );
 function subscription() {
   if (s.paid == null)
-    return `<section class="summary upgrade">${primary(t("Upgrade to Premium", "Auf Premium upgraden"), "go", "pay")}${p(t("Connect ChatGPT or Claude", "ChatGPT oder Claude verbinden"))}</section>`;
+    return `<section class="summary upgrade">${primary(t("Upgrade to Premium", "Auf Premium upgraden"), "go", "pay")}${p(connect())}</section>`;
   const result =
     "<h4>" +
     t("Premium active", "Premium aktiv") +
@@ -202,8 +277,8 @@ function subscription() {
   );
 }
 function winnerScreen(c) {
-  const add = field("add", c.addFieldHint);
-  const stops = (s.stops ?? s.stores).map(esc).join(" · ");
+  const add = field("add", c.addFieldHint, t("+ Add", "+ Hinzufügen"));
+
   const regional = t(
     ["Trader Joe's", "Costco", "Walmart", "Tesco", "Aldi"],
     ["Aldi", "REWE", "Edeka", "Lidl", "dm"],
@@ -252,7 +327,7 @@ function winnerScreen(c) {
         );
       return (
         h(t("What do you need?", "Was brauchst du?")) +
-        chips(staples) +
+        chips([...staples, "paste"]) +
         add +
         summary() +
         primary(c.onboardingNext, "next", "", !s.items.length)
@@ -266,12 +341,13 @@ function winnerScreen(c) {
           .join("") +
         "</div>" +
         '<label for="own-store">' +
-        t("+ Add my own store", "+ Eigenen Laden hinzufügen") +
+        t("Other store", "Anderer Laden") +
         "</label>" +
-        field("shop", t("Store name", "Ladenname")).replace(
-          "<input",
-          '<input id="own-store"',
-        ) +
+        field(
+          "shop",
+          t("Store name", "Ladenname"),
+          t("Add store", "Laden hinzufügen"),
+        ).replace("<input", '<input id="own-store"') +
         "<h4>" +
         t("Who shops?", "Wer kauft ein?") +
         "</h4>" +
@@ -281,12 +357,7 @@ function winnerScreen(c) {
         ]
           .map((x, i) => select("household", x, i, s.household === String(i)))
           .join("") +
-        p(
-          t(
-            "Share as text right away, or sign in later for live sync",
-            "Sofort als Text teilen oder später anmelden, damit alle Änderungen direkt sehen.",
-          ),
-        ) +
+        (s.household === "1" ? sharing() : "") +
         primary(c.onboardingNext, "next", "", s.household == null)
       );
     case "labor":
@@ -294,8 +365,7 @@ function winnerScreen(c) {
     case "preview":
       return (
         h(t("Your list", "Deine Liste")) +
-        p(stops) +
-        rows() +
+        groupedRows(true) +
         add +
         `<label class="remember"><input id="remember" type="checkbox" ${s.remember ? "checked" : ""}>${t("Save store & household setup on this device for future suggestions (optional)", "Laden- & Haushaltsauswahl auf diesem Gerät für spätere Vorschläge merken (freiwillig)")}</label>` +
         p(
@@ -333,7 +403,6 @@ function winnerScreen(c) {
     case "list":
       return (
         h(esc(s.title || c.listMain)) +
-        p(stops) +
         add +
         btn(
           "edit",
@@ -341,7 +410,7 @@ function winnerScreen(c) {
           "",
           "link",
         ) +
-        rows(!!s.edit) +
+        groupedRows(!!s.edit) +
         btn("shareText", t("Share as text", "Als Text teilen")) +
         (s.share
           ? p(
@@ -350,7 +419,7 @@ function winnerScreen(c) {
             )
           : "") +
         (!s.signed && !s.dismiss
-          ? `<section class="summary">${backup()}${btn("sign", t("Sign in", "Anmelden"), "list", "link")}${btn("dismiss", t("Later", "Später"), "", "link")}</section>`
+          ? `<section class="summary">${sharing()}${btn("sign", t("Sign in", "Anmelden"), "list", "link")}${btn("dismiss", t("Later", "Später"), "", "link")}</section>`
           : "")
       );
     case "more":
