@@ -21,7 +21,7 @@ import 'package:shared_preferences_linux/shared_preferences_linux.dart';
 /// households, the one shown, and one list snapshot and seen mark per user
 /// and household. A cache: a
 /// value that cannot be read counts as missing, and a failed write is
-/// dropped.
+/// dropped unless it is a consent withdrawal.
 class DeviceCache(final SharedPreferencesAsync _prefs)
     implements
         SessionCache,
@@ -96,6 +96,8 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   /// offline start; deleted at sign-out.
   static const _installIdKey = 'analytics.install_id';
   static const _consentKey = 'analytics.consent';
+  static const _withdrawnKey = 'analytics.withdrawn';
+  bool _withdrawalPending = false;
   static const _consentVersionKey = 'analytics.consent_text_version';
   static const _firstOpenKey = 'analytics.first_open';
   static const _internalKey = 'analytics.internal';
@@ -308,6 +310,9 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   @override
   Future<bool?> consent() async {
     try {
+      if (_withdrawalPending || await _prefs.containsKey(_withdrawnKey)) {
+        return false;
+      }
       return await _prefs.getBool(_consentKey);
     } on Object {
       return null;
@@ -321,17 +326,47 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   Future<void> saveConsent({
     required bool granted,
     required String textVersion,
-  }) => _write(() async {
-    // The answer first: a yes cut off before its version is outdated, so
-    // asked again; a no is a no with any version.
-    await _prefs.setBool(_consentKey, granted);
-    await _prefs.setString(_consentVersionKey, textVersion);
-  });
+  }) async {
+    if (!granted) {
+      _withdrawalPending = true;
+      try {
+        await _prefs.setBool(_consentKey, false);
+        if (await _prefs.getBool(_consentKey) != false) {
+          throw StateError('Withdrawal was not saved');
+        }
+      } on Object {
+        // A stale current-version yes must not survive a failed write.
+        // Try a different key and type, then invalidate the old answer.
+        try {
+          await _prefs.setString(_withdrawnKey, textVersion);
+          if (!await _prefs.containsKey(_withdrawnKey)) {
+            throw StateError('Withdrawal marker was not saved');
+          }
+        } on Object {
+          await _prefs.remove(_consentKey);
+          if (await _prefs.containsKey(_consentKey)) {
+            throw StateError('Could not invalidate consent');
+          }
+        }
+      }
+      _withdrawalPending = false;
+      await _write(() => _prefs.setString(_consentVersionKey, textVersion));
+      return;
+    }
+    await _write(() async {
+      await _prefs.setBool(_consentKey, true);
+      await _prefs.setString(_consentVersionKey, textVersion);
+      // Only a fully saved explicit grant supersedes a withdrawal.
+      await _prefs.remove(_withdrawnKey);
+      _withdrawalPending = false;
+    });
+  }
 
   @override
   Future<void> forgetConsent() => _write(() async {
     await _prefs.remove(_consentKey);
     await _prefs.remove(_consentVersionKey);
+    await _prefs.remove(_withdrawnKey);
   });
 
   @override
