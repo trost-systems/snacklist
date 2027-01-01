@@ -13,10 +13,13 @@ const exceptions = new Set([
   'scripts/release/changelog.mjs', 'scripts/release/record.mjs',
   'scripts/hold-flip-draft.sh', 'scripts/store-screenshots.sh', 'scripts/waitlist/invite.ts',
   'scripts/iap/product.ts', 'scripts/iap/apple_product.ts', 'scripts/iap/google_product.ts',
-  'docs/ACCOUNT_DELETION.md', 'docs/ALEXA.md', 'docs/ALEXA_CERTIFICATION.md', 'docs/API.md',
-  'docs/EMAIL.md', 'docs/MCP.md', 'docs/SIRI_SHORTCUT.md', 'docs/STORE_SCREENSHOTS.md',
-  'docs/WAITLIST.md', 'docs/PAYWALL_RELEASE.md', 'docs/PURCHASES.md', 'docs/PUSH.md',
-  'docs/ANALYTICS.md', 'docs/PRIVACY_DATA_MAP.md', 'docs/CHANGELOG.md',
+]);
+// Top-level docs can contain notices and templates sent directly to shoppers.
+// Only exempt known internal references. New Markdown files need review.
+const internalDocs = new Set([
+  'docs/AGENT_FIRST.md', 'docs/BACKUP.md', 'docs/BOT_MERGING.md', 'docs/BUSINESS_VALUES.md',
+  'docs/CI.md', 'docs/DEPLOY.md', 'docs/FOCUS.md', 'docs/MAC_CI.md', 'docs/PM_CHECK.md',
+  'docs/RELEASE.md', 'docs/RELEASE_AUTOMATION.md', 'docs/TEST_FIXTURES.md', 'docs/VERIFICATION_ROADMAP.md',
 ]);
 
 function ruleFor(path, binary) {
@@ -25,6 +28,7 @@ function ruleFor(path, binary) {
   if (/^app\/ios\/.*\.lproj\//.test(path) || /\.(xcstrings|strings|stringsdict)$/.test(path) ||
       /^app\/android\/(?:.*\/)?strings[^/]*\.xml$/.test(path)) return 'product';
   if (binary) return 'binary';
+  if (/^docs\/[^/]+\.md$/i.test(path) && !internalDocs.has(path)) return 'publicOrLegal';
   if (exceptions.has(path) || /^docs\/(consent|legal|store|public|api|voice|guides?|emails?|listings?)\//.test(path) ||
       /^scripts\/.*(public[-_]?(text|copy|notes)|(?:write|generate)[-_]?(copy|changelog|release[-_]notes|store[-_]listing))/i.test(path)) {
     return 'publicOrLegal';
@@ -32,6 +36,10 @@ function ruleFor(path, binary) {
   if (path.startsWith('app/test/') && /golden|\.png$/i.test(path) &&
       /consent|privacy|legal|terms|cookie|billing|refund|telemetry|onboarding|paywall|premium|purchase|subscription|settings|analytics|auth|login|permission|tracking|checkout|pricing/i.test(path)) {
     return 'sensitiveGolden';
+  }
+  // Flutter tests and their fixtures render images for the site and store listings.
+  if (/^app\/test\/(?:.*\/)?[^/]*(?:screenshot|listing|store|preview|market_|recording_art)[^/]*\.dart$/i.test(path)) {
+    return 'screenshotSource';
   }
   return internal.some(prefix => path.startsWith(prefix)) ? 'internal' : 'unknown';
 }
