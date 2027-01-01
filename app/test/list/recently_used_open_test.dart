@@ -2,7 +2,8 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/screen_reader.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/list/list_cache.dart' show recentlyUsedFoldKey;
+import 'package:family_groceries/list/list_cache.dart'
+    show ListPrefs, recentlyUsedFoldKey;
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_screen.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
@@ -144,6 +145,34 @@ void main() {
     expect(usedRow('Bohnen'), findsNothing);
     expect(cache.prefs?.folded, contains(recentlyUsedFoldKey));
   });
+
+  for (final flag in [true, false]) {
+    testWidgets('start collapsed keeps Recently used changes in the session '
+        '(open flag $flag)', (tester) async {
+      await pumpList(tester, flag: flag);
+      await tick(tester, 'Bohnen');
+      final saved = {if (!flag) recentlyUsedFoldKey};
+      cache.prefs = ListPrefs(folded: saved, expandedThisSession: const {});
+
+      Future<void> reopen() async {
+        await tester.pumpWidget(const SizedBox());
+        await pumpList(tester, flag: flag, fresh: false);
+      }
+
+      await reopen();
+      expect(usedRow('Bohnen'), findsNothing);
+      await tester.tap(find.text('Zuletzt verwendet'));
+      await tester.pumpAndSettle();
+      expect(cache.prefs?.folded, saved);
+      await reopen();
+      expect(usedRow('Bohnen'), findsOneWidget);
+      await tester.tap(find.text('Zuletzt verwendet'));
+      await tester.pumpAndSettle();
+      expect(cache.prefs?.folded, saved);
+      await reopen();
+      expect(usedRow('Bohnen'), findsNothing);
+    });
+  }
 
   testWidgets('a fold survives a restart on the same cache', (tester) async {
     await pumpList(tester, flag: true);

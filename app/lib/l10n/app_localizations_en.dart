@@ -1447,6 +1447,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsFeedback => 'Feedback';
 
   @override
+  String get settingsDisplay => 'Display';
+
+  @override
+  String get startListsCollapsedDetail =>
+      'Fold all sections when the app starts.';
+
+  @override
   String get startListsCollapsed => 'Start with lists collapsed';
 
   @override

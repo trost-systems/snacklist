@@ -1,6 +1,6 @@
 # Stores
 
-Under More → Settings → Lists, enable “Start with lists collapsed”. Restart the app, check that every store section starts closed, then open one and check it stays open after resume. Switch lists in the same household and check that the same store stays open there too.
+In More → Settings → Display, check that “Start with lists collapsed” is off by default and says “Fold all sections when the app starts.” Enable it and check that nothing folds immediately. Restart with both active and bought items. Every store, “No store” and “Recently used” should be closed. Open a store and “Recently used”, switch tabs and lists in the same household, then background and resume. Both should stay open. Restart to fold everything again. Turn the switch off and restart to recover the original folds. Last verified locally on 1 January 2027 with Flutter tests based on `70253bec`.
 
 **Market pilot.** Type a store name, change it and type the original name again before the first search completes. In both store pickers, only the newest results may appear or be chosen. After creating a store, keep the skippable store-app step when a supported app is available. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 

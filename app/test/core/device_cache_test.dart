@@ -44,20 +44,28 @@ void main() {
       await cache.remember('user', households: [home], shown: home.id);
       await list(cache).savePrefs(const ListPrefs(folded: {'a'}));
       await cache.saveStartListsCollapsed(on: true);
-      expect((await list(cache).loadPrefs())!.storeFolded('b'), isFalse);
+      expect((await list(cache).loadPrefs())!.sectionFolded('b'), isFalse);
 
       final next = restart();
       expect(await next.startListsCollapsed(), isTrue);
       final prefs = (await list(next).loadPrefs())!;
-      expect(prefs.storeFolded('a'), isTrue);
-      expect(prefs.storeFolded('b'), isTrue);
-      await list(next).savePrefs(prefs.copyWith(expandedThisSession: {'a'}));
-      expect((await list(next).loadPrefs())!.storeFolded('a'), isFalse);
-      expect((await list(restart()).loadPrefs())!.storeFolded('a'), isTrue);
+      expect(prefs.sectionFolded('a'), isTrue);
+      expect(prefs.sectionFolded('b'), isTrue);
+      expect(prefs.sectionFolded(recentlyUsedFoldKey), isTrue);
+      await list(next).savePrefs(
+        prefs.copyWith(expandedThisSession: {'a', recentlyUsedFoldKey}),
+      );
+      final sameSession = (await list(next).loadPrefs())!;
+      expect(sameSession.sectionFolded('a'), isFalse);
+      expect(sameSession.sectionFolded(recentlyUsedFoldKey), isFalse);
+      final fresh = (await list(restart()).loadPrefs())!;
+      expect(fresh.sectionFolded('a'), isTrue);
+      expect(fresh.sectionFolded(recentlyUsedFoldKey), isTrue);
       await next.saveStartListsCollapsed(on: false);
       final restored = (await list(restart()).loadPrefs())!;
-      expect(restored.storeFolded('a'), isTrue);
-      expect(restored.storeFolded('b'), isFalse);
+      expect(restored.sectionFolded('a'), isTrue);
+      expect(restored.sectionFolded('b'), isFalse);
+      expect(restored.sectionFolded(recentlyUsedFoldKey), isFalse);
     },
   );
 

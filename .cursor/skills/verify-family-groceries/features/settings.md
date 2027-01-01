@@ -1,5 +1,7 @@
 # Settings: theme and language
 
+Under Anzeige (Display), check that „Listen beim Start eingeklappt“ defaults to off and shows „Alle Abschnitte beim App-Start einklappen.“ directly below the label. Follow the [store checks](stores.md) for a fresh launch and session changes. Verified with Flutter tests on 1 January 2027 based on `70253bec`.
+
 Check the [trip detection setting](../../verify-snacklist/features/trip-mode.md). With learned order enabled and shopping mode off, the opt-out stays directly visible. Turn it off and reload Settings to confirm the saved state. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
 
 Mehr → Einstellungen (`/more/settings`) holds what belongs to the device, not the account: the theme ("Darstellung": one segmented control, hexagonal in fg's flag-off app and rounded for users (`redesign-rd1`), System / Hell / Dunkel) and the language ("Sprache", a row that opens a list of languages). Both apply at once, are kept on the device and outlive restarts and sign-out. Both default to the device's own setting. Light and dark are the 6b Hex Frische palette (job 52, `docs/DESIGN.md`): every screen, sheet, dialog and snackbar follows it, yellow buttons sink when pressed, the theme picker, switches and radio rows are hex controls (`HexSegmented`, `HexSwitch`, `HexRadio`, job 57), and the store dividers keep their store colour, lightened where it would not read on dark (Aldi, Edeka).

@@ -182,13 +182,11 @@ abstract interface class ListCache() {
 /// [ListPrefs.folded] next to store ids.
 const noStoreKey = 'none';
 
-/// The key of „Zuletzt verwendet“ in [ListPrefs.folded] while the flag
-/// `recently-used-open` is on: the section starts open, so the key means the
-/// user closed it.
+/// Recently used shares the session override with store sections.
 const recentlyUsedFoldKey = 'recently-used';
 
 /// How the user left the list on this device: which sections are folded
-/// (store ids and [noStoreKey]; ids of deleted stores are ignored), whether
+/// (store ids, [noStoreKey] and [recentlyUsedFoldKey]), whether
 /// the explainer card was dismissed, and which of the household's lists
 /// shows (job 169b K; null or a deleted list: the first).
 @immutable
@@ -232,7 +230,7 @@ class const ListPrefs({
     },
   );
 
-  bool storeFolded(String key) => switch (expandedThisSession) {
+  bool sectionFolded(String key) => switch (expandedThisSession) {
     final expanded? => !expanded.contains(key),
     null => folded.contains(key),
   };

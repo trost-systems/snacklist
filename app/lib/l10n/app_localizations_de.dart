@@ -1462,6 +1462,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsFeedback => 'Feedback';
 
   @override
+  String get settingsDisplay => 'Anzeige';
+
+  @override
+  String get startListsCollapsedDetail =>
+      'Alle Abschnitte beim App-Start einklappen.';
+
+  @override
   String get startListsCollapsed => 'Listen beim Start eingeklappt';
 
   @override

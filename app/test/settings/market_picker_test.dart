@@ -162,6 +162,14 @@ void main() {
     final toggle = find.byKey(const ValueKey('settings-start-collapsed'));
     await tester.ensureVisible(toggle);
     await tester.pumpAndSettle();
+    expect(find.text('Display'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: toggle,
+        matching: find.text('Fold all sections when the app starts.'),
+      ),
+      findsOneWidget,
+    );
     bool on() =>
         tester
             .getSemantics(toggle)

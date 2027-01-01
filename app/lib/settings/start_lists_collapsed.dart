@@ -59,8 +59,9 @@ class _StartListsCollapsedState() extends State<StartListsCollapsed> {
       null => const SizedBox.shrink(),
       final on => MarketPreferenceToggle(
         controlKey: const ValueKey('settings-start-collapsed'),
-        section: t.listsTitle,
+        section: t.settingsDisplay,
         label: t.startListsCollapsed,
+        detail: t.startListsCollapsedDetail,
         value: on,
         onChanged: _change,
       ),

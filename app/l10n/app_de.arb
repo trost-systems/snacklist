@@ -1475,6 +1475,8 @@
   "@settingsFeedback": {
     "description": "Settings (job 267): section label above the shake switch"
   },
+  "settingsDisplay": "Anzeige",
+  "startListsCollapsedDetail": "Alle Abschnitte beim App-Start einklappen.",
   "startListsCollapsed": "Listen beim Start eingeklappt",
   "shakeToFeedback": "Schütteln für Feedback",
   "@shakeToFeedback": {

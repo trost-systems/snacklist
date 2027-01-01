@@ -79,15 +79,17 @@ void main() {
     expect(await resumed, isTrue);
     expect(server.itemFetches, 1);
     expect(list.state.loaded, isTrue);
-    expect(list.state.prefs.storeFolded('dm'), isTrue);
+    expect(list.state.prefs.sectionFolded('dm'), isTrue);
     list
       ..toggleFold('dm')
       ..toggleFold(noStoreKey)
+      ..setFold(recentlyUsedFoldKey, folded: false)
       ..showList('two');
     await settle();
     expect(list.state.shownList?.id, 'two');
-    expect(list.state.prefs.storeFolded('dm'), isFalse);
-    expect(list.state.prefs.storeFolded(noStoreKey), isFalse);
+    expect(list.state.prefs.sectionFolded('dm'), isFalse);
+    expect(list.state.prefs.sectionFolded(noStoreKey), isFalse);
+    expect(list.state.prefs.sectionFolded(recentlyUsedFoldKey), isFalse);
   });
 
   test(
@@ -100,7 +102,7 @@ void main() {
       device.read.completeError(StateError('Storage unavailable'));
       expect(await resumed, isTrue);
       expect(list.state.loaded, isTrue);
-      expect(list.state.prefs.storeFolded('dm'), isFalse);
+      expect(list.state.prefs.sectionFolded('dm'), isFalse);
     },
   );
 

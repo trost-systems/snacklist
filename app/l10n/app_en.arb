@@ -1249,6 +1249,8 @@
   "feedbackAnnotateTextHint": "Type here",
   "feedbackAnnotateDone": "Done",
   "settingsFeedback": "Feedback",
+  "settingsDisplay": "Display",
+  "startListsCollapsedDetail": "Fold all sections when the app starts.",
   "startListsCollapsed": "Start with lists collapsed",
   "shakeToFeedback": "Shake to send feedback",
   "shakeToFeedbackHint": "Shake your phone to report a problem with the screen.",

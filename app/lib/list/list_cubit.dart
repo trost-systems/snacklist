@@ -1516,7 +1516,7 @@ class ListCubit(
     _track('list_switched');
   }
 
-  /// Folds or unfolds the section [key] (a store id, or [noStoreKey]).
+  /// Toggles a store, [noStoreKey] or [recentlyUsedFoldKey].
   void toggleFold(String key) {
     final prefs = state.prefs;
     final keys = {...(prefs.expandedThisSession ?? prefs.folded)};
@@ -1532,11 +1532,9 @@ class ListCubit(
 
   /// Sets the section [key] folded or not, whatever it was.
   void setFold(String key, {required bool folded}) {
-    final now = {...state.prefs.folded};
-    if (folded ? !now.add(key) : !now.remove(key)) {
-      return;
+    if (state.prefs.sectionFolded(key) != folded) {
+      toggleFold(key);
     }
-    _setPrefs(state.prefs.copyWith(folded: now));
   }
 
   void dismissHint() => _setPrefs(state.prefs.copyWith(hintDismissed: true));
