@@ -8,7 +8,8 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
-import java.util.concurrent.FutureTask
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
@@ -22,21 +23,28 @@ import org.junit.rules.TemporaryFolder
 class InstallReferrerTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private fun directGate() = ReadGate { it.run() }
+    private val direct = PlayQueue({ it.run() }, { it.run() })
+    private fun directGate() = ReadGate(direct)
 
-    private fun notifyEngine(engine: ReferrerConsent.Engine, method: String) {
-        val handler = ReferrerHandler(engine, { error("read") }, { error("capture") })
+    private fun notifyEngine(
+        engine: ReferrerConsent.Engine,
+        method: String,
+        play: PlayQueue = direct,
+        onReply: () -> Unit = {},
+    ) {
+        val handler = ReferrerHandler(engine, { error("read") }, { error("capture") }, play)
         val caller = Thread.currentThread()
         var replied = false
         handler.onMethodCall(MethodCall(method, null), object : MethodChannel.Result {
             override fun success(result: Any?) {
                 assertEquals(caller, Thread.currentThread())
                 replied = true
+                onReply()
             }
             override fun error(code: String, message: String?, details: Any?) = error(code)
             override fun notImplemented() = error(method)
         })
-        assertTrue(replied)
+        assertEquals(play === direct, replied)
     }
 
     @Test
@@ -53,24 +61,72 @@ class InstallReferrerTest {
     }
 
     @Test
-    fun cancellationClosesPlayOnceEvenIfUnbindingFails() {
-        val gate = directGate()
-        var closes = 0
-        gate.client = object : InstallReferrerClient() {
-            override fun isReady() = false
-            override fun startConnection(listener: InstallReferrerStateListener) = Unit
-            override fun getInstallReferrer() = error("unexpected read")
-            override fun endConnection() {
-                closes++
-                error("already disconnected")
+    fun playRunsOffMainAndCancellationFencesTheReply() {
+        for (method in listOf("read", "cancel", "withdraw")) {
+            val main = LinkedBlockingQueue<Runnable>()
+            val caller = Thread.currentThread()
+            val worker = Executors.newSingleThreadExecutor()
+            val play = PlayQueue(worker) { main.add(it) }
+            val gate = ReadGate(play)
+            val marker = File(folder.root, method)
+            val building = CountDownLatch(1)
+            val resume = CountDownLatch(1)
+            val calls = mutableListOf<String>()
+            fun record(name: String) {
+                assertFalse(caller === Thread.currentThread())
+                calls.add(name)
+            }
+            val client = object : InstallReferrerClient() {
+                override fun isReady() = true
+                override fun startConnection(listener: InstallReferrerStateListener) {
+                    record("connect")
+                    listener.onInstallReferrerSetupFinished(InstallReferrerClient.InstallReferrerResponse.OK)
+                }
+                override fun getInstallReferrer(): Nothing {
+                    record("read")
+                    error("Binder failure")
+                }
+                override fun endConnection() {
+                    record("close")
+                    error("already disconnected")
+                }
+            }
+            try {
+                val reader = ReferrerConsent().Engine { gate.finish() }
+                assertTrue(reader.begin())
+                var replies = 0
+                gate.start({ marker }, {
+                    record("build")
+                    building.countDown()
+                    check(resume.await(5, TimeUnit.SECONDS))
+                    client
+                }) {
+                    assertEquals(caller, Thread.currentThread())
+                    assertNull(it)
+                    gate.finish()
+                    replies++
+                }
+                assertTrue(building.await(5, TimeUnit.SECONDS))
+                if (method != "read") {
+                    notifyEngine(reader, method, play) { replies++ }
+                    assertEquals(ReadState.FINISHED, gate.state.get())
+                    assertTrue(main.isEmpty())
+                }
+                resume.countDown()
+                checkNotNull(main.poll(5, TimeUnit.SECONDS)).run()
+                assertEquals(1, replies)
+                gate.finish()
+                worker.submit {}.get(5, TimeUnit.SECONDS)
+                assertTrue(main.isEmpty())
+                val expected = if (method == "read") listOf("build", "connect", "read", "close")
+                    else listOf("build", "close")
+                assertEquals(expected, calls)
+                assertEquals(method == "read", marker.exists())
+            } finally {
+                resume.countDown()
+                worker.shutdownNow()
             }
         }
-        val reader = ReferrerConsent().Engine { gate.finish() }
-        assertTrue(reader.begin())
-        notifyEngine(reader, "cancel")
-        gate.finish()
-        assertNull(gate.client)
-        assertEquals(1, closes)
     }
 
     @Test
@@ -157,44 +213,6 @@ class InstallReferrerTest {
         assertEquals(ReadState.FINISHED, gate.state.get())
         assertFalse(marker.exists())
         assertEquals("retry", readOnce(marker, directGate()) { "retry" })
-    }
-
-    @Test
-    fun cancellationBeforeQueuedPlayInvocationReleasesMarkerWithoutReading() {
-        val marker = File(folder.root, "read")
-        val main = LinkedBlockingQueue<Runnable>()
-        val gate = ReadGate { main.add(it) }
-        val consent = ReferrerConsent()
-        val reader = consent.Engine { gate.finish() }
-        assertTrue(reader.begin())
-        var reads = 0
-        val worker = FutureTask {
-            readOnce(marker, gate) { reads++; "private" }
-        }
-        Thread(worker).apply { isDaemon = true }.start()
-        // The worker has committed to dispatching the read. Process cancellation
-        // on the same thread that will now run the queued Play invocation.
-        val invoke = checkNotNull(main.poll(5, TimeUnit.SECONDS))
-        assertEquals(ReadState.CLAIMED, gate.state.get())
-        notifyEngine(reader, "cancel")
-        assertEquals(ReadState.FINISHED, gate.state.get())
-        invoke.run()
-        assertNull(worker.get(5, TimeUnit.SECONDS))
-        assertEquals(0, reads)
-        assertEquals(ReadState.FINISHED, gate.state.get())
-        assertFalse(marker.exists())
-
-        // A successful retry must invoke Play on the cancellation thread too.
-        val cancellationThread = Thread.currentThread()
-        val retry = FutureTask {
-            readOnce(marker, ReadGate { main.add(it) }) {
-                assertEquals(cancellationThread, Thread.currentThread())
-                "retry"
-            }
-        }
-        Thread(retry).apply { isDaemon = true }.start()
-        checkNotNull(main.poll(5, TimeUnit.SECONDS)).run()
-        assertEquals("retry", retry.get(5, TimeUnit.SECONDS))
     }
 
     @Test
