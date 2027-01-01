@@ -36,13 +36,15 @@ This review policy never transfers a signature or approval to a new SHA.
    Check every layer of a stack separately and rerun immediately before merge.
    Never take the classifier or path inventory from the PR under review.
    Exit 0 means no Legal review was identified by this file-diff check;
-   exit 2 means ask Legal. An error, unreadable or binary content, incomplete
-   file list, missing patch, or any other uncertainty also means ask Legal.
+   exit 2 means ask Legal. An error, unreadable content, binary data outside
+   FL-1, an incomplete file list, a missing patch or any other uncertainty
+   also means ask Legal.
    Without `--head`, the command checks the local working tree, including
    untracked files; use a committed exact head for an actual merge.
 2. Apply the path inventory and section 4 of
    `/workspace/snacklist/legal-copy-review-paths.md` with only the two
-   exceptions below. If a change is unclear, ask Legal.
+   exceptions below and the PNG golden exception for unprotected
+   `app/test/**` files. If a change is unclear, ask Legal.
 3. Independently inspect the PR description and public `## Changelog` for
    price, privacy, brand or data claims. Ask Legal before merging such claims.
    Recheck the description and labels immediately before merge: hold
@@ -58,13 +60,29 @@ This review policy never transfers a signature or approval to a new SHA.
    holds and CI again at merge time.
 
 The hash table records the current content hash, or the base content hash for
-a deletion. A missing hash or patch ID must be investigated with Legal; a
-rename or mode-only change may have no patch ID. For a local working tree, the whole patch ID includes untracked files; use the
+a deletion. For verified FL-1 PNGs, the checker reports SHA-256 hashes and
+uses `git diff --binary` with `git patch-id --stable` for each change and
+the whole PR. A missing hash or patch ID must be investigated with Legal.
+For a local working tree, the whole patch ID includes untracked files. Use the
 committed exact head for an approval or carry-over check.
 
 ## When a diff can pass without Legal
 
-Start with `ask_legal`. Both A and B require a verified Dependabot-only
+Start with `ask_legal`.
+
+**FL-1. PNG goldens only.** For a same-repository PR targeting `main` with
+a confirmed non-Dependabot author, every change must be a regular,
+non-executable PNG under `app/test/**`. Check the new file for additions,
+the old file for deletions and both versions for edits, renames and copies.
+Every path must end in `.png` and use only lowercase ASCII letters, digits,
+`_`, `.`, `-` and `/`, with no empty, `.` or `..` segments. Protected paths
+(including `app/test/settings/**`) and sensitive matches anywhere in the
+path or filename (such as `consent` or `paywall`) always require Legal.
+The checker validates non-interlaced 8-bit RGBA PNGs up to 16,777,216 pixels,
+including chunk order, checksums and decompressed scanlines. Any other file
+or failed check sends the whole PR to Legal.
+
+**Dependabot only.** Both A and B require a verified Dependabot-only
 PR in `trost-systems/snacklist`. The checker matches the PR number,
 repository, base and head against GitHub and checks the complete local
 commit range against the PR commit list and REST count. Missing API data,
@@ -78,7 +96,7 @@ GitHub signs Dependabot commits as REST committer `web-flow` (type `User`)
 with Git committer `GitHub <noreply@github.com>`. Any other committer
 or additional commit from a person or another bot sends the PR to Legal.
 
-Every change in every file must fit one of the
+Every change in a Dependabot PR must fit one of the
 two exceptions below. The checker compares the complete files at the
 merge base and the proposed head. A single unexplained edit sends the
 whole PR to Legal.
@@ -121,10 +139,10 @@ commit must be a strict ancestor of the new one and the new one must be
 reachable from that trusted ref. The checker never fetches workflow inputs.
 Missing history or an unproven ordering sends the change to Legal.
 
-Changes to test logic, fixtures, CI settings, scripts and documentation
-require review. So do new or deleted files, moves, mode changes, unsupported
-formats and anything the checker cannot verify. Keep the manual checks
-above even when the file check passes.
+Under Dependabot rules A and B, changes to test logic, fixtures, CI settings,
+scripts and documentation require review. So do new or deleted files, moves,
+mode changes, unsupported formats and anything the checker cannot verify.
+Keep the manual checks above even when the file check passes.
 
 ## Existing release conditions
 
