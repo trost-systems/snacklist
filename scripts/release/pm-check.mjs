@@ -21,9 +21,7 @@ const internalFiles = new Set([
   'scripts/gates/gitleaks.sh', 'scripts/gates/lint.sh',
   'scripts/release/internal.mjs', 'scripts/release/internal.test.mjs',
   'scripts/release/legal-check.mjs', 'scripts/release/legal-check.test.mjs', 'scripts/release/legal-paths.mjs',
-  'scripts/release/loc.mjs', 'scripts/release/loc.test.mjs',
   'scripts/release/pm-check.mjs', 'scripts/release/pm-check.test.mjs',
-  'scripts/release/quality.mjs', 'scripts/release/quality.test.mjs',
   'scripts/release/workflow_test.ts',
 ]);
 // These paths can select or forward release notes, listings, screenshots and alerts.
