@@ -9,6 +9,8 @@ import java.io.PrintStream
 import java.util.concurrent.FutureTask
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,6 +38,28 @@ class InstallReferrerTest {
             override fun notImplemented() = error(method)
         })
         assertTrue(replied)
+    }
+
+    @Test
+    fun cancellationStopsCallsCreatedBeforeOrAfterRevocation() {
+        val http = OkHttpClient()
+        for (method in listOf("cancel", "withdraw")) {
+            for (late in listOf(false, true)) {
+                val consent = ReferrerConsent()
+                val reader = consent.Engine {}
+                val idle = consent.Engine {}
+                assertTrue(reader.begin())
+                reader.finish(delivered = true)
+                val body = checkNotNull(reader.prepare(byteArrayOf(1)) { it.run() })
+                val request = Request.Builder().url("https://example.org").post(body).build()
+                val call = http.newCall(request)
+                if (!late) assertTrue(body.attach(call))
+                notifyEngine(if (method == "cancel") reader else idle, method)
+                notifyEngine(reader, "grant")
+                if (late) assertFalse(body.attach(call))
+                assertTrue(call.isCanceled())
+            }
+        }
     }
 
     @Test

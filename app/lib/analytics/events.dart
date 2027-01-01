@@ -438,8 +438,17 @@ const contextKeys = {
 /// What an error report carries besides [contextKeys].
 const exceptionKeys = {r'$exception_list', r'$exception_level'};
 
-/// Every event name the app sends: the catalog and error reports.
-final sentEventNames = {...eventCatalog.keys, r'$exception'};
+// Only Android sends install attribution. Its UTM keys must never be
+// available to posthog-js, even on unrelated events.
+final _webEvents = eventCatalog.entries.where(
+  (entry) => entry.key != 'install_attribution',
+);
+
+/// Event names allowed through the web filter, including error reports.
+final sentEventNames = {
+  for (final entry in _webEvents) entry.key,
+  r'$exception',
+};
 
 /// What posthog-js may add on the web (job 44): the browser's kind and
 /// version, the screen, the time zone and language, its own name and
@@ -468,5 +477,5 @@ final webEventKeys = {
   ...contextKeys,
   ...exceptionKeys,
   ...webSdkKeys,
-  for (final properties in eventCatalog.values) ...properties.keys,
+  for (final entry in _webEvents) ...entry.value.keys,
 };

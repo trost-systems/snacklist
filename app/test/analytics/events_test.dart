@@ -3,6 +3,22 @@ import 'package:family_groceries/tips/hints.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('web rejects Android install attribution', () {
+    expect(sentEventNames, isNot(contains('install_attribution')));
+  });
+
+  test('web strips arbitrary UTM properties from ordinary events', () {
+    expect(sentEventNames, contains('app_opened'));
+    final properties = {
+      'platform': 'web',
+      'utm_source': 'private@example.org',
+      'utm_medium': 'private medium',
+      'utm_campaign': 'private campaign',
+      'utm_content': 'private content',
+    }..removeWhere((key, _) => !webEventKeys.contains(key));
+    expect(properties, {'platform': 'web'});
+  });
+
   test('the catalog is the spec list, nothing more', () {
     expect(eventCatalog.keys.toSet(), {
       'first_open',

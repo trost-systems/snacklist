@@ -15,6 +15,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
@@ -45,7 +46,7 @@ internal class ReferrerConsent {
 
         fun cancel() {
             if (delivery === this) delivery = null
-            body?.discard()
+            body?.cancel()
             body = null
             if (this in pending) stopRead()
         }
@@ -77,7 +78,33 @@ internal class AttributionBody(payload: ByteArray, private val main: Executor) :
     private var bytes: ByteArray? = payload
     private val size = payload.size.toLong()
 
-    fun discard() { bytes = null }
+    private var call: Call? = null
+    private var cancelled = false
+
+    // Call creation runs off main and may finish after withdrawal.
+    @Synchronized
+    fun attach(next: Call): Boolean {
+        if (cancelled) {
+            next.cancel()
+            return false
+        }
+        call = next
+        return true
+    }
+
+    @Synchronized
+    fun cancel() {
+        cancelled = true
+        bytes = null
+        call?.cancel()
+        call = null
+    }
+
+    @Synchronized
+    fun complete() {
+        bytes = null
+        call = null
+    }
 
     override fun contentType() = "application/json".toMediaType()
     override fun contentLength() = size
@@ -88,7 +115,7 @@ internal class AttributionBody(payload: ByteArray, private val main: Executor) :
         val flushed = CompletableFuture<Unit>()
         main.execute {
             val value = bytes
-            discard()
+            bytes = null
             allowed.complete(value)
             if (value != null) flushed.join()
         }
@@ -147,10 +174,11 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
         CompletableFuture.runAsync {
             runCatching {
                 val request = okhttp3.Request.Builder().url(endpoint).post(body).build()
-                http.newCall(request).execute().close()
+                val post = http.newCall(request)
+                if (body.attach(post)) post.execute().close()
             }
             main.post {
-                body.discard()
+                body.complete()
                 result.success(null)
             }
         }
