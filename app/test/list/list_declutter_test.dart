@@ -395,6 +395,7 @@ void main() {
                 'Paprika',
                 'Windeln',
                 'Kaffee',
+                'Glühbirnen',
               ]);
             }
           });

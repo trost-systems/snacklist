@@ -2,6 +2,8 @@
 
 **Quick Add on iPhone.** In Market, pick Milk, increase the quantity to two, then tap the field once and type Eggs. Eggs must appear in Suggestions. Close the sheet and verify that only the milk was added. The WebKit case in `e2e/tests/iphone.spec.ts` holds the frame after the stepper tap. Also check a store pick, Undo and Escape in a desktop browser. Checked on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 
+**Floating controls.** In light and dark mode, scroll a long list. Rows should stay visible around the input and tabs. Scroll to the end and check the last row clears the input. Tap the field and check the tabs disappear when the keyboard opens. Last verified in Flutter tests on 1 January 2027 against `4dd1e5a9` with the floating bar fix (list screen blob `9429411f`).
+
 **Keyboard focus.** Tab down a long shopping list, then use Shift+Tab to return. Check the focused row stays above the fixed add field and tab bar. Repeat at 200% text. For a row taller than the visible area check its start is in view. Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
 The input sits above the tabs and asks „Was brauchst du?“ / “What do you need?”

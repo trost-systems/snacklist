@@ -26,6 +26,7 @@ import 'package:family_groceries/review/review_prompt_trigger.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:family_groceries/shell/shell.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -242,6 +243,54 @@ void main() {
       final above = addBar(tester);
       expect(above.bottom, lessThanOrEqualTo(rect.top));
       expect(rect.top - above.bottom, lessThan(HlSpace.s4));
+    });
+  }
+
+  for (final mode in Brightness.values) {
+    testWidgets('rows show through beside the floating tabs, $mode', (
+      tester,
+    ) async {
+      await pumpShell(tester, inset: 34, rows: 30, brightness: mode);
+      final tray = pill(tester);
+      // Compare the gutter beside the pill before and after a half-row
+      // scroll. Layout alone passes even when the add bar paints over it.
+      final gutter = Rect.fromLTRB(0, tray.top, tray.left, tray.bottom);
+      final boundary = tester.binding.renderViews.single;
+      Future<List<int>> pixels() async {
+        final layer = boundary.debugLayer! as OffsetLayer;
+        final bytes = await tester.runAsync(() async {
+          final image = await layer.toImage(gutter);
+          final data = await image.toByteData();
+          image.dispose();
+          return data!.buffer.asUint8List();
+        });
+        return bytes!;
+      }
+
+      final before = await pixels();
+      final scroll = Scrollable.of(
+        tester.element(find.byType(ItemRow).first),
+      ).position..jumpTo(24);
+      await tester.pumpAndSettle();
+      expect(
+        listEquals(before, await pixels()),
+        isFalse,
+        reason: 'Rows must remain visible beside the tabs while scrolling',
+      );
+      scroll.jumpTo(scroll.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(find.byType(ItemRow).last).dy,
+        lessThan(addBar(tester).top),
+      );
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      final menu = find.byKey(const ValueKey('more-screen'));
+      expect(tester.getBottomLeft(menu).dy, greaterThan(pill(tester).bottom));
+      expect(
+        tester.widget<ListView>(menu).padding!.vertical,
+        greaterThanOrEqualTo(tester.getBottomLeft(menu).dy - pill(tester).top),
+      );
     });
   }
 

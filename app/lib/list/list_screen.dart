@@ -992,7 +992,9 @@ class const _AddBar({
                     child: AnimatedContainer(
                       duration: hlMotion(context, HlDuration.short),
                       curve: HlEasing.standard,
-                      color: colors.paper,
+                      color: open
+                          ? colors.paper
+                          : colors.paper.withValues(alpha: 0),
                     ),
                   ),
                   // On the web the rows under the band keep their tappable
