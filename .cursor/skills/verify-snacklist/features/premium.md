@@ -64,6 +64,10 @@ Preconditions:
 - Real store purchases cannot be driven on the box (no store). unverified (no store sandbox). StoreKit-local Lifetime cases (purchase, restore, refund, Ask to Buy against `Snacklist.storekit`) run in the ios-storekit CI gate on an iOS 26.2 simulator, which the gate downloads on the `xcode-27` image (jobs 127, 304 and 306, `scripts/gates/ios-storekit.sh`); the yearly plan has no StoreKit test.
 - The last member deleting the account ends any Premium, a free unlock included: see account-deletion `acct-premium`.
 
-**Last verified.** On 30 December 2026 at `dea878ad`, a Flutter widget test checked the monthly renewal date alongside a cancelled household plan and the switch to the household end date after expiry.
+**Subscription cancellation.** In More → Snacklist Premium, buy a simulated yearly subscription and confirm its personal entitlement. Turn off renewal in the store and keep the server row unchanged. Return to the app or dismiss Apple's sheet. Check that the renewal date becomes the end date and Manage stays available. Repeat with a monthly CustomerInfo update. With renewal enabled the date should still be a renewal date.
+
+**Last verified.** On 1 January 2027 at `ddaab74e` with Flutter widget tests and a mocked RevenueCat channel. No live store transaction.
+
+On 30 December 2026 at `dea878ad`, a Flutter widget test checked the monthly renewal date alongside a cancelled household plan and the switch to the household end date after expiry.
 
 On 20 December 2026 at `a853e78d`, simulated store checks covered the English and German offers, keeping the list free, compatibility help, plan selection, renewal terms, restore, motion and scaled text.

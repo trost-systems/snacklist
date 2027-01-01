@@ -1,7 +1,9 @@
+import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/purchases/revenuecat_repository.dart';
+import 'package:family_groceries/purchases/store_prices.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +32,7 @@ void main() {
       tester,
       location: location,
       size: const Size(390, 2600),
+      prices: FakeStorePrices(fakeStorePrices, manages: true),
       sdk: RevenueCatRepository('appl_public', native.noteCustomer),
     );
   }
@@ -120,6 +123,111 @@ void main() {
     expect(native.notes, [0], reason: 'the account is noted first');
     expect(native.methods, ['setupPurchases', 'restorePurchases']);
     expect(native.calls.first.arguments, containsPair('appUserId', 'peter'));
+  });
+
+  Future<AppLocalizations> subscribed(
+    WidgetTester tester, {
+    bool monthly = false,
+  }) async {
+    final more = await start(tester, location: premiumPath);
+    await tester.pumpAndSettle();
+    if (monthly) {
+      await tester.tap(key('premium-card-monthly'));
+      await tester.pump();
+    }
+    await tester.tap(
+      key(monthly ? 'premium-buy-monthly' : 'premium-buy-yearly'),
+    );
+    await tester.pumpAndSettle();
+    final now = DateTime.now();
+    native.expiration = now.add(Duration(days: monthly ? 30 : 200));
+    more.purchases.rows
+      ..userRows['peter'] = [
+        if (monthly) monthlyRow(from: now) else yearlyRow(from: now),
+      ]
+      ..change();
+    await tester.pumpAndSettle();
+    return AppLocalizations.of(tester.element(key('lifetime-screen')));
+  }
+
+  void resume(WidgetTester tester) {
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  }
+
+  testWidgets('before a store tap the sheet rereads only the ledger', (
+    tester,
+  ) async {
+    final more = await start(tester, location: premiumPath);
+    final rows = more.purchases.rows;
+    final now = DateTime.now();
+    rows
+      ..userRows['peter'] = [yearlyRow(from: now)]
+      ..change();
+    await tester.pumpAndSettle();
+    resume(tester);
+    rows.userRows['peter'] = [yearlyRow(from: now, renews: false)];
+    await tester.tap(key('premium-manage'));
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(tester.element(key('lifetime-screen')));
+    expect(
+      find.text(l10n.premiumStatusEnds(now.add(const Duration(days: 200)))),
+      findsOneWidget,
+    );
+    expect(native.calls, isEmpty);
+  });
+
+  testWidgets('resume fetches fresh CustomerInfo before the webhook arrives', (
+    tester,
+  ) async {
+    final l10n = await subscribed(tester);
+    final end = native.expiration!;
+    expect(find.text(l10n.premiumStatusRenews(end)), findsOneWidget);
+    native.willRenew = false;
+    resume(tester);
+    await tester.pumpAndSettle();
+    expect(native.methods.sublist(native.methods.length - 2), [
+      'invalidateCustomerInfoCache',
+      'getCustomerInfo',
+    ]);
+    expect(find.text(l10n.premiumStatusEnds(end)), findsOneWidget);
+    expect(key('premium-manage'), findsOneWidget);
+  });
+
+  testWidgets('CustomerInfo listener updates the active monthly plan', (
+    tester,
+  ) async {
+    final l10n = await subscribed(tester, monthly: true);
+    final end = native.expiration!;
+    expect(find.text(l10n.premiumMonthlyStatusRenews(end)), findsOneWidget);
+    native.willRenew = false;
+    await native.notifyCustomerInfo();
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.premiumMonthlyStatusEnds(end)), findsOneWidget);
+  });
+
+  testWidgets('a renewing plan still renews after resume', (tester) async {
+    final l10n = await subscribed(tester);
+    resume(tester);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(l10n.premiumStatusRenews(native.expiration!)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the Apple sheet can close without a lifecycle change', (
+    tester,
+  ) async {
+    final l10n = await subscribed(tester);
+    native.willRenew = false;
+    await tester.tap(key('premium-manage'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(l10n.premiumStatusEnds(native.expiration!)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an unlocked household never reaches the SDK', (tester) async {

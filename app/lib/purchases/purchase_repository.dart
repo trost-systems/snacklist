@@ -97,6 +97,22 @@ abstract interface class PurchaseRepository() {
   Future<RestoreOutcome> restore(RevenueCatUserId user);
 }
 
+/// Display only. Store timestamps may omit the ledger's fractional seconds.
+typedef SubscriptionPeriod = ({PremiumPlan plan, int endSeconds});
+
+typedef RenewalWatch = ({
+  Future<void> Function() refresh,
+  void Function() dispose,
+});
+
+/// Available only after Buy or Restore has configured the store for the buyer.
+abstract interface class RenewalSource() implements PurchaseRepository {
+  RenewalWatch watchCancellations(
+    RevenueCatUserId user,
+    void Function(Set<SubscriptionPeriod>) changed,
+  );
+}
+
 /// A build that sells nothing: always [answer].
 class const NoStoreRepository(final NoSale answer)
     implements PurchaseRepository {
