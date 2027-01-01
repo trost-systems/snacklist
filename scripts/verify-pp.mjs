@@ -66,11 +66,29 @@ try {
       .locator('[data-go="' + t + '"]')
       .first()
       .click();
-  const arb = JSON.parse(readFileSync(resolve(root, "../app/l10n/app_de.arb")));
+
   const language = (de) =>
     page.getByRole("button", { name: de ? "Deutsch" : "English", exact: true });
   assert.equal(await language(false).getAttribute("aria-pressed"), "true");
   for (const de of [true, false]) {
+    const arb = JSON.parse(
+      readFileSync(
+        resolve(root, "../app/l10n/app_" + (de ? "de" : "en") + ".arb"),
+      ),
+    );
+    const yearly = arb.premiumBuyYearly.replace(
+      "{price}",
+      de ? "24,99 €" : "€24.99",
+    );
+    const lifetime = arb.premiumBuyLifetime.replace(
+      "{price}",
+      de ? "149,99 €" : "€149.99",
+    );
+    const checkButton = async (target, label) =>
+      assert.equal(
+        await phone.locator('[data-go="' + target + '"]').innerText(),
+        label,
+      );
     await language(de).click();
     assert.equal(
       await page.locator("html").getAttribute("lang"),
@@ -187,13 +205,45 @@ try {
             }
             if (n && s === 0)
               for (const term of de
-                ? ["Apple", "Kündige", "24,99 €", "08.01.2028"]
-                : ["Apple", "Cancel", "24.99", "8 Jan 2028", "Yearly"])
+                ? [arb.premiumRenewal, "24,99 €", "08.01.2028"]
+                : [arb.premiumRenewal, "24.99", "8 Jan 2028", "Yearly"])
                 assert.ok(data.text.includes(term), id + term);
+            if (s < 2 || (!n && s === 3) || (n === 2 && s === 4))
+              assert.ok(data.text.includes(arb.premiumRenewal), id);
+            if (s === 3) await checkButton("buy", yearly);
+            if (s === 2 || (!n && s < 2)) await checkButton("life", lifetime);
             if (n && s === 1) assert.match(data.text, renewal);
             if (n && s === 3)
               assert.match(data.text, de ? /abgelaufen/i : /Expired|Ended on/);
             await phone.screenshot({ path: out + "/" + id + ".png" });
+            if (!d && !l) {
+              if (s === 2 || (!n && s === 0)) {
+                await tap("life");
+                await checkButton(
+                  "stop",
+                  s === 2 ? lifetime : arb.premiumBuyAnyway,
+                );
+              }
+              await tap("more");
+              await checkButton("apple", arb.premiumManage);
+              await tap("apple");
+              await phone
+                .getByText(
+                  de
+                    ? "Abonnements · Weiter zu Apple"
+                    : "Apple Subscriptions · Handoff",
+                )
+                .waitFor();
+              assert.equal(
+                await phone.locator('[data-go="cancelled"]').count(),
+                +(s < 2),
+              );
+              await tap("back");
+              assert.equal(
+                await phone.locator("article").innerText(),
+                data.text,
+              );
+            }
             if (s === 1 && !d && !l) {
               row.visible = [data.date, data.price]
                 .map((x) => (x ? "Y" : "N"))
@@ -229,6 +279,8 @@ try {
             if (n && s >= 3 && !d && !l) {
               if (s === 4) await phone.locator(".promo").click();
               if (s === 3 || n === 3) await tap("buy");
+              await checkButton("checkout", yearly);
+              assert.ok((await phone.innerText()).includes(arb.premiumRenewal));
               await tap("checkout");
               await tap("success");
               assert.match(await phone.innerText(), renewal);

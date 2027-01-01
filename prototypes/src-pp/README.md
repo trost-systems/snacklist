@@ -26,5 +26,5 @@ substituted for an existing subscriber's terms.
 
 English is the default. Choose Deutsch or open /premium/pp/?lang=de.
 The verifier captures 240 screenshots, with de- prefixed to German files.
-It compares German status, management and menu text against app_de.arb.
+It checks both languages against the live buy labels, management link and MP-05 renewal copy. It also checks German status and menu text and the store handoff from More in every scenario.
 Each language has its own measured heights.

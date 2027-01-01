@@ -80,16 +80,24 @@ function render() {
   const date = t("8 Jan 2028", "08.01.2028"),
     price = t("€24.99", "24,99 €"),
     year = price + t(" / year", " / Jahr"),
-    lifetime = t("€149.99 once", "einmalig 149,99 €");
-  const manage = () =>
+    lifePrice = t("€149.99", "149,99 €"),
+    lifetime = t(lifePrice + " once", "einmalig " + lifePrice),
+    buyYear = t("Subscribe yearly · ", "Jährlich abschließen · ") + price,
+    buyLife = t("Buy Lifetime · ", "Lifetime kaufen · ") + lifePrice,
+    buyAnyway = t("Buy anyway", "Trotzdem kaufen");
+  const manage = (to = "center", style = "primary") =>
     btn(
       t("Manage or cancel subscription", "Abo verwalten oder kündigen"),
-      "center",
-      "manage primary",
+      to,
+      "manage " + style,
     );
   const policy = t(
-    "Cancel in Apple Subscriptions before renewal. Access lasts through the paid period.",
-    "Kündige vor der Verlängerung unter „Abonnements“ bei Apple. Premium bleibt bis zum Ende des bezahlten Zeitraums aktiv.",
+    "Renews automatically every year until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid year.",
+    "Verlängert sich jedes Jahr automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Jahres aktiv.",
+  );
+  const disclaimer = t(
+    "<small>Assistant not included.</small>",
+    "<small>KI-Assistent nicht enthalten.</small>",
   );
   const example = () =>
     box(
@@ -110,7 +118,7 @@ function render() {
         ),
       "highlight",
     );
-  const store = () => btn(t("Review yearly plan", "Jahresabo ansehen"), "buy");
+  const store = () => btn(buyYear, "buy");
   const restore = () =>
     btn(t("Restore purchases", "Kauf wiederherstellen"), "restore", "link");
   const help = () =>
@@ -125,7 +133,7 @@ function render() {
         t("From AI chat to shopping cart", "Vom KI-Chat bis zum Einkaufswagen"),
       ) +
       t(
-        "Connect your own AI assistant to add missing ingredients straight from chat.<p>AI assistant not included.</p>",
+        "Connect your own AI assistant to add missing ingredients straight from chat.<p>Assistant not included.</p>",
         "Verbinde deinen KI-Assistenten und lass ihn fehlende Zutaten auf die Liste setzen.<p>KI-Assistent nicht enthalten.</p>",
       ) +
       btn(t("Check compatibility", "Passt mein Assistent?"), "demo", "link") +
@@ -144,17 +152,16 @@ function render() {
             ).replace("{date}", date),
             "highlight",
           ) +
-          (state === 2
+          (state >= 2
             ? ""
             : t(
-                "You already have a subscription. It keeps running and being billed after the one-time purchase until it is cancelled. The rest of the paid period isn’t refunded automatically. You can cancel it in Manage subscription. Snacklist can’t cancel it.",
-                "Du hast schon ein Abo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; der restliche bezahlte Zeitraum wird nicht automatisch erstattet. Du kannst es unter Abo verwalten kündigen. Snacklist kann das Abo nicht kündigen.",
-              )) +
-          btn(
-            t("Manage or cancel subscription", "Abo verwalten oder kündigen"),
-            "apple",
-            "link manage",
-          )
+                "Buying Lifetime won’t cancel your subscription or automatically refund unused time.",
+                "Der Lifetime-Kauf kündigt dein Abo nicht. Ungenutzte Zeit wird nicht automatisch erstattet.",
+              ) +
+              "<p>" +
+              policy +
+              "</p>") +
+          manage("apple", "link")
         : "") +
       (!active
         ? box(
@@ -178,16 +185,8 @@ function render() {
       ) +
       (active
         ? t(" Pay once, no subscription.", " Einmal zahlen, kein Abo.")
-        : t(
-            " Renews automatically every year until you cancel. " + policy,
-            " Verlängert sich jedes Jahr automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Jahres aktiv.",
-          )) +
-      btn(
-        active
-          ? t("Buy Lifetime · €149.99", "Lifetime kaufen · 149,99 €")
-          : t("Subscribe · €24.99 / year", "Jährlich abschließen · 24,99 €"),
-        active ? "life" : "buy",
-      ) +
+        : "<p>" + policy + "</p>") +
+      btn(active ? buyLife : buyYear, active ? "life" : "buy") +
       restore() +
       t(
         "Details · Terms · EULA · Privacy",
@@ -197,8 +196,8 @@ function render() {
     );
   }
   const promise = t(
-    "Connect your own AI assistant to update any of your lists. Assistant not included.",
-    "Verbinde deinen KI-Assistenten, um alle deine Listen zu bearbeiten. KI-Assistent nicht enthalten.",
+    "Connect your own AI assistant to add missing ingredients from chat. Assistant not included. Sharing stays free.",
+    "Verbinde deinen KI-Assistenten, um fehlende Zutaten aus dem Chat hinzuzufügen. KI-Assistent nicht enthalten. Teilen bleibt kostenlos.",
   );
   function timeline(first, last) {
     return box(
@@ -303,12 +302,7 @@ function render() {
               ? t("Try the example", "Beispiel ausprobieren")
               : t("Back to list", "Zurück zur Liste"),
             n === 3 ? "demo" : "list",
-          ) +
-          btn(
-            t("Manage or cancel subscription", "Abo verwalten oder kündigen"),
-            "center",
-            "link manage",
-          ))
+          ) + manage("center", "link"))
     );
   }
   function plan() {
@@ -339,10 +333,7 @@ function render() {
             "Keep using Premium until then. You won’t be billed again.",
             "Bis dahin kannst du Premium weiter nutzen. Es wird nichts mehr abgebucht.",
           )
-        : t(
-            "Apple bills you automatically each year.",
-            "Apple bucht den Betrag jährlich automatisch ab.",
-          );
+        : policy;
     const summary = [
       "",
       pass(
@@ -363,7 +354,7 @@ function render() {
             : t("8 Jan 2027 · Paid €24.99", "08.01.2027 · 24,99 € bezahlt"),
           "<b>" + when + "</b><br>" + cost,
         ),
-      title(t("Your assistant access", "Zugriff für KI-Assistenten")) +
+      title(t("Premium access", "Premium-Zugang")) +
         box(
           "<small>Premium · " + status + "</small>" + title(when) + cost,
           "highlight",
@@ -379,7 +370,7 @@ function render() {
           " incl. VAT. No subscription. Pay now for this account. Unused time isn’t automatically refunded.",
           " inkl. MwSt. Kein Abo. Du zahlst jetzt für dieses Konto. Ungenutzte Zeit wird nicht automatisch erstattet.",
         ) +
-        btn(t("Review Lifetime", "Lifetime ansehen"), "life", "secondary"),
+        btn(buyLife, "life", "secondary"),
       "highlight",
     );
     return (
@@ -387,20 +378,18 @@ function render() {
       "<p>" +
       note +
       "</p>" +
-      (expired
-        ? store() + restore()
-        : (off
-            ? btn(t("View subscription", "Abo verwalten"), "center")
-            : manage()) +
-          t(
-            "<small>Apple handles subscription changes.</small>",
-            "<small>Änderungen am Abo laufen über Apple.</small>",
-          )) +
+      (expired ? store() + restore() : "") +
+      manage() +
+      t(
+        "<small>Apple handles subscription changes.</small>",
+        "<small>Änderungen am Abo laufen über Apple.</small>",
+      ) +
       (off ? offer : "") +
       (n === 3 && !expired
         ? box(
             art("connect-front", 80) +
               title(t("Integrations & Access", "Integrationen & Zugänge")) +
+              disclaimer +
               btn(
                 t(
                   "How to connect an assistant",
@@ -445,15 +434,13 @@ function render() {
       art("pickle", 80) +
         title(t("Get Snacklist Premium", "Hol dir Snacklist Premium")) +
         t(
-          "Connect your own AI assistant · ",
-          "Verbinde deinen KI-Assistenten · ",
+          "Connect your own AI assistant<br>",
+          "Verbinde deinen KI-Assistenten<br>",
         ) +
-        year,
-      title("Premium · " + year) +
-        t(
-          "Renews yearly. Cancel in Apple Subscriptions.",
-          "Jährliche Verlängerung. Kündigung unter „Abonnements“ bei Apple.",
-        ),
+        "<b>" +
+        year +
+        "</b>",
+      title("Premium · " + year) + policy,
       art("dinner", 88) +
         title(t("Plan pizza night", "Plane einen Pizzaabend")) +
         t(
@@ -462,11 +449,12 @@ function render() {
         ),
       title(t("Sharing stays free", "Teilen bleibt kostenlos")) +
         t(
-          "Premium adds assistant connections for ",
-          "Mit Premium verbindest du deinen KI-Assistenten für ",
+          "Premium adds assistant connections.<br>",
+          "Mit Premium verbindest du deinen KI-Assistenten.<br>",
         ) +
+        "<b>" +
         year +
-        ".",
+        "</b>",
       t("<b>Upgrade to Premium</b><br>", "<b>Zu Premium wechseln</b><br>") +
         year,
     ][n];
@@ -474,6 +462,7 @@ function render() {
       n && !subscriber
         ? btn(
             promo +
+              ([1, 3, 4].includes(n) ? disclaimer : "") +
               "<strong>" +
               (n === 3
                 ? t("See example", "Beispiel ansehen")
@@ -485,11 +474,15 @@ function render() {
         : btn(row("♡", "Snacklist Premium"), "premium", "ordinary");
     return (
       (n === 1 && !subscriber ? card + group(account) : group(account + card)) +
+      manage("apple", "link") +
       group(
         row(
           "↗",
           t("Integrations & Access", "Integrationen & Zugänge"),
-          t("Assistants and connected apps", "Assistenten und verbundene Apps"),
+          t(
+            "Assistants and connected apps. Assistant not included.",
+            "Assistenten und verbundene Apps. KI-Assistent nicht enthalten.",
+          ),
         ),
       ) +
       group(
@@ -580,17 +573,11 @@ function render() {
           promise +
           box(
             title(year + t(" incl. VAT", " inkl. MwSt.")) +
-              t(
-                "For your account. Renews automatically every year. ",
-                "Für dein Konto. Verlängert sich jedes Jahr automatisch. ",
-              ) +
+              t("For your account. ", "Für dein Konto. ") +
               policy,
             "highlight",
           ) +
-          btn(
-            t("Preview Apple purchase", "Apple-Kauf in der Vorschau"),
-            "checkout",
-          ) +
+          btn(buyYear, "checkout") +
           restore()
         );
       case "checkout":
@@ -615,14 +602,14 @@ function render() {
             " incl. VAT for this account. No recurring fee. This purchase does not cancel any subscription or automatically refund unused time.",
             " inkl. MwSt. für dieses Konto. Keine laufenden Kosten. Der Kauf kündigt kein Abo. Ungenutzte Zeit wird nicht automatisch erstattet.",
           ) +
-          btn(t("Preview Apple purchase", "Apple-Kauf in der Vorschau"), "stop")
+          btn(state < 2 ? buyAnyway : buyLife, "stop")
         );
       case "center":
         return (
           title(t("Customer Center · Preview", "Customer Center · Vorschau")) +
           t(
-            "RevenueCat manages the handoff. Apple confirms any changes.",
-            "RevenueCat leitet dich weiter. Apple bestätigt alle Änderungen.",
+            "RevenueCat opens Apple Subscriptions. Manage or cancel there.",
+            "RevenueCat öffnet deine Abonnements bei Apple. Dort kannst du dein Abo verwalten oder kündigen.",
           ) +
           btn(
             state === 2
@@ -648,7 +635,7 @@ function render() {
             "Wähle bei Apple Snacklist aus und bestätige dort die Änderungen. Die Rückkehr allein ändert dein Abo nicht.",
           ) +
           btn(t("Return unchanged", "Ohne Änderung zurück"), "back") +
-          (state === 2
+          (state >= 2
             ? ""
             : btn(
                 t(
