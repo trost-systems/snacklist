@@ -166,7 +166,8 @@ export const dependencyManifest = path => manifests.has(path.split('/').at(-1));
 // Only explicitly supported formats can qualify for a skip. Recognize
 // alternate package managers and dependency-like files even without a parser.
 const dependencyNames = [
-  /^Package\.(?:resolved|swift)$/,
+  /^Package\.resolved$/i,
+  /\.(?:swift|pbxproj)$/i,
   /^(?:.*\.gradle(?:\.kts)?|settings\.gradle.*|gradle(?:-wrapper)?\.properties|.*\.versions\.toml)$/,
   /^(?:AndroidManifest\.xml|Info\.plist|.*\.entitlements)$/,
   /(?:^|[._-])(?:lock(?:file)?|shrinkwrap|deps|dependencies|dependency|versions)(?:[._-]|$)/i,
@@ -175,7 +176,8 @@ const dependencyNames = [
 ];
 export function dependencyPath(path) {
   const name = path.split('/').at(-1);
-  return dependencyManifest(path) || dependencyNames.some(pattern => pattern.test(name));
+  return dependencyManifest(path) || dependencyNames.some(pattern => pattern.test(name)) ||
+    /(?:^|\/)gradle\/.*\.toml$/i.test(path);
 }
 
 const otherPatterns = legalPaths.filter(path => !['site/**', 'marketing/**'].includes(path)).map(compile);

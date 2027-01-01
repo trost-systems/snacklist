@@ -533,21 +533,40 @@ const sensitivePackages = [
   /purchas|revenue.?cat|billing|payment|store.?kit|in.?app|paywall|stripe|paypal|subscription/,
   /analytics|measurement|telemetry|posthog|mixpanel|amplitude|segment|firebase|flutterfire|sentry|crash|bugsnag/,
   /supabase|gotrue|postgres|postgrest|realtime|functions?|storage|backend|(?:^|[/_.-])pg(?:$|[/_.-])/,
-  /auth|openid|sign.?in|pass.?key|jwt|jose|pkce|credential|secure.storage|keychain|biometric/,
-  /push|notification|messaging|resend|mail|onesignal|twilio/,
+  /firestore|google.?cloud|aws.?sdk|azure|mongodb|redis|prisma|drizzle|database/,
+  /clerk|okta|cognito|kinde|auth|openid|sign.?in|pass.?key|jwt|jose|pkce|credential|secure.storage|keychain|biometric/,
+  /push|notification|messaging|resend|mail|onesignal|twilio|ses|sendgrid|postmark|smtp|sms/,
   /speech|microphone|recording|camera|image.pick|location|geo(?:code|locator)|contacts|permission|consent|cookies?|fingerprint|bluetooth/,
   /attribution|referr?er|appsflyer|adjust|device.?info|identifier|advertis|tracking|admob|ads|idfa|gaid/,
   /app.?links?|deep.?links?|review|shar(?:e|ing)|widget|sensor|feedback/,
   /health|google.?fit|fitness|fitbit|workout|pedometer|heart.?rate/,
-  /model.?context.?protocol|mcp|elevenlabs|openai|llm|gemini|anthropic|generative.?ai|huggingface|(?:^|[@/_.-])ai(?:$|[/_.-])/,
+  /model.?context.?protocol|mcp|elevenlabs|openai|llm|gemini|anthropic|generative|genai|ollama|mistral|cohere|groq|hugging.?face|langchain|vertex|(?:^|[@/_.-])ai(?:$|[/_.-])/,
 ];
 
 function requireDiff(ok, reason) {
   if (!ok) throw new Error(reason);
 }
 
-function checkUpgrade(name, from, to) {
+// Exact registry identities only. New names (including new binary targets)
+// require review even when no sensitive category matches.
+const dr1Allowed = new Set([
+  'http', 'ws', 'connectivity_plus', 'url_launcher', 'web_socket',
+  'js-yaml', 'markdown-it', 'semver', 'parse5', 'lodash', 'typescript',
+  ...[
+    'aix-ppc64', 'android-arm64', 'darwin-arm64', 'darwin-x64', 'freebsd-arm64', 'freebsd-x64',
+    'linux-arm', 'linux-arm64', 'linux-loong64', 'linux-mips64el', 'linux-ppc64', 'linux-riscv64',
+    'linux-s390x', 'linux-x64', 'netbsd-arm64', 'netbsd-x64', 'openbsd-arm64', 'openbsd-x64',
+    'sunos-x64', 'win32-arm64', 'win32-x64',
+  ].map(target => '@typescript/typescript-' + target),
+]);
+
+function checkPackageName(name) {
   requireDiff(!sensitivePackages.some(pattern => pattern.test(name.toLowerCase())), 'sensitive package ' + name);
+  requireDiff(dr1Allowed.has(name), 'package outside the DR1 allowlist: ' + name);
+}
+
+function checkUpgrade(name, from, to) {
+  checkPackageName(name);
   requireDiff(typeof from.license === 'string' && from.license.trim() &&
     !/^(?:unknown|unlicensed|noassertion|see licen[cs]e.*)$/i.test(from.license.trim()) &&
     from.license === to.license, 'missing or changed licence for ' + name);
@@ -630,7 +649,8 @@ function dr1Npm(change, manifest) {
       const parent = [...upgrades].find(([id, owner]) =>
         (key === 'node_modules/' + name || key === id + '/node_modules/' + name) &&
         binaryOf(owner, name, pkg, graph[id]));
-      requireDiff(parent && !sensitivePackages.some(re => re.test(name.toLowerCase())), 'added or removed ' + name);
+      requireDiff(parent, 'added or removed ' + name);
+      checkPackageName(name);
       registryPackage(name, pkg);
       const owner = graph[parent[0]];
       delete owner.optionalDependencies[name];
@@ -815,7 +835,9 @@ export function dr1Report(changes, base) {
       try {
         if (lockFor.has(name)) {
           requireDiff(files.has(dir + lockFor.get(name)), 'manifest changed without its lockfile');
-          requireDiff(name !== 'deno.jsonc' && name !== 'pubspec_overrides.yaml', 'unverified alternate manifest');
+          // Only these sibling lock validators also inspect both manifest snapshots.
+          // The widgetbook own-version exception covers no manifest edits.
+          requireDiff(name === 'package.json' || name === 'deno.json', 'unverified dependency manifest');
         } else if (name === 'package-lock.json') {
           dr1Npm(change, files.get(dir + 'package.json'));
         } else if (name === 'deno.lock') {

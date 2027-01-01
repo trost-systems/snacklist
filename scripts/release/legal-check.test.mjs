@@ -1871,6 +1871,31 @@ test('DR1 catches new and changed npm scripts and direct additions/removals', ()
   ]) assert.equal(dr1Report(drPair('site', mutate)).verdict, 'ask');
 });
 
+test('DR1 identifies sensitive providers before checking the exact allowlist', () => {
+  for (const name of ['@google/genai', 'generative', 'ollama', 'mistral', 'cohere', 'groq',
+    '@huggingface/inference', 'langchain', 'vertex', '@clerk/clerk-js', 'auth0', 'okta',
+    'firebase_auth', 'cognito', 'kinde', 'supabase_auth', '@google-cloud/firestore', 'firestore',
+    '@google-cloud/sdk', '@aws-sdk/client-ses', 'aws-sdk', 'azure', 'mongodb', 'redis', 'prisma',
+    'drizzle', 'database', 'ses', 'sendgrid', 'mailgun', 'postmark', 'smtp', 'nodemailer', 'sms']) {
+    const report = dr1Report([drLock(name)]);
+    assert.equal(report.verdict, 'ask', name);
+    assert.match(report.reasons[0].trigger, /sensitive package/, name);
+  }
+  for (const name of ['unknown-tool', '@unknown/ws', 'WS', '@typescript/typescript-linux-future']) {
+    assert.equal(dr1Report([drLock(name)]).verdict, 'ask', name);
+  }
+  for (const name of ['js-yaml', 'markdown-it', 'typescript', '@typescript/typescript-linux-x64']) {
+    assert.equal(dr1Report([drLock(name)]).verdict, 'skip', name);
+  }
+});
+
+const yamlHead = '37b216422a969b7a26b0656cad005c37606d5161';
+test('DR1 skips the site js-yaml upgrade in #1015', { skip: !available(yamlHead + '^') }, () => {
+  const result = spawnSync(process.execPath, ['scripts/release/legal-check.mjs', '--json',
+    '--base', yamlHead + '^', '--head', yamlHead], { encoding: 'utf8' });
+  assert.equal(JSON.parse(result.stdout).dr1.verdict, 'skip');
+});
+
 test('DR1 checks sensitive SDKs, health variants and existing plain clients', () => {
   for (const name of ['health', 'healthkit', 'google_fit', 'health_connect', 'react-native-health',
     'purchases_flutter', 'RevenueCat', 'billing', 'StoreKit', 'in_app_purchase', 'payments',
@@ -1946,6 +1971,9 @@ test('DR1 always sends Swift, Gradle and native configurations to Legal', () => 
   for (const file of ['Package.resolved', 'build.gradle', 'build.gradle.kts', 'settings.gradle',
     'settings.gradle.kts', 'Package.swift', 'gradle.lockfile', 'gradle.properties', 'custom.gradle',
     'deps.gradle.kts', 'gradle-wrapper.properties', 'yarn.lock', 'pnpm-lock.yaml', 'Podfile',
+    'Package@swift-5.9.swift', 'ios/Dependencies.swift', 'macos/Project.swift',
+    'gradle/libs.toml', 'gradle/catalog/custom.toml', 'Example.xcodeproj/project.pbxproj',
+    'Podfile.lock', 'Library.podspec', 'Cartfile', 'Cartfile.resolved',
     'unknown.lockfile', 'dependencies.toml', 'libs.versions.toml', 'AndroidManifest.xml', 'Info.plist', 'App.entitlements']) {
     const result = dr1Report([drLock(), edit('native/' + file, 'old', 'new')]);
     assert.equal(result.verdict, 'ask', file);
@@ -2023,6 +2051,12 @@ test('DR1 ignores only the widgetbook own version', () => {
   const before = readFileSync(path, 'utf8');
   const after = before.replace(/(family_groceries:[\s\S]*?version: )"[^"]+"/, '$1"9.9.9+123"');
   assert.equal(dr1Report([edit(path, before, after)]).verdict, 'skip');
+  const manifest = 'app/widgetbook/pubspec.yaml';
+  const yaml = readFileSync(manifest, 'utf8');
+  const override = edit(manifest, yaml, yaml + '\ndependency_overrides:\n  http: ^1.0.0\n');
+  const result = dr1Report([override, edit(path, before, after)]);
+  assert.equal(result.verdict, 'ask');
+  assert.ok(result.protectedPaths.includes(manifest));
   assert.equal(dr1Report([edit(path, before, after.replace('path: ".."', 'path: "."'))]).verdict, 'ask');
 });
 
