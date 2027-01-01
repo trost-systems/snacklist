@@ -1403,9 +1403,34 @@ test('FL-1 excludes imported notices, theme getters and lazy side effects', () =
   for (const item of [testEdit, docEdit, layoutEdit]) blocked(item);
 });
 
+test('FL-1 accepts only lowercase ASCII golden paths outside protected areas', () => {
+  const valid = { ...golden, paths: ['app/test/list_2/row-1.dark.png'] };
+  assert.deepEqual(classifyPR([valid], humanPR()).reasons, uiReasons);
+  for (const path of ['app/test/Settings/a.png', 'app/test/List/a.png', 'app/test/list/A.png',
+    'app/test/list/a.PNG', 'app/test/list/ä.png', 'app/test/list/a b.png', 'app/test/list/a+.png',
+    'app/test/./a.png', 'app/test/../a.png', 'app/test//a.png', 'app/test/list\\a.png',
+    'app/test/settings/a.png', 'app/test/session/a.png', 'app/test/list/paywall.png', 'app/tests/a.png']) {
+    const invalid = { ...golden, paths: [path] };
+    assert.equal(classifyPR([invalid], humanPR()).decision, legal, path);
+    blocked(invalid);
+  }
+});
+
+test('GS2 keeps policy docs and changes outside L1 gated alone and alongside a golden', () => {
+  for (const item of [edit('docs/BOT_MERGING.md', 'old', 'new'), edit('docs/PM_CHECK.md', 'old', 'new'),
+    docEdit, testEdit, edit('scripts/ci/download.sh', 'tries=2', 'tries=3'),
+    edit('app/lib/list/display.dart', 'compact = false', 'compact = true'),
+    edit('app/l10n/app_de.arb', '{"row":"Zeile"}', '{"row":"Reihe"}'),
+    edit('app/lib/l10n/app_localizations_de.dart', "String get row => 'Zeile';", "String get row => 'Reihe';")]) {
+    assert.equal(classifyPR([item], humanPR()).decision, legal, item.paths[0]);
+    blocked(item);
+  }
+});
+
 test('FL-1 blocks dependency, configuration and executable files and invalid PNG evidence', () => {
   blocked(change(['app/test/harness/pubspec.yaml'], ' dependencies:\n+  mixpanel_flutter: ^2.3.0'));
-  for (const name of ['pubspec.lock', 'package.json', '.dart_tool/package_config.json', 'tool.sh', 'blob.bin']) {
+  for (const name of ['pubspec.lock', 'package.json', '.dart_tool/package_config.json', 'tool.sh', 'blob.bin',
+    'Row.png', 'Upper/a.png', 'a+.png', 'a b.png']) {
     blocked(edit('app/test/harness/' + name, 'old', 'new'));
     for (const status of ['C100', 'R100']) {
       const kind = status === 'C100' ? 'copy' : 'rename';
@@ -1674,7 +1699,7 @@ test('FL-1 fails closed on uncertain patches and missing or mismatched context',
   }
 });
 
-test('FL-1 CLI checks Git additions, deletions, copies, moves and modes', () => {
+test('FL-1 CLI checks Git additions, deletions, copies, moves and modes', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'legal-ui-'));
   const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
   const commit = () => {
@@ -1689,11 +1714,13 @@ test('FL-1 CLI checks Git additions, deletions, copies, moves and modes', () => 
     write('old.png', png(1));
     write('move.png', png(2));
     write('source.png', png(3));
+    write('edit.png', png(6));
     const base = commit();
     git('rm', 'app/test/old.png');
     git('mv', 'app/test/move.png', 'app/test/moved.png');
     write('copy.png', png(3));
     write('new.png', png(4));
+    write('edit.png', png(7));
     const head = commit();
     let recorded;
     let eventBase;
@@ -1722,12 +1749,35 @@ esac
     const result = run(base, head, '--pr', '42', '--json');
     assert.equal(result.status, 0, result.stdout);
     assert.deepEqual(JSON.parse(result.stdout).reasons, uiReasons);
+    await t.test('FL-1 hash table matches Git binary patches and the correct file versions', () => {
+      const binaryId = paths => {
+        const input = execFileSync('git', ['diff', '--binary', '--find-copies-harder', base, head, '--', ...paths], { cwd: dir });
+        return execFileSync('git', ['patch-id', '--stable'], { cwd: dir, input, encoding: 'utf8' }).split(' ')[0];
+      };
+      const table = JSON.parse(run(base, head, '--pr', '42', '--json', '--hash-table').stdout);
+      assert.equal(table.patch_id, binaryId([]));
+      assert.equal(table.patch_id, JSON.parse(result.stdout).patch_id);
+      assert.deepEqual(table.files.map(file => file.status).sort(), ['A', 'C100', 'D', 'M', 'R100']);
+      for (const { paths, status, ...evidence } of table.files) {
+        const ref = status === 'D' ? base : head;
+        const bytes = execFileSync('git', ['show', ref + ':' + paths.at(-1)], { cwd: dir });
+        assert.deepEqual(evidence, {
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          patch_id: binaryId(paths),
+        });
+      }
+    });
     assert.match(run(base, head, '--pr', '42').stdout, /^ui_only: no legal input$/m);
     assert.equal(run(base, head).status, 2);
     chmodSync(join(dir, 'app/test/new.png'), 0o755);
     write('new.png', png(5));
     const mode = commit();
-    assert.equal(run(head, mode, '--pr', '42').status, 2);
+    const rejected = run(head, mode, '--pr', '42', '--json', '--hash-table');
+    assert.equal(rejected.status, 2);
+    assert.equal(JSON.parse(rejected.stdout).decision, legal);
+    assert.deepEqual(JSON.parse(rejected.stdout).files, [{
+      paths: ['app/test/new.png'], status: 'M', sha256: null, patch_id: null, error: golden.undecidable,
+    }]);
     symlinkSync('source.png', join(dir, 'app/test/link.png'));
     assert.equal(run(mode, commit(), '--pr', '42').status, 2);
     // Main advances independently while both GitHub sources still report base.

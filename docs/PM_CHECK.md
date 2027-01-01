@@ -62,6 +62,9 @@ for after PM approval. A clean rebase with the same patch identity keeps the OK.
 
 ## Report only
 
+On January 1, 2027, Snacklist PM approved `scripts/release/pm-check.mjs` as
+merged in #1038 (`e9c4f765`), and it stays report-only until the two-week review.
+
 **P9.** Keep the checker report-only. After two weeks of reports, send PM a
 summary listing each case where the checker and PM disagreed, then decide
 whether the checker should gate anything.

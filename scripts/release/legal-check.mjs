@@ -432,7 +432,7 @@ function verifiedCommits(view, pr, oids, head, api) {
 
 // FL-1. Path vetoes apply even to binary test fixtures and old names.
 const sensitivePath = /consent|privac|datenschutz|legal|impressum|imprint|terms|nutzungsbedingungen|paywall|premium|purchase|revenuecat|subscription|billing|refund|cookie|analytics|telemetry|posthog|firebase|resend|e-?mail|retention|oauth|xcprivacy/i;
-const goldenPath = path => /^app\/test\/.+\.png$/.test(path);
+const goldenPath = path => /^app\/test\/[a-z0-9_./-]+\.png$/.test(path);
 const signature = Buffer.from('89504e470d0a1a0a', 'hex');
 
 // Flutter goldens use non-interlaced 8-bit RGBA. Accept only this chunk
@@ -654,8 +654,29 @@ function collect(base, head) {
     } catch (error) { change.undecidable = `cannot inspect file: ${error.message}`; }
   }
   const allPatch = run([...args, '--']);
-  return { changes, merge_base: mergeBase, patch_id: patchId(Buffer.concat([allPatch, ...extraPatches])) };
+  return { changes, args, merge_base: mergeBase, patch_id: patchId(Buffer.concat([allPatch, ...extraPatches])) };
 }
+
+// Only after FL-1 passes. Split the same binary diff for both levels of
+// evidence so Git sees the same rename and copy candidates throughout.
+function goldenEvidence({ changes, args }) {
+  const diff = text(run([...args, '--binary', '--src-prefix=a/', '--dst-prefix=b/', '--']));
+  const patches = diff.split(/(?=^diff --git )/m);
+  if (patches.length !== changes.length) throw new Error('incomplete PNG diff');
+  function requiredId(patch) {
+    const id = patchId(patch);
+    if (!id) throw new Error('missing PNG patch-id');
+    return id;
+  }
+  const files = changes.map(({ paths, status, oldPng, newPng }, i) => {
+    const patch = patches[i];
+    if (!patch.startsWith(`diff --git a/${paths[0]} b/${paths.at(-1)}\n`)) throw new Error('unexpected PNG diff');
+    const sha256 = createHash('sha256').update(status === 'D' ? oldPng : newPng).digest('hex');
+    return { paths, status, sha256, patch_id: requiredId(patch) };
+  });
+  return { files, patch_id: requiredId(diff) };
+}
+
 function main(argv) {
   let base = 'origin/main';
   let head;
@@ -683,7 +704,11 @@ function main(argv) {
     let context;
     try { context = prContext(base, head, number); } catch { /* Keep hashes for the Legal request. */ }
     const result = { ...classify(data.changes, context), 'merge_base': data.merge_base, 'patch_id': data.patch_id };
-    if (hashes || result.decision === 'ask_legal') result.files = data.changes.map(({ paths, status, sha256, patch_id, undecidable }) => ({ paths, status, sha256: sha256 || null, patch_id: patch_id || null, ...(undecidable ? { error: undecidable } : {}) }));
+    if (result.decision === 'no_legal_review_needed' && data.changes.every(c => c.oldPng || c.newPng)) {
+      const evidence = goldenEvidence(data);
+      result.patch_id = evidence.patch_id;
+      if (hashes) result.files = evidence.files;
+    } else if (hashes || result.decision === 'ask_legal') result.files = data.changes.map(({ paths, status, sha256, patch_id, undecidable }) => ({ paths, status, sha256: sha256 || null, patch_id: patch_id || null, ...(undecidable ? { error: undecidable } : {}) }));
     const reasons = result.reasons.map(r => result.decision === 'no_legal_review_needed' ? r.trigger : `${r.path}: ${r.trigger}`);
     console.log(json ? JSON.stringify(result, null, 2) : `${result.decision}\n${reasons.join('\n')}\n${result.reminders.map(r => `Reminder: ${r}`).join('\n')}${result.files ? `\n${JSON.stringify(result.files, null, 2)}\nwhole patch-id: ${result.patch_id || 'unavailable'}` : ''}`);
     return result.decision === 'ask_legal' ? 2 : 0;
