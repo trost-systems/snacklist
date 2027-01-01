@@ -334,7 +334,7 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
 
   @override
   bool stillConsenting(String id, String version) =>
-      !_withdrawalPending &&
+      _pendingWithdrawal == null &&
       marker.matches(_withdrawnKey, null) &&
       marker.matches(_consentKey, true) &&
       marker.matches(_consentVersionKey, version) &&
@@ -364,11 +364,11 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   }
 
   @override
-  Future<void> forgetInstallId() => _write(() async {
-    await _prefs.remove(_anonymousInstallKey);
-    await _prefs.remove(_installIdKey);
-    await _prefs.remove(_firstOpenKey);
-  });
+  Future<void> forgetInstallId() async {
+    for (final key in [_anonymousInstallKey, _installIdKey, _firstOpenKey]) {
+      await _write(() => _prefs.remove(key));
+    }
+  }
 
   @override
   Future<bool?> consent() async {

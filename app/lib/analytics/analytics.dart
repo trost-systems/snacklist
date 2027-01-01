@@ -485,7 +485,9 @@ class Analytics(
       _installId = stored != null && anyUuidPattern.hasMatch(stored)
           ? stored
           : null;
-    } else if (stored != null || firstOpen != null) {
+    } else {
+      // A failed delete can leave only the anonymous copy of the UUID.
+      // Retry all keys even when the reads above found nothing.
       await _store.forgetInstallId();
     }
     if (consent == false || outdated) {
