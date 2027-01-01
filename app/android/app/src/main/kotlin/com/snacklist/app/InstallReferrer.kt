@@ -12,7 +12,6 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
@@ -91,10 +90,10 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
 
     private val engine = consent.Engine { pending?.finish(null) }
 
-    private val onMain = Executor { check(main.post(it)) }
+    private val play = PlayQueue(worker) { check(main.post(it)) }
 
     init {
-        channel.setMethodCallHandler(ReferrerHandler(engine, ::read, ::capture))
+        channel.setMethodCallHandler(ReferrerHandler(engine, ::read, ::capture, play))
     }
 
     private fun read(result: MethodChannel.Result) {
@@ -121,50 +120,17 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
         engine.cancel()
     }
 
-    private inner class Request(private val result: MethodChannel.Result) : InstallReferrerStateListener {
-        private val gate = ReadGate(onMain)
-        private lateinit var marker: File
+    private inner class Request(private val result: MethodChannel.Result) {
+        private val gate = ReadGate(play)
         private val timeout = Runnable { finish(null) }
 
         fun start() {
             main.postDelayed(timeout, 10_000L)
-            worker.execute {
-                val needed = runCatching {
-                    marker = File(context.noBackupFilesDir, "install-referrer-read")
-                    !marker.exists()
-                }.getOrDefault(false)
-                main.post {
-                    if (gate.state.get() == ReadState.PENDING && needed) {
-                        try {
-                            gate.client = InstallReferrerClient.newBuilder(context).build()
-                            gate.client?.startConnection(this)
-                        } catch (_: Exception) {
-                            finish(null)
-                        }
-                    } else {
-                        finish(null)
-                    }
-                }
-            }
-        }
-
-        override fun onInstallReferrerSetupFinished(code: Int) {
-            if (code != InstallReferrerClient.InstallReferrerResponse.OK) {
-                main.post { finish(null) }
-                return
-            }
-            worker.execute {
-                val raw = readOnce(
-                    marker,
-                    gate,
-                    read = { gate.client?.installReferrer?.installReferrer },
-                )
-                main.post { finish(raw) }
-            }
-        }
-
-        override fun onInstallReferrerServiceDisconnected() {
-            main.post { finish(null) }
+            gate.start(
+                markerFile = { File(context.noBackupFilesDir, "install-referrer-read") },
+                build = { InstallReferrerClient.newBuilder(context).build() },
+                complete = ::finish,
+            )
         }
 
         // All completion paths run on main. Late callbacks never reply twice.
@@ -179,18 +145,28 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
     }
 }
 
-// Registered directly on Flutter's default (main) task queue. Never post
-// cancellation to another looper behind a Play invocation already in flight.
+// Invalidate on Flutter's main queue immediately. A worker barrier before
+// acknowledgement covers cancellation between a state check and a Play call.
+// Neither thread waits for the other, even during synchronous SDK callbacks.
+internal class PlayQueue(val worker: Executor, val main: Executor) {
+    fun acknowledge(result: MethodChannel.Result) {
+        worker.execute { main.execute { result.success(null) } }
+    }
+}
+
 internal class ReferrerHandler(
     private val engine: ReferrerConsent.Engine,
     private val read: (MethodChannel.Result) -> Unit,
     private val capture: (MethodCall) -> Unit,
+    private val play: PlayQueue,
 ) : MethodChannel.MethodCallHandler {
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "grant" -> engine.grant()
-            "withdraw" -> engine.withdraw()
-            "cancel" -> engine.cancel()
+            "withdraw", "cancel" -> {
+                if (call.method == "withdraw") engine.withdraw() else engine.cancel()
+                return play.acknowledge(result)
+            }
             "read" -> return read(result)
             "capture" -> engine.capture { capture(call) }
             else -> return result.notImplemented()
@@ -201,16 +177,52 @@ internal class ReferrerHandler(
 
 internal enum class ReadState { PENDING, CLAIMED, READING, FINISHED }
 
-internal class ReadGate(val main: Executor) {
+internal class ReadGate(private val play: PlayQueue) : InstallReferrerStateListener {
     val state = AtomicReference(ReadState.PENDING)
 
-    var client: InstallReferrerClient? = null
+    // Only the serial worker touches the client, including teardown.
+    private var client: InstallReferrerClient? = null
+    private lateinit var marker: File
+    private lateinit var complete: (String?) -> Unit
+
+    fun start(markerFile: () -> File, build: () -> InstallReferrerClient, complete: (String?) -> Unit) {
+        this.complete = complete
+        play.worker.execute {
+            try {
+                marker = markerFile()
+                if (marker.exists() || state.get() != ReadState.PENDING) {
+                    play.main.execute { complete(null) }
+                    return@execute
+                }
+                client = build()
+                if (state.get() == ReadState.PENDING) client?.startConnection(this)
+            } catch (_: Exception) {
+                play.main.execute { complete(null) }
+            }
+        }
+    }
+
+    override fun onInstallReferrerSetupFinished(code: Int) {
+        if (code != InstallReferrerClient.InstallReferrerResponse.OK) {
+            play.main.execute { complete(null) }
+            return
+        }
+        play.worker.execute {
+            val raw = readOnce(marker, this) { client?.installReferrer?.installReferrer }
+            play.main.execute { complete(raw) }
+        }
+    }
+
+    override fun onInstallReferrerServiceDisconnected() {
+        play.main.execute { complete(null) }
+    }
 
     fun finish() {
-        state.set(ReadState.FINISHED)
-        val connected = client
-        client = null
-        runCatching { connected?.endConnection() }
+        if (state.getAndSet(ReadState.FINISHED) == ReadState.FINISHED) return
+        play.worker.execute {
+            runCatching { client?.endConnection() }
+            client = null
+        }
     }
 }
 
@@ -230,17 +242,9 @@ internal fun readOnce(
             try {
                 if (!state.compareAndSet(ReadState.PENDING, ReadState.CLAIMED)) return null
                 afterClaim()
-                // Only the serial worker waits, keeping retries behind marker cleanup.
-                // The final check and synchronous Play call run in one main looper turn.
-                // Main-thread cancellation cannot interleave between them.
-                CompletableFuture.supplyAsync({
-                    if (!state.compareAndSet(ReadState.CLAIMED, ReadState.READING)) {
-                        null
-                    } else {
-                        started = true
-                        read().takeIf { state.get() == ReadState.READING }
-                    }
-                }, gate.main).join()
+                if (!state.compareAndSet(ReadState.CLAIMED, ReadState.READING)) return null
+                started = true
+                read().takeIf { state.get() == ReadState.READING }
             } finally {
                 if (!started) releaseMarker(marker)
             }
