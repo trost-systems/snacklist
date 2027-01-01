@@ -1,7 +1,7 @@
 # OB-W copy and pricing record
 
 ARB means the same key in `app/l10n/app_en.arb` and `app/l10n/app_de.arb`.
-The inventory covers 07004db6, a34ce01e, d44dc427, v4 (c38e6bf3) and v5. Retired rows are historical only. Values in braces stand for
+The inventory covers 07004db6, a34ce01e, d44dc427, v4 (c38e6bf3) through v6. Retired rows are historical only. Values in braces stand for
 sample data, counts or store prices. Append future changes and retain old
 wording in the retired section. A factual reference does not clear a translation.
 
@@ -26,9 +26,85 @@ the yearly total by twelve and rounds to the nearest cent.
   and approval. site/content/legal/support-en.md explains free features.
   The local draft is in app/lib/onboarding/onboarding_cubit.dart. Text
   sharing here is a simulated static copy.
-- The optional preference prompt was revised in v5. Explicit opt-in stores
-  only the selected stores, household choice and optional starterMeal.
+- In v6, opt-in on the store screen saves only store names. The v5
+  preference fields and personalized chat are absent from v6.
   There is no analytics consent or consent version change.
+
+## Round 7 · OB-W v6
+
+### Cumulative review since v3
+
+The following three tables are the complete current review list relative to
+d44dc427. Older sections are historical. The prices above are data. The
+verified ARB purchase actions and MP-05 terms, the full recovery note and
+the v3 free-feature sentence are unchanged. The new placements of the ARB
+labels inviteTitle and tripItemName are included for context review.
+
+#### New or changed in v6
+
+| English | Deutsch | Status |
+| --- | --- | --- |
+| Demo invite code · 246810 | Demo-Einladungscode · 246810 | needs Legal check |
+| Nothing sent. | Nichts gesendet. | needs Legal check |
+| Sign in to invite & back up | Zum Einladen und Sichern anmelden | needs Legal check |
+| Sign in to Snacklist to let Claude add missing ingredients from chat. Claude is a separate, optional AI service. | Melde dich bei Snacklist an, damit Claude fehlende Zutaten aus dem Chat hinzufügen kann. Claude ist ein separater, optionaler KI-Dienst. | needs Legal check |
+| Restoring purchases recovers Premium only. Sign in before switching phones to back up your list. | „Käufe wiederherstellen“ stellt nur Premium wieder her. Melde dich vor dem Handywechsel an, um deine Liste zu sichern. | needs Legal check |
+| Live sharing is free. Sign in to invite or join. | Live-Teilen ist kostenlos. Zum Einladen oder Beitreten meldest du dich an. | needs Legal check |
+| Select only what you already have. The rest goes on your list. | Wähle nur aus, was du schon hast. Der Rest kommt auf die Liste. | needs Legal check |
+| Remember these stores on this device for future suggestions. Clear them in More anytime. | Diese Läden für künftige Vorschläge auf diesem Gerät merken. Unter Mehr jederzeit löschbar. | needs Legal check |
+| Group by store | Nach Laden gruppieren | needs Legal check |
+| Store preferences saved on this device | Ladenauswahl auf diesem Gerät gespeichert | needs Legal check |
+| Clear saved stores | Gespeicherte Ladenauswahl löschen | needs Legal check |
+| No store preferences saved | Keine Ladenauswahl gespeichert | needs Legal check |
+| Invite member | Mitglied einladen | needs Legal check |
+| Item | Artikel | needs Legal check |
+
+#### Still visible from v4 and v5
+
+| English | Deutsch | Status |
+| --- | --- | --- |
+| Choose a store for {item} | Laden wählen für {item} | needs Legal check |
+| Use “Move to store” on an item to put it here. | Wähle beim Artikel „Zu einem Laden verschieben“, um ihn hier einzuordnen. | needs Legal check |
+| Usage limits | Nutzungsgrenzen | needs Legal check |
+| Your assistants and API keys share 1,000 requests per account each day. Each assistant call counts. The daily limit resets at 00:00 UTC. | Für Assistenten und API-Schlüssel zusammen hast du täglich 1.000 Anfragen pro Konto. Jeder Assistentenaufruf zählt. Um 00:00 UTC beginnt der neue Tag. | needs Legal check |
+| Each API key can send up to 20 requests at once. Capacity refills at 60 requests per minute. One API request can add up to 50 items. | Jeder API-Schlüssel erlaubt bis zu 20 Anfragen auf einmal. Pro Minute kommen 60 Anfragen nach. Mit einer API-Anfrage kannst du bis zu 50 Artikel hinzufügen. | needs Legal check |
+| Your list stays free. No account needed to try it. | Deine Liste bleibt kostenlos. Zum Ausprobieren brauchst du kein Konto. | needs Legal check |
+| Demo · Signed in. Your list is backed up. | Demo · Angemeldet. Deine Liste ist gesichert. | needs Legal check |
+| Show my list | Meine Liste anzeigen | needs Legal check |
+| Optional. Groceries start at your first grocery store. You can move them later. | Optional. Lebensmittel kommen in den ersten Supermarkt. Du kannst sie später verschieben. | needs Legal check |
+| Storefront | Store-Region | needs Legal check |
+
+#### Comparison page outside the phone
+
+| English | Deutsch | Status |
+| --- | --- | --- |
+| Which store comes first? Follow tap order. | Welcher Laden zuerst? Die Auswahlreihenfolge zählt. | needs Legal check |
+| When can I edit? OB-W opens the list immediately. | Wann kann ich bearbeiten? OB-W öffnet die Liste sofort. | needs Legal check |
+| Which answers can we keep? Save stores only on request. | Welche Antworten dürfen bleiben? Läden nur auf Wunsch speichern. | needs Legal check |
+| When do we show prices? From the list, only on request. | Wann zeigen wir Preise? Von der Liste aus, nur auf Wunsch. | needs Legal check |
+| ¹ Scripted free path to the List tab, including both endpoints. Estimate: 2 s per screen + 1.5 s per tap + setup. No typing or scrolling time. Today starts in the draft editor. Its seven decision groups are name, stores, starters, manual entry, privacy, continue and join. New paths peak at plan, purchase or free, and restore. Overflow counts screens with clipped content. Vertical scrolling is allowed. | ¹ Gemessener kostenloser Weg zum Tab Liste, einschließlich Start und Ziel. Geschätzt mit 2 s je Ansicht, 1,5 s je Tipp plus Aufbau, ohne Tippen von Text oder Scrollen. Heute beginnt im Entwurf mit sieben Gruppen: Name, Läden, Vorschläge, Eingabe, Datenschutz, Weiter und Beitreten. Danach maximal drei Gruppen: Tarif, Kauf oder kostenlose Nutzung und Wiederherstellung. Überlauf zählt abgeschnittene Ansichten. Vertikales Scrollen ist möglich. | needs Legal check |
+| Start with dinner or groceries. Edit the list before choosing whether to connect an assistant. The comparison uses tomato pasta and two items at home. | Mit einem Gericht oder Artikeln starten. Erst die Liste bearbeiten, dann über den Assistenten entscheiden. Der Vergleich nutzt Tomatenpasta und zwei Vorräte. | needs Legal check |
+| OB-W v6 | OB-W v6 | needs Legal check |
+| Stores | Läden | needs Legal check |
+
+### Evidence and question for Legal
+
+- At origin/main 4646a805, site/content/legal/terms.md §6 limits Premium
+  to assistant and API access. app/l10n/app_en.arb and app_de.arb describe
+  these in premiumBenefitAi, premiumBenefitApi and premiumRequires.
+  docs/MCP.md and supabase/functions/mcp/tools.ts document adding items.
+  No item names are rendered on this paywall or sent to an assistant.
+- Terms §7 says the usage limits appear on the purchase screen. In
+  app/lib/purchases/premium_screen.dart the production offer links to Terms
+  and shows the selected plan's renewal text but omits those figures inline.
+  OB-W keeps the entire v5 limits section visible below Restore.
+  **May technical limits be collapsed in a future version, and how should
+  production and §7 be reconciled?** No disclosure is collapsed in v6.
+- The prototype retains the exact approved no-account note. The signed-in
+  production purchase model in Terms §6 differs from this prototype.
+  The simulated sign-in, invitation and backup do not grant an entitlement.
+  The invitation follows the owner flow in site/content/legal/support-en.md
+  and support.md. Recovery wording separates store purchases from list sync.
 
 ## Round 6 · OB-W v5
 

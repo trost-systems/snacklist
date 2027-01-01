@@ -118,6 +118,7 @@ function handle(act, v) {
       toggle(s.items, v);
       break;
     case "remove":
+      if (winner()) s.checked = s.checked?.filter((x) => x !== s.items[i]);
       s.items.splice(i, 1);
       break;
     case "edit":
@@ -420,12 +421,10 @@ function paywall() {
     );
   return (
     title +
-    conversation() +
     p(connect()) +
     included +
     tiles +
     actions +
-    `<section class="free-note">${trust()}${p(t("Viewing plans or continuing free starts no subscription.", "Wenn du die Tarife ansiehst oder kostenlos weitermachst, schließt du kein Abo ab."))}</section>` +
     reassurance() +
     usageLimits()
   );

@@ -22,7 +22,7 @@ const flows = [
   "entry partner shared labor consent handoff bridge pay list",
   "entry stores pack labor friction home consent bridge pay list",
   "entry paste review labor home consent bridge pay list",
-  "entry ingredients setup labor preview pay list",
+  "entry ingredients list",
 ].map((path) => path.split(" "));
 let s, step, historySteps, timer;
 function reset() {
@@ -43,7 +43,7 @@ function reset() {
 }
 const jumpKeys = () => [
   ...flows[o],
-  ...(winner() ? ["success"] : []),
+  ...(winner() ? ["setup", "pay", "success"] : []),
   "more",
   "join",
 ];
@@ -65,12 +65,13 @@ function jump(key) {
   }
   if (key === "join") historySteps = [step];
   if (winner()) {
-    s.stores = index > 2 ? ["Aldi"] : [];
+    if (["setup", "pay", "success"].includes(key)) {
+      s.items = sample();
+      historySteps = ["list"];
+    }
     if (key === "success") s.paid = 0;
-    if (key === "pay") historySteps = ["preview"];
   }
   step = key;
-  if (winner() && step === "labor") prepareSetup();
   render();
 }
 function go(key) {
@@ -78,7 +79,6 @@ function go(key) {
   step = key;
   if (key === "labor") {
     s.phase = 0;
-    if (winner()) prepareSetup();
   }
   s.notice = "";
   render();
@@ -112,10 +112,10 @@ function render(keep = false) {
       "Eigene Liste mitbringen",
     ],
   );
-  names.push("OB-W (Winner)");
+  names.push("OB-W v6");
   const labels = t(
-    "Today|Entry|First item|Staples|Store|Household|Meal|At home|Who shops?|Shared items|Stores|First stop|Friction|Paste|Review|Labor|Consent|Handoff|Premium|Paywall|List prompt|More menu|Join by code|Account|Invite|Items|Stores & household|Preview|Payment success",
-    "Heute|Start|Erster Artikel|Vorräte|Laden|Haushalt|Gericht|Schon da|Wer kauft ein?|Gemeinsame Artikel|Läden|Erster Laden|Hürden|Einfügen|Prüfen|Aufbau|Einwilligung|Übergabe|Premium|Preise|Listenhinweis|Mehr|Code eingeben|Konto|Einladen|Artikel|Läden & Haushalt|Vorschau|Kauf bestätigt",
+    "Today|Entry|First item|Staples|Store|Household|Meal|At home|Who shops?|Shared items|Stores|First stop|Friction|Paste|Review|Labor|Consent|Handoff|Premium|Paywall|List prompt|More menu|Join by code|Account|Invite|Items|Stores|Preview|Payment success",
+    "Heute|Start|Erster Artikel|Vorräte|Laden|Haushalt|Gericht|Schon da|Wer kauft ein?|Gemeinsame Artikel|Läden|Erster Laden|Hürden|Einfügen|Prüfen|Aufbau|Einwilligung|Übergabe|Premium|Preise|Listenhinweis|Mehr|Code eingeben|Konto|Einladen|Artikel|Läden|Vorschau|Kauf bestätigt",
   ).split("|");
   const keys =
     "today entry item staples store home meal subtract partner shared stores pack friction paste review labor consent handoff bridge pay list more join account invite ingredients setup preview success".split(
@@ -182,7 +182,6 @@ function render(keep = false) {
  <p class="muted">${t("Jumping loads a sample. All purchases, sign-ins and sharing are simulated. Use mock data only.", "Sprünge laden Beispieldaten. Käufe, Anmeldung und Teilen sind simuliert. Bitte nur Testdaten verwenden.")}</p></div>
  </aside>${phone()}</div>${notes()}`;
   main.querySelector(".scroll").scrollTop = top || 0;
-  if (winner() && step === "labor") return runSetup();
   if (step === "labor" && s.phase < tasks().length)
     timer = setTimeout(() => {
       s.phase++;
@@ -216,6 +215,10 @@ main.onclick = (e) => {
       return handle(act, value);
   }
   render();
+};
+main.onchange = (e) => {
+  if (winner() && e.target.id === "remember-stores")
+    s.remember = e.target.checked;
 };
 main.oninput = (e) => {
   if (e.target.matches("textarea")) s.raw = e.target.value;

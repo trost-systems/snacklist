@@ -6,43 +6,38 @@ The dependency-free build reads Flutter Market Pickle tokens, assets and
 localized strings, then emits the static overview, round and local bundles.
 The shell, overview history and licensed fonts come from HA at 1373ec64.
 
-Serve prototypes as the web root. OB-W v5 is the default at /onboarding/ob/?o=obw.
-Its seven-screen comparison uses tomato pasta, oil and salt at home, Kroger,
-and one shopper. Setup advances automatically after 0.9 seconds. The editable
-preview also offers a six-screen route that skips prices. Purchase adds a
-confirmation screen. Renewal dates are examples based on the demo date.
+Serve prototypes as the web root. OB-W v6 is the default at /onboarding/ob/?o=obw.
+Choose dinner or groceries, select pantry items to exclude or groceries
+to include, then open the live mock list. The scripted dinner takes four
+taps across three screens including the list (tomato pasta, oil and salt
+at home, Show my list). There is no timer, preview gate or household survey.
+Group by store and the Premium offer are optional actions on the list.
+The offer is also in More. Append &step=pay for direct price comparison.
 
-Visible setup is a deliberate design choice. On entry, the prototype applies
-pantry exclusions and store assignments immediately and shows the actual
-items and destinations. The short pause lets shoppers inspect the result.
-“Show my list” skips the pause. Both paths use the same prepared items,
-including edits and manual moves when returning from the preview.
+- /onboarding/ob-v5/?o=obw uses the exact JS and CSS from 8c279ad7.
+  Only the HTML asset references point to versioned filenames. Its original
+  local preference key remains separate from the new v6 store-only key.
+- /onboarding/ob-v4/?o=obw remains the c38e6bf3 comparison with in-memory
+  preferences. The build leaves both snapshots untouched.
 
-Compare /onboarding/ob/?o=obw&step=pay with /onboarding/ob-v4/?o=obw&step=pay.
-The second route holds the frozen c38e6bf3 HTML, stylesheet and JS with
-relative asset paths and an in-memory preference store. It cannot change
-v5 preferences. The build leaves that snapshot alone. The shared images
-and fonts come from the same prototype assets.
-
-The example chat uses the current unchecked items. Pasta and avocado each
-have a matching recipe, with a green salad as the fallback. The mock
-compares exact item names ignoring case. Nothing goes to Claude. The
-partner preview also leaves the list untouched. Backup shows a simulated
-successful sign-in and sync. Reloading discards the demo list.
+The example chat was removed. No list goes to an assistant. Sign in to
+simulate backup and reveal Invite member on an owned list. The demo shows
+a code without sending anything. Reloading discards the mock list.
 
 For the original dinner comparison try
 /onboarding/ob/?o=ob2&lang=de&theme=light&text=150&step=pay
 or use the jump controls. Jumps reset the demo. Sample join code is 246810.
-Only “Remember preferences” writes to this browser’s local storage.
-Clear saved preferences in More removes them. All other state is in memory.
+In v6, choosing Done with the store checkbox checked saves only store names
+to snacklist.obw.storePreferences. Back cancels. Clear saved stores in More
+removes them. An unchecked box leaves existing saved stores unchanged.
+All other state is in memory.
 No analytics, real sharing, authentication or payments are involved.
 Restore simulates an existing yearly purchase when none was made.
-OB-W v5 defaults to US for English and DE for German. Use the Storefront
+OB-W v6 defaults to US for English and DE for German. Use the Storefront
 control or append &store=DE, &store=US, &store=GB or &store=AU to pin
 a storefront across language changes. Remove store from the URL to follow
 the language again. See [LEGAL-COPY.md](LEGAL-COPY.md) for all pricing
-sources and the bilingual review inventory. The older
-comparisons retain their German storefront.
+sources and the bilingual review inventory. Today and OB1–OB5 retain their German storefront.
 
 OB-W uses the recorded Apple App Store prices for all four storefronts.
 Yearly and Lifetime prices were verified in App Store Connect on 2026-11-11.
@@ -57,8 +52,7 @@ which store stocks which item. Move to store overrides the default per item.
 Use ?o=obw&step=pay&billed=1 to simulate a still-billed subscription and
 select Lifetime to exercise the second confirmation.
 
-verify.mjs uses 20 ms Playwright pacing for image loads and measures screen and tap counts for the free walkthrough via
-plan selection. It chooses the first row for single-choice questions, one
+verify.mjs uses 20 ms Playwright pacing for image loads and measures screen and tap counts for the free walkthrough to the list. It chooses the first row for single-choice questions, one
 starter where needed, two pantry items for OB2, two stores and two staples
 for OB4, and the six-item sample for OB5. It declines consent and defers
 sharing. Decision groups are a manual design count. Times are modeled.

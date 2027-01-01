@@ -1,4 +1,4 @@
-const copy={"en":{"flatFirst":"Your first list","listMain":"Shopping list","marketNameStores":"Name and stores","marketLocalDraft":"Only on this device","marketLocalInfo":"Your list starts private. Share it whenever you like.","marketStartEmpty":"Start with an empty list","joinWithCode":"Join with a code","addFieldHint":"What do you need?","onboardingNext":"Continue","done":"Done","premiumBuyYearly":"Subscribe yearly · {price}","premiumBuyMonthly":"Subscribe monthly · {price}","premiumBuyLifetime":"Buy Lifetime · {price}","premiumBuyAnyway":"Buy anyway","premiumRenewal":"Renews automatically every year until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid year.","premiumMonthlyRenewal":"{price} per month. Renews automatically every month until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid month.","premiumLifetimeWhileYearlySubscriber":"You already have a subscription. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the paid period isn't refunded automatically. You can cancel it in [Manage subscription]. Snacklist can't cancel it.","premiumBillingTitle":"Subscription","cancel":"Cancel"},"de":{"flatFirst":"Deine erste Liste","listMain":"Einkaufsliste","marketNameStores":"Name und Läden","marketLocalDraft":"Nur auf diesem Gerät","marketLocalInfo":"Deine Liste ist privat, bis du sie teilst.","marketStartEmpty":"Mit leerer Liste starten","joinWithCode":"Mit Code beitreten","addFieldHint":"Was brauchst du?","onboardingNext":"Weiter","done":"Fertig","premiumBuyYearly":"Jährlich abschließen · {price}","premiumBuyMonthly":"Monatlich abonnieren · {price}","premiumBuyLifetime":"Lifetime kaufen · {price}","premiumBuyAnyway":"Trotzdem kaufen","premiumRenewal":"Verlängert sich jedes Jahr automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Jahres aktiv.","premiumMonthlyRenewal":"{price} pro Monat. Verlängert sich jeden Monat automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Monats aktiv.","premiumLifetimeWhileYearlySubscriber":"Du hast schon ein Abo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; der restliche bezahlte Zeitraum wird nicht automatisch erstattet. Du kannst es unter [Abo verwalten] kündigen. Snacklist kann das Abo nicht kündigen.","premiumBillingTitle":"Abo","cancel":"Abbrechen"}};
+const copy={"en":{"flatFirst":"Your first list","tripItemName":"Item","inviteTitle":"Invite member","listMain":"Shopping list","marketNameStores":"Name and stores","marketLocalDraft":"Only on this device","marketLocalInfo":"Your list starts private. Share it whenever you like.","marketStartEmpty":"Start with an empty list","joinWithCode":"Join with a code","addFieldHint":"What do you need?","onboardingNext":"Continue","done":"Done","premiumBuyYearly":"Subscribe yearly · {price}","premiumBuyMonthly":"Subscribe monthly · {price}","premiumBuyLifetime":"Buy Lifetime · {price}","premiumBuyAnyway":"Buy anyway","premiumRenewal":"Renews automatically every year until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid year.","premiumMonthlyRenewal":"{price} per month. Renews automatically every month until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid month.","premiumLifetimeWhileYearlySubscriber":"You already have a subscription. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the paid period isn't refunded automatically. You can cancel it in [Manage subscription]. Snacklist can't cancel it.","premiumBillingTitle":"Subscription","cancel":"Cancel"},"de":{"flatFirst":"Deine erste Liste","tripItemName":"Artikel","inviteTitle":"Mitglied einladen","listMain":"Einkaufsliste","marketNameStores":"Name und Läden","marketLocalDraft":"Nur auf diesem Gerät","marketLocalInfo":"Deine Liste ist privat, bis du sie teilst.","marketStartEmpty":"Mit leerer Liste starten","joinWithCode":"Mit Code beitreten","addFieldHint":"Was brauchst du?","onboardingNext":"Weiter","done":"Fertig","premiumBuyYearly":"Jährlich abschließen · {price}","premiumBuyMonthly":"Monatlich abonnieren · {price}","premiumBuyLifetime":"Lifetime kaufen · {price}","premiumBuyAnyway":"Trotzdem kaufen","premiumRenewal":"Verlängert sich jedes Jahr automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Jahres aktiv.","premiumMonthlyRenewal":"{price} pro Monat. Verlängert sich jeden Monat automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Monats aktiv.","premiumLifetimeWhileYearlySubscriber":"Du hast schon ein Abo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; der restliche bezahlte Zeitraum wird nicht automatisch erstattet. Du kannst es unter [Abo verwalten] kündigen. Snacklist kann das Abo nicht kündigen.","premiumBillingTitle":"Abo","cancel":"Abbrechen"}};
 const cents=[2499,399,14999];
 const products = {
   milk: ["Milk", "Milch"],
@@ -120,6 +120,7 @@ function handle(act, v) {
       toggle(s.items, v);
       break;
     case "remove":
+      if (winner()) s.checked = s.checked?.filter((x) => x !== s.items[i]);
       s.items.splice(i, 1);
       break;
     case "edit":
@@ -422,12 +423,10 @@ function paywall() {
     );
   return (
     title +
-    conversation() +
     p(connect()) +
     included +
     tiles +
     actions +
-    `<section class="free-note">${trust()}${p(t("Viewing plans or continuing free starts no subscription.", "Wenn du die Tarife ansiehst oder kostenlos weitermachst, schließt du kein Abo ab."))}</section>` +
     reassurance() +
     usageLimits()
   );
@@ -871,22 +870,34 @@ function phone() {
 
 function handleWinner(act, v) {
   switch (act) {
-    case "partner":
-      s.partner = !s.partner;
+    case "invite":
+      s.invite = !s.invite;
       render(true);
-      main.querySelector("[data-act=partner]").focus();
-      main.querySelector(".partner")?.scrollIntoView({ block: "nearest" });
+      main.querySelector("[data-act=invite]").focus();
+      main.querySelector(".invitation")?.scrollIntoView({ block: "nearest" });
       break;
-    case "showList":
-      next();
-      break;
-    case "sign":
-      s.signed = true;
-      if (step === "pay") {
-        handle("go", "list");
-        break;
+    case "go":
+      if (v === "setup") {
+        s.stores = [...(s.stops ?? [])];
+        s.remember = false;
       }
+      if (v === "pay") s.plan = 0;
       return false;
+    case "applyStores":
+      if (s.remember) {
+        saveSetup(true);
+        if (s.notice) {
+          render(true);
+          break;
+        }
+      }
+      s.stops = [...s.stores];
+      s.stores = [];
+      s.assignments = null;
+      s.moving = null;
+      s.remember = false;
+      handle("back");
+      break;
     case "groceries":
       s.moves = null;
       s.meal = null;
@@ -913,10 +924,6 @@ function handleWinner(act, v) {
         .focus();
       break;
     }
-    case "remember":
-      saveSetup(v === "yes");
-      render(true);
-      break;
     case "clear":
       saveSetup(false);
       render(true);
@@ -927,13 +934,8 @@ function handleWinner(act, v) {
       break;
     case "shop":
       if (v) toggle(s.stores, v);
+      s.remember = false;
       render(true);
-      break;
-    case "household":
-      s.partner = false;
-      s.household = v;
-      render(true);
-      main.querySelector(".sharing")?.scrollIntoView({ block: "nearest" });
       break;
     case "buy":
       if (s.plan === 2 && s.billed && !s.confirming) {
@@ -942,37 +944,19 @@ function handleWinner(act, v) {
         break;
       }
       s.confirming = false;
-    // Fall through to discard setup answers when leaving onboarding.
-    case "restore":
-    case "go":
-      if (act === "go" && v !== "list") return false;
-      if (step !== "list") s.edit = false;
-      s.remember = null;
-      s.household = null;
-      s.partner = false;
-      s.removed = [];
-      s.home = [];
-      s.stops ??= [...s.stores];
-      s.stores = [];
-      s.meal = null;
       return false;
     case "add":
     case "remove":
       s.assignments = null;
       s.moving = null;
       if (act === "remove") s.moves?.delete(s.items[+v]);
-      if (step === "preview") s.previewEdited = true;
-      return false;
-    case "meal":
-      s.moves = null;
-    // Fall through to reset the recipe edits.
-    case "subtract":
-      s.previewEdited = false;
       return false;
     case "next":
-      if (step !== "preview") return false;
-      next();
-      break;
+      if (step === "ingredients") {
+        s.meal = null;
+        s.home = [];
+      }
+      return false;
     case "manage":
       s.manage = !s.manage;
       render(true);
@@ -987,9 +971,9 @@ function handleWinner(act, v) {
         render();
         break;
       }
-      if (historySteps.at(-1) === "labor") {
-        historySteps.pop();
-        s.remember = null;
+      if (step === "setup") {
+        s.remember = false;
+        s.stores = [];
       }
       return false;
     default:
@@ -997,7 +981,7 @@ function handleWinner(act, v) {
   }
   return true;
 }
-const preferenceKey = "snacklist.obw.preferences";
+const preferenceKey = "snacklist.obw.storePreferences";
 function hasPreferences() {
   try {
     return !!localStorage.getItem(preferenceKey);
@@ -1008,9 +992,7 @@ function hasPreferences() {
 function saveSetup(save) {
   try {
     if (save) {
-      const answers = { stores: [...s.stores], household: s.household };
-      if (s.meal != null)
-        answers.starterMeal = ["tomatoPasta", "avocadoToast"][s.meal];
+      const answers = { stores: [...s.stores] };
       localStorage.setItem(preferenceKey, JSON.stringify(answers));
     } else localStorage.removeItem(preferenceKey);
     s.remember = save;
@@ -1021,51 +1003,6 @@ function saveSetup(save) {
       "Gespeicherte Einstellungen auf diesem Gerät konnten nicht geändert werden.",
     );
   }
-}
-// Compute the actual preview before the first paint. The timer only gives
-// shoppers a moment to see the result. Both exits use the same prepared list.
-function prepareSetup() {
-  s.removed = [];
-  if (s.meal != null && !s.previewEdited) {
-    const ingredients = recipe();
-    s.removed = ingredients.filter((x) => s.home.includes(x));
-    s.items = ingredients.filter((x) => !s.home.includes(x));
-  }
-  s.stops = [...s.stores];
-  s.moving = null;
-  assignStores(s.stops);
-}
-function runSetup() {
-  timer = setTimeout(next, 900);
-}
-function setupProgress() {
-  const removed = s.removed.length
-    ? p(
-        t("Already at home", "Schon zu Hause") +
-          " · <s>" +
-          s.removed.map(name).join(", ") +
-          "</s>",
-      )
-    : "";
-  const groups = s.stops
-    .map((store) => {
-      const items = s.items.filter((item) => s.assignments.get(item) === store);
-      return items.length
-        ? p(
-            "<strong>" +
-              esc(store) +
-              "</strong> · " +
-              items.map(name).join(", "),
-          )
-        : "";
-    })
-    .join("");
-  return (
-    h(t("Your shopping list", "Deine Einkaufsliste")) +
-    primary(t("Show my list", "Meine Liste anzeigen"), "showList") +
-    removed +
-    (groups || summary())
-  );
 }
 function assignStores(stops) {
   if (!stops.length) return;
@@ -1128,12 +1065,35 @@ function groupedRows(edit) {
     .join("");
 }
 function sharing() {
-  const item =
-    ["bread", "milk", "eggs", "banana"].find((x) => !s.items.includes(x)) ??
-    t("Pears", "Birnen");
-  return `<section class="summary sharing">${p(t("Share a copy as text, or sign in and invite someone by link or code for a free live list.", "Teile eine Kopie als Text oder melde dich an und lade jemanden per Link oder Code zur kostenlosen Live-Liste ein."))}
-  ${btn("partner", t("Preview live sharing", "Live-Teilen ansehen"), "", "link", `aria-expanded="${!!s.partner}"`)}
-  ${s.partner ? `<div class="partner" role="status"><small>${t("Preview · Alex added", "Vorschau · Alex hat hinzugefügt")}</small><div>＋ ${name(item)}</div></div>` : ""}</section>`;
+  const invite =
+    s.signed && !s.title
+      ? btn(
+          "invite",
+          copy[t("en", "de")].inviteTitle,
+          "",
+          "secondary",
+          `aria-expanded="${!!s.invite}"`,
+        ) +
+        (s.invite
+          ? `<section class="summary invitation" role="status">${p(t("Demo invite code · 246810", "Demo-Einladungscode · 246810"))}${p(t("Nothing sent.", "Nichts gesendet."))}</section>`
+          : "")
+      : "";
+  return `<section class="list-share">
+    ${s.signed ? backedUp() : btn("sign", t("Sign in to invite & back up", "Zum Einladen und Sichern anmelden"), "list", "secondary")}
+    ${invite}
+    ${btn("shareText", t("Share as text", "Als Text teilen"), "", "link", `aria-expanded="${!!s.share}"`)}
+    ${
+      s.share
+        ? p(
+            t("Preview only · ", "Nur Vorschau · ") +
+              s.items
+                .filter((x) => !s.checked?.includes(x))
+                .map(name)
+                .join(", "),
+          )
+        : ""
+    }
+  </section>`;
 }
 const legacyConnect = () =>
   t(
@@ -1142,52 +1102,14 @@ const legacyConnect = () =>
   );
 const connect = () =>
   t(
-    "With Premium you can connect Claude, an optional external AI service. Sign in to Snacklist to approve which lists Claude can read and edit. You can disconnect it under Connected apps.",
-    "Mit Premium kannst du Claude verbinden, einen optionalen externen KI-Dienst. Melde dich bei Snacklist an und bestätige, welche Listen Claude lesen und ändern darf. Unter Verbundene Apps kannst du die Verbindung wieder trennen.",
+    "Sign in to Snacklist to let Claude add missing ingredients from chat. Claude is a separate, optional AI service.",
+    "Melde dich bei Snacklist an, damit Claude fehlende Zutaten aus dem Chat hinzufügen kann. Claude ist ein separater, optionaler KI-Dienst.",
   );
-function conversation() {
-  const open = s.items.filter((item) => !s.checked?.includes(item));
-  const shown =
-    open.slice(0, 3).map(name).join(", ") + (open.length > 3 ? " …" : "");
-  // Local examples only. Never pass a list to an assistant or mutate it.
-  const [request, salad] = open.includes("pasta")
-    ? [
-        t(
-          "Add what I still need for pasta salad with cucumber and feta.",
-          "Ergänze, was mir für Nudelsalat mit Gurke und Feta fehlt.",
-        ),
-        [name("pasta"), t("Cucumber", "Gurke"), "Feta"],
-      ]
-    : open.includes("avocado")
-      ? [
-          t(
-            "Add what I still need for avocado salad with tomatoes and lime.",
-            "Ergänze, was mir für Avocadosalat mit Tomaten und Limette fehlt.",
-          ),
-          [name("avocado"), name("tomatoes"), t("Lime", "Limette")],
-        ]
-      : [
-          t(
-            "Add what’s missing for a salad with cucumber, lettuce and radishes.",
-            "Ergänze, was für einen Salat mit Gurke, Kopfsalat und Radieschen fehlt.",
-          ),
-          t(
-            ["Cucumber", "Lettuce", "Radishes"],
-            ["Gurke", "Kopfsalat", "Radieschen"],
-          ),
-        ];
-  const missing = salad.filter(
-    (item) =>
-      !open.some((x) => item.toLowerCase() === name(x).trim().toLowerCase()),
+const recoveryHelp = () =>
+  t(
+    "Restoring purchases recovers Premium only. Sign in before switching phones to back up your list.",
+    "„Käufe wiederherstellen“ stellt nur Premium wieder her. Melde dich vor dem Handywechsel an, um deine Liste zu sichern.",
   );
-  return `<section class="conversation">
-    <strong>${t("Example chat with Claude", "Beispielchat mit Claude")}</strong>
-    <div class="request">${request}</div>
-    ${shown ? `<small>${t("On your list", "Auf deiner Liste")} · ${shown}</small>` : ""}
-    <div class="answer"><b>Claude</b> · ${missing.length ? t("Added to Snacklist", "Zu Snacklist hinzugefügt") : t("Everything is on your list.", "Alles steht auf deiner Liste.")}</div>
-    ${missing.length ? `<div class="added">＋ ${missing.join(", ")}</div>` : ""}
-  </section>`;
-}
 function usageLimits() {
   return `<section class="limits"><strong>${t("Usage limits", "Nutzungsgrenzen")}</strong>
     ${p(t("Your assistants and API keys share 1,000 requests per account each day. Each assistant call counts. The daily limit resets at 00:00 UTC.", "Für Assistenten und API-Schlüssel zusammen hast du täglich 1.000 Anfragen pro Konto. Jeder Assistentenaufruf zählt. Um 00:00 UTC beginnt der neue Tag."))}
@@ -1222,7 +1144,7 @@ function reassurance() {
     "No account needed. Without sign-in, your list stays only on this device. Restore purchases with your Apple or Google account, or sign in later to back up the list.",
     "Kein Konto nötig. Ohne Anmeldung bleibt deine Liste nur auf diesem Gerät. Käufe wiederherstellen geht mit deinem Apple- oder Google-Konto. Melde dich später an, um die Liste zu sichern. Alle Preise inkl. MwSt.",
   );
-  return `<section class="recovery">${p(note)}${winner() ? (s.signed ? backedUp() : btn("sign", signBackup(), "list", "link")) : ""}${restore()}</section>`;
+  return `<section class="recovery">${p(note)}${restore()}</section>`;
 }
 function lifetimeWarning(c) {
   const warning = c.premiumLifetimeWhileYearlySubscriber.replace(
@@ -1301,10 +1223,18 @@ function managementHelp() {
     : "";
 }
 function winnerScreen(c) {
-  const add = field("add", c.addFieldHint, t("+ Add", "+ Hinzufügen"));
+  const add = field("add", c.tripItemName, t("+ Add", "+ Hinzufügen"));
 
   const regional = {
-    US: ["Trader Joe's", "Costco", "Kroger", "Walmart", "Target"],
+    US: [
+      "Walmart",
+      "Aldi",
+      "Publix",
+      "Trader Joe's",
+      "Costco",
+      "Kroger",
+      "Target",
+    ],
     GB: ["Tesco", "Aldi", "Sainsbury's", "Boots", "M&S"],
     AU: ["Woolworths", "Coles", "Aldi"],
     DE: ["Aldi", "REWE", "Edeka", "Lidl", "dm", "Rossmann"],
@@ -1326,6 +1256,12 @@ function winnerScreen(c) {
           t("Join a shared list with a code", "Mit Einladungscode beitreten"),
           "join",
           "secondary",
+        ) +
+        p(
+          t(
+            "Live sharing is free. Sign in to invite or join.",
+            "Live-Teilen ist kostenlos. Zum Einladen oder Beitreten meldest du dich an.",
+          ),
         )
       );
     case "ingredients":
@@ -1334,8 +1270,8 @@ function winnerScreen(c) {
           h(t("Already at home?", "Schon zu Hause?")) +
           p(
             t(
-              "Tap what you have to leave it off the list. Tap again to undo.",
-              "Tippe an, was du schon hast. Es kommt nicht auf die Liste. Erneut tippen macht das rückgängig.",
+              "Select only what you already have. The rest goes on your list.",
+              "Wähle nur aus, was du schon hast. Der Rest kommt auf die Liste.",
             ),
           ) +
           recipe()
@@ -1350,20 +1286,19 @@ function winnerScreen(c) {
             )
             .join("") +
           summary() +
-          primary(c.onboardingNext)
+          primary(t("Show my list", "Meine Liste anzeigen"))
         );
       return (
         h(t("What do you need?", "Was brauchst du?")) +
-        p(
-          t(
-            "Pick items or type your own to start your list.",
-            "Wähle Artikel oder gib eigene ein, um deine Liste zu starten.",
-          ),
-        ) +
         chips([...staples, "paste"]) +
         add +
         summary() +
-        primary(c.onboardingNext, "next", "", !s.items.length)
+        primary(
+          t("Show my list", "Meine Liste anzeigen"),
+          "next",
+          "",
+          !s.items.length,
+        )
       );
     case "setup":
       return (
@@ -1379,49 +1314,15 @@ function winnerScreen(c) {
           .map((x) => select("shop", esc(x), x, s.stores.includes(x)))
           .join("") +
         "</div>" +
-        '<label for="own-store">' +
-        t("Other store", "Anderer Laden") +
-        "</label>" +
         field(
           "shop",
           t("Store name", "Ladenname"),
           t("Add store", "Laden hinzufügen"),
-        ).replace("<input", '<input id="own-store"') +
-        "<h4>" +
-        t("Who shops?", "Wer kauft ein?") +
-        "</h4>" +
-        p(
-          t(
-            "Choose partner or family to see how sharing works.",
-            "Wähle Partner oder Familie, um das Teilen auszuprobieren.",
-          ),
         ) +
-        [
-          t("Just me", "Nur ich"),
-          t("With partner or family", "Mit Partner oder Familie"),
-        ]
-          .map((x, i) => select("household", x, i, s.household === String(i)))
-          .join("") +
-        (s.household === "1" ? sharing() : "") +
-        primary(c.onboardingNext, "next", "", s.household == null)
-      );
-    case "labor":
-      return setupProgress();
-    case "preview":
-      return (
-        h(t("Your list", "Deine Liste")) +
-        groupedRows(true) +
-        add +
-        `<section class="remember">${p(t("Optional. Remember your stores, who shops and any starter meal on this device for better suggestions next time? Clear preferences in More anytime.", "Optional. Läden, wer einkauft und ggf. das gewählte Gericht für bessere Vorschläge beim nächsten Mal auf diesem Gerät merken? Unter Mehr jederzeit löschbar."))}
-        <div>${select("remember", t("Remember preferences", "Einstellungen merken"), "yes", s.remember === true)}${select("remember", t("Don’t remember preferences", "Einstellungen nicht merken"), "no", s.remember === false)}</div>
-        ${p(t("You keep your shopping list either way.", "Deine Einkaufsliste bleibt in beiden Fällen erhalten."))}</section>` +
-        free() +
-        btn(
-          "next",
-          t("See optional Premium plans", "Optionale Premium-Angebote ansehen"),
-          "",
-          "link",
-        )
+        (s.stores.length
+          ? `<label class="remember"><input id="remember-stores" type="checkbox" ${s.remember ? "checked" : ""}><span>${t("Remember these stores on this device for future suggestions. Clear them in More anytime.", "Diese Läden für künftige Vorschläge auf diesem Gerät merken. Unter Mehr jederzeit löschbar.")}</span></label>`
+          : "") +
+        primary(c.done, "applyStores")
       );
     case "pay":
       return paywall();
@@ -1443,45 +1344,43 @@ function winnerScreen(c) {
     case "list":
       return (
         h(esc(s.title || c.listMain)) +
-        (s.signed ? backedUp() : btn("sign", signBackup(), "list", "link")) +
         add +
-        btn(
-          "edit",
-          s.edit ? c.done : t("Edit list", "Liste bearbeiten"),
-          "",
-          "link",
-        ) +
+        `<div class="list-tools">${btn("go", t("Group by store", "Nach Laden gruppieren"), "setup", "link")}${btn("edit", s.edit ? c.done : t("Edit list", "Liste bearbeiten"), "", "link")}</div>` +
         groupedRows(!!s.edit) +
-        btn("shareText", t("Share as text", "Als Text teilen")) +
-        (s.share
-          ? p(
-              t("Preview only · ", "Nur Vorschau · ") +
-                s.items.map(name).join(", "),
+        sharing() +
+        (s.paid == null
+          ? btn(
+              "go",
+              t(
+                "See optional Premium plans",
+                "Optionale Premium-Angebote ansehen",
+              ),
+              "pay",
+              "link",
             )
-          : "") +
-        (!s.signed ? sharing() : "")
+          : "")
       );
     case "more":
       return (
         h(t("More", "Mehr")) +
         subscription() +
         restore() +
+        (!s.signed ? p(recoveryHelp()) : "") +
         (s.signed ? backedUp() : btn("sign", signBackup(), "more")) +
         (hasPreferences()
           ? p(
               t(
-                "Setup saved on this device",
-                "Auswahl auf diesem Gerät gespeichert",
+                "Store preferences saved on this device",
+                "Ladenauswahl auf diesem Gerät gespeichert",
               ),
             ) +
             btn(
               "clear",
-              t(
-                "Clear saved preferences",
-                "Gespeicherte Einstellungen löschen",
-              ),
+              t("Clear saved stores", "Gespeicherte Ladenauswahl löschen"),
             )
-          : p(t("Setup not saved", "Auswahl nicht gespeichert"))) +
+          : p(
+              t("No store preferences saved", "Keine Ladenauswahl gespeichert"),
+            )) +
         btn("restart", t("Restart demo", "Demo neu starten"))
       );
   }
@@ -1494,7 +1393,7 @@ const metrics = [
   [9, 9, 3],
   [10, 13, 3],
   [9, 8, 3],
-  [7, 9, 3],
+  [3, 4, 3],
 ];
 function notes() {
   const headings = t(
@@ -1542,26 +1441,26 @@ function notes() {
       "What counts as success? Start with a second shop on the same list within seven days.",
       "Which dinner comes first? Start with tomato pasta and offer toast as an alternative.",
       "What if everything is at home? Keep the empty list editable.",
-      "How many stores? Allow one to three and follow tap order.",
-      "How long should setup take? Show actual changes and cap the demo at 1.8 seconds.",
-      "Which answers can we keep? Ask once and discard preferences by default.",
-      "When do we show prices? After a list preview, only on request.",
+      "Which store comes first? Follow tap order.",
+      "When can I edit? OB-W opens the list immediately.",
+      "Which answers can we keep? Save stores only on request.",
+      "When do we show prices? From the list, only on request.",
       "When should we ask for an account? Offer backup on the list and require sign-in for live sharing.",
     ],
     [
       "Was zählt als Erfolg? Ein zweiter Einkauf mit derselben Liste innerhalb von sieben Tagen.",
       "Welches Gericht zuerst? Tomatenpasta, alternativ Toast.",
       "Alles vorrätig? Die leere Liste bleibt bearbeitbar.",
-      "Wie viele Läden? Ein bis drei, in der gewählten Reihenfolge.",
-      "Wie lange dauert der Aufbau? Änderungen zeigen und die Demo auf 1,8 Sekunden begrenzen.",
-      "Welche Antworten dürfen bleiben? Einmal fragen und standardmäßig verwerfen.",
-      "Wann zeigen wir Preise? Nach der Vorschau und nur auf Wunsch.",
+      "Welcher Laden zuerst? Die Auswahlreihenfolge zählt.",
+      "Wann kann ich bearbeiten? OB-W öffnet die Liste sofort.",
+      "Welche Antworten dürfen bleiben? Läden nur auf Wunsch speichern.",
+      "Wann zeigen wir Preise? Von der Liste aus, nur auf Wunsch.",
       "Wann brauchen wir ein Konto? Sicherung auf der Liste anbieten und Anmeldung zum Live-Teilen verlangen.",
     ],
   );
-  return `<section class="panel"><h2>${t("Compare the paths", "Wege im Vergleich")}</h2><table><thead><tr>${headings.map((x) => "<th>" + x + "</th>").join("")}</tr></thead><tbody>${metrics.map(([screens, taps, max], i) => `<tr class="${i === 6 ? "best" : ""}">${[i === 6 ? "OB-W" : i ? "OB" + i : t("Today", "Heute"), screens, taps, max, (screens * 2 + taps * 1.5 + (i === 6 ? 0.9 : i === 2 ? 1.8 : i ? 1.2 : 0)).toFixed(1) + " s", after[i], 0].map((x, j) => `<td data-label="${headings[j]}">${x}</td>`).join("")}</tr>`).join("")}</tbody></table>
- <p class="muted">${t("¹ Scripted free path through prices to the List tab, including both endpoints. Estimate: 2 s per screen + 1.5 s per tap + setup. No typing or scrolling time. Today starts in the draft editor. Its seven decision groups are name, stores, starters, manual entry, privacy, continue and join. New paths peak at plan, purchase or free, and restore. Overflow counts screens with clipped content. Vertical scrolling is allowed.", "¹ Gemessener kostenloser Weg über die Preise zum Tab Liste, einschließlich Start und Ziel. Geschätzt mit 2 s je Ansicht, 1,5 s je Tipp plus Aufbau, ohne Tippen von Text oder Scrollen. Heute beginnt im Entwurf mit sieben Gruppen: Name, Läden, Vorschläge, Eingabe, Datenschutz, Weiter und Beitreten. Danach maximal drei Gruppen: Tarif, Kauf oder kostenlose Nutzung und Wiederherstellung. Überlauf zählt abgeschnittene Ansichten. Vertikales Scrollen ist möglich.")}</p></section>
- <section class="panel"><h2>${t("Recommendation", "Empfehlung")} · OB-W</h2><p>${t("Start with dinner or groceries. Edit the list before choosing whether to connect an assistant. The comparison uses tomato pasta, two items at home and one store.", "Mit einem Gericht oder Artikeln starten. Erst die Liste bearbeiten, dann über den Assistenten entscheiden. Der Vergleich nutzt Tomatenpasta, zwei Vorräte und einen Laden.")}</p>
+  return `<section class="panel"><h2>${t("Compare the paths", "Wege im Vergleich")}</h2><table><thead><tr>${headings.map((x) => "<th>" + x + "</th>").join("")}</tr></thead><tbody>${metrics.map(([screens, taps, max], i) => `<tr class="${i === 6 ? "best" : ""}">${[i === 6 ? "OB-W" : i ? "OB" + i : t("Today", "Heute"), screens, taps, max, (screens * 2 + taps * 1.5 + (i === 6 ? 0 : i === 2 ? 1.8 : i ? 1.2 : 0)).toFixed(1) + " s", after[i], 0].map((x, j) => `<td data-label="${headings[j]}">${x}</td>`).join("")}</tr>`).join("")}</tbody></table>
+ <p class="muted">${t("¹ Scripted free path to the List tab, including both endpoints. Estimate: 2 s per screen + 1.5 s per tap + setup. No typing or scrolling time. Today starts in the draft editor. Its seven decision groups are name, stores, starters, manual entry, privacy, continue and join. New paths peak at plan, purchase or free, and restore. Overflow counts screens with clipped content. Vertical scrolling is allowed.", "¹ Gemessener kostenloser Weg zum Tab Liste, einschließlich Start und Ziel. Geschätzt mit 2 s je Ansicht, 1,5 s je Tipp plus Aufbau, ohne Tippen von Text oder Scrollen. Heute beginnt im Entwurf mit sieben Gruppen: Name, Läden, Vorschläge, Eingabe, Datenschutz, Weiter und Beitreten. Danach maximal drei Gruppen: Tarif, Kauf oder kostenlose Nutzung und Wiederherstellung. Überlauf zählt abgeschnittene Ansichten. Vertikales Scrollen ist möglich.")}</p></section>
+ <section class="panel"><h2>${t("Recommendation", "Empfehlung")} · OB-W</h2><p>${t("Start with dinner or groceries. Edit the list before choosing whether to connect an assistant. The comparison uses tomato pasta and two items at home.", "Mit einem Gericht oder Artikeln starten. Erst die Liste bearbeiten, dann über den Assistenten entscheiden. Der Vergleich nutzt Tomatenpasta und zwei Vorräte.")}</p>
  <h2>OB2</h2><p>${t("Removing two pantry staples turns dinner into a shorter list in front of you. That visible change gives the assistant offer a concrete purpose.", "Zwei Vorräte zu streichen verkürzt die Liste sichtbar. So wird klar, wobei der Assistent später helfen kann.")}</p>
  <h2>${t("Runner-up", "Zweite Wahl")} · OB1</h2><p>${t("One item works even when dinner is undecided. Use it as the speed control in testing.", "Ein Artikel reicht auch ohne Essensplan. Diese Variante dient im Test als Vergleich für die Geschwindigkeit.")}</p></section>
  <section class="panel"><h2>${t("Open questions & defaults", "Offene Fragen und Vorschläge")}</h2>${questions.map((x, i) => `<p><b>OB-Q${i + 1}</b> · ${x}</p>`).join("")}</section>`;
@@ -1591,7 +1490,7 @@ const flows = [
   "entry partner shared labor consent handoff bridge pay list",
   "entry stores pack labor friction home consent bridge pay list",
   "entry paste review labor home consent bridge pay list",
-  "entry ingredients setup labor preview pay list",
+  "entry ingredients list",
 ].map((path) => path.split(" "));
 let s, step, historySteps, timer;
 function reset() {
@@ -1612,7 +1511,7 @@ function reset() {
 }
 const jumpKeys = () => [
   ...flows[o],
-  ...(winner() ? ["success"] : []),
+  ...(winner() ? ["setup", "pay", "success"] : []),
   "more",
   "join",
 ];
@@ -1634,12 +1533,13 @@ function jump(key) {
   }
   if (key === "join") historySteps = [step];
   if (winner()) {
-    s.stores = index > 2 ? ["Aldi"] : [];
+    if (["setup", "pay", "success"].includes(key)) {
+      s.items = sample();
+      historySteps = ["list"];
+    }
     if (key === "success") s.paid = 0;
-    if (key === "pay") historySteps = ["preview"];
   }
   step = key;
-  if (winner() && step === "labor") prepareSetup();
   render();
 }
 function go(key) {
@@ -1647,7 +1547,6 @@ function go(key) {
   step = key;
   if (key === "labor") {
     s.phase = 0;
-    if (winner()) prepareSetup();
   }
   s.notice = "";
   render();
@@ -1681,10 +1580,10 @@ function render(keep = false) {
       "Eigene Liste mitbringen",
     ],
   );
-  names.push("OB-W (Winner)");
+  names.push("OB-W v6");
   const labels = t(
-    "Today|Entry|First item|Staples|Store|Household|Meal|At home|Who shops?|Shared items|Stores|First stop|Friction|Paste|Review|Labor|Consent|Handoff|Premium|Paywall|List prompt|More menu|Join by code|Account|Invite|Items|Stores & household|Preview|Payment success",
-    "Heute|Start|Erster Artikel|Vorräte|Laden|Haushalt|Gericht|Schon da|Wer kauft ein?|Gemeinsame Artikel|Läden|Erster Laden|Hürden|Einfügen|Prüfen|Aufbau|Einwilligung|Übergabe|Premium|Preise|Listenhinweis|Mehr|Code eingeben|Konto|Einladen|Artikel|Läden & Haushalt|Vorschau|Kauf bestätigt",
+    "Today|Entry|First item|Staples|Store|Household|Meal|At home|Who shops?|Shared items|Stores|First stop|Friction|Paste|Review|Labor|Consent|Handoff|Premium|Paywall|List prompt|More menu|Join by code|Account|Invite|Items|Stores|Preview|Payment success",
+    "Heute|Start|Erster Artikel|Vorräte|Laden|Haushalt|Gericht|Schon da|Wer kauft ein?|Gemeinsame Artikel|Läden|Erster Laden|Hürden|Einfügen|Prüfen|Aufbau|Einwilligung|Übergabe|Premium|Preise|Listenhinweis|Mehr|Code eingeben|Konto|Einladen|Artikel|Läden|Vorschau|Kauf bestätigt",
   ).split("|");
   const keys =
     "today entry item staples store home meal subtract partner shared stores pack friction paste review labor consent handoff bridge pay list more join account invite ingredients setup preview success".split(
@@ -1751,7 +1650,6 @@ function render(keep = false) {
  <p class="muted">${t("Jumping loads a sample. All purchases, sign-ins and sharing are simulated. Use mock data only.", "Sprünge laden Beispieldaten. Käufe, Anmeldung und Teilen sind simuliert. Bitte nur Testdaten verwenden.")}</p></div>
  </aside>${phone()}</div>${notes()}`;
   main.querySelector(".scroll").scrollTop = top || 0;
-  if (winner() && step === "labor") return runSetup();
   if (step === "labor" && s.phase < tasks().length)
     timer = setTimeout(() => {
       s.phase++;
@@ -1785,6 +1683,10 @@ main.onclick = (e) => {
       return handle(act, value);
   }
   render();
+};
+main.onchange = (e) => {
+  if (winner() && e.target.id === "remember-stores")
+    s.remember = e.target.checked;
 };
 main.oninput = (e) => {
   if (e.target.matches("textarea")) s.raw = e.target.value;

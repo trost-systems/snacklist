@@ -1,21 +1,33 @@
 function handleWinner(act, v) {
   switch (act) {
-    case "partner":
-      s.partner = !s.partner;
+    case "invite":
+      s.invite = !s.invite;
       render(true);
-      main.querySelector("[data-act=partner]").focus();
-      main.querySelector(".partner")?.scrollIntoView({ block: "nearest" });
+      main.querySelector("[data-act=invite]").focus();
+      main.querySelector(".invitation")?.scrollIntoView({ block: "nearest" });
       break;
-    case "showList":
-      next();
-      break;
-    case "sign":
-      s.signed = true;
-      if (step === "pay") {
-        handle("go", "list");
-        break;
+    case "go":
+      if (v === "setup") {
+        s.stores = [...(s.stops ?? [])];
+        s.remember = false;
       }
+      if (v === "pay") s.plan = 0;
       return false;
+    case "applyStores":
+      if (s.remember) {
+        saveSetup(true);
+        if (s.notice) {
+          render(true);
+          break;
+        }
+      }
+      s.stops = [...s.stores];
+      s.stores = [];
+      s.assignments = null;
+      s.moving = null;
+      s.remember = false;
+      handle("back");
+      break;
     case "groceries":
       s.moves = null;
       s.meal = null;
@@ -42,10 +54,6 @@ function handleWinner(act, v) {
         .focus();
       break;
     }
-    case "remember":
-      saveSetup(v === "yes");
-      render(true);
-      break;
     case "clear":
       saveSetup(false);
       render(true);
@@ -56,13 +64,8 @@ function handleWinner(act, v) {
       break;
     case "shop":
       if (v) toggle(s.stores, v);
+      s.remember = false;
       render(true);
-      break;
-    case "household":
-      s.partner = false;
-      s.household = v;
-      render(true);
-      main.querySelector(".sharing")?.scrollIntoView({ block: "nearest" });
       break;
     case "buy":
       if (s.plan === 2 && s.billed && !s.confirming) {
@@ -71,37 +74,19 @@ function handleWinner(act, v) {
         break;
       }
       s.confirming = false;
-    // Fall through to discard setup answers when leaving onboarding.
-    case "restore":
-    case "go":
-      if (act === "go" && v !== "list") return false;
-      if (step !== "list") s.edit = false;
-      s.remember = null;
-      s.household = null;
-      s.partner = false;
-      s.removed = [];
-      s.home = [];
-      s.stops ??= [...s.stores];
-      s.stores = [];
-      s.meal = null;
       return false;
     case "add":
     case "remove":
       s.assignments = null;
       s.moving = null;
       if (act === "remove") s.moves?.delete(s.items[+v]);
-      if (step === "preview") s.previewEdited = true;
-      return false;
-    case "meal":
-      s.moves = null;
-    // Fall through to reset the recipe edits.
-    case "subtract":
-      s.previewEdited = false;
       return false;
     case "next":
-      if (step !== "preview") return false;
-      next();
-      break;
+      if (step === "ingredients") {
+        s.meal = null;
+        s.home = [];
+      }
+      return false;
     case "manage":
       s.manage = !s.manage;
       render(true);
@@ -116,9 +101,9 @@ function handleWinner(act, v) {
         render();
         break;
       }
-      if (historySteps.at(-1) === "labor") {
-        historySteps.pop();
-        s.remember = null;
+      if (step === "setup") {
+        s.remember = false;
+        s.stores = [];
       }
       return false;
     default:
@@ -126,7 +111,7 @@ function handleWinner(act, v) {
   }
   return true;
 }
-const preferenceKey = "snacklist.obw.preferences";
+const preferenceKey = "snacklist.obw.storePreferences";
 function hasPreferences() {
   try {
     return !!localStorage.getItem(preferenceKey);
@@ -137,9 +122,7 @@ function hasPreferences() {
 function saveSetup(save) {
   try {
     if (save) {
-      const answers = { stores: [...s.stores], household: s.household };
-      if (s.meal != null)
-        answers.starterMeal = ["tomatoPasta", "avocadoToast"][s.meal];
+      const answers = { stores: [...s.stores] };
       localStorage.setItem(preferenceKey, JSON.stringify(answers));
     } else localStorage.removeItem(preferenceKey);
     s.remember = save;
@@ -150,51 +133,6 @@ function saveSetup(save) {
       "Gespeicherte Einstellungen auf diesem Gerät konnten nicht geändert werden.",
     );
   }
-}
-// Compute the actual preview before the first paint. The timer only gives
-// shoppers a moment to see the result. Both exits use the same prepared list.
-function prepareSetup() {
-  s.removed = [];
-  if (s.meal != null && !s.previewEdited) {
-    const ingredients = recipe();
-    s.removed = ingredients.filter((x) => s.home.includes(x));
-    s.items = ingredients.filter((x) => !s.home.includes(x));
-  }
-  s.stops = [...s.stores];
-  s.moving = null;
-  assignStores(s.stops);
-}
-function runSetup() {
-  timer = setTimeout(next, 900);
-}
-function setupProgress() {
-  const removed = s.removed.length
-    ? p(
-        t("Already at home", "Schon zu Hause") +
-          " · <s>" +
-          s.removed.map(name).join(", ") +
-          "</s>",
-      )
-    : "";
-  const groups = s.stops
-    .map((store) => {
-      const items = s.items.filter((item) => s.assignments.get(item) === store);
-      return items.length
-        ? p(
-            "<strong>" +
-              esc(store) +
-              "</strong> · " +
-              items.map(name).join(", "),
-          )
-        : "";
-    })
-    .join("");
-  return (
-    h(t("Your shopping list", "Deine Einkaufsliste")) +
-    primary(t("Show my list", "Meine Liste anzeigen"), "showList") +
-    removed +
-    (groups || summary())
-  );
 }
 function assignStores(stops) {
   if (!stops.length) return;
@@ -257,12 +195,35 @@ function groupedRows(edit) {
     .join("");
 }
 function sharing() {
-  const item =
-    ["bread", "milk", "eggs", "banana"].find((x) => !s.items.includes(x)) ??
-    t("Pears", "Birnen");
-  return `<section class="summary sharing">${p(t("Share a copy as text, or sign in and invite someone by link or code for a free live list.", "Teile eine Kopie als Text oder melde dich an und lade jemanden per Link oder Code zur kostenlosen Live-Liste ein."))}
-  ${btn("partner", t("Preview live sharing", "Live-Teilen ansehen"), "", "link", `aria-expanded="${!!s.partner}"`)}
-  ${s.partner ? `<div class="partner" role="status"><small>${t("Preview · Alex added", "Vorschau · Alex hat hinzugefügt")}</small><div>＋ ${name(item)}</div></div>` : ""}</section>`;
+  const invite =
+    s.signed && !s.title
+      ? btn(
+          "invite",
+          copy[t("en", "de")].inviteTitle,
+          "",
+          "secondary",
+          `aria-expanded="${!!s.invite}"`,
+        ) +
+        (s.invite
+          ? `<section class="summary invitation" role="status">${p(t("Demo invite code · 246810", "Demo-Einladungscode · 246810"))}${p(t("Nothing sent.", "Nichts gesendet."))}</section>`
+          : "")
+      : "";
+  return `<section class="list-share">
+    ${s.signed ? backedUp() : btn("sign", t("Sign in to invite & back up", "Zum Einladen und Sichern anmelden"), "list", "secondary")}
+    ${invite}
+    ${btn("shareText", t("Share as text", "Als Text teilen"), "", "link", `aria-expanded="${!!s.share}"`)}
+    ${
+      s.share
+        ? p(
+            t("Preview only · ", "Nur Vorschau · ") +
+              s.items
+                .filter((x) => !s.checked?.includes(x))
+                .map(name)
+                .join(", "),
+          )
+        : ""
+    }
+  </section>`;
 }
 const legacyConnect = () =>
   t(
@@ -271,52 +232,14 @@ const legacyConnect = () =>
   );
 const connect = () =>
   t(
-    "With Premium you can connect Claude, an optional external AI service. Sign in to Snacklist to approve which lists Claude can read and edit. You can disconnect it under Connected apps.",
-    "Mit Premium kannst du Claude verbinden, einen optionalen externen KI-Dienst. Melde dich bei Snacklist an und bestätige, welche Listen Claude lesen und ändern darf. Unter Verbundene Apps kannst du die Verbindung wieder trennen.",
+    "Sign in to Snacklist to let Claude add missing ingredients from chat. Claude is a separate, optional AI service.",
+    "Melde dich bei Snacklist an, damit Claude fehlende Zutaten aus dem Chat hinzufügen kann. Claude ist ein separater, optionaler KI-Dienst.",
   );
-function conversation() {
-  const open = s.items.filter((item) => !s.checked?.includes(item));
-  const shown =
-    open.slice(0, 3).map(name).join(", ") + (open.length > 3 ? " …" : "");
-  // Local examples only. Never pass a list to an assistant or mutate it.
-  const [request, salad] = open.includes("pasta")
-    ? [
-        t(
-          "Add what I still need for pasta salad with cucumber and feta.",
-          "Ergänze, was mir für Nudelsalat mit Gurke und Feta fehlt.",
-        ),
-        [name("pasta"), t("Cucumber", "Gurke"), "Feta"],
-      ]
-    : open.includes("avocado")
-      ? [
-          t(
-            "Add what I still need for avocado salad with tomatoes and lime.",
-            "Ergänze, was mir für Avocadosalat mit Tomaten und Limette fehlt.",
-          ),
-          [name("avocado"), name("tomatoes"), t("Lime", "Limette")],
-        ]
-      : [
-          t(
-            "Add what’s missing for a salad with cucumber, lettuce and radishes.",
-            "Ergänze, was für einen Salat mit Gurke, Kopfsalat und Radieschen fehlt.",
-          ),
-          t(
-            ["Cucumber", "Lettuce", "Radishes"],
-            ["Gurke", "Kopfsalat", "Radieschen"],
-          ),
-        ];
-  const missing = salad.filter(
-    (item) =>
-      !open.some((x) => item.toLowerCase() === name(x).trim().toLowerCase()),
+const recoveryHelp = () =>
+  t(
+    "Restoring purchases recovers Premium only. Sign in before switching phones to back up your list.",
+    "„Käufe wiederherstellen“ stellt nur Premium wieder her. Melde dich vor dem Handywechsel an, um deine Liste zu sichern.",
   );
-  return `<section class="conversation">
-    <strong>${t("Example chat with Claude", "Beispielchat mit Claude")}</strong>
-    <div class="request">${request}</div>
-    ${shown ? `<small>${t("On your list", "Auf deiner Liste")} · ${shown}</small>` : ""}
-    <div class="answer"><b>Claude</b> · ${missing.length ? t("Added to Snacklist", "Zu Snacklist hinzugefügt") : t("Everything is on your list.", "Alles steht auf deiner Liste.")}</div>
-    ${missing.length ? `<div class="added">＋ ${missing.join(", ")}</div>` : ""}
-  </section>`;
-}
 function usageLimits() {
   return `<section class="limits"><strong>${t("Usage limits", "Nutzungsgrenzen")}</strong>
     ${p(t("Your assistants and API keys share 1,000 requests per account each day. Each assistant call counts. The daily limit resets at 00:00 UTC.", "Für Assistenten und API-Schlüssel zusammen hast du täglich 1.000 Anfragen pro Konto. Jeder Assistentenaufruf zählt. Um 00:00 UTC beginnt der neue Tag."))}
@@ -351,7 +274,7 @@ function reassurance() {
     "No account needed. Without sign-in, your list stays only on this device. Restore purchases with your Apple or Google account, or sign in later to back up the list.",
     "Kein Konto nötig. Ohne Anmeldung bleibt deine Liste nur auf diesem Gerät. Käufe wiederherstellen geht mit deinem Apple- oder Google-Konto. Melde dich später an, um die Liste zu sichern. Alle Preise inkl. MwSt.",
   );
-  return `<section class="recovery">${p(note)}${winner() ? (s.signed ? backedUp() : btn("sign", signBackup(), "list", "link")) : ""}${restore()}</section>`;
+  return `<section class="recovery">${p(note)}${restore()}</section>`;
 }
 function lifetimeWarning(c) {
   const warning = c.premiumLifetimeWhileYearlySubscriber.replace(
@@ -430,10 +353,18 @@ function managementHelp() {
     : "";
 }
 function winnerScreen(c) {
-  const add = field("add", c.addFieldHint, t("+ Add", "+ Hinzufügen"));
+  const add = field("add", c.tripItemName, t("+ Add", "+ Hinzufügen"));
 
   const regional = {
-    US: ["Trader Joe's", "Costco", "Kroger", "Walmart", "Target"],
+    US: [
+      "Walmart",
+      "Aldi",
+      "Publix",
+      "Trader Joe's",
+      "Costco",
+      "Kroger",
+      "Target",
+    ],
     GB: ["Tesco", "Aldi", "Sainsbury's", "Boots", "M&S"],
     AU: ["Woolworths", "Coles", "Aldi"],
     DE: ["Aldi", "REWE", "Edeka", "Lidl", "dm", "Rossmann"],
@@ -455,6 +386,12 @@ function winnerScreen(c) {
           t("Join a shared list with a code", "Mit Einladungscode beitreten"),
           "join",
           "secondary",
+        ) +
+        p(
+          t(
+            "Live sharing is free. Sign in to invite or join.",
+            "Live-Teilen ist kostenlos. Zum Einladen oder Beitreten meldest du dich an.",
+          ),
         )
       );
     case "ingredients":
@@ -463,8 +400,8 @@ function winnerScreen(c) {
           h(t("Already at home?", "Schon zu Hause?")) +
           p(
             t(
-              "Tap what you have to leave it off the list. Tap again to undo.",
-              "Tippe an, was du schon hast. Es kommt nicht auf die Liste. Erneut tippen macht das rückgängig.",
+              "Select only what you already have. The rest goes on your list.",
+              "Wähle nur aus, was du schon hast. Der Rest kommt auf die Liste.",
             ),
           ) +
           recipe()
@@ -479,20 +416,19 @@ function winnerScreen(c) {
             )
             .join("") +
           summary() +
-          primary(c.onboardingNext)
+          primary(t("Show my list", "Meine Liste anzeigen"))
         );
       return (
         h(t("What do you need?", "Was brauchst du?")) +
-        p(
-          t(
-            "Pick items or type your own to start your list.",
-            "Wähle Artikel oder gib eigene ein, um deine Liste zu starten.",
-          ),
-        ) +
         chips([...staples, "paste"]) +
         add +
         summary() +
-        primary(c.onboardingNext, "next", "", !s.items.length)
+        primary(
+          t("Show my list", "Meine Liste anzeigen"),
+          "next",
+          "",
+          !s.items.length,
+        )
       );
     case "setup":
       return (
@@ -508,49 +444,15 @@ function winnerScreen(c) {
           .map((x) => select("shop", esc(x), x, s.stores.includes(x)))
           .join("") +
         "</div>" +
-        '<label for="own-store">' +
-        t("Other store", "Anderer Laden") +
-        "</label>" +
         field(
           "shop",
           t("Store name", "Ladenname"),
           t("Add store", "Laden hinzufügen"),
-        ).replace("<input", '<input id="own-store"') +
-        "<h4>" +
-        t("Who shops?", "Wer kauft ein?") +
-        "</h4>" +
-        p(
-          t(
-            "Choose partner or family to see how sharing works.",
-            "Wähle Partner oder Familie, um das Teilen auszuprobieren.",
-          ),
         ) +
-        [
-          t("Just me", "Nur ich"),
-          t("With partner or family", "Mit Partner oder Familie"),
-        ]
-          .map((x, i) => select("household", x, i, s.household === String(i)))
-          .join("") +
-        (s.household === "1" ? sharing() : "") +
-        primary(c.onboardingNext, "next", "", s.household == null)
-      );
-    case "labor":
-      return setupProgress();
-    case "preview":
-      return (
-        h(t("Your list", "Deine Liste")) +
-        groupedRows(true) +
-        add +
-        `<section class="remember">${p(t("Optional. Remember your stores, who shops and any starter meal on this device for better suggestions next time? Clear preferences in More anytime.", "Optional. Läden, wer einkauft und ggf. das gewählte Gericht für bessere Vorschläge beim nächsten Mal auf diesem Gerät merken? Unter Mehr jederzeit löschbar."))}
-        <div>${select("remember", t("Remember preferences", "Einstellungen merken"), "yes", s.remember === true)}${select("remember", t("Don’t remember preferences", "Einstellungen nicht merken"), "no", s.remember === false)}</div>
-        ${p(t("You keep your shopping list either way.", "Deine Einkaufsliste bleibt in beiden Fällen erhalten."))}</section>` +
-        free() +
-        btn(
-          "next",
-          t("See optional Premium plans", "Optionale Premium-Angebote ansehen"),
-          "",
-          "link",
-        )
+        (s.stores.length
+          ? `<label class="remember"><input id="remember-stores" type="checkbox" ${s.remember ? "checked" : ""}><span>${t("Remember these stores on this device for future suggestions. Clear them in More anytime.", "Diese Läden für künftige Vorschläge auf diesem Gerät merken. Unter Mehr jederzeit löschbar.")}</span></label>`
+          : "") +
+        primary(c.done, "applyStores")
       );
     case "pay":
       return paywall();
@@ -572,45 +474,43 @@ function winnerScreen(c) {
     case "list":
       return (
         h(esc(s.title || c.listMain)) +
-        (s.signed ? backedUp() : btn("sign", signBackup(), "list", "link")) +
         add +
-        btn(
-          "edit",
-          s.edit ? c.done : t("Edit list", "Liste bearbeiten"),
-          "",
-          "link",
-        ) +
+        `<div class="list-tools">${btn("go", t("Group by store", "Nach Laden gruppieren"), "setup", "link")}${btn("edit", s.edit ? c.done : t("Edit list", "Liste bearbeiten"), "", "link")}</div>` +
         groupedRows(!!s.edit) +
-        btn("shareText", t("Share as text", "Als Text teilen")) +
-        (s.share
-          ? p(
-              t("Preview only · ", "Nur Vorschau · ") +
-                s.items.map(name).join(", "),
+        sharing() +
+        (s.paid == null
+          ? btn(
+              "go",
+              t(
+                "See optional Premium plans",
+                "Optionale Premium-Angebote ansehen",
+              ),
+              "pay",
+              "link",
             )
-          : "") +
-        (!s.signed ? sharing() : "")
+          : "")
       );
     case "more":
       return (
         h(t("More", "Mehr")) +
         subscription() +
         restore() +
+        (!s.signed ? p(recoveryHelp()) : "") +
         (s.signed ? backedUp() : btn("sign", signBackup(), "more")) +
         (hasPreferences()
           ? p(
               t(
-                "Setup saved on this device",
-                "Auswahl auf diesem Gerät gespeichert",
+                "Store preferences saved on this device",
+                "Ladenauswahl auf diesem Gerät gespeichert",
               ),
             ) +
             btn(
               "clear",
-              t(
-                "Clear saved preferences",
-                "Gespeicherte Einstellungen löschen",
-              ),
+              t("Clear saved stores", "Gespeicherte Ladenauswahl löschen"),
             )
-          : p(t("Setup not saved", "Auswahl nicht gespeichert"))) +
+          : p(
+              t("No store preferences saved", "Keine Ladenauswahl gespeichert"),
+            )) +
         btn("restart", t("Restart demo", "Demo neu starten"))
       );
   }

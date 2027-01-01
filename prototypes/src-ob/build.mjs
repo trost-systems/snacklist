@@ -69,7 +69,7 @@ const strings = {};
 for (const lang of ["en", "de"]) {
   const arb = JSON.parse(read("../../app/l10n/app_" + lang + ".arb"));
   strings[lang] = Object.fromEntries(
-    "flatFirst listMain marketNameStores marketLocalDraft marketLocalInfo marketStartEmpty joinWithCode addFieldHint onboardingNext done premiumBuyYearly premiumBuyMonthly premiumBuyLifetime premiumBuyAnyway premiumRenewal premiumMonthlyRenewal premiumLifetimeWhileYearlySubscriber premiumBillingTitle cancel"
+    "flatFirst tripItemName inviteTitle listMain marketNameStores marketLocalDraft marketLocalInfo marketStartEmpty joinWithCode addFieldHint onboardingNext done premiumBuyYearly premiumBuyMonthly premiumBuyLifetime premiumBuyAnyway premiumRenewal premiumMonthlyRenewal premiumLifetimeWhileYearlySubscriber premiumBillingTitle cancel"
       .split(" ")
       .map((k) => [k, arb[k]]),
   );

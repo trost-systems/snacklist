@@ -901,19 +901,39 @@ progress {
 .store-options button {
   max-width: 100%;
 }
-.remember {
-  font-size: 0.9em;
+[data-obw] .remember {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-block: 8px;
+  font-size: 0.94em;
 }
-.remember > div {
+.remember input {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  margin: 2px 0;
+  accent-color: var(--mk-success);
+}
+.list-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.list-tools .link {
+  padding: 0;
+  text-align: left;
+}
+.list-share {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
-.remember button {
-  justify-content: center;
-  text-align: center;
-  font-size: 1em;
+[data-obw] .list-share + .link {
+  border-top: 1px solid var(--mk-divider);
+  border-radius: 0;
+  padding-block: 14px;
 }
 .year-total {
   display: block;
@@ -1002,65 +1022,27 @@ progress {
 .store-item .link[aria-expanded="true"]::after {
   content: " ⌃";
 }
-[data-obw] .conversation {
-  display: grid;
-  gap: 8px;
-  padding: 14px;
-  border-radius: var(--mk-round);
-  background: var(--mk-field);
-  border: 1px solid var(--mk-divider);
-}
-.conversation .request {
-  margin-left: 8%;
-  padding: 10px 12px;
-  border-radius: var(--mk-round) var(--mk-round) var(--mk-tight) var(--mk-round);
-  background: var(--mk-selection);
-  color: var(--mk-on-selection);
-}
-.conversation .added,
-.partner div {
-  color: var(--mk-success);
-  font-weight: 650;
-}
-[data-obw] .free-note {
-  text-align: center;
-  font-size: 0.94em;
-}
-[data-obw] .free-note p:first-child {
-  color: var(--mk-text);
-  font-weight: 650;
-  margin-bottom: 4px;
-}
 [data-obw] .limits {
   font-size: calc(var(--mk-detail-size) * var(--ts));
 }
-[data-obw] .limits p,
-[data-obw] .remember p:last-child {
+[data-obw] .limits p {
   margin-top: 8px;
-}
-[data-obw] .remember {
-  padding: 12px;
-  border-radius: var(--mk-round);
-  background: var(--mk-field);
-}
-[data-obw] .remember button {
-  padding: 8px;
-}
-[data-obw] .remember p:last-child {
-  color: var(--mk-text);
-  text-align: center;
 }
 [data-obw] .store-options [data-act="shop"] {
   padding: 8px 12px;
   min-height: 44px;
   border-radius: var(--mk-round);
 }
-[data-obw] .partner {
-  border-top: 1px solid var(--mk-divider);
-  padding-top: 8px;
-}
 [data-obw] .store-item:has([aria-expanded="true"]) {
   background: var(--mk-field);
   padding-inline: 8px;
   border-radius: var(--mk-round);
+}
+[data-obw] form[data-action="shop"] button {
+  background: var(--mk-field);
+  color: var(--mk-success);
+  border-color: var(--mk-boundary);
+}
+[data-obw] form[data-action="shop"] {
+  margin-block: 4px;
 }
