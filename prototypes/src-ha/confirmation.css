@@ -1,0 +1,74 @@
+.confirmation {
+  width: min(100%, var(--phone-width));
+  padding: 0;
+}
+.confirmation .ak-pills {
+  height: 60px;
+  padding-inline: var(--s);
+}
+.confirmation .ak-pills button {
+  min-height: 44px;
+}
+.confirmation .ak-pills button:last-child {
+  margin-left: auto;
+  background: var(--mk-action);
+  color: var(--mk-on-action);
+}
+.confirmation .cp {
+  margin: 0;
+  width: 100%;
+  height: min(844px, calc(100dvh - 60px));
+}
+.confirmation .cp-bar {
+  padding: var(--s) var(--m) var(--m);
+  border-radius: 0;
+  background:
+    radial-gradient(circle at 50% 100%, var(--mk-paper) 9px, transparent 9.5px)
+      bottom / 18px 10px repeat-x,
+    var(--mk-cover);
+}
+.confirmation .cp-bar button:first-child {
+  margin-right: var(--unit);
+  background: none;
+  border: none;
+}
+.confirmation .cp-bar button:nth-child(2) {
+  margin-left: auto;
+}
+.confirmation [data-open="picker"] {
+  font: var(--type-section);
+}
+.confirm-detail {
+  display: block;
+  font: var(--type-detail);
+  color: var(--mk-detail);
+  margin-top: var(--hl-space-1);
+}
+.confirmation .cp button.cp-toggle {
+  padding: var(--s) 0 var(--hl-space-3);
+}
+.confirmation .cp nav,
+.confirmation .cp-add {
+  position: absolute;
+  inset: auto 0 0;
+}
+.confirmation .cp-add {
+  bottom: calc(var(--target) + 2 * var(--m));
+}
+.confirmation .cp .ak-phone-inner > .scroll {
+  padding-bottom: calc(3 * var(--target) + var(--l));
+}
+.confirmation .recent {
+  margin-top: var(--l);
+  border-top: var(--line);
+  color: var(--mk-detail);
+}
+.confirmation .recent i {
+  border: none;
+}
+@media (max-width: 406px) {
+  .confirmation .cp {
+    border: none;
+    border-radius: 0;
+  }
+}

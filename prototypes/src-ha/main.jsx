@@ -9,6 +9,7 @@ import "./style.css";
 
 import { DisplayRound } from "./DisplayRound";
 import "./display.css";
+import { Confirmation } from "./Confirmation";
 function Round() {
   const [params, update] = useState(new URLSearchParams(location.search));
   const [run, restart] = useState({ key: 0 });
@@ -195,7 +196,9 @@ const shortcut =
 if (shortcut) location.replace(shortcut + location.search + location.hash);
 else
   createRoot(document.getElementById("root")).render(
-    path.startsWith("/display/cp") ? (
+    path.startsWith("/display/confirm") ? (
+      <Confirmation />
+    ) : path.startsWith("/display/cp") ? (
       <DisplayRound />
     ) : path.startsWith("/heard/ha") ? (
       <Round />

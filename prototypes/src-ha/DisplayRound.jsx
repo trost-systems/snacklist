@@ -176,14 +176,15 @@ function Icon({ path }) {
   );
 }
 
-function Device({ o, t, c, scale, sample }) {
+export function Device({ o, t, c, scale, sample, renderSettings, navigation }) {
+  const confirm = !!renderSettings;
   const key = "cp-stores-" + o;
   const [prefs, save] = useState(
     () =>
       JSON.parse(localStorage.getItem(key)) || {
-        all: false,
+        all: confirm,
         overrides: {},
-        saved: {},
+        saved: confirm ? { 0: { 1: true }, 1: { 0: true } } : {},
         selected: 0,
       },
   );
@@ -249,6 +250,16 @@ function Device({ o, t, c, scale, sample }) {
     ],
     [c.noStore, [["", t("Paper towels", "Küchenrolle")]]],
   ];
+  if (confirm) {
+    stores.push([
+      "Recently used",
+      [
+        ["", "Butter"],
+        ["", "Lemons"],
+      ],
+    ]);
+    office.push(["Recently used", [["", "Tea"]]]);
+  }
   const sections = [stores, office].map((rows) =>
     rows.slice(0, { none: 0, one: 1 }[sample] ?? rows.length),
   );
@@ -270,8 +281,9 @@ function Device({ o, t, c, scale, sample }) {
       patch.saved = { ...prefs.saved, [id]: { ...prefs.saved[id], ...next } };
     update(patch);
   }
-  const [screen, go] = useState("list"),
-    [tip, show] = useState(null);
+  const localNavigation = useState("list");
+  const [screen, go] = navigation ?? localNavigation;
+  const [tip, show] = useState(null);
   const settings = screen === "settings",
     more = screen === "more";
   const scroll = useRef(null);
@@ -340,6 +352,7 @@ function Device({ o, t, c, scale, sample }) {
   return (
     <div
       className="ak-phone cp"
+
       style={{ "--ts": scale }}
       data-large={scale > 1}
       onKeyDown={(e) => {
@@ -347,7 +360,7 @@ function Device({ o, t, c, scale, sample }) {
       }}
     >
       <div className="ak-phone-inner" inert={overlay}>
-        <StatusBar />
+        {!confirm && <StatusBar />}
         <div className="cp-bar">
           {more || settings ? (
             <>
@@ -405,9 +418,24 @@ function Device({ o, t, c, scale, sample }) {
                   {v}
                 </div>
               ))}
-              {entry("settings", c.settingsTitle, () => go("settings"))}
-              <p>{c.marketPersonalSettings}</p>
+              {entry(
+                "settings",
+                confirm ? (
+                  <span>
+                    {c.settingsTitle}
+                    <span className="confirm-detail">
+                      {c.marketPersonalSettings}
+                    </span>
+                  </span>
+                ) : (
+                  c.settingsTitle
+                ),
+                () => go("settings"),
+              )}
+              {!confirm && <p>{c.marketPersonalSettings}</p>}
             </>
+          ) : settings && confirm ? (
+            renderSettings(prefs.all, update)
           ) : settings ? (
             <>
               {(o === "cp1" || o === "cp4") && (
@@ -429,7 +457,12 @@ function Device({ o, t, c, scale, sample }) {
                 </>
               )}
               {names.map((name, i) => (
-                <section key={id + "-" + i}>
+                <section
+                  key={id + "-" + i}
+                  className={
+                    confirm && name === "Recently used" ? "recent" : undefined
+                  }
+                >
                   <div className="cp-heading">
                     <button
                       data-fold={i}
@@ -438,18 +471,20 @@ function Device({ o, t, c, scale, sample }) {
                     >
                       {name}
                       <i />
-                      <b>
-                        {items[i].length}
-                        {scale === 1 && (
-                          <small>
-                            {" "}
-                            {t(
-                              items[i].length === 1 ? "item" : "items",
-                              "Artikel",
-                            )}
-                          </small>
-                        )}
-                      </b>
+                      {(!confirm || name !== "Recently used") && (
+                        <b>
+                          {items[i].length}
+                          {scale === 1 && (
+                            <small>
+                              {" "}
+                              {t(
+                                items[i].length === 1 ? "item" : "items",
+                                "Artikel",
+                              )}
+                            </small>
+                          )}
+                        </b>
+                      )}
                       <Icon path={fold[i] ? "M9 6l6 6-6 6" : "M6 9l6 6 6-6"} />
                     </button>
                   </div>
@@ -462,16 +497,22 @@ function Device({ o, t, c, scale, sample }) {
                     </div>
                   )}
                   {!fold[i] &&
-                    items[i].map(([art, title, qty]) => (
-                      <label className="cp-row" key={title}>
-                        <input type="checkbox" />
-                        {art && scale === 1 && (
-                          <img alt="" src={"/synced/" + art + ".png"} />
-                        )}
-                        <span>{title}</span>
-                        {qty && <em>{qty}</em>}
-                      </label>
-                    ))}
+                    items[i].map(([art, title, qty]) =>
+                      confirm && name === "Recently used" ? (
+                        <div className="cp-row" key={title}>
+                          {title}
+                        </div>
+                      ) : (
+                        <label className="cp-row" key={title}>
+                          <input type="checkbox" />
+                          {art && scale === 1 && (
+                            <img alt="" src={"/synced/" + art + ".png"} />
+                          )}
+                          <span>{title}</span>
+                          {qty && <em>{qty}</em>}
+                        </label>
+                      ),
+                    )}
                 </section>
               ))}
             </>
@@ -480,7 +521,11 @@ function Device({ o, t, c, scale, sample }) {
         {!more && !settings && (
           <div className="cp-add">
             {c.addFieldHint}
-            <b>＋</b>
+            {confirm ? (
+              <Icon path="M10 5a2 2 0 0 1 4 0v6a2 2 0 0 1-4 0zM6 10a6 6 0 0 0 12 0M12 16v4" />
+            ) : (
+              <b>＋</b>
+            )}
           </div>
         )}
         <nav>

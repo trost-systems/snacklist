@@ -98,8 +98,10 @@ await build({
 mkdirSync("../heard/ha", { recursive: true });
 copy("../index.html", "../heard/ha/index.html");
 
-mkdirSync("../display/cp", { recursive: true });
-copy("../index.html", "../display/cp/index.html");
+for (const page of ["cp", "confirm"]) {
+  mkdirSync(`../display/${page}`, { recursive: true });
+  copy("../index.html", `../display/${page}/index.html`);
+}
 for (const [alias, target] of Object.entries({
   round: "onboarding/t",
   ha: "heard/ha",
