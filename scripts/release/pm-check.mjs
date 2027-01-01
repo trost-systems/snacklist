@@ -12,8 +12,21 @@ const internalPrefixes = [
   '.github/workflows/', 'scripts/ci/', 'scripts/gates/', 'scripts/release/',
   'scripts/checks/', 'ops/',
 ];
-// Exclude public copy, its generators and the plan that selects the reviewed store listing.
+// These paths can select or forward release notes, listings, screenshots and alerts.
 const exceptions = new Set([
+  // These workflows post status and alert text to public GitHub issues.
+  '.github/workflows/backup.yml', '.github/workflows/ci-maintenance.yml',
+  '.github/workflows/feedback-digest-watch.yml', '.github/workflows/keepalive.yml',
+  '.github/workflows/retailers-verify.yml', '.github/workflows/revenuecat-delete.yml',
+  '.github/workflows/price-drift.yml',
+  '.github/workflows/release.yml', '.github/workflows/production.yml',
+  '.github/workflows/play-listing.yml', '.github/workflows/play-promote.yml',
+  '.github/workflows/store-screenshots.yml', '.github/workflows/paywall-shot.yml',
+  'scripts/release/production.mjs', 'scripts/release/candidate.mjs', 'scripts/release/report.sh',
+  'scripts/release/MacAlerts.swift', 'scripts/release/repair-worker.mjs',
+  'ops/release-guard/lib/notify.mjs', 'ops/release-guard/lib/worker.mjs',
+  'ops/release-guard/lib/listing.mjs', 'ops/release-guard/lib/publication.mjs',
+  'ops/release-guard/lib/submission.mjs', 'ops/release-guard/lib/review-watch.mjs',
   'ops/release-guard/lib/repair-pr.mjs', 'ops/release-guard/lib/record.mjs',
   'ops/release-guard/lib/store-listing.json',
   'scripts/release/changelog.mjs', 'scripts/release/record.mjs',
@@ -29,30 +42,18 @@ const internalDocs = new Set([
 ]);
 
 function ruleFor(path, binary) {
+  // Even ordinary Flutter tests can generate screenshots or supply their copy.
+  if (path.startsWith('app/test/') || path.startsWith('app/test_driver/')) return 'screenshotSource';
   if (product.some(prefix => path.startsWith(prefix))) return 'product';
   if (/^docs\/screenshots\/.*\/CAPTIONS\.md$/i.test(path)) return 'product';
   if (/^app\/ios\/.*\.lproj\//.test(path) || /\.(xcstrings|strings|stringsdict)$/.test(path) ||
       /^app\/android\/(?:.*\/)?strings[^/]*\.xml$/.test(path)) return 'product';
-  if (path.startsWith('ops/release-guard/public/')) return 'publicOrLegal';
-  if (path.startsWith('app/test_driver/')) return 'screenshotSource';
+  if (path.startsWith('ops/release-guard/public/') || path.startsWith('ops/release-guard/api/')) return 'publicOrLegal';
   if (binary) return 'binary';
   if (/^docs\/[^/]+\.md$/i.test(path) && !internalDocs.has(path)) return 'publicOrLegal';
   if (exceptions.has(path) || /^docs\/(consent|legal|store|public|api|voice|guides?|emails?|listings?)\//.test(path) ||
       /^scripts\/.*(public[-_]?(text|copy|notes)|(?:write|generate)[-_]?(copy|changelog|release[-_]notes|store[-_]listing))/i.test(path)) {
     return 'publicOrLegal';
-  }
-  if (path.startsWith('app/test/') && /golden|\.png$/i.test(path) &&
-      /consent|privacy|legal|terms|cookie|billing|refund|telemetry|onboarding|paywall|premium|purchase|subscription|settings|analytics|auth|login|permission|tracking|checkout|pricing/i.test(path)) {
-    return 'sensitiveGolden';
-  }
-  // Store and website captures reuse helpers and data throughout app/test.
-  // Only ordinary test cases qualify for the internal exemption.
-  if (path.startsWith('app/test/')) {
-    if (!path.endsWith('_test.dart') ||
-        /screenshot|listing|store|preview|market_|recording_art|fixture|harness|fake/i.test(path)) {
-      return 'screenshotSource';
-    }
-    return 'internal';
   }
   if (internalDocs.has(path) || internalPrefixes.some(prefix => path.startsWith(prefix))) return 'internal';
   return 'unknown';

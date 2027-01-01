@@ -41,7 +41,7 @@ function fixture(t) {
 const groups = {
   internal: ['.github/workflows/ci.yml', 'scripts/release/legal-check.mjs',
     'scripts/ci/mac/trust.mjs', 'scripts/gates/lint.sh', 'scripts/checks/check.ts', 'docs/MAC_CI.md',
-    'docs/CI.md', 'docs/PM_CHECK.md', 'ops/tool', 'app/test/settings/settings_test.dart'],
+    'docs/CI.md', 'docs/PM_CHECK.md', 'ops/tool'],
   product: ['app/lib/list.dart', 'app/l10n/en.arb', 'app/lib/l10n/app.dart', 'site/content/index.md',
     'docs/connectors/claude-listing.md', 'docs/connectors/chatgpt-app.md', 'docs/screenshots/215/CAPTIONS.md',
     'marketing/post.md', 'marketing/store-screenshots/captions.yaml', 'marketing/store-listings/title.txt',
@@ -65,8 +65,9 @@ const groups = {
     'app/test/feedback/feedback_screenshots_test.dart', 'app/test/core/store_listings_test.dart',
     'app/test/store_capture_test.dart', 'app/test/fixtures/data.json', 'app/test/list/item_targets.dart',
     'app/test/demo/fixture_test.dart', 'app/test/demo/harness_test.dart', 'app/test/demo/fake_test.dart',
+    'app/test/terms.png', 'app/test/design/goldens/consent.txt', 'app/test/onboarding/screen_golden_test.dart',
+    'app/test/settings/settings_test.dart', 'app/test/data/fixture.strings',
   ],
-  sensitiveGolden: ['app/test/terms.png', 'app/test/design/goldens/consent.txt', 'app/test/onboarding/screen_golden_test.dart'],
   unknown: ['site/scripts/build.js', 'supabase/config.toml', 'app/fastlane/Fastfile', 'releases/releases.json',
     'app/library/file', 'README.md'],
 };
@@ -80,6 +81,40 @@ for (const [rule, paths] of Object.entries(groups)) {
     assert.deepEqual(check(pm).reasons, paths.slice().sort().map(path => ({ path, rule })));
   });
 }
+
+test('ordinary test names cannot exempt screenshot sources', t => {
+  const { commit, check } = fixture(t);
+  commit({});
+  for (const path of [
+    'app/test/list/add_ae2_list_peeks_test.dart', 'app/test/list/add_match_rows_test.dart',
+    'app/test/list/product_photo_test.dart', 'app/test/oauth/list_permission_page_test.dart',
+    'app/test/onboarding/assistant_setup_test.dart', 'app/test/onboarding/first_trip_test.dart',
+    'app/test/onboarding/first_trip_review_test.dart', 'app/test/new_test.dart',
+  ]) {
+    commit({ [path]: path });
+    assert.deepEqual(check('pm_uncertain').reasons, [{ path, rule: 'screenshotSource' }]);
+  }
+  commit({ 'app/test/image.png': 'a\0b', 'app/lib/home.dart': 'visible' });
+  assert.deepEqual(check('pm_required').reasons, [
+    { path: 'app/lib/home.dart', rule: 'product' },
+    { path: 'app/test/image.png', rule: 'screenshotSource' },
+  ]);
+});
+
+test('release text and notification paths need review', t => {
+  const { commit, check } = fixture(t);
+  commit({});
+  for (const path of [
+    'scripts/release/production.mjs', 'ops/release-guard/lib/notify.mjs',
+    'scripts/release/MacAlerts.swift', '.github/workflows/release.yml',
+    '.github/workflows/backup.yml', '.github/workflows/feedback-digest-watch.yml',
+    '.github/workflows/play-listing.yml', '.github/workflows/production.yml',
+    'ops/release-guard/api/approved.js', 'ops/release-guard/lib/submission.mjs',
+  ]) {
+    commit({ [path]: path });
+    assert.deepEqual(check('pm_uncertain').reasons, [{ path, rule: 'publicOrLegal' }]);
+  }
+});
 
 test('individual store and website capture inputs remain uncertain', t => {
   const { commit, check } = fixture(t);

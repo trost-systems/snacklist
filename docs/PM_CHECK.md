@@ -43,7 +43,15 @@ for future agreement with Legal.
 ## Report only
 
 Run `node scripts/release/pm-check.mjs --base origin/main --head HEAD --json`
-with an optional `--pr N`. The report uses paths since the merge base.
-A product path triggers `pm_required` even for #1035 because a path cannot
-verify a restoration. Only clearly internal changes get `pm_not_required`.
-For `pm_uncertain`, ask PM. No result grants approval or decides Legal review.
+with an optional `--pr N`. The CLI reports the rule for each file changed
+since the merge base and one overall `pm` verdict for the PR.
+
+- Any product path makes the verdict `pm_required`, even alongside uncertain
+  files. This includes #1035 because a path cannot verify a restoration.
+- Every file under `app/test/**` counts as `pm_uncertain` because even an
+  ordinary test can supply public screenshots. Ask PM if the verdict is uncertain.
+- Only a nonempty diff made up entirely of internal files gets `pm_not_required`.
+  Unknown paths and unreadable or empty diffs leave the verdict uncertain
+  unless a product path is established.
+
+No result grants approval or decides Legal review.
