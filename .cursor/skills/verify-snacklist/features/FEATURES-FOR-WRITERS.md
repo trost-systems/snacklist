@@ -64,7 +64,11 @@ The app is called Snacklist. It used to be called Hummlist. The app, its Siri ph
 - That the example learns a store layout or that Snacklist itself provides a meal planner.
 - That a visitor can still sign up for the beta, reserve a place or receive an invitation by a particular date.
 
-**Last verified.** 28 December 2026 against Market `7ea93171` in the local production build. Checked the list demo, support and setup guide in both languages and both appearances through 200% text. All eight optional list stills match the Flutter export. Publish the website once Market is public.
+**Campaign links.** On `/de` and `/en`, both sets of download badges can pass the source, campaign and post slot to the chosen store for organic X and LinkedIn posts. The website counts no visits or clicks. Without JavaScript the badges open the same listings without tags.
+
+**Last verified.** 1 January 2027 at `a2925e26` for campaign links. Site tests covered both languages and mobile redirects. Chromium checked both pages with and without JavaScript.
+
+**Earlier checks.** 28 December 2026 against Market `7ea93171` in the local production build. Checked the list demo, support and setup guide in both languages and both appearances through 200% text. All eight optional list stills match the Flutter export. Publish the website once Market is public.
 
 ## Reporting illegal content on snacklist.app
 
