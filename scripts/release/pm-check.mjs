@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
-import { parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 
 const product = [
   'docs/connectors/', 'marketing/', 'supabase/templates/', 'emails/', 'mcp-proxy/public/',
@@ -28,21 +28,19 @@ const exceptions = new Set([
   // These workflows post status and alert text to public GitHub issues.
   '.github/workflows/backup.yml', '.github/workflows/ci-maintenance.yml',
   '.github/workflows/feedback-digest-watch.yml', '.github/workflows/keepalive.yml',
-  '.github/workflows/retailers-verify.yml', '.github/workflows/revenuecat-delete.yml',
+  '.github/workflows/retailers-verify.yml',
   '.github/workflows/price-drift.yml',
   '.github/workflows/release.yml', '.github/workflows/production.yml',
   '.github/workflows/play-listing.yml', '.github/workflows/play-promote.yml',
-  '.github/workflows/store-screenshots.yml', '.github/workflows/paywall-shot.yml',
+  '.github/workflows/store-screenshots.yml',
   'scripts/release/production.mjs', 'scripts/release/candidate.mjs', 'scripts/release/report.sh',
   'scripts/release/MacAlerts.swift', 'scripts/release/repair-worker.mjs',
   'ops/release-guard/lib/notify.mjs', 'ops/release-guard/lib/worker.mjs',
   'ops/release-guard/lib/listing.mjs', 'ops/release-guard/lib/publication.mjs',
   'ops/release-guard/lib/submission.mjs', 'ops/release-guard/lib/review-watch.mjs',
   'ops/release-guard/lib/repair-pr.mjs', 'ops/release-guard/lib/record.mjs',
-  'ops/release-guard/lib/store-listing.json',
-  'scripts/release/changelog.mjs', 'scripts/release/record.mjs',
+  'scripts/release/record.mjs',
   'scripts/hold-flip-draft.sh', 'scripts/store-screenshots.sh', 'scripts/waitlist/invite.ts',
-  'scripts/iap/product.ts', 'scripts/iap/apple_product.ts', 'scripts/iap/google_product.ts',
 ]);
 // Top-level docs can contain notices and templates sent directly to shoppers.
 // Only exempt known internal references. New Markdown files need review.
@@ -52,7 +50,42 @@ const internalDocs = new Set([
   'docs/RELEASE.md', 'docs/RELEASE_AUTOMATION.md', 'docs/TEST_FIXTURES.md', 'docs/VERIFICATION_ROADMAP.md',
 ]);
 
-function ruleFor(path, binary) {
+// Native store price and subscription handlers live in general entry points.
+const productFiles = new Set([
+  'app/android/app/src/main/kotlin/com/snacklist/app/MainActivity.kt',
+  'app/ios/Runner/AppDelegate.swift', 'app/ios/RunnerTests/RunnerTests.swift',
+  'releases/releases.json', 'design/studio/listing/copy.json',
+]);
+
+function flagSettings(ref, path) {
+  const data = JSON.parse(git('show', ref + ':' + path));
+  const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (!record(data.flags)) throw Error('missing flags');
+  // Compare all settings, including tester groups, ignoring only explanatory notes.
+  for (const flag of Object.values(data.flags)) {
+    if (!record(flag)) throw Error('invalid flag');
+    delete flag.note;
+  }
+  return data;
+}
+
+function ruleFor(path, binary, start, tip) {
+  if (path === 'releases/flags.json') {
+    try {
+      return isDeepStrictEqual(flagSettings(start, path), flagSettings(tip, path)) ? 'unknown' : 'product';
+    } catch {
+      return 'product'; // Added, removed or unreadable on either side.
+    }
+  }
+  if (productFiles.has(path) || /premium|paywall|gating|entitlement|purchase|revenue[-_]?cat/i.test(path) ||
+      /storekit|store[-_]?price|billing|subscription/i.test(path) ||
+      /(^|[\/_.-])(iap|gated)([\/_.-]|$)/i.test(path) ||
+      (!path.startsWith('scripts/backup/') && /(^|[\/_.-])restore([\/_.-]|$)/i.test(path)) ||
+      /^supabase\/.*[\/_-]gate[._-]/i.test(path)) return 'product';
+  if (/change[-_ ]?log|releases?[\/ _-]?notes?|what['’]?s[-_ ]?new/i.test(path) ||
+      /store[\/ _-]?(text|copy|listing|caption|description|metadata|title|subtitle|keywords)/i.test(path) ||
+      /^(docs\/store|fastlane\/metadata|docs\/listings?)\//i.test(path)) return 'product';
+
   // Even ordinary Flutter tests can generate screenshots or supply their copy.
   if (path.startsWith('app/test/') || path.startsWith('app/test_driver/')) return 'screenshotSource';
   if (product.some(prefix => path.startsWith(prefix))) return 'product';
@@ -93,13 +126,14 @@ function changes(base, head) {
       files.set(path, files.get(path) || added === '-' || removed === '-');
     }
   }
-  return files;
+  return { files, start, tip };
 }
 
 function report({ base, head }) {
   let reasons;
   try {
-    reasons = Array.from(changes(base, head), ([path, binary]) => ({ path, rule: ruleFor(path, binary) }));
+    const { files, start, tip } = changes(base, head);
+    reasons = Array.from(files, ([path, binary]) => ({ path, rule: ruleFor(path, binary, start, tip) }));
     if (!reasons.length) reasons.push({ path: null, rule: 'empty_diff' });
   } catch {
     reasons = [{ path: null, rule: 'diff_error' }];

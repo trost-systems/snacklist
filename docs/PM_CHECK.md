@@ -1,39 +1,58 @@
 # When to ask Snacklist PM
 
-**Proposal pending PM approval.** Peter approved separating PM and Legal
-decisions (GS2) on January 1, 2027. The rule below still needs PM approval.
-This document and the report do not change CI, merging or the Legal gate.
-Legal's conditions, including any PM check and green `ci-ok`, still apply
-until Legal and PM approve changes.
+**PM approved this table on January 1, 2027. Legal's part is still pending.**
+Peter approved separating PM and Legal decisions (GS2) that day. This
+document and the report leave CI, merging and the Legal gate unchanged.
+Existing Legal conditions, including any PM check and green `ci-ok`, still apply.
 
 | What changed? | Ask PM? |
 | --- | --- |
 | A new or changed product decision, or a change a shopper would notice in behaviour, flow, defaults or experience | Yes |
 | User-facing wording or a promise to shoppers | Yes |
 | Commercial positioning, how prices appear or onboarding | Yes |
+| Anything touching Premium, the paywall, gating, entitlements or purchase/restore flows | Yes |
+| Any feature-flag default or full-rollout change in `releases/flags.json` | Yes |
+| Release notes, changelog lines and store text, except a `fixed` changelog line for a P3 visual restoration | Yes |
 | Someone must judge whether the result delivers the intended product outcome | Yes |
 | Implementation within an approved decision or specification, with approved behaviour and public claims unchanged | No |
-| A visual restoration that preserves approved behaviour and meaning | No, once code review verifies the restoration |
+| A visual restoration that preserves approved behaviour and meaning | No, once verified with P3 goldens |
 | Unsure which row fits | Ask PM |
 
-Implementation-only work can include internal CI, build and release tools,
-dependency bumps, tests and fixtures, review tools, internal docs and
-refactoring with no visible effect.
+**P1–P2.** Ask PM about changes to what shoppers see or get, including
+changes caused by dependency bumps or infrastructure. Implementation-only
+CI, dependency, infrastructure, test and review-tooling PRs need no PM check.
 
-PM can approve related product decisions together. Later implementation
-PRs can link to that decision. An earlier PM OK stops applying when scope,
-copy, screenshots or behaviour change. A clean rebase with the same patch
-identity keeps the OK.
+**P3.** A visual restoration that preserves approved behaviour and meaning
+needs no PM check once reviewers verify before/after goldens against the
+previously approved commit. Its `fixed` changelog line also needs no PM check.
+After merging, send PM an FYI with `priority: false` and the PR link.
 
-Ordinary wording, settings, defaults and user-facing behaviour within
-approved Legal boundaries could later need PM alone. This is a candidate
-for future agreement with Legal.
+**P4.** From the product side, PM alone can review ordinary wording, settings,
+defaults and behaviour within boundaries Legal has approved. Prices, renewals,
+AI involvement, data use, tracking, brand names and legal pages always also
+go to Legal. Only Legal can decide to step out.
 
-## Examples under the proposal
+**P5.** PM writes copy only from the writers' guide
+(`.cursor/skills/verify-snacklist/features/FEATURES-FOR-WRITERS.md`).
+Update an existing entry in the same PR only if an approved claim, “never
+claim” line, published label or availability condition becomes wrong. Also
+add a feature to the guide in the PR that turns it on for everyone.
+
+**P6.** Batch editorial and “last verified” guide updates monthly or with
+each store release, whichever comes first.
+
+**P7.** PM can approve related product decisions once. Each implementation
+PR links the decision and stays within it. Take anything beyond it back to PM.
+
+**P8.** Any change to scope, copy, screenshots, behaviour, flag defaults,
+gating or rollout cancels a PM OK. This includes wording changes Legal asks
+for after PM approval. A clean rebase with the same patch identity keeps the OK.
+
+## Examples
 
 | PR | Review |
 | --- | --- |
-| #1035 transparent backdrop | No PM once code review verifies the restoration |
+| #1035 transparent backdrop | No PM once verified with P3 goldens |
 | #1010, #1017, #1009 internal CI and release tooling | No PM |
 | #1033 collapsed lists setting | PM |
 | #1030 onboarding question | PM and Legal |
@@ -42,13 +61,21 @@ for future agreement with Legal.
 
 ## Report only
 
+**P9.** Keep the checker report-only. After two weeks of reports, send PM a
+summary listing each case where the checker and PM disagreed, then decide
+whether the checker should gate anything.
+
 Run `node scripts/release/pm-check.mjs --base origin/main --head HEAD --json`
 with an optional `--pr N`. The CLI reports the rule for each file changed
 since the merge base and one overall `pm` verdict for the PR.
 
 - Any product path makes the verdict `pm_required`, even alongside uncertain
-  files. This includes #1035 because a path cannot verify a restoration.
-- Every file under `app/test/**` or `app/test_driver/**` counts as `pm_uncertain` because even an
+  files. This includes #1035 and P3 `fixed` lines because paths cannot
+  verify before/after goldens.
+- For `releases/flags.json`, the checker compares the merge base and head.
+  Default or rollout changes and unreadable versions require PM. Note-only
+  edits remain uncertain.
+- Other files under `app/test/**` or `app/test_driver/**` count as `pm_uncertain` because even an
   ordinary test can supply public screenshots. Ask PM if the verdict is uncertain.
 - Only a nonempty diff made up entirely of internal files gets `pm_not_required`.
   Unknown paths and unreadable or empty diffs leave the verdict uncertain
@@ -61,7 +88,7 @@ A new or unlisted path is `pm_uncertain` unless a product rule applies.
 Text that automation posts to GitHub needs a look. Files that write or
 forward check titles, check summaries, commit statuses, issue or PR comments,
 or Actions summaries are `pm_uncertain`. For example, #1010 is internal CI
-work under the proposal, but its workflow invokes an Actions summary writer.
+work under P2, but its workflow invokes an Actions summary writer.
 
 No result grants approval or decides Legal review.
 

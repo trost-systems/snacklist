@@ -62,26 +62,37 @@ const groups = {
     'app/ios/Runner/InfoPlist.strings', 'app/ios/Runner/Localizable.stringsdict',
     'app/android/app/src/main/res/values/strings.xml', 'app/android/app/src/main/res/values-de/strings_widget.xml',
     'site/public/text', 'app/web/index.html', 'app/fastlane/metadata/en/title.txt',
-    'releases/changelog/v.json', '.cursor/skills/verify-snacklist/features/FEATURES-FOR-WRITERS.md'],
+    'app/test_driver/paywall_review.dart', 'app/test/core/store_listings_test.dart',
+    'app/test/premium_test.dart', 'app/test/entitlements.dart', 'app/test/gating_test.dart',
+    'supabase/functions/purchases/handler.ts', 'supabase/functions/_shared/premium.ts',
+    'supabase/migrations/20261123100000_per_account_cap_and_gate.sql',
+    '.github/workflows/revenuecat-delete.yml', '.github/workflows/paywall-shot.yml',
+    'scripts/iap/product.ts', 'scripts/iap/apple_product.ts', 'scripts/iap/google_product.ts',
+    'scripts/iap/integration-cutover.sql', 'e2e/tests/iap.ts', 'app/ios/Snacklist.storekit',
+    'app/android/app/src/main/kotlin/com/snacklist/app/MainActivity.kt', 'app/ios/Runner/AppDelegate.swift',
+    'docs/store/LISTING.md', 'docs/store/store-captions-assistants.md', 'design/studio/listing/copy.json',
+    'ops/release-guard/lib/store-listing.json', 'nested/store-text/en.txt', 'docs/CHANGELOG.md',
+    'scripts/release/changelog.mjs', 'app/test/release_notes.txt', 'releases/notes/en.md', 'RELEASE-NOTES.md',
+    'releases/releases.json', 'releases/changelog/v.json', '.cursor/skills/verify-snacklist/features/FEATURES-FOR-WRITERS.md'],
   publicOrLegal: ['docs/ANALYTICS.md', 'docs/PRIVACY_DATA_MAP.md', 'docs/consent/a', 'docs/legal/b',
     'docs/MODERATION.md', 'docs/AUTH.md', 'docs/FEEDBACK.md', 'docs/HOME_WIDGETS.md', 'docs/NEW_NOTICE.md',
-    'docs/store/LISTING.md', 'docs/store/store-captions-assistants.md', 'docs/EMAIL.md',
+    'docs/EMAIL.md',
     'docs/guides/start.md', 'docs/STORE_SCREENSHOTS.md', 'docs/SIRI_SHORTCUT.md', 'docs/api/openapi.yaml',
     'docs/voice/SIRI_NATURAL_PHRASES.md', 'docs/ALEXA.md', 'docs/MCP.md', 'docs/WAITLIST.md',
-    'docs/store/c', 'docs/CHANGELOG.md', 'scripts/release/changelog.mjs', 'scripts/release/record.mjs',
+    'scripts/release/record.mjs',
     'scripts/write-public-text.sh', 'scripts/store-screenshots.sh', 'scripts/hold-flip-draft.sh',
-    'scripts/waitlist/invite.ts', 'scripts/iap/product.ts', 'scripts/iap/apple_product.ts',
-    'scripts/iap/google_product.ts'],
+    'scripts/waitlist/invite.ts',
+  ],
   screenshotSource: [
     'app/test/list/market_site_screenshot_test.dart', 'app/test/household/market_listing_test.dart',
-    'app/test/feedback/feedback_screenshots_test.dart', 'app/test/core/store_listings_test.dart',
+    'app/test/feedback/feedback_screenshots_test.dart',
     'app/test/store_capture_test.dart', 'app/test/fixtures/data.json', 'app/test/list/item_targets.dart',
     'app/test/demo/fixture_test.dart', 'app/test/demo/harness_test.dart', 'app/test/demo/fake_test.dart',
     'app/test/terms.png', 'app/test/design/goldens/consent.txt', 'app/test/onboarding/screen_golden_test.dart',
     'app/test/settings/settings_test.dart', 'app/test/data/fixture.strings',
   ],
-  unknown: ['site/scripts/build.js', 'supabase/config.toml', 'app/fastlane/Fastfile', 'releases/releases.json',
-    'app/library/file', 'README.md'],
+  unknown: ['site/scripts/build.js', 'supabase/config.toml', 'app/fastlane/Fastfile',
+    'app/library/file', 'README.md', 'scripts/backup/restore.sh'],
 };
 
 for (const [rule, paths] of Object.entries(groups)) {
@@ -93,6 +104,52 @@ for (const [rule, paths] of Object.entries(groups)) {
     assert.deepEqual(check(pm).reasons, paths.slice().sort().map(path => ({ path, rule })));
   });
 }
+
+test('flag settings use the merge base, ignoring note edits and key order', t => {
+  const { git, commit, check } = fixture(t);
+  const flags = value => commit({ 'releases/flags.json': JSON.stringify({ flags: value }) });
+  commit({});
+  const fork = flags({ beta: { rollout: 'testers', default: false, note: 'old' } });
+  check('pm_required');
+  const base = flags({ beta: { rollout: 'full', default: false } });
+  git('checkout', '-q', '--detach', fork);
+  const note = flags({ beta: { note: 'new', default: false, rollout: 'testers' } });
+  check('pm_uncertain', base, note);
+  const head = flags({ beta: { rollout: 'full', default: false } });
+  check('pm_required', base, head);
+  flags({ beta: { rollout: 'full', default: true } });
+  check('pm_required');
+  flags({});
+  check('pm_required');
+});
+
+test('missing or unreadable flag versions conservatively require PM', t => {
+  const { commit, check } = fixture(t);
+  const path = 'releases/flags.json';
+  commit({ [path]: '{"flags":{}}' });
+  for (const value of ['{', '{"flags":[]}', 'invalid', '{"flags":{}}', null]) {
+    commit({ [path]: value });
+    check('pm_required');
+  }
+  commit({ 'docs/CI.md': 'moved' });
+  commit({ 'docs/CI.md': null, [path]: 'moved' });
+  check('pm_required');
+});
+
+test('required paths win on either side of a rename and on deletion', t => {
+  const { commit, check } = fixture(t);
+  for (const path of ['app/test/restore_flow.dart', 'archive/CHANGELOG.md', 'copy/store_text.txt']) {
+    commit({ 'docs/CI.md': 'binary\0data' });
+    commit({ 'docs/CI.md': null, [path]: 'binary\0data' });
+    check('pm_required');
+    commit({ [path]: null, 'docs/CI.md': 'binary\0data' });
+    check('pm_required');
+    commit({ [path]: 'fixed: visual restoration' });
+    check('pm_required');
+    commit({ [path]: null });
+    check('pm_required');
+  }
+});
 
 test('ordinary test names cannot exempt screenshot sources', t => {
   const { commit, check } = fixture(t);
@@ -137,7 +194,7 @@ test('individual store and website capture inputs remain uncertain', t => {
     'app/test/list/fake_repository.dart', 'app/test/household/switcher_harness.dart',
     'app/test/list/list_preview.dart', 'app/test/design/recording_art.dart',
     'app/test/design/market_fixture.dart', 'app/test/design/shell_harness.dart',
-    'app/test_driver/paywall_review.dart', 'app/test_driver/main_marionette.dart',
+    'app/test_driver/main_marionette.dart',
     'app/test_driver/scripted_speech.dart', 'app/test_driver/new/probe_test.dart',
   ]) {
     commit({ [path]: path });
@@ -145,19 +202,19 @@ test('individual store and website capture inputs remain uncertain', t => {
   }
 });
 
-test('Release Guard public copy and listing plan need review even alongside internal tooling', t => {
+test('Release Guard public copy needs review even alongside internal tooling', t => {
   const { commit, check } = fixture(t);
   commit({});
   const internal = 'ops/release-guard/lib/ci.mjs';
   commit({ [internal]: 'initial' });
   check('pm_not_required');
-  for (const name of ['lib/repair-pr.mjs', 'lib/record.mjs', 'lib/store-listing.json',
+  for (const name of ['lib/repair-pr.mjs', 'lib/record.mjs',
     'public/index.html', 'public/inbox.js', 'public/nested/page.html']) {
     const path = 'ops/release-guard/' + name;
     commit({ [path]: name });
     assert.deepEqual(check('pm_uncertain').reasons, [{ path, rule: 'publicOrLegal' }]);
   }
-  check('pm_uncertain', 'HEAD~7');
+  check('pm_uncertain', 'HEAD~6');
 });
 
 test('release inputs and GitHub publishers cannot claim an internal exemption', t => {
@@ -191,7 +248,7 @@ test('no other tracked file inherits an exemption from its directory', t => {
   const { commit, check } = fixture(t);
   commit({});
   commit(Object.fromEntries(paths.map(path => [path, path])));
-  const { files, reasons } = check('pm_uncertain');
+  const { files, reasons } = check('pm_required');
   assert.deepEqual(files.sort(), paths.sort());
   assert.deepEqual(reasons.filter(r => r.rule === 'internal'), []);
 });
