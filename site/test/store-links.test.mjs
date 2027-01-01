@@ -6,7 +6,7 @@ import { buildSite } from './helpers.mjs';
 const { appStore, googlePlay } = STORE_URLS;
 const tags = 'utm_source=linkedin&utm_medium=organic&utm_campaign=founder&utm_content=w1-founder-linkedin-1';
 
-test('both download blocks pass only campaign fields to the stores', () => {
+test('both download blocks pass only the validated slot to the redirect', () => {
   const site = buildSite();
   const search = '?' + tags + '&pt=123&mt=1&email=private';
   for (const locale of ['de', 'en']) {
@@ -15,8 +15,8 @@ test('both download blocks pass only campaign fields to the stores', () => {
     const links = () => badges.map((a) => a.getAttribute('href'));
     assert.deepEqual(links(), [appStore, googlePlay, appStore, googlePlay]);
     tagStoreBadges(page, search);
-    const apple = appStore + '?pt=128982820&ct=w1founderlinkedin1&mt=8';
-    const play = googlePlay + '&referrer=' + encodeURIComponent(tags);
+    const apple = '/go/apple?slot=w1-founder-linkedin-1';
+    const play = '/go/google?slot=w1-founder-linkedin-1';
     assert.deepEqual(links(), [apple, play, apple, play]);
   }
 });
