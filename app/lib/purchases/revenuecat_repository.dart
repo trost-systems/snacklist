@@ -6,10 +6,11 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 
 /// The App Store and Play Store through RevenueCat (`purchases_flutter`),
 /// the only file that may use it (ast-grep rule
-/// `purchases-flutter-only-in-revenuecat-repository`). RevenueCat's customer
-/// is the Snacklist user (job 185). Nothing here runs before the user taps
+/// `purchases-flutter-only-in-revenuecat-repository`). Signed-in customers use
+/// their Snacklist id (job 185). OB-W guests omit the id and skip the
+/// account RPC. Nothing here runs before the user taps
 /// Buy or Restore (Legal Review H-67): not at app start, not when the Premium
-/// page opens. The tap first stores, through [_noteCustomer], that this
+/// page opens. A signed-in tap first stores, through [_noteCustomer], that this
 /// account's id goes to RevenueCat, so deleting the account deletes its
 /// customer there and no other account's id is ever sent. Then it configures
 /// the SDK with the user's id, or switches to it with `logIn` when another
@@ -20,7 +21,7 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 class RevenueCatRepository(
   final String _apiKey,
   final Future<void> Function() _noteCustomer,
-) implements RenewalSource {
+) implements RenewalSource, GuestStore {
   /// The one configure call; two taps at once share it.
   Future<void>? _configuring;
 
@@ -38,11 +39,11 @@ class RevenueCatRepository(
     }
   }
 
-  Future<void> _as(RevenueCatUserId user) async {
+  Future<bool> _as(RevenueCatUserId? user) async {
     final first = _configuring == null;
     final configuring = _configuring ??= Purchases.configure(
       PurchasesConfiguration(_apiKey)
-        ..appUserID = user.value
+        ..appUserID = user?.value
         // Legal: live privacy policy — RevenueCat gets no device identifiers.
         // manualOnly skips the iOS X-Apple-Device-Identifier (IDFV) header;
         // StoreKit 2 buy/restore do not need it (only StoreKit 1 receipts from
@@ -57,22 +58,48 @@ class RevenueCatRepository(
       _configuring = null;
       rethrow;
     }
+    // A cached identified customer must never receive a guest purchase.
+    if (user == null) {
+      return await Purchases.isAnonymous;
+    }
     if (!first && await Purchases.appUserID != user.value) {
       await Purchases.logIn(user.value);
     }
+    return true;
   }
 
   /// Loads [plan]'s product by its id, not from the offering: what the page
   /// offers is decided before the tap (store prices, Supabase), and a
   /// storefront without Lifetime simply returns nothing for it.
   @override
-  Future<BuyOutcome> buy(RevenueCatUserId user, PremiumPlan plan) async {
-    if (!await _noted()) {
+  Future<BuyOutcome> buyAnonymous(
+    PremiumPlan plan,
+    Future<bool> Function() confirm,
+  ) => _buy(null, plan, confirm);
+
+  @override
+  Future<BuyOutcome> buy(RevenueCatUserId user, PremiumPlan plan) =>
+      _buy(user, plan);
+
+  Future<BuyOutcome> _buy(
+    RevenueCatUserId? user,
+    PremiumPlan plan, [
+    Future<bool> Function()? confirm,
+  ]) async {
+    if (user != null && !await _noted()) {
       return const StoreOffline();
     }
     final StoreProduct? product;
     try {
-      await _as(user);
+      if (!await _as(user)) {
+        return const StoreOffline();
+      }
+      if (confirm != null &&
+          plan == PremiumPlan.lifetime &&
+          (await Purchases.getCustomerInfo()).activeSubscriptions.isNotEmpty &&
+          !await confirm()) {
+        return const Canceled();
+      }
       final found = await Purchases.getProducts(
         [plan.productId],
         productCategory: switch (plan) {
@@ -100,7 +127,13 @@ class RevenueCatRepository(
       if (params == null) {
         return const ProductMissing();
       }
-      await Purchases.purchase(params);
+      final result = await Purchases.purchase(params);
+      if (user == null &&
+          !result.customerInfo.entitlements.active.values.any(
+            (e) => plan.owns(e.productIdentifier),
+          )) {
+        return const Pending();
+      }
       return const Bought();
     } on PlatformException catch (e) {
       return switch (_codeOf(e)) {
@@ -112,12 +145,19 @@ class RevenueCatRepository(
   }
 
   @override
-  Future<RestoreOutcome> restore(RevenueCatUserId user) async {
-    if (!await _noted()) {
+  Future<RestoreOutcome> restoreAnonymous() => _restore(null);
+
+  @override
+  Future<RestoreOutcome> restore(RevenueCatUserId user) => _restore(user);
+
+  Future<RestoreOutcome> _restore(RevenueCatUserId? user) async {
+    if (user != null && !await _noted()) {
       return const StoreOffline();
     }
     try {
-      await _as(user);
+      if (!await _as(user)) {
+        return const StoreOffline();
+      }
       final info = await Purchases.restorePurchases();
       // Only what is active now: allPurchasedProductIdentifiers also lists
       // lapsed subscriptions, and their unlock would never come. By product,

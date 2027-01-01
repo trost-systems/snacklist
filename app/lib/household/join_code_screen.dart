@@ -38,17 +38,20 @@ const invitePreviewFields = InvitePreviewFields();
 /// confirmation on the signed-in join screen, even for an automatic join.
 class const JoinCodeScreen({
   final InvitePreviewFields fields = invitePreviewFields,
+  final VoidCallback? onBack,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (context) => JoinCodeCubit(context.read<InviteRepository>()),
-    child: _JoinCodeView(fields: fields),
+    child: _JoinCodeView(fields: fields, onBack: onBack),
   );
 }
 
-class const _JoinCodeView({required final InvitePreviewFields fields})
-    extends StatefulWidget {
+class const _JoinCodeView({
+  required final InvitePreviewFields fields,
+  required final VoidCallback? onBack,
+}) extends StatefulWidget {
   @override
   State<_JoinCodeView> createState() => _JoinCodeViewState();
 }
@@ -110,7 +113,9 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
     return OnboardingPage(
       title: l10n.joinWithCode,
       listKey: const ValueKey('join-code-screen'),
-      onBack: () => context.read<OnboardingCubit>().at(OnboardingStep.who),
+      onBack:
+          widget.onBack ??
+          () => context.read<OnboardingCubit>().at(OnboardingStep.who),
       children: [
         Semantics(
           header: true,
@@ -189,6 +194,7 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
 class const InvitePreviewCard({
   required final PublicInviteOpen invite,
   final InvitePreviewFields fields = invitePreviewFields,
+  final VoidCallback? onBack,
   super.key,
 }) extends StatelessWidget {
   @override

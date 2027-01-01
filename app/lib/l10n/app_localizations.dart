@@ -6871,6 +6871,252 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Deine Liste ist noch auf diesem Gerät.'**
   String get marketSetupPaused;
+
+  /// No description provided for @obShare.
+  ///
+  /// In de, this message translates to:
+  /// **'Als Text teilen'**
+  String get obShare;
+
+  /// No description provided for @obCopy.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine Textkopie bleibt unverändert. Melde dich an, um eine Live-Liste gemeinsam zu bearbeiten.'**
+  String get obCopy;
+
+  /// No description provided for @obTomatoPasta.
+  ///
+  /// In de, this message translates to:
+  /// **'Tomatenpasta'**
+  String get obTomatoPasta;
+
+  /// No description provided for @obWhere.
+  ///
+  /// In de, this message translates to:
+  /// **'Wo kaufst du ein?'**
+  String get obWhere;
+
+  /// No description provided for @obStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Starte deine Liste'**
+  String get obStart;
+
+  /// No description provided for @obDinner.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein Gericht planen'**
+  String get obDinner;
+
+  /// No description provided for @obToast.
+  ///
+  /// In de, this message translates to:
+  /// **'Avocadotoast'**
+  String get obToast;
+
+  /// No description provided for @obGroceries.
+  ///
+  /// In de, this message translates to:
+  /// **'Direkt Artikel wählen'**
+  String get obGroceries;
+
+  /// No description provided for @obJoin.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit Einladungscode beitreten'**
+  String get obJoin;
+
+  /// No description provided for @obFree.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Liste bleibt kostenlos. Zum Ausprobieren brauchst du kein Konto.'**
+  String get obFree;
+
+  /// No description provided for @obCross.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Streichen antippen. Nochmals tippen macht es rückgängig.'**
+  String get obCross;
+
+  /// No description provided for @obStore.
+  ///
+  /// In de, this message translates to:
+  /// **'Ladenname'**
+  String get obStore;
+
+  /// No description provided for @obWho.
+  ///
+  /// In de, this message translates to:
+  /// **'Wer kauft ein?'**
+  String get obWho;
+
+  /// No description provided for @obFamily.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit Partner oder Familie'**
+  String get obFamily;
+
+  /// No description provided for @obPlans.
+  ///
+  /// In de, this message translates to:
+  /// **'Optionale Premium-Angebote ansehen'**
+  String get obPlans;
+
+  /// No description provided for @obMove.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu einem Laden verschieben'**
+  String get obMove;
+
+  /// No description provided for @obNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Konto nötig. Ohne Anmeldung bleibt deine Liste nur auf diesem Gerät. Käufe wiederherstellen geht mit deinem Apple- oder Google-Konto. Melde dich später an, um die Liste zu sichern. Alle Preise inkl. MwSt.'**
+  String get obNote;
+
+  /// No description provided for @obSkip.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht speichern'**
+  String get obSkip;
+
+  /// No description provided for @obClear.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeicherte Einstellungen löschen'**
+  String get obClear;
+
+  /// No description provided for @obOther.
+  ///
+  /// In de, this message translates to:
+  /// **'Anderer Laden'**
+  String get obOther;
+
+  /// No description provided for @obError.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeicherte Einstellungen auf diesem Gerät konnten nicht geändert werden.'**
+  String get obError;
+
+  /// No description provided for @obOnce.
+  ///
+  /// In de, this message translates to:
+  /// **'Einmalzahlung. Keine Verlängerung.'**
+  String get obOnce;
+
+  /// No description provided for @obEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Artikel'**
+  String get obEmpty;
+
+  /// No description provided for @obActive.
+  ///
+  /// In de, this message translates to:
+  /// **'Snacklist Premium ist aktiv!'**
+  String get obActive;
+
+  /// No description provided for @obHome.
+  ///
+  /// In de, this message translates to:
+  /// **'Schon zu Hause?'**
+  String get obHome;
+
+  /// No description provided for @obPasta.
+  ///
+  /// In de, this message translates to:
+  /// **'Nudeln'**
+  String get obPasta;
+
+  /// No description provided for @obAvocado.
+  ///
+  /// In de, this message translates to:
+  /// **'Avocado'**
+  String get obAvocado;
+
+  /// No description provided for @obSalt.
+  ///
+  /// In de, this message translates to:
+  /// **'Salz'**
+  String get obSalt;
+
+  /// No description provided for @obSolo.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur ich'**
+  String get obSolo;
+
+  /// No description provided for @obGroup.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach Laden gruppiert'**
+  String get obGroup;
+
+  /// No description provided for @obNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Laden ausgewählt'**
+  String get obNone;
+
+  /// No description provided for @obPrepare.
+  ///
+  /// In de, this message translates to:
+  /// **'Artikel vorbereiten'**
+  String get obPrepare;
+
+  /// No description provided for @obRemove.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorräte streichen'**
+  String get obRemove;
+
+  /// No description provided for @obGrouping.
+  ///
+  /// In de, this message translates to:
+  /// **'Artikel nach Laden sortieren'**
+  String get obGrouping;
+
+  /// No description provided for @obBuild.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeitbare Liste erstellen'**
+  String get obBuild;
+
+  /// No description provided for @obSave.
+  ///
+  /// In de, this message translates to:
+  /// **'Läden, wer einkauft und ggf. das gewählte Gericht für bessere Vorschläge beim nächsten Mal auf diesem Gerät speichern? Freiwillig. Unter Mehr kannst du die Einstellungen jederzeit löschen. Deine Einkaufsliste bleibt auch erhalten, wenn du diese Einstellungen nicht speicherst.'**
+  String get obSave;
+
+  /// No description provided for @obRestore.
+  ///
+  /// In de, this message translates to:
+  /// **'Käufe wiederherstellen'**
+  String get obRestore;
+
+  /// No description provided for @obBackup.
+  ///
+  /// In de, this message translates to:
+  /// **'Anmelden und Liste auf allen Geräten sichern'**
+  String get obBackup;
+
+  /// No description provided for @obWriteError.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Liste konnte auf diesem Gerät nicht gespeichert werden.'**
+  String get obWriteError;
+
+  /// No description provided for @obStores.
+  ///
+  /// In de, this message translates to:
+  /// **'Aldi,REWE,Edeka,Lidl,dm'**
+  String get obStores;
+
+  /// No description provided for @obLimits.
+  ///
+  /// In de, this message translates to:
+  /// **'Bis zu 1.000 Anfragen pro Konto und Tag für Assistenten und API-Schlüssel zusammen. Jeder Assistentenaufruf zählt. Neustart um 00:00 UTC. Pro API-Schlüssel 20 Anfragen direkt hintereinander, danach kommen 60 pro Minute hinzu. Pro Anfrage bis zu 50 Artikel anlegen.'**
+  String get obLimits;
 }
 
 class _AppLocalizationsDelegate

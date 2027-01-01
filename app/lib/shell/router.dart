@@ -23,13 +23,13 @@ import 'package:family_groceries/oauth/consent_screen.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/onboarding/onboarding_frame.dart';
-import 'package:family_groceries/onboarding/start_screen.dart';
 import 'package:family_groceries/onboarding/steps.dart';
 import 'package:family_groceries/purchases/premium_page_cubit.dart';
 import 'package:family_groceries/session/login_screen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/your_name.dart';
 import 'package:family_groceries/session/your_name_screen.dart';
+import 'package:family_groceries/shell/guest_start.dart';
 import 'package:family_groceries/shell/onboarding_paywall_page.dart';
 import 'package:family_groceries/shell/shell.dart';
 import 'package:flutter/foundation.dart';
@@ -799,7 +799,7 @@ List<RouteBase> appRoutes({
   ),
   GoRoute(
     path: startPath,
-    builder: (_, _) => const StartScreen(),
+    builder: (_, _) => const GuestStart(),
     routes: onboardingStepRoutes(),
   ),
   GoRoute(

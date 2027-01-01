@@ -37,6 +37,36 @@ void main() {
   RevenueCatRepository repository() =>
       RevenueCatRepository('appl_public', native.noteCustomer);
 
+  test('guest buy and restore leave the identity to RevenueCat', () async {
+    final store = repository();
+    expect(native.calls, isEmpty);
+    expect(
+      await store.buyAnonymous(PremiumPlan.yearly, () async => true),
+      isA<Bought>(),
+    );
+    expect(native.calls.first.arguments, containsPair('appUserId', null));
+    expect(native.appUserId, 'anonymous');
+    expect(await store.restoreAnonymous(), isA<Restored>());
+    expect(native.notes, isEmpty);
+    expect(native.methods, isNot(contains('logIn')));
+  });
+
+  test(
+    'a guest cannot charge or restore a cached identified customer',
+    () async {
+      final store = repository();
+      await store.restore(peter);
+      native.calls.clear();
+      expect(
+        await store.buyAnonymous(PremiumPlan.yearly, () async => true),
+        isA<StoreOffline>(),
+      );
+      expect(await store.restoreAnonymous(), isA<StoreOffline>());
+      expect(native.methods, ['isAnonymous', 'isAnonymous']);
+      expect(native.owned, isEmpty);
+    },
+  );
+
   test('built, it talks to no one', () {
     repository();
     expect(native.calls, isEmpty);

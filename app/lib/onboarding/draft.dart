@@ -24,13 +24,22 @@ enum OnboardingStep() {
 /// [id] is the item's id on the server, so moving it there twice (a retry,
 /// a crash in between) adds it once.
 @immutable
-class const DraftItem({required final String id, required final String text}) {
+class const DraftItem({
+  required final String id,
+  required final String text,
+  final String? storeName,
+  final bool bought = false,
+}) {
   @override
   bool operator ==(Object other) =>
-      other is DraftItem && other.id == id && other.text == text;
+      other is DraftItem &&
+      other.id == id &&
+      other.text == text &&
+      other.storeName == storeName &&
+      other.bought == bought;
 
   @override
-  int get hashCode => Object.hash(id, text);
+  int get hashCode => Object.hash(id, text, storeName, bought);
 }
 
 /// Everything the guided start has collected, kept on the device until the
@@ -76,6 +85,7 @@ class const OnboardingDraft({
 
   /// Set before sign-in. A flag change must not send private items to a group.
   final bool privateList = false,
+  final bool guestBackup = false,
 }) {
   /// Whether the user is still before the sign-in step.
   bool get beforeSignIn => step.beforeAccount;
@@ -112,6 +122,7 @@ class const OnboardingDraft({
     parked: parked ?? this.parked,
     heardAboutPosition: heardAboutPosition ?? this.heardAboutPosition,
     privateList: privateList ?? this.privateList,
+    guestBackup: guestBackup,
   );
 
   /// HA2 is a single visit. Both route exits and restarts resume past it.
@@ -124,7 +135,13 @@ class const OnboardingDraft({
     'name': name,
     'stores': [for (final s in stores) s.toJson()],
     'items': [
-      for (final i in items) {'id': i.id, 'text': i.text},
+      for (final i in items)
+        {
+          'id': i.id,
+          'text': i.text,
+          'store': ?i.storeName,
+          if (i.bought) 'bought': true,
+        },
     ],
     'user_id': userId,
     'household_id': householdId,
@@ -132,6 +149,7 @@ class const OnboardingDraft({
     'request_id': requestId,
     'parked': parked,
     if (privateList) 'private_list': true,
+    if (guestBackup) 'guest_backup': true,
   };
 
   /// The draft in [json], or null when it is not one (a newer build's, a
@@ -153,7 +171,15 @@ class const OnboardingDraft({
           items: [
             for (final item in items)
               if (item case {'id': final String id, 'text': final String text})
-                DraftItem(id: id, text: text),
+                DraftItem(
+                  id: id,
+                  text: text,
+                  bought: item['bought'] == true,
+                  storeName: switch (item['store']) {
+                    final String name => name,
+                    _ => null,
+                  },
+                ),
           ],
           userId: userId,
           householdId: householdId,
@@ -173,6 +199,7 @@ class const OnboardingDraft({
             _ => null,
           },
           privateList: json['private_list'] == true,
+          guestBackup: json['guest_backup'] == true,
         );
       }
     }
@@ -192,7 +219,8 @@ class const OnboardingDraft({
       other.requestId == requestId &&
       other.parked == parked &&
       other.heardAboutPosition == heardAboutPosition &&
-      other.privateList == privateList;
+      other.privateList == privateList &&
+      other.guestBackup == guestBackup;
 
   @override
   int get hashCode => Object.hash(
@@ -207,5 +235,6 @@ class const OnboardingDraft({
     parked,
     heardAboutPosition,
     privateList,
+    guestBackup,
   );
 }

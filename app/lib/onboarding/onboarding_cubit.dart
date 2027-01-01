@@ -8,6 +8,7 @@ import 'package:family_groceries/list/list_repository.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/onboarding/first_trip.dart';
+import 'package:family_groceries/session/new_store.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -35,6 +36,13 @@ class SupabaseOnboardingBackend(final SupabaseClient _client)
   @override
   Future<void> addItems(String householdId, List<DraftItem> items) async {
     final repository = SupabaseListRepository(_client, householdId);
+    final stores = <String, String>{};
+    if (items.any((item) => item.storeName != null)) {
+      final catalog = await householdCall(repository.fetchCatalog);
+      for (final store in catalog.stores) {
+        stores[store.name] = store.id;
+      }
+    }
     for (final item in items) {
       final entry = parseEntry(item.text);
       final now = DateTime.now();
@@ -47,8 +55,9 @@ class SupabaseOnboardingBackend(final SupabaseClient _client)
               Item(
                 id: item.id,
                 name: entry.name,
+                storeId: stores[item.storeName],
                 quantity: entry.quantity,
-                status: ItemStatus.active,
+                status: item.bought ? ItemStatus.bought : ItemStatus.active,
                 createdAt: now,
                 updatedAt: now,
               ),
@@ -141,6 +150,33 @@ class OnboardingCubit(
     _offerPaywall = false;
     _receipt = null;
     paywallOfferListenable.notify();
+  }
+
+  /// Copy only shopping rows and store structure after the explicit backup tap.
+  void backUpList(
+    Map<String, String> items,
+    List<NewStore> stores,
+    Set<String> checked,
+  ) {
+    const uuid = Uuid();
+    emit(
+      OnboardingDraft(
+        step: OnboardingStep.account,
+        privateList: true,
+        guestBackup: true,
+        requestId: uuid.v4(),
+        stores: stores,
+        items: [
+          for (final MapEntry(key: item, value: store) in items.entries)
+            DraftItem(
+              id: uuid.v4(),
+              text: item,
+              bought: checked.contains(item),
+              storeName: store.isEmpty ? null : store,
+            ),
+        ],
+      ),
+    );
   }
 
   /// „Los geht's“ (signed out) or „Haushalt erstellen“ (signed in, no
@@ -238,7 +274,7 @@ class OnboardingCubit(
     }
     // A legacy draft may be moved to private storage during this call.
     // Enrollment depends on the choice at the start of setup.
-    final personal = firstTrip && draft.privateList;
+    final personal = firstTrip && draft.privateList && !draft.guestBackup;
     final actor = _account(session.state);
     if (actor == null) {
       return;
@@ -325,6 +361,12 @@ class OnboardingCubit(
       if (trip.matches(session.state)) {
         _firstTrip = trip;
       }
+    }
+    // Backup is an explicit list operation. It must not trigger the guided
+    // funnel's analytics event or its automatic paywall.
+    if (draft.guestBackup) {
+      discard();
+      return;
     }
     emit(draft);
     finish(invited: false, offer: !personal);

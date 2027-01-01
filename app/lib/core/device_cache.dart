@@ -49,6 +49,15 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
     ),
   );
 
+  // The working list and optional answers have independent lifetimes.
+  Future<String?> guestList() => _prefs.getString('guest.list');
+  Future<void> saveGuestList(String value) =>
+      _prefs.setString('guest.list', value);
+  Future<String?> guestSuggestions() => _prefs.getString('guest.suggestions');
+  Future<void> saveGuestSuggestions(String? value) => value == null
+      ? _prefs.remove('guest.suggestions')
+      : _prefs.setString('guest.suggestions', value);
+
   static const _householdPrefix = 'household.';
 
   /// A store update may wait. A pending edit must stay available, including

@@ -188,7 +188,12 @@ class _OnboardingStepsState()
         // it still holds when the new step's route scope appears keeps the
         // web from focusing the step's heading.
         FocusManager.instance.primaryFocus?.unfocus();
-        context.read<OnboardingCubit>().at(back);
+        final onboarding = context.read<OnboardingCubit>();
+        if (onboarding.state?.guestBackup ?? false) {
+          onboarding.discard();
+        } else {
+          onboarding.at(back);
+        }
       }
     }
 

@@ -111,8 +111,10 @@ class FakeRevenueCat() {
     }
     switch (call.method) {
       case 'setupPurchases':
-        appUserId = args!['appUserId']! as String;
+        appUserId = args!['appUserId'] as String? ?? 'anonymous';
         return null;
+      case 'isAnonymous':
+        return appUserId == 'anonymous';
       case 'getAppUserID':
         return appUserId;
       case 'logIn':

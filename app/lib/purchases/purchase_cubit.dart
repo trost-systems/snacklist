@@ -96,6 +96,11 @@ class PurchaseCubit(
     _unlocks = _entitlements.stream.listen((_) => _onEntitlements());
   }
 
+  GuestStore? get guestStore => switch (_store) {
+    final GuestStore store when _user == null => store,
+    _ => null,
+  };
+
   late final StreamSubscription<Session> _sessions;
   late final StreamSubscription<EntitlementsState> _unlocks;
   RevenueCatUserId? _user;

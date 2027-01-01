@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/events.dart';
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/household/create_household_screen.dart';
@@ -16,7 +17,6 @@ import 'package:family_groceries/household/welcome_screen.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
-import 'package:family_groceries/onboarding/start_screen.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/purchases/purchase_cubit.dart';
@@ -27,6 +27,7 @@ import 'package:family_groceries/session/onboarding_paywall_seen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/social_sign_in.dart';
 import 'package:family_groceries/settings/account_repository.dart';
+import 'package:family_groceries/shell/guest_start.dart';
 import 'package:family_groceries/shell/onboarding_paywall_page.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -747,6 +748,8 @@ Future<Onboarding> pumpOnboarding(
 
   /// The PostHog flags; all off by default.
   Flags? flags,
+  DeviceCache? cache,
+  AnalyticsConfig config = releaseConfig,
 
   /// Account fate and deletion. A fresh fake by default.
   FakeAccountRepository? account,
@@ -773,7 +776,7 @@ Future<Onboarding> pumpOnboarding(
   }
   final sink = NativePostHog()..install();
   final analytics = await tester.runAsync(
-    () => loadedAnalytics(MemoryAnalyticsStore()),
+    () => loadedAnalytics(MemoryAnalyticsStore(), config: config),
   );
   if (consentAnswered) {
     await tester.runAsync(() => analytics!.decide(granted: true));
@@ -878,7 +881,7 @@ Future<Onboarding> pumpOnboarding(
       ),
       GoRoute(
         path: startPath,
-        builder: (_, _) => const StartScreen(),
+        builder: (_, _) => const GuestStart(),
         routes: onboardingStepRoutes(),
       ),
       GoRoute(
@@ -896,6 +899,7 @@ Future<Onboarding> pumpOnboarding(
   await tester.pumpWidget(
     MultiRepositoryProvider(
       providers: [
+        if (cache != null) RepositoryProvider<DeviceCache>.value(value: cache),
         RepositoryProvider<InviteRepository>.value(value: fakeInvites),
         RepositoryProvider<InviteSharer>.value(value: fakeSharer),
         RepositoryProvider.value(value: pending),

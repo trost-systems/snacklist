@@ -7,6 +7,14 @@ stores if useful. Share later from the list menu. When joining, review the
 list and confirm. If approval is required, you can start a private list
 while waiting.
 
+**Internal OB-W v4 only.** Hold public copy. On a clean internal build with
+`onboarding-ob-w`, choose dinner or groceries, select stores and who shops,
+then move an item on the preview. Decline preference storage, continue free
+and reopen the app. Check the same store assignment and the sign-in prompts
+on the device list and More. Confirm the default start with the flag off.
+Widget checks on 1 January 2027 used base `a782bc3a` with the OB-W changes.
+See `docs/OB_W_V4.md` for the store and simulator checks still required.
+
 **Internal pilot.** With `onboarding-heard-about` enabled and a yes to the current usage data notice,
 continue with a private list. Choose where you first heard about Snacklist or
 tap **Skip**. Go back from account creation and continue again. The question

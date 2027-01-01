@@ -25,6 +25,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+part 'guest_plans.dart';
+
 /// The account's Premium offer and status in More and at the end of
 /// onboarding. Opening it reads the server switch
 /// and the store's prices (StoreKit or Play Billing, A2-5); only Buy and

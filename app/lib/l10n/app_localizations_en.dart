@@ -4205,4 +4205,131 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get marketSetupPaused => 'Your list is still on this device.';
+
+  @override
+  String get obShare => 'Share as text';
+
+  @override
+  String get obCopy =>
+      'A text copy won’t update. Sign in to edit a live list together.';
+
+  @override
+  String get obTomatoPasta => 'Tomato pasta';
+
+  @override
+  String get obWhere => 'Where do you shop?';
+
+  @override
+  String get obStart => 'Start your list';
+
+  @override
+  String get obDinner => 'Plan a dinner';
+
+  @override
+  String get obToast => 'Avocado toast';
+
+  @override
+  String get obGroceries => 'Start with groceries';
+
+  @override
+  String get obJoin => 'Join a shared list with a code';
+
+  @override
+  String get obFree => 'Your list stays free. No account needed to try it.';
+
+  @override
+  String get obCross => 'Tap to cross off. Tap again to undo.';
+
+  @override
+  String get obStore => 'Store name';
+
+  @override
+  String get obWho => 'Who shops?';
+
+  @override
+  String get obFamily => 'With partner or family';
+
+  @override
+  String get obPlans => 'See optional Premium plans';
+
+  @override
+  String get obMove => 'Move to store';
+
+  @override
+  String get obNote =>
+      'No account needed. Without sign-in, your list stays only on this device. Restore purchases with your Apple or Google account, or sign in later to back up the list.';
+
+  @override
+  String get obSkip => 'Don’t save';
+
+  @override
+  String get obClear => 'Clear saved preferences';
+
+  @override
+  String get obOther => 'Other store';
+
+  @override
+  String get obError => 'Could not change saved preferences on this device.';
+
+  @override
+  String get obOnce => 'One-time payment. Does not renew.';
+
+  @override
+  String get obEmpty => 'No items yet';
+
+  @override
+  String get obActive => 'Snacklist Premium is active!';
+
+  @override
+  String get obHome => 'Already at home?';
+
+  @override
+  String get obPasta => 'Pasta';
+
+  @override
+  String get obAvocado => 'Avocado';
+
+  @override
+  String get obSalt => 'Salt';
+
+  @override
+  String get obSolo => 'Just me';
+
+  @override
+  String get obGroup => 'Grouped by store';
+
+  @override
+  String get obNone => 'No store selected';
+
+  @override
+  String get obPrepare => 'Preparing your items';
+
+  @override
+  String get obRemove => 'Removing pantry items';
+
+  @override
+  String get obGrouping => 'Grouping items by store';
+
+  @override
+  String get obBuild => 'Setting up your editable list';
+
+  @override
+  String get obSave =>
+      'Save your stores, who shops and any starter meal on this device for better suggestions next time? Optional. Clear them in More anytime. Your shopping list stays even if you don’t save these preferences.';
+
+  @override
+  String get obRestore => 'Restore purchases';
+
+  @override
+  String get obBackup => 'Sign in to back up & sync';
+
+  @override
+  String get obWriteError => 'Couldn’t save the list on this device.';
+
+  @override
+  String get obStores => 'Trader Joe’s,Costco,Walmart,Tesco,Aldi';
+
+  @override
+  String get obLimits =>
+      'Up to 1,000 requests per account per day across assistants and API keys. Each assistant call counts. Resets at 00:00 UTC. Each API key allows 20 requests in a burst, refilling at 60 per minute. Create up to 50 items per request.';
 }

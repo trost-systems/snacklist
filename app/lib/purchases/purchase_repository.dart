@@ -1,3 +1,12 @@
+/// No account identifier is accepted on this path.
+abstract interface class GuestStore() {
+  Future<BuyOutcome> buyAnonymous(
+    PremiumPlan plan,
+    Future<bool> Function() confirm,
+  );
+  Future<RestoreOutcome> restoreAnonymous();
+}
+
 /// Snacklist Premium Lifetime, a non-consumable with the same id on both
 /// stores (supabase/functions/purchases/types.ts).
 const lifetimeProductId = 'com.snacklist.app.lifetime';

@@ -16,6 +16,7 @@ const sameInBothLanguages = {
   'premiumStatusLifetime': 'product name',
   'premiumLifetimeTitle': 'product name (Lifetime)',
   'firstPasta': 'Italian pasta name in both languages',
+  'obAvocado': 'Avocado has the same spelling in both languages',
   'firstSpeaker': 'name of the voice assistant',
   'premiumDemoRecipe': 'Italian recipe name in both languages',
   'premiumDemoCheese': 'Mozzarella has the same spelling in both languages',

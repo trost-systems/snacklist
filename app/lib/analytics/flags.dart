@@ -62,6 +62,9 @@ const inputStableRowsFlag = 'input-stable-rows';
 /// comes with each resync, and every key shows the rows the server would.
 const onDeviceCatalogFlag = 'on-device-catalog';
 
+/// OB-W v4. Also require an internal install at the entry point.
+const obWFlag = 'onboarding-ob-w';
+
 /// HA2. Target only is_internal = true in PostHog.
 const heardAboutFlag = 'onboarding-heard-about';
 

@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// Files whose German literals are data the app matches user input
 /// against, never shown as UI text.
 const germanDataFiles = {
+  'lib/onboarding/guest_grouping.dart':
+      'drugstore and household product names matched against local list rows',
   'lib/design/product_art.g.dart':
       'generated patterns for matching a German or English product name',
   'lib/list/entry.dart': 'item parsing: amounts, sizes, umlaut folding',

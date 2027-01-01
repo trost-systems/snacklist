@@ -4242,4 +4242,135 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get marketSetupPaused => 'Deine Liste ist noch auf diesem Gerät.';
+
+  @override
+  String get obShare => 'Als Text teilen';
+
+  @override
+  String get obCopy =>
+      'Eine Textkopie bleibt unverändert. Melde dich an, um eine Live-Liste gemeinsam zu bearbeiten.';
+
+  @override
+  String get obTomatoPasta => 'Tomatenpasta';
+
+  @override
+  String get obWhere => 'Wo kaufst du ein?';
+
+  @override
+  String get obStart => 'Starte deine Liste';
+
+  @override
+  String get obDinner => 'Ein Gericht planen';
+
+  @override
+  String get obToast => 'Avocadotoast';
+
+  @override
+  String get obGroceries => 'Direkt Artikel wählen';
+
+  @override
+  String get obJoin => 'Mit Einladungscode beitreten';
+
+  @override
+  String get obFree =>
+      'Deine Liste bleibt kostenlos. Zum Ausprobieren brauchst du kein Konto.';
+
+  @override
+  String get obCross =>
+      'Zum Streichen antippen. Nochmals tippen macht es rückgängig.';
+
+  @override
+  String get obStore => 'Ladenname';
+
+  @override
+  String get obWho => 'Wer kauft ein?';
+
+  @override
+  String get obFamily => 'Mit Partner oder Familie';
+
+  @override
+  String get obPlans => 'Optionale Premium-Angebote ansehen';
+
+  @override
+  String get obMove => 'Zu einem Laden verschieben';
+
+  @override
+  String get obNote =>
+      'Kein Konto nötig. Ohne Anmeldung bleibt deine Liste nur auf diesem Gerät. Käufe wiederherstellen geht mit deinem Apple- oder Google-Konto. Melde dich später an, um die Liste zu sichern. Alle Preise inkl. MwSt.';
+
+  @override
+  String get obSkip => 'Nicht speichern';
+
+  @override
+  String get obClear => 'Gespeicherte Einstellungen löschen';
+
+  @override
+  String get obOther => 'Anderer Laden';
+
+  @override
+  String get obError =>
+      'Gespeicherte Einstellungen auf diesem Gerät konnten nicht geändert werden.';
+
+  @override
+  String get obOnce => 'Einmalzahlung. Keine Verlängerung.';
+
+  @override
+  String get obEmpty => 'Noch keine Artikel';
+
+  @override
+  String get obActive => 'Snacklist Premium ist aktiv!';
+
+  @override
+  String get obHome => 'Schon zu Hause?';
+
+  @override
+  String get obPasta => 'Nudeln';
+
+  @override
+  String get obAvocado => 'Avocado';
+
+  @override
+  String get obSalt => 'Salz';
+
+  @override
+  String get obSolo => 'Nur ich';
+
+  @override
+  String get obGroup => 'Nach Laden gruppiert';
+
+  @override
+  String get obNone => 'Kein Laden ausgewählt';
+
+  @override
+  String get obPrepare => 'Artikel vorbereiten';
+
+  @override
+  String get obRemove => 'Vorräte streichen';
+
+  @override
+  String get obGrouping => 'Artikel nach Laden sortieren';
+
+  @override
+  String get obBuild => 'Bearbeitbare Liste erstellen';
+
+  @override
+  String get obSave =>
+      'Läden, wer einkauft und ggf. das gewählte Gericht für bessere Vorschläge beim nächsten Mal auf diesem Gerät speichern? Freiwillig. Unter Mehr kannst du die Einstellungen jederzeit löschen. Deine Einkaufsliste bleibt auch erhalten, wenn du diese Einstellungen nicht speicherst.';
+
+  @override
+  String get obRestore => 'Käufe wiederherstellen';
+
+  @override
+  String get obBackup => 'Anmelden und Liste auf allen Geräten sichern';
+
+  @override
+  String get obWriteError =>
+      'Die Liste konnte auf diesem Gerät nicht gespeichert werden.';
+
+  @override
+  String get obStores => 'Aldi,REWE,Edeka,Lidl,dm';
+
+  @override
+  String get obLimits =>
+      'Bis zu 1.000 Anfragen pro Konto und Tag für Assistenten und API-Schlüssel zusammen. Jeder Assistentenaufruf zählt. Neustart um 00:00 UTC. Pro API-Schlüssel 20 Anfragen direkt hintereinander, danach kommen 60 pro Minute hinzu. Pro Anfrage bis zu 50 Artikel anlegen.';
 }
