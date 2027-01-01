@@ -84,6 +84,28 @@ try {
       "{price}",
       de ? "149,99 €" : "€149.99",
     );
+    const checkMonthly = async () => {
+      const line = phone.locator(".monthly");
+      assert.equal(
+        await line.innerText(),
+        de
+          ? "Rechnerisch rund 2,08 € pro Monat, abgerechnet jährlich"
+          : "About €2.08 per month, billed yearly",
+      );
+      const layout = await line.evaluate((el) => {
+        const total = el.previousElementSibling;
+        const size = (node) => parseFloat(getComputedStyle(node).fontSize);
+        return {
+          text: total.innerText,
+          smaller: size(el) < size(total),
+          below:
+            el.getBoundingClientRect().top >=
+            total.getBoundingClientRect().bottom,
+        };
+      });
+      assert.ok(layout.text.includes(de ? "24,99 €" : "€24.99"));
+      assert.ok(layout.smaller && layout.below, JSON.stringify(layout));
+    };
     const checkButton = async (target, label) =>
       assert.equal(
         await phone.locator('[data-go="' + target + '"]').innerText(),
@@ -210,6 +232,8 @@ try {
                 assert.ok(data.text.includes(term), id + term);
             if (s < 2 || (!n && s === 3) || (n === 2 && s === 4))
               assert.ok(data.text.includes(arb.premiumRenewal), id);
+            if (s === 3 || (n && (s === 0 || (s === 4 && n !== 3))))
+              await checkMonthly();
             if (s === 3) await checkButton("buy", yearly);
             if (s === 2 || (!n && s < 2)) await checkButton("life", lifetime);
             if (n && s === 1) assert.match(data.text, renewal);
@@ -276,10 +300,11 @@ try {
               await tap("cancelled");
               assert.match(await phone.innerText(), ends);
             }
-            if (n && s >= 3 && !d && !l) {
+            if (n && s >= 3 && !d) {
               if (s === 4) await phone.locator(".promo").click();
               if (s === 3 || n === 3) await tap("buy");
               await checkButton("checkout", yearly);
+              await checkMonthly();
               assert.ok((await phone.innerText()).includes(arb.premiumRenewal));
               await tap("checkout");
               await tap("success");

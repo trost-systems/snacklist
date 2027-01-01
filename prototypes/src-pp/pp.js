@@ -85,6 +85,11 @@ function render() {
     buyYear = t("Subscribe yearly · ", "Jährlich abschließen · ") + price,
     buyLife = t("Buy Lifetime · ", "Lifetime kaufen · ") + lifePrice,
     buyAnyway = t("Buy anyway", "Trotzdem kaufen");
+  const monthly = `<small class="monthly">${t(
+    "About €2.08 per month, billed yearly",
+    "Rechnerisch rund 2,08 € pro Monat, abgerechnet jährlich",
+  )}</small>`;
+  const yearlyRate = "<b>" + year + "</b>" + monthly;
   const manage = (to = "center", style = "primary") =>
     btn(
       t("Manage or cancel subscription", "Abo verwalten oder kündigen"),
@@ -118,7 +123,7 @@ function render() {
         ),
       "highlight",
     );
-  const store = () => btn(buyYear, "buy");
+  const store = () => btn(buyYear, "buy") + monthly;
   const restore = () =>
     btn(t("Restore purchases", "Kauf wiederherstellen"), "restore", "link");
   const help = () =>
@@ -165,10 +170,12 @@ function render() {
         : "") +
       (!active
         ? box(
-            t(
-              "Yearly · €24.99 per year incl. VAT",
-              "Jährlich · 24,99 € pro Jahr, inkl. MwSt.",
-            ),
+            title(
+              t(
+                "Yearly · €24.99 per year incl. VAT",
+                "Jährlich · 24,99 € pro Jahr, inkl. MwSt.",
+              ),
+            ) + monthly,
             "highlight",
           )
         : "") +
@@ -228,7 +235,9 @@ function render() {
         "<hr>" +
         (state >= 2
           ? t("Last yearly payment · €24.99", "Letzte Jahreszahlung · 24,99 €")
-          : t("Yearly plan · ", "Jahresabo · ") + year) +
+          : state === 0
+            ? t("Yearly plan · ", "Jahresabo · ") + yearlyRate
+            : t("Yearly plan · ", "Jahresabo · ") + year) +
         "<hr>" +
         sub,
       "receipt",
@@ -238,7 +247,7 @@ function render() {
     const renewal = t("Renews on " + date, "Verlängert sich am " + date);
     const message = t("Welcome to Premium!", "Willkommen bei Premium!");
     const paid = t("Paid €24.99 incl. VAT", "24,99 € bezahlt, inkl. MwSt.");
-    const detail = year + " · " + renewal;
+    const detail = yearlyRate + renewal;
     const hero = [
       "",
       pass(message, detail) +
@@ -256,18 +265,14 @@ function render() {
           t("<b>8 Jan 2027 · Today</b><br>", "<b>08.01.2027 · Heute</b><br>") +
             paid +
             t(" · Yearly Premium", " · Premium-Jahresabo"),
-          "<b>" +
-            renewal +
-            "</b><br>" +
-            year +
-            t(" automatically", " automatisch"),
+          "<b>" + renewal + "</b><br>" + yearlyRate,
         ),
       t(
         "<h2>Premium is active!</h2>Try your first recipe with your own AI assistant. Assistant not included.",
         "<h2>Premium ist aktiv!</h2>Probiere dein erstes Rezept mit deinem eigenen KI-Assistenten aus. KI-Assistent nicht enthalten.",
       ) +
         example() +
-        box(t("Yearly · ", "Jährlich · ") + year + "<br>" + renewal),
+        box(t("Yearly · ", "Jährlich · ") + detail),
       "<center>" +
         art("pickle", 112) +
         t(
@@ -437,10 +442,8 @@ function render() {
           "Connect your own AI assistant<br>",
           "Verbinde deinen KI-Assistenten<br>",
         ) +
-        "<b>" +
-        year +
-        "</b>",
-      title("Premium · " + year) + policy,
+        yearlyRate,
+      title("Premium · " + year) + monthly + policy,
       art("dinner", 88) +
         title(t("Plan pizza night", "Plane einen Pizzaabend")) +
         t(
@@ -452,11 +455,9 @@ function render() {
           "Premium adds assistant connections.<br>",
           "Mit Premium verbindest du deinen KI-Assistenten.<br>",
         ) +
-        "<b>" +
-        year +
-        "</b>",
+        yearlyRate,
       t("<b>Upgrade to Premium</b><br>", "<b>Zu Premium wechseln</b><br>") +
-        year,
+        yearlyRate,
     ][n];
     const card =
       n && !subscriber
@@ -573,6 +574,7 @@ function render() {
           promise +
           box(
             title(year + t(" incl. VAT", " inkl. MwSt.")) +
+              monthly +
               t("For your account. ", "Für dein Konto. ") +
               policy,
             "highlight",
