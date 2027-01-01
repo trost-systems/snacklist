@@ -53,7 +53,7 @@ function handle(act, v) {
   const i = Number(v);
   switch (act) {
     case "back":
-      step = historySteps.pop() || "partner";
+      step = historySteps.pop() || "paste";
       s.notice = "";
       return render();
     case "answer":
@@ -61,7 +61,7 @@ function handle(act, v) {
       return go("handoff");
     case "handoff":
       s.handoff = v;
-      return go(v === "join" ? "join" : "paste");
+      return go(v === "join" ? "join" : "labor");
     case "join":
       if (!s.signed || v !== "246810") {
         s.notice = t(
@@ -205,7 +205,7 @@ function paywall() {
   const title = h("Snacklist Premium");
   return (
     title +
-    (s.finished ? "" : result()) +
+    assistantExample() +
     p(connect()) +
     included +
     tiles +
@@ -226,7 +226,7 @@ function phone() {
           "back close",
           'aria-label="' + t("Close", "Schließen") + '"',
         )
-      : ["handoff", "paste", "join", "setup"].includes(step)
+      : ["partner", "handoff", "share", "join", "setup"].includes(step)
         ? btn(
             "back",
             "‹",

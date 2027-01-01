@@ -1051,3 +1051,58 @@ progress {
   left: auto;
   right: 10px;
 }
+.draft-preview:empty {
+  display: none;
+}
+.draft-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 9em;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.draft-items span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--mk-highlight);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.draft-items img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+[data-obw] textarea {
+  height: 5em;
+}
+[data-obw] .list-share {
+  margin-top: 0;
+}
+.conversation {
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.conversation .request,
+.conversation .reply {
+  border-radius: 18px;
+  padding: 12px 16px;
+  max-width: 91%;
+}
+.conversation .request {
+  justify-self: end;
+  background: var(--mk-highlight);
+  border-bottom-right-radius: 4px;
+}
+.conversation .reply {
+  justify-self: start;
+  background: var(--mk-field);
+  border-bottom-left-radius: 4px;
+}
+.conversation s {
+  color: var(--mk-detail);
+}

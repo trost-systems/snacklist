@@ -7,9 +7,16 @@ localized strings, then emits the static overview, round and local bundles.
 The shell, overview history and licensed fonts come from HA at 1373ec64.
 
 Serve prototypes as the web root. The default OB-R2 route is /onboarding/ob/?o=obw.
-OB-R2B uses /onboarding/ob/?o=obr2b. Both start with OB3 household choices.
-Share as text and Decide later open the OB5 paste field. Continue on blank
-creates an empty list. Join requires simulated sign-in and code 246810 instead.
+OB-R2B uses /onboarding/ob/?o=obr2b. Both start with the OB5 paste field.
+The preview updates as you type. Blank Continue leaves the list empty.
+OB3 household choices follow. Share list opens simulated account creation
+when signed out, then immediately shows the demo invitation. Text export
+requires no account. Join requires sign-in and code 246810. A nonempty
+private draft stays separate and accessible after joining. Only the owner
+or an admin can invite others. A joined member can still export text.
+The paywall illustrates the assistant tick_items action on open items.
+It labels sample data for empty and demo joined lists and never changes
+the actual list or calls an assistant.
 Setup shows the actual result for 1.2 seconds. OB-R2 always shows Premium.
 OB-R2B goes directly to the list for Just me. The other answers show Premium.
 Close or continue free leads through optional consent to the editable list.

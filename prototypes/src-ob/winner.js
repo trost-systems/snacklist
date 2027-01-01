@@ -1,11 +1,25 @@
 function handleWinner(act, v) {
   switch (act) {
-    case "invite":
-      s.invite = !s.invite;
-      render(true);
-      main.querySelector("[data-act=invite]").focus();
-      main.querySelector(".invitation")?.scrollIntoView({ block: "nearest" });
+    case "switchList": {
+      const current = {};
+      for (const key of [
+        "items",
+        "title",
+        "checked",
+        "stops",
+        "assignments",
+        "moves",
+        "share",
+      ]) {
+        current[key] = s[key];
+        s[key] = s.otherList[key];
+      }
+      s.otherList = current;
+      s.moving = null;
+      s.edit = false;
+      render();
       break;
+    }
     case "go":
       if (v === "setup") {
         s.stores = [...(s.stops ?? [])];
@@ -145,41 +159,74 @@ function groupedRows(edit) {
     })
     .join("");
 }
+function shareButton(c) {
+  return btn("go", c.flatShare, "share", "secondary");
+}
 function sharing() {
-  const invite =
-    s.signed && !s.title
-      ? btn(
-          "invite",
-          copy[t("en", "de")].inviteTitle,
-          "",
-          "secondary",
-          `aria-expanded="${!!s.invite}"`,
-        ) +
-        (s.invite
-          ? `<section class="summary invitation" role="status">${p(t("Demo invite code · 246810", "Demo-Einladungscode · 246810"))}${p(t("Nothing sent.", "Nichts gesendet."))}</section>`
-          : "")
-      : "";
+  const open = s.items.filter((x) => !s.checked?.includes(x));
   return `<section class="list-share">
-    ${s.signed ? backedUp() : btn("sign", t("Sign in to invite & back up", "Zum Einladen und Sichern anmelden"), "list", "secondary")}
-    ${invite}
-    ${btn("shareText", t("Share as text", "Als Text teilen"), "", "link", `aria-expanded="${!!s.share}"`)}
-    ${
-      s.share && s.items.length
-        ? p(
-            t("Preview only · ", "Nur Vorschau · ") +
-              s.items
-                .filter((x) => !s.checked?.includes(x))
-                .map(name)
-                .join(", "),
-          )
-        : ""
-    }
-  </section>`;
+ ${btn("shareText", t("Share as text", "Als Text teilen"), "", "link", `aria-expanded="${!!s.share}"`)}
+ ${s.share ? p(t("Preview only · ", "Nur Vorschau · ") + (open.map(name).join(", ") || t("No items yet", "Noch keine Artikel"))) : ""}
+ </section>`;
+}
+function shareScreen(c) {
+  if (!s.signed)
+    return (
+      h(t("To share, create an account", "Zum Teilen brauchst du ein Konto")) +
+      p(
+        t(
+          "Your list syncs across phones. You control who has access and can get your list back by signing in on a new phone.",
+          "Deine Liste bleibt auf allen verbundenen Handys aktuell. Du bestimmst, wer Zugriff hat. Auf einem neuen Handy meldest du dich an und hast deine Liste wieder.",
+        ),
+      ) +
+      primary(c.jh2InviteSheetCreate, "sign", "share") +
+      btn("back", c.cancel, "", "secondary")
+    );
+  if (s.title)
+    return (
+      h(c.flatShare) +
+      p(
+        t(
+          "Only owners and admins can invite people to this list.",
+          "Nur Eigentümer und Admins können Personen zu dieser Liste einladen.",
+        ),
+      ) +
+      sharing() +
+      primary(c.done, "back")
+    );
+  return (
+    h(c.inviteTitle) +
+    result() +
+    `<section class="summary invitation" role="status">${p(t("Demo invite code · 246810", "Demo-Einladungscode · 246810"))}${p(t("Nothing sent.", "Nichts gesendet."))}</section>` +
+    (s.finished
+      ? primary(c.done, "back")
+      : primary(c.onboardingNext, "handoff", "live"))
+  );
+}
+function preview(items) {
+  if (!items.length) return "";
+  return `<strong>${items.length} ${t("to buy", "auf der Liste")}</strong><div class="draft-items">${items.map((x) => `<span>${icon(x)}${name(x)}</span>`).join("")}</div>`;
+}
+function assistantExample() {
+  const open = s.items.filter((x) => !s.checked?.includes(x));
+  const items = open.length ? open : ["milk", "bread"];
+  const label =
+    open.length && !s.title
+      ? t("Example chat · your list", "Beispielchat · deine Liste")
+      : t("Example chat · sample list", "Beispielchat · Beispielliste");
+  return `<section class="conversation">
+ <strong>${label}</strong>
+ <div class="request">${t("Check off “", "Hake „")}${name(items[0])}${t("” on my shopping list.", "“ auf meiner Einkaufsliste ab.")}</div>
+ <div class="reply"><s>✓ ${name(items[0])}</s>${items
+   .slice(1, 3)
+   .map((item) => `<div>□ ${name(item)}</div>`)
+   .join("")}${items.length > 3 ? " …" : ""}</div>
+ <small>${t("Nothing was sent to an assistant.", "Es wurde nichts an einen Assistenten gesendet.")}</small></section>`;
 }
 const connect = () =>
   t(
-    "With Premium, a compatible AI assistant can add items to this list from chat. Premium also includes API access.",
-    "Mit Premium kann ein kompatibler KI-Assistent Artikel aus dem Chat zu dieser Liste hinzufügen. Premium enthält auch API-Zugriff.",
+    "With Premium, a compatible AI assistant can add or check off items on this list from chat. Premium also includes API access.",
+    "Mit Premium kann ein kompatibler KI-Assistent im Chat Artikel auf diese Liste setzen oder abhaken. Premium enthält auch API-Zugriff.",
   ) +
   " " +
   t(
@@ -329,7 +376,7 @@ function winnerScreen(c) {
   switch (step) {
     case "partner":
       return (
-        img("bag", "art") +
+        result() +
         h(t("Who shops with you?", "Wie kauft ihr ein?")) +
         t(
           ["We take turns", "Shop together", "Just me"],
@@ -340,12 +387,15 @@ function winnerScreen(c) {
       );
     case "handoff":
       return (
-        img("pickle", "art") +
+        result() +
         h(t("Pass the list along?", "Liste weitergeben?")) +
+        shareButton(c) +
         btn("handoff", t("Share as text", "Als Text teilen"), "text") +
         btn("handoff", c.joinWithCode, "join") +
         btn("handoff", t("Decide later", "Später entscheiden"), "later")
       );
+    case "share":
+      return shareScreen(c);
     case "join":
       return (
         h(c.joinWithCode) +
@@ -381,17 +431,14 @@ function winnerScreen(c) {
           ),
         ) +
         `<textarea autocomplete="off" aria-label="${c.listMain}" placeholder="${t("e.g. 6 eggs, milk, bread", "z. B. 6 Eier, Milch, Brot")}">${esc(s.raw ?? "")}</textarea>` +
+        `<div class="draft-preview" aria-live="polite">${preview(parse(s.raw ?? ""))}</div>` +
         btn("example", t("Use example", "Beispiel einsetzen")) +
-        primary(c.onboardingNext, "go", "labor")
+        primary(c.onboardingNext, "go", "partner")
       );
     case "labor":
       return (
         img("pickle", "art") +
-        h(
-          s.share
-            ? t("Share preview", "Vorschau zum Teilen")
-            : esc(s.title || c.listMain),
-        ) +
+        h(s.share ? t("Share preview", "Vorschau zum Teilen") : c.listMain) +
         result() +
         (s.share
           ? p(
@@ -466,8 +513,17 @@ function winnerScreen(c) {
         h(esc(s.title || c.listMain)) +
         add +
         `<div class="list-tools">${btn("go", t("Group by store", "Nach Laden gruppieren"), "setup", "link")}${btn("edit", s.edit ? c.done : t("Edit list", "Liste bearbeiten"), "", "link")}</div>` +
-        groupedRows(!!s.edit) +
-        sharing()
+        shareButton(c) +
+        sharing() +
+        (s.otherList
+          ? btn(
+              "switchList",
+              s.title ? c.listMain : t("Shared list", "Gemeinsame Liste"),
+              "",
+              "link",
+            )
+          : "") +
+        groupedRows(!!s.edit)
       );
     case "more":
       return (

@@ -13,10 +13,11 @@ let pinnedStore = Object.hasOwn(storePrices, params.get("store"))
   : null;
 const storefront = () => pinnedStore ?? t("US", "DE");
 const steps = {
+  paste: ["Paste", "Einfügen"],
   partner: ["Who shops?", "Wer kauft ein?"],
   handoff: ["Handoff", "Übergabe"],
   join: ["Join", "Beitreten"],
-  paste: ["Paste", "Einfügen"],
+  share: ["Share list", "Liste teilen"],
   labor: ["Labor", "Aufbau"],
   pay: ["Paywall", "Preise"],
   success: ["Payment success", "Kauf bestätigt"],
@@ -36,7 +37,7 @@ function reset() {
     signed: false,
   };
   historySteps = [];
-  step = "partner";
+  step = "paste";
 }
 function jump(key) {
   reset();
@@ -48,6 +49,7 @@ function jump(key) {
   if (key === "success") s.paid = 0;
   if (["list", "more", "setup"].includes(key)) finish();
   if (key === "setup") step = "list";
+  if (key === "share" || key === "join") step = "handoff";
   go(key);
 }
 function finish() {
@@ -60,10 +62,13 @@ function finish() {
 function go(key) {
   historySteps.push(step);
   step = key;
+  if (key === "partner") s.items = parse(s.raw ?? "");
   if (key === "pay") s.plan = 0;
   if (key === "labor") {
     s.deadline = performance.now() + 1200;
     if (s.handoff === "join") {
+      // Joining never adds a private draft to someone else's list.
+      if (s.items.length) s.otherList = { items: s.items };
       s.items = ["bread", "milk"];
       s.title = t("Shared list", "Gemeinsame Liste");
     } else {
@@ -184,7 +189,10 @@ main.onchange = (e) => {
     main.querySelector("[data-act=consent]").disabled = false;
 };
 main.oninput = (e) => {
-  if (e.target.matches("textarea")) s.raw = e.target.value;
+  if (e.target.matches("textarea")) {
+    s.raw = e.target.value;
+    main.querySelector(".draft-preview").innerHTML = preview(parse(s.raw));
+  }
 };
 main.onsubmit = (e) => {
   e.preventDefault();

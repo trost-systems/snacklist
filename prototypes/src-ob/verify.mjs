@@ -154,6 +154,8 @@ try {
   };
   for (const lang of ["en", "de"]) {
     for (const [variant, answer, path, offer] of [
+      ["obw", 0, "live", true],
+      ["obr2b", 2, "live", false],
       ["obw", 2, "later", true],
       ["obw", 0, "text", true],
       ["obw", 1, "join", true],
@@ -171,11 +173,52 @@ try {
           (answer === 0 ? "light" : "dark"),
       );
       await layout();
+      const area = phone.locator("textarea");
+      assert.equal(await area.inputValue(), "");
+      assert.equal(
+        await area.getAttribute("placeholder"),
+        lang === "de"
+          ? "z. B. 6 Eier, Milch, Brot"
+          : "e.g. 6 eggs, milk, bread",
+      );
+      const filled = path !== "later";
+      if (filled) {
+        await area.fill("- 6 eggs, Milk; milk\n• Bread");
+        assert.equal(await phone.locator(".draft-items span").count(), 3);
+        await layout();
+      }
+      await click("go", "partner");
+      await layout();
       await click("answer", answer);
       await layout();
-      await click("handoff", path);
-      await layout();
+      const share = async (signed, member = false) => {
+        const source = step();
+        await click("go", "share");
+        if (!signed) {
+          await phone.locator(".secondary[data-act=back]").click();
+          assert.equal(step(), source);
+          await click("go", "share");
+          assert.equal(
+            await phone.locator("h3").innerText(),
+            lang === "de"
+              ? "Zum Teilen brauchst du ein Konto"
+              : "To share, create an account",
+          );
+          await layout();
+          await click("sign", "share");
+        }
+        assert.equal(
+          await phone.locator(".invitation").count(),
+          member ? 0 : 1,
+        );
+        await layout();
+      };
+      if (path === "live") {
+        await share(false);
+        await click("handoff", "live");
+      } else await click("handoff", path);
       if (path === "join") {
+        await layout();
         assert.equal(await phone.locator("input").count(), 0);
         await click("sign", "join");
         const input = phone.locator("input");
@@ -185,17 +228,6 @@ try {
         await input.fill("246810");
         await layout();
         await input.press("Enter");
-      } else {
-        const area = phone.locator("textarea");
-        assert.equal(await area.inputValue(), "");
-        assert.equal(
-          await area.getAttribute("placeholder"),
-          lang === "de"
-            ? "z. B. 6 Eier, Milch, Brot"
-            : "e.g. 6 eggs, milk, bread",
-        );
-        if (path === "text") await area.fill("- milk, Milk; 6 eggs\n• Bread");
-        await click("go", "labor");
       }
       assert.equal(step(), "labor");
       await layout();
@@ -204,22 +236,45 @@ try {
         { timeout: 1800 },
       );
       if (offer) {
-        if (path === "text")
-          assert.match(await phone.locator(".summary").innerText(), /6 eggs/);
+        const chat = await phone.locator(".conversation").innerText();
+        if (path === "later") assert.match(chat, /sample list|Beispielliste/);
+        else if (path === "join") {
+          assert.doesNotMatch(chat, /6 eggs/);
+          assert.match(chat, /sample list|Beispielliste/);
+        } else assert.match(chat, /6 eggs/);
+        await layout();
         await phone.locator(".close").click();
         await layout();
         await consent(path === "text" ? "yes" : "no");
       }
       assert.equal(
         await button("check").count(),
-        path === "text" ? 3 : path === "join" ? 2 : 0,
+        path === "join" ? 2 : filled ? 3 : 0,
       );
       if (path === "text")
         assert.equal(
           await button("shareText").getAttribute("aria-expanded"),
           "true",
         );
-      assert.equal(await button("sign").count(), path === "join" ? 0 : 1);
+      assert.equal(await phone.locator(".row s").count(), 0);
+      if (path === "text") {
+        await click("shareText");
+        await click("shareText");
+        assert.equal(step(), "list");
+        assert.match(await phone.locator(".list-share").innerText(), /6 eggs/);
+      }
+      await share(path === "live" || path === "join", path === "join");
+      await click("back");
+      assert.equal(step(), "list");
+      if (path === "join") {
+        await click("switchList");
+        assert.equal(await button("check").count(), 3);
+        assert.match(await phone.innerText(), /6 eggs/);
+      }
+      if (path === "later") {
+        await share(true);
+        await click("back");
+      }
       await layout();
       await click("go", "more");
       assert.equal(await button("go", "pay").count(), 1);

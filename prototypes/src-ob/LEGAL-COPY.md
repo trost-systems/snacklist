@@ -30,6 +30,44 @@ the yearly total by twelve and rounds to the nearest cent.
   preference fields and personalized chat are absent from v6.
   There is no analytics consent or consent version change.
 
+## OB-R2 and OB-R2B follow-up · 2027-01-01 · 21:44 and 21:46 CET
+
+Changes since 9315030a. The account explanation applies only to live sharing
+with an account. The assistant example is a local illustration. It does not
+change any items. The rows below supersede the earlier invitation prompt and
+add-only description. Other Round 8 copy and review statuses still apply.
+
+| English | Deutsch | Status |
+| --- | --- | --- |
+| To share, create an account | Zum Teilen brauchst du ein Konto | needs Legal check |
+| Your list syncs across phones. You control who has access and can get your list back by signing in on a new phone. | Deine Liste bleibt auf allen verbundenen Handys aktuell. Du bestimmst, wer Zugriff hat. Auf einem neuen Handy meldest du dich an und hast deine Liste wieder. | needs Legal check |
+| Only owners and admins can invite people to this list. | Nur Eigentümer und Admins können Personen zu dieser Liste einladen. | needs Legal check |
+| Example chat · your list | Beispielchat · deine Liste | needs Legal check |
+| Example chat · sample list | Beispielchat · Beispielliste | needs Legal check |
+| Check off “{item}” on my shopping list. | Hake „{Artikel}“ auf meiner Einkaufsliste ab. | needs Legal check |
+| Nothing was sent to an assistant. | Es wurde nichts an einen Assistenten gesendet. | needs Legal check |
+| With Premium, a compatible AI assistant can add or check off items on this list from chat. | Mit Premium kann ein kompatibler KI-Assistent im Chat Artikel auf diese Liste setzen oder abhaken. | needs Legal check |
+| Share list | Liste teilen | verbatim ARB flatShare, also used in jump controls |
+| Create account | Konto erstellen | verbatim ARB jh2InviteSheetCreate |
+| Cancel | Abbrechen | verbatim ARB cancel |
+| Invite member | Mitglied einladen | verbatim ARB inviteTitle |
+| Done | Fertig | verbatim ARB done |
+| Shopping list / Shared list | Einkaufsliste / Gemeinsame Liste | verbatim listMain and Join, used for switching |
+| Demo invite code · 246810 / Nothing sent. | Demo-Einladungscode · 246810 / Nichts gesendet. | verbatim v6 |
+| Preview only · {items} | Nur Vorschau · {Artikel} | verbatim v6 |
+| Milk / Bread | Milch / Brot | verbatim sample items |
+
+The preview reuses the Round 8 count and empty state. A check mark and
+strikethrough in the example illustrate the existing assistant action.
+See docs/MCP.md for tick_items and add_items, and site/content/legal/support-en.md
+for invitation roles. A joined member can export text but cannot issue an invite.
+
+**Device-only list safety remains unverified.** DeviceCache stores onboarding.draft
+through SharedPreferencesAsync using default mobile stores. No explicit iOS
+backup exclusion, Android allowBackup override, fullBackupContent or data
+extraction rules were found in app sources. The repo does not establish
+successful device backup and restore. No local recovery promise is added.
+
 ## Round 8 · OB-R2 and OB-R2B · 2027-01-01
 
 Both versions replace the active v6 flow. Older entries below document frozen versions.
