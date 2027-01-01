@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Run the classifier from a trusted, protected checkout.
+import { isDeepStrictEqual } from 'node:util';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -61,11 +62,28 @@ function validVersion(value) {
 const directFields = ['dependencies', 'devDependencies', 'optionalDependencies'];
 const dependencyFields = [...directFields, 'peerDependencies'];
 
+const strings = value => Array.isArray(value) && value.every(item => typeof item === 'string');
+const stringMap = value => record(value) && Object.values(value).every(item => typeof item === 'string');
+const fundingSource = value => typeof value === 'string' || (stringMap(value) && typeof value.url === 'string');
+
 function validPackage(pkg) {
   if (!record(pkg) || ('name' in pkg && typeof pkg.name !== 'string') ||
       ('version' in pkg && !validVersion(pkg.version)) ||
       ('license' in pkg && typeof pkg.license !== 'string') ||
       ('resolved' in pkg && typeof pkg.resolved !== 'string')) return false;
+  if ('overrides' in pkg || pkg.link === true) return false;
+  for (const field of ['dev', 'optional', 'devOptional', 'peer', 'link', 'inBundle']) {
+    if (field in pkg && typeof pkg[field] !== 'boolean') return false;
+  }
+  if ('workspaces' in pkg && !strings(pkg.workspaces) &&
+      !(record(pkg.workspaces) && strings(pkg.workspaces.packages))) return false;
+  if ('peerDependenciesMeta' in pkg && (!record(pkg.peerDependenciesMeta) ||
+      !Object.values(pkg.peerDependenciesMeta).every(meta => record(meta) &&
+        (!('optional' in meta) || typeof meta.optional === 'boolean')))) return false;
+  if ('engines' in pkg && !stringMap(pkg.engines)) return false;
+  if ('bin' in pkg && typeof pkg.bin !== 'string' && !stringMap(pkg.bin)) return false;
+  if ('funding' in pkg && !fundingSource(pkg.funding) &&
+      !(Array.isArray(pkg.funding) && pkg.funding.length && pkg.funding.every(fundingSource))) return false;
   for (const field of dependencyFields) {
     if (!(field in pkg)) continue;
     if (!record(pkg[field])) return false;
@@ -77,13 +95,18 @@ function validPackage(pkg) {
 }
 
 const npmEntry = /^(?:node_modules\/(?:@[\w.-]+\/)?[\w.-]+\/)*node_modules\/((?:@[\w.-]+\/)?[\w.-]+)$/;
-function validNpm(lock) {
+function validNpm(lock, manifest) {
+  if (!validPackage(manifest)) return false;
   if (!validPackage(lock) || ![2, 3].includes(lock.lockfileVersion) || !record(lock.packages) || !record(lock.packages[''])) return false;
+  if (!dependencyFields.every(field => isDeepStrictEqual(lock.packages[''][field], manifest[field]))) return false;
   // A second legacy dependency tree could disagree with the packages map.
   if (dependencyFields.some(field => field in lock) || 'integrity' in lock ||
       ('requires' in lock && typeof lock.requires !== 'boolean')) return false;
   for (const [key, pkg] of Object.entries(lock.packages)) {
     if (!validPackage(pkg) || (key && (!npmEntry.test(key) || !('version' in pkg)))) return false;
+    if (key.split('/').some(part => part === '.' || part === '..')) return false;
+    const nested = key.lastIndexOf('/node_modules/');
+    if (nested !== -1 && !Object.hasOwn(lock.packages, key.slice(0, nested))) return false;
     if ('integrity' in pkg && !sri(pkg.integrity)) return false;
   }
   return true;
@@ -92,7 +115,6 @@ function validNpm(lock) {
 // Direct manifest edits require matching root specs and actual upgraded
 // packages in the sibling lock. Never infer a licence from the manifest.
 function directBump(a, b, oldLock, newLock) {
-  if (!validPackage(a) || !validPackage(b)) return false;
   for (const field of directFields) {
     for (const [name, old] of Object.entries(a[field] ?? {})) {
       const next = b[field]?.[name];
@@ -117,33 +139,36 @@ function satisfiesAll(packages, name, resolved) {
 }
 
 function npmBump(a, b, manifest) {
-  if (!validNpm(a) || !validNpm(b)) return false;
-  const declarations = Object.values(b.packages);
-  if (manifest) {
-    const next = json(manifest.after);
-    if (!directBump(json(manifest.before), next, a.packages, b.packages)) return false;
-    declarations.push(next);
-  }
-  // Normalize only verified leaves, then compare the entire ordered trees.
-  if (!directBump(a.packages[''], b.packages[''], a.packages, b.packages)) return false;
-  let changed = false;
+  if (!manifest || typeof manifest.before !== 'string' || typeof manifest.after !== 'string') return false;
+  const oldManifest = json(manifest.before);
+  const newManifest = json(manifest.after);
+  if (!validNpm(a, oldManifest) || !validNpm(b, newManifest)) return false;
+  // The root mirrors the manifest. Check both snapshots before normalizing any ranges.
+  const oldDeclarations = Object.values(a.packages);
+  const newDeclarations = Object.values(b.packages);
+  const upgrades = [];
   for (const [key, from] of Object.entries(a.packages)) {
     const to = b.packages[key];
     if (!key || same(from, to)) continue;
     const name = npmEntry.exec(key)?.[1];
     if (!name || !to ||
-        'name' in from || 'link' in from || !licensed('npm:' + name, from, to) ||
+        'name' in from || !licensed('npm:' + name, from, to) ||
         !bump(from.version, to.version)) return false;
     const tarball = version => 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + version + '.tgz';
     if (from.resolved !== tarball(from.version) || to.resolved !== tarball(to.version)) return false;
     if (!from.integrity || !to.integrity || from.integrity === to.integrity ||
-        !satisfiesAll(declarations, name, to.version)) return false;
+        !satisfiesAll(oldDeclarations, name, from.version) ||
+        !satisfiesAll(newDeclarations, name, to.version)) return false;
+    upgrades.push([from, to]);
+  }
+  if (!upgrades.length || !directBump(oldManifest, newManifest, a.packages, b.packages) ||
+      !directBump(a.packages[''], b.packages[''], a.packages, b.packages)) return false;
+  for (const [from, to] of upgrades) {
     from.resolved = to.resolved;
     from.integrity = to.integrity;
     from.version = to.version;
-    changed = true;
   }
-  return changed && same(a, b);
+  return same(a, b);
 }
 
 // B. Only trust ancestry on a locally supplied ref for this action repository.
@@ -157,6 +182,57 @@ function forward(action, old, next) {
   run(['merge-base', '--is-ancestor', old, next]);
   run(['merge-base', '--is-ancestor', next, tip]);
   return true;
+}
+
+function uniqueKeys(node) {
+  if (Array.isArray(node)) return node.every(uniqueKeys);
+  if (!record(node)) return true;
+  const keys = Object.keys(node);
+  return new Set(keys.map(key => key.toLowerCase())).size === keys.length &&
+    Object.values(node).every(uniqueKeys);
+}
+
+// FAILSAFE_SCHEMA reads all scalar values as strings, including booleans.
+const scalar = value => typeof value === 'string';
+const expression = value => scalar(value) && /^\$\{\{.+\}\}$/.test(value);
+const stepFields = {
+  id: scalar, name: scalar, if: scalar, uses: scalar, run: scalar,
+  shell: scalar, 'working-directory': scalar, with: stringMap, env: stringMap,
+  'continue-on-error': value => expression(value) || ['true', 'false'].includes(value),
+  'timeout-minutes': value => expression(value) || (scalar(value) && /^[1-9]\d*$/.test(value)),
+};
+const jobFields = {
+  name: scalar, if: scalar, uses: scalar, with: stringMap, env: stringMap,
+  'continue-on-error': stepFields['continue-on-error'],
+  'timeout-minutes': stepFields['timeout-minutes'],
+  needs: value => scalar(value) || strings(value),
+  'runs-on': value => scalar(value) || strings(value) || record(value),
+  permissions: value => stringMap(value) || ['read-all', 'write-all'].includes(value),
+  secrets: value => stringMap(value) || value === 'inherit',
+  outputs: stringMap, defaults: record, strategy: record, services: record,
+  environment: value => scalar(value) || record(value),
+  concurrency: value => scalar(value) || record(value),
+  container: value => scalar(value) || record(value),
+  steps: Array.isArray,
+};
+
+function validFields(value, fields) {
+  return record(value) && Object.entries(value).every(([key, item]) =>
+    Object.hasOwn(fields, key) && fields[key](item));
+}
+
+function validWorkflow(workflow) {
+  if (!record(workflow) || !uniqueKeys(workflow) || !record(workflow.jobs) ||
+      ('env' in workflow && !stringMap(workflow.env))) return false;
+  return Object.values(workflow.jobs).every(job => {
+    if (!validFields(job, jobFields)) return false;
+    if ('uses' in job) return !('steps' in job) && !('runs-on' in job);
+    return 'runs-on' in job && !('with' in job) && !('secrets' in job) &&
+      job.steps?.length > 0 && job.steps.every(step =>
+        validFields(step, stepFields) && ('uses' in step
+          ? !('run' in step || 'shell' in step || 'working-directory' in step)
+          : 'run' in step && !('with' in step)));
+  });
 }
 
 function actionBump(before, after) {
@@ -175,7 +251,7 @@ function actionBump(before, after) {
   });
   const a = parse(before);
   const b = parse(after);
-  if (!a.jobs || Array.isArray(a.jobs) || typeof a.jobs !== 'object') return false;
+  if (!validWorkflow(a) || !validWorkflow(b)) return false;
   const pin = /^([\w-]+\/[\w.-]+(?:\/[\w.-]+)*)@([a-fA-F0-9]{40})$/;
   let expected = before;
   for (const [job, value] of Object.entries(a.jobs)) {
@@ -214,36 +290,41 @@ function allowed(path, before, after, changes, unchangedManifest) {
   return npmBump(json(before), json(after), manifest);
 }
 
-// Verify every hunk's declared line counts; an incomplete patch must never pass.
-function completePatch(patch) {
-  if (!patch || !patch.startsWith('diff --git ')) return false;
-  if (!patch.endsWith('\n') && !patch.endsWith('\n\\ No newline at end of file')) return false;
-  if (patch.includes('\0') || /^(?:Binary files |GIT binary patch|old mode |new mode |new file mode |deleted file mode |[+-]Subproject commit |(?:index .*|.*mode) 1[26]0000$)/m.test(patch)) return false;
-  const lines = patch.split('\n');
-  let hunks = 0;
-  for (let i = 0; i < lines.length; i++) {
-    if (!lines[i].startsWith('@@')) continue;
-    const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(lines[i]);
+// Walk both snapshots in lockstep. Outside hunks every byte must be identical.
+function completePatch(patch, before, after) {
+  if (!patch.startsWith('diff --git ') || patch.includes('\0') ||
+      (!patch.endsWith('\n') && !patch.endsWith('\n\\ No newline at end of file'))) return false;
+  const lines = patch.replace(/\n$/, '').split('\n');
+  let i = 1;
+  if (/^index [a-f0-9]+\.\.[a-f0-9]+(?: 100(?:644|755))?$/.test(lines[i])) i++;
+  if (!lines[i++]?.startsWith('--- ') || !lines[i++]?.startsWith('+++ ')) return false;
+  const oldLines = before.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const newLines = after.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  let old = 0;
+  let next = 0;
+  while (i < lines.length) {
+    const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: |$)/.exec(lines[i++]);
     if (!match) return false;
-    hunks++;
-    let before = Number(match[2] ?? 1);
-    let after = Number(match[4] ?? 1);
-    while (i + 1 < lines.length && !lines[i + 1].startsWith('@@') && !lines[i + 1].startsWith('diff --git ')) {
-      const line = lines[++i];
-      if (line.startsWith('\\')) {
-        if (line !== '\\ No newline at end of file' || !/^[ +\-]/.test(lines[i - 1])) return false;
-        continue;
-      }
-      if (line.startsWith('-')) before--;
-      else if (line.startsWith('+')) after--;
-      else if (line.startsWith(' ')) { before--; after--; }
-      else if (line === '' && i === lines.length - 1) break;
-      else return false;
-      if (before < 0 || after < 0) return false;
+    const removed = Number(match[2] ?? 1);
+    const added = Number(match[4] ?? 1);
+    const start = Number(match[1]) - (removed ? 1 : 0);
+    const target = Number(match[3]) - (added ? 1 : 0);
+    if (start < old || start > oldLines.length || start - old !== target - next) return false;
+    while (old < start) {
+      if (oldLines[old++] !== newLines[next++]) return false;
     }
-    if (before !== 0 || after !== 0) return false;
+    while (i < lines.length && !lines[i].startsWith('@@')) {
+      const line = lines[i++];
+      if (!/^[ +\-]/.test(line) || /^[+-]Subproject commit /.test(line)) return false;
+      const noNewline = lines[i] === '\\ No newline at end of file';
+      if (noNewline) i++;
+      const content = line.slice(1) + (noNewline ? '' : '\n');
+      if (line[0] !== '+' && oldLines[old++] !== content) return false;
+      if (line[0] !== '-' && newLines[next++] !== content) return false;
+    }
+    if (old !== start + removed || next !== target + added) return false;
   }
-  return hunks > 0;
+  return oldLines.slice(old).join('') === newLines.slice(next).join('');
 }
 
 const reminders = [
@@ -270,7 +351,7 @@ function inspect(changes) {
     if (!trigger) {
       if (!path || paths.length !== 1 || status !== 'M') {
         trigger = 'only edits to existing files can qualify';
-      } else if (typeof patch !== 'string' || !completePatch(patch) || typeof before !== 'string' || typeof after !== 'string') {
+      } else if (typeof patch !== 'string' || typeof before !== 'string' || typeof after !== 'string' || !completePatch(patch, before, after)) {
         trigger = 'missing, incomplete or uninspectable change';
       } else {
         try {

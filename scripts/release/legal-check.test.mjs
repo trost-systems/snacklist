@@ -128,12 +128,22 @@ test('hold markers and backend behavior', () => {
 test('a bare dependency line is inconclusive', () => assert.equal(check(['app/pubspec.lock'], '-  purchases_flutter: 8\n+  purchases_flutter: 9'), legal));
 
 function edit(path, before, after) {
-  const content = '-' + before.replaceAll('\n', '\n-') + '\n+' + after.replaceAll('\n', '\n+');
-  return { ...change([path], content), before, after };
+  const side = (sign, text) => sign + text.replace(/\n$/, '').replaceAll('\n', '\n' + sign) +
+    (text.endsWith('\n') ? '' : '\n\\ No newline at end of file');
+  const content = side('-', before) + '\n' + side('+', after);
+  const result = { ...change([path], content), before, after };
+  if (path.endsWith('package-lock.json')) result.unchangedManifest = '{}';
+  return result;
 }
 
 function decision(path, before, after) {
-  return classify([edit(path, before, after)]).decision;
+  const item = edit(path, before, after);
+  if (path.endsWith('package-lock.json')) {
+    try {
+      item.unchangedManifest = JSON.stringify(JSON.parse(before).packages['']);
+    } catch { /* Leave malformed input for the classifier. */ }
+  }
+  return classify([item]).decision;
 }
 
 test('#1021: only the bumped package matters, including its registry tarball and integrity', () => {
@@ -189,6 +199,111 @@ function lock(version, name = 'ws', license = 'MIT', parent = '') {
       resolved: 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + version + '.tgz' },
   } });
 }
+
+// Keep a real parent declaration and independent sibling, like #1021.
+function socialBump(mutate = () => {}) {
+  const manifest = { dependencies: { '@elevenlabs/elevenlabs-js': '2.85.0' } };
+  const file = version => {
+    const data = JSON.parse(lock(version));
+    const packages = data.packages;
+    packages[''] = { dependencies: { '@elevenlabs/elevenlabs-js': '2.85.0' } };
+    const parent = { version: '2.85.0', dependencies: { ws: '^8.18.3' } };
+    packages['node_modules/@elevenlabs/elevenlabs-js'] = parent;
+    mutate({ data, packages, root: packages[''], ws: packages['node_modules/ws'], parent, manifest });
+    return JSON.stringify(data);
+  };
+  const item = edit('marketing/social/package-lock.json', file('8.23.3'), file('8.23.4'));
+  item.unchangedManifest = JSON.stringify(manifest);
+  return item;
+}
+const socialDecision = mutate => classify([socialBump(mutate)]).decision;
+
+test('a: direct and nested overrides always require review', () => {
+  assert.equal(socialDecision(), safe);
+  for (const target of ['manifest', 'data', 'root', 'parent']) {
+    for (const overrides of [{ ws: '8.23.3' }, { foo: { ws: '8.23.3' } }]) {
+      assert.equal(socialDecision(parts => { parts[target].overrides = overrides; }), legal);
+    }
+  }
+});
+
+test('b: validate workspace declarations and reject workspace entries', () => {
+  const check = workspaces => socialDecision(({ manifest }) => { manifest.workspaces = workspaces; });
+  for (const value of [false, [false], {}, { packages: [1] }]) assert.equal(check(value), legal);
+  for (const value of [['apps/*'], { packages: ['apps/*'] }]) assert.equal(check(value), safe);
+  assert.equal(socialDecision(({ packages, ws }) => { packages['apps/ws'] = ws; }), legal);
+});
+
+test('c: validate flags, peer metadata, engines, binaries and funding', () => {
+  for (const field of ['dev', 'optional', 'devOptional', 'peer', 'link', 'inBundle', 'engines', 'bin', 'funding']) {
+    assert.equal(socialDecision(({ ws }) => { ws[field] = []; }), legal, field);
+  }
+  for (const meta of [[], { bufferutil: false }, { bufferutil: { optional: [] } }]) {
+    assert.equal(socialDecision(({ ws }) => { ws.peerDependenciesMeta = meta; }), legal);
+  }
+  assert.equal(socialDecision(({ ws }) => {
+    Object.assign(ws, { dev: true, engines: { node: '>=18' }, bin: './cli', funding: { url: 'https://example.org' } });
+  }), safe);
+});
+
+test('d: neither the root nor the upgraded package may be a link', () => {
+  for (const key of ['root', 'ws']) assert.equal(socialDecision(parts => { parts[key].link = true; }), legal);
+});
+
+test('e: nested paths require real parents and no dot segments', () => {
+  const move = name => socialDecision(({ packages, ws }) => {
+    delete packages['node_modules/ws'];
+    packages['node_modules/' + name + '/node_modules/ws'] = ws;
+  });
+  for (const name of ['.', '..', 'ghost', '@scope/ghost']) assert.equal(move(name), legal);
+  assert.equal(move('@elevenlabs/elevenlabs-js'), safe);
+});
+
+test('f: parent declarations must admit the original resolution too', () => {
+  assert.equal(socialDecision(({ parent }) => { parent.dependencies.ws = '8.23.4'; }), legal);
+});
+
+test('g: every root map must agree with the sibling on both sides', () => {
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+    assert.equal(socialDecision(({ root, ws }) => {
+      root[field] = { ...root[field], ws: ws.version };
+    }), legal);
+    assert.equal(socialDecision(({ manifest }) => {
+      manifest[field] = { ...manifest[field], ws: '^8.18.3' };
+    }), legal);
+  }
+});
+
+test('h: require the sibling and reconstruct both snapshots exactly', () => {
+  const item = socialBump();
+  const check = extra => classify([{ ...item, ...extra }]).decision;
+  assert.equal(check({ unchangedManifest: undefined }), legal);
+  assert.equal(check({ patch: change(item.paths, '-{}\n+{"x":true}').patch }), legal);
+  assert.equal(check({ patch: item.patch.replace('8.23.3', '8.23.2') }), legal);
+  assert.equal(check({ patch: item.patch.replace('8.23.4', '8.23.5') }), legal);
+  assert.equal(check({ patch: item.patch.replace('@@ -1', '@@ -2') }), legal);
+});
+
+test('patch reconstruction verifies context, gaps and the tail across hunks', () => {
+  const item = socialBump();
+  const lines = text => JSON.stringify(JSON.parse(text), null, 2).split('\n');
+  const old = lines(item.before);
+  const next = lines(item.after);
+  const start = old.findIndex((line, i) => line !== next[i]);
+  const patch = ['diff --git a/x b/x', '--- a/x', '+++ b/x',
+    '@@ -' + start + ',2 +' + start + ',2 @@', ' ' + old[start - 1],
+    '-' + old[start], '+' + next[start],
+    '@@ -' + (start + 3) + ',2 +' + (start + 3) + ',2 @@',
+    '-' + old[start + 2], '-' + old[start + 3], '+' + next[start + 2], '+' + next[start + 3],
+  ].join('\n') + '\n';
+  const check = () => classify([{ ...item, before: old.join('\n'), after: next.join('\n'), patch }]).decision;
+  assert.equal(check(), safe);
+  for (const index of [start - 1, start + 1, next.length - 1]) {
+    next[index] += ' ';
+    assert.equal(check(), legal);
+    next[index] = old[index];
+  }
+});
 
 test('direct and nested npm bumps require canonical identity and plain dependency specs', () => {
   for (const nested of [false, true]) {
@@ -276,7 +391,7 @@ test('sibling manifests must be well formed and satisfy even unchanged ranges', 
   }
   const check = unchangedManifest => classify([{ ...pair, unchangedManifest }]).decision;
   assert.equal(check('{"dependencies":{"ws":"1.2.3"}}'), legal);
-  assert.equal(check('{"dependencies":{"ws":"^1.2.3"}}'), safe);
+  assert.equal(check('{"dependencies":{"ws":"^1.2.3"}}'), legal);
   assert.equal(check('[]'), legal);
 });
 
@@ -418,6 +533,22 @@ test('only structurally verified same-action steps with proven forward SHA ances
     assert.equal(decision(ciPath, before, after), legal);
     git('update-ref', 'refs/legal-actions/actions/checkout', b);
     assert.equal(decision(ciPath, before, after), safe);
+    const check = source => decision(ciPath, source, source.replace(a, b));
+    // i: keys collide case-insensitively at every depth.
+    for (const source of [before + '\n        Uses: actions/checkout@main',
+      'Jobs: {}\n' + before, before + '\n        with: {path: a, PATH: b}']) {
+      assert.equal(check(source), legal, source);
+    }
+    // j: reject invalid field types even on unchanged steps and jobs.
+    assert.equal(check(before + '\n        with: {fetch-depth: 1}\n        env: {CI: true}'), safe);
+    for (const field of ['with: false', 'env: []', 'name: {}', 'if: []', 'timeout-minutes: false',
+      'continue-on-error: []', 'with: {bad: []}']) {
+      assert.equal(check(before + '\n        ' + field), legal, field);
+    }
+    for (const field of ['env: false', 'strategy: []', 'needs: {}', 'permissions: false',
+      'uses: org/repo/.github/workflows/test.yml@main']) { // k: reusable job with steps
+      assert.equal(check(before.replace('    steps:', '    ' + field + '\n    steps:')), legal, field);
+    }
     assert.equal(decision(ciPath, after, before), legal);
     for (const source of [
       'name: "quoted\n' + steps + step(a) + '\nend"',
@@ -849,7 +980,9 @@ test('empty and truncated patches fail closed', () => {
   }
   const truncated = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-' + lock('1.0.0') + '\n+' + lock('1.0.1');
   assert.equal(classify([{ ...edit(paths[0], lock('1.0.0'), lock('1.0.1')), patch: truncated }]).decision, legal);
-  assert.equal(classify([{ ...edit(paths[0], lock('1.0.0'), lock('1.0.1')), patch: `${truncated}\n\\ No newline at end of file` }]).decision, safe);
+  // The missing newline marker must apply to the correct side.
+  const full = edit(paths[0], lock('1.0.0'), lock('1.0.1'));
+  assert.equal(classify([{ ...full, patch: full.patch.trimEnd() }]).decision, safe);
   assert.equal(classify([{ ...edit(paths[0], lock('1.0.0'), lock('1.0.1')), patch: `${truncated}\n\\ invalid marker\n` }]).decision, legal);
 });
 test('manual metadata checks are reported', () => {
