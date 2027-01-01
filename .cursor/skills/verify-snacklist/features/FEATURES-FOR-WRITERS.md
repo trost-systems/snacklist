@@ -267,6 +267,8 @@ With reduced motion or animations disabled, the line through an item appears at 
 
 **Last verified for check-off motion.** 21 December 2026 on `9be289f9` in Flutter tests.
 
+The list scrolls behind the [Quick Add field](quick-add.md) and tabs. You can scroll the last item fully above the field. Last verified in Flutter tests on 1 January 2027 against `4dd1e5a9` with the floating bar fix (list screen blob `9429411f`).
+
 > **Market.** Keyboard focus stays in view above the pinned item field as a shopper moves through the list. [Check the flow](quick-add.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
 **Internal artwork check.** Look for separate pictures for chicken thighs and drumsticks, or fresh and frozen strawberries. “Garden fork”, “Dog chew” and „Schlosserhammer“ also have their own drawings. The app avoids guessing between “Frozen corn or peas”. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter product matching tests.
