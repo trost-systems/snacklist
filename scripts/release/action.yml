@@ -1,0 +1,5 @@
+name: Record PM report
+description: Run the protected checker with the Actions artifact runtime.
+runs:
+  using: node24
+  main: pm-check.mjs

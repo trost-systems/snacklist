@@ -2,7 +2,7 @@
 
 **PM approved this table on January 1, 2027. Legal's part is still pending.**
 Peter approved separating PM and Legal decisions (GS2) that day. This
-report runs outside CI, merge automation and required checks. Legal
+CI report stays outside merge automation and required checks. Legal
 protects changes to this document independently.
 Existing Legal conditions, including any PM check and green `ci-ok`, still apply.
 
@@ -69,25 +69,29 @@ merged in #1038 (`e9c4f765`), and it stays report-only until the two-week review
 summary listing each case where the checker and PM disagreed, then decide
 whether the checker should gate anything.
 
-Run `node scripts/release/pm-check.mjs --base origin/main --head HEAD --json`
-with an optional `--pr N`. The CLI reports the rule for each file changed
-since the merge base and one overall `pm` verdict for the PR.
+The **PM report** workflow runs automatically for PRs targeting main. It
+runs the checker from the protected base on a GitHub-hosted runner and
+reads the PR head only as Git data. The checker verifies the exact head
+with `gh pr view N --json headRefOid` before computing the diff and again
+before uploading. A mismatch, failed lookup, failed diff or missing upload
+receipt fails the report job. This job is outside `ci-ok`.
 
-For L11 the operator appends each one-line report to
-`$HOME/.local/state/snacklist/pm-check.jsonl` outside the checkout.
-Create the directory once with `mkdir -p "$HOME/.local/state/snacklist"`.
-For each PR run
+For L11, use only a successful `pull_request_target` run of
+`.github/workflows/pm-check.yml` from main. Open its immutable
+`pm-check-<run ID>-<attempt>` artifact and check `report.json` for the
+current PR number, full head SHA, verdict and `complete: true` in `record`.
+Each rerun creates a separate artifact subject to GitHub retention. Ignore
+stale heads and artifacts from other workflows. The report lists each
+changed file since the merge base and its rule.
 
-```sh
-node scripts/release/pm-check.mjs --pr "$PR" --base origin/main --head "$HEAD_SHA" --json |
-  tee -a "$HOME/.local/state/snacklist/pm-check.jsonl"
-```
+For a local dry run use
+`node scripts/release/pm-check.mjs --base origin/main --head HEAD --json`.
+It records nothing and returns `complete: false`. A run with `--pr N`
+requires the workflow's artifact runtime.
 
-Verify the saved `record` contains the PR number (`pr`), resolved commit
-actually checked (`head`), `verdict` and `complete: true`. Missing `--pr`
-gives `pr: null`. A missing number or a failed diff leaves an incomplete
-record. Rerun with the exact PR and head. The checker only prints JSON.
-It writes no files and performs no merge, push, label change or gating.
+**L11 step 3 is pending.** PM must approve the changed `pm-check.mjs`.
+Recording does not replace a PM check. A new Legal ask is required before
+`pm_not_required` can count.
 
 - Any product path makes the verdict `pm_required`, even alongside uncertain
   files. This includes #1035 and P3 `fixed` lines because paths cannot

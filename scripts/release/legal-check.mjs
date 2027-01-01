@@ -277,6 +277,7 @@ function actionBump(before, after) {
 
 function allowed(path, before, after, changes, unchangedManifest) {
   if (!before || !after || before === after || /[\0\r\u2028\u2029]/.test(before + after)) return false;
+  if (path === '.github/workflows/pm-check.yml') return false;
   if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(path)) return actionBump(before, after);
   const file = path.split('/').at(-1);
   if (file !== 'package.json' && file !== 'package-lock.json') return false;

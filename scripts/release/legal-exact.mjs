@@ -106,6 +106,8 @@ function reviewedDelegates(head, run, text) {
   return matches === expected.map(([path, line]) => head + ':' + path + '\0' + line + '\n').join('');
 }
 
+const entrypoints = ['*.dart', ':(exclude)app/test/**'];
+
 // Bind the More route subtree (including paths and dynamic page bindings)
 // and its callers without pinning unrelated redirects or other tabs.
 function reviewedRoutes(head, run, text) {
@@ -114,12 +116,27 @@ function reviewedRoutes(head, run, text) {
   const digest = source => createHash('sha256').update(source).digest('hex');
   if (!subtree || digest(subtree[0]) !== 'e4053afb7a334b1d1b67ff1a7cf90b77ed6b231772089bf6e36181b6455fca2a') return false;
 
-  // Keep the path, order and full text of every matching line, dropping
-  // only the revision prefix. An extra reference in an existing file counts.
-  const pattern = 'MoreScreen|MorePage|moreTabRoutes|appSettingsPath|/more/settings|morePath|appRoutes|buildRouter';
-  const uses = text(run(['grep', '-azE', pattern, head, '--', 'app/lib/*.dart']));
+  // Branch order is positional. Bind both stacks to the tab indices and
+  // goBranch argument, leaving unrelated routes and shell styling free.
+  const driver = text(run(['cat-file', 'blob', head + ':app/test_driver/paywall_review.dart']));
+  const tabs = text(run(['cat-file', 'blob', head + ':app/lib/shell/shell.dart']));
+  const pinned = (source, pattern, hash) => digest(pattern.exec(source)?.[0] ?? '') === hash;
+  if (!pinned(router, /^ {2}StatefulShellRoute\.indexedStack\(\n[\s\S]*?^ {2}\),\n/m,
+      '00c4beedeb5a9178bb98a1ebb8ae6d231f2b1a37f886adad358776ba0f36dd36')) return false;
+  if (!pinned(driver, /^ {6}StatefulShellRoute\.indexedStack\(\n[\s\S]*?^ {6}\),\n/m,
+      '98bf81bd1b0be0258eaf6e720155bf025738f4f5cd221654f97fec8e843f4688')) return false;
+  if (!pinned(tabs, /^enum ShellTab\(\n[\s\S]*?^}\n/m,
+      '37ea464c87a6652e0c76fbeec3023d6e178b4ec76a94a14709672ddf8e381c43')) return false;
+  if (!pinned(tabs, /^ {4}widget\.shell\.goBranch\(\n[\s\S]*?^ {4}\);\n/m,
+      'df391839f4736e62213e0d4366c0468c420a0dc517ed5288445d60947a7fb6cd')) return false;
+
+  // Include executable drivers, benchmarks and widgetbook. Keep the path,
+  // order and text of every matching line, dropping only the revision.
+  const pattern = 'MoreScreen|MorePage|moreTabRoutes|appSettingsPath|/more/settings|morePath|appRoutes|buildRouter|StatefulShell|ShellTab|goBranch' +
+    '|destination\\.branch|widget\\.shell\\.currentIndex|_select\\(shown';
+  const uses = text(run(['grep', '-azE', pattern, head, '--', ...entrypoints]));
   const lines = uses.split('\n').map(line => line.slice(head.length + 1)).join('\n');
-  return digest(lines) === '4158584f23978c067b1a5068faf89adc755a2731fd6e8c8d1eb17e416d67277d';
+  return digest(lines) === '41a9ba0d39bdce90fb130e88b9b4e835fedda04a5b5d9994149b1873c98e4a71';
 }
 
 function placed(head, keys, run, text) {
@@ -133,7 +150,7 @@ function placed(head, keys, run, text) {
   const reviewed = ['app/lib/trip/detection.dart', 'app/lib/settings/settings_screen.dart', parity, ...outputs];
   if (!headings.split('\0').slice(0, -1).every(entry => reviewed.includes(entry.slice(head.length + 1)))) return false;
   const uses = text(run(['grep', '-ialzF', ...keys.flatMap(key => ['-e', key]), head, '--', '*.dart'])) +
-    text(run(['grep', '-ialzF', '-e', 'SettingsScreen', '-e', 'DetectTripsSettings', head, '--', 'app/lib/*.dart']));
+    text(run(['grep', '-ialzF', '-e', 'SettingsScreen', '-e', 'DetectTripsSettings', head, '--', ...entrypoints]));
   return uses.split('\0').slice(0, -1).every(entry => {
     const path = entry.slice(head.length + 1);
     return Object.hasOwn(placement, path) || outputs.includes(path);

@@ -1,0 +1,38 @@
+name: PM report
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Only the protected base supplies code. Never check out the PR.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git fetch --no-tags origin "refs/pull/$PR/head"
+        env:
+          PR: ${{ github.event.pull_request.number }}
+      # Run the pinned uploader synchronously inside the checker so that a
+      # failed upload cannot be reported as a completed check.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: actions/upload-artifact
+          ref: cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          path: pm-uploader
+          persist-credentials: false
+      - uses: ./scripts/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PM_PR: ${{ github.event.pull_request.number }}
+          PM_HEAD: ${{ github.event.pull_request.head.sha }}
