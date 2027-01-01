@@ -1,0 +1,26 @@
+{
+  "columns": [
+    "Option",
+    "Reach",
+    "Enable",
+    "Discovery",
+    "Rows",
+    "310% overflow"
+  ],
+  "rows": [
+    ["Today", "—", "—", "Manual folding only", 9, 0],
+    ["CP1", 2, 3, "More → Settings → Display", 9, 0],
+    ["CP2", 1, 2, "Visible ⋯, purpose hidden", 9, 0],
+    ["CP3", 1, 2, "Labeled Display action", 8, 0],
+    ["CP4", 1, 2, "First manual fold, then Settings", 9, 0],
+    ["CP5", 1, 2, "List ⋯ suggests local scope", 9, 0]
+  ],
+  "method": "390 × 844, Many. Reach and Enable are cumulative taps from List at 100%. CP4 uses its first tip and CP5 the global switch. At 100%, rows count fully visible groceries before interaction. Overflow counts clipped elements at 310% across EN/DE and both themes. Vertical scrolling is allowed.",
+  "recommendation": "Recommend CP1 because Display gives device preferences like row density and startup state a predictable home without taking list space. Runner-up CP2 saves a tap, but the ellipsis hides its purpose.",
+  "questions": [
+    "CP-Q1 Which lists inherit the preference? Default to all lists on this device, including new ones.",
+    "CP-Q2 When should it apply? Default to cold opens only. Keep manual changes through tab switches and resumes.",
+    "CP-Q3 Should individual lists override the default? Default to no overrides unless CP5 wins.",
+    "CP-Q4 How often should the tip appear? Default to once per device after the first manual collapse, with Settings available afterward."
+  ]
+}

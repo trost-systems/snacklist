@@ -40,7 +40,15 @@
     "onboardingExitBody": "What you've entered so far stays saved on this device.",
     "onboardingExitStay": "Continue setup",
     "onboardingExitDiscard": "Discard progress",
-    "done": "Done"
+    "done": "Done",
+    "tabList": "List",
+    "tabMore": "More",
+    "listEdit": "Edit",
+    "account": "Account",
+    "settingsTitle": "Settings",
+    "language": "Language",
+    "settingsPush": "Notifications & Reminders",
+    "marketPersonalSettings": "List colour, appearance and language"
   },
   "de": {
     "startGo": "Los geht's",
@@ -83,6 +91,14 @@
     "onboardingExitBody": "Was du bisher eingegeben hast, bleibt auf diesem Gerät gespeichert.",
     "onboardingExitStay": "Weiter einrichten",
     "onboardingExitDiscard": "Fortschritt verwerfen",
-    "done": "Fertig"
+    "done": "Fertig",
+    "tabList": "Liste",
+    "tabMore": "Mehr",
+    "listEdit": "Anpassen",
+    "account": "Konto",
+    "settingsTitle": "Einstellungen",
+    "language": "Sprache",
+    "settingsPush": "Benachrichtigungen & Erinnerungen",
+    "marketPersonalSettings": "Listenfarbe, Darstellung und Sprache"
   }
 }

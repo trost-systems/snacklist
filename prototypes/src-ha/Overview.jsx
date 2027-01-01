@@ -5,6 +5,14 @@ const PR = "https://github.com/trost-systems/snacklist/pull/";
 // Rounds hosted on this deployment link to their page; older rounds live on their own draft PR.
 const ROUNDS = [
   {
+    href: "/display/cp/",
+    code: "CP1–CP5",
+    title: "Display customizations",
+    date: "1 January 2027",
+    question:
+      "Where should display customizations like 'start lists collapsed' live?",
+  },
+  {
     href: "/heard/ha/",
     code: "HA1–HA5",
     title: "Where did you hear about Snacklist?",
@@ -12,7 +20,7 @@ const ROUNDS = [
     question: "When should we ask how someone discovered Snacklist?",
   },
   {
-    href: PR + 939,
+    href: "/access/ak/",
     code: "AK1–AK5",
     title: "Integrations & Access",
     date: "23 December 2026",
@@ -20,7 +28,7 @@ const ROUNDS = [
       "How should progressive disclosure present connectors and the OAuth guide first, with keys only under Advanced, on Market only?",
   },
   {
-    href: PR + 792,
+    href: "/add/dm/",
     code: "DM1–DM5",
     title: "Add, merge, tick off",
     date: "28 November 2026",
@@ -28,7 +36,7 @@ const ROUNDS = [
       "When the typed text matches an item already on the list, how should the add sheet say what adding, merging and ticking off do, in words anyone can follow?",
   },
   {
-    href: PR + 787,
+    href: "/add/ae/",
     code: "AE1–AE5",
     title: "Adding, with the list in view",
     date: "27 November 2026",
@@ -36,7 +44,7 @@ const ROUNDS = [
       "How should the add state show that the list is still there, where a new item lands, and what happens to an item already on the list?",
   },
   {
-    href: PR + 781,
+    href: "/focus/fh/",
     code: "FH1–FH5",
     title: "Focus highlight",
     date: "27 November 2026",
@@ -44,7 +52,7 @@ const ROUNDS = [
       "How should the app show the focused element without the ring making the spacing to its neighbours look off?",
   },
   {
-    href: PR + 728,
+    href: "/reminders/sr/",
     code: "SR1–SR5",
     title: "Shopping reminders",
     date: "26 November 2026",
@@ -52,7 +60,7 @@ const ROUNDS = [
       "How should a person add and manage several shopping reminders, each with its own day and time?",
   },
   {
-    href: PR + 723,
+    href: "/onboarding/t/",
     code: "T1–T5",
     title: "Onboarding transitions",
     date: "25 November 2026",
@@ -206,9 +214,8 @@ export function Overview() {
         <p className="overview-kicker">Snacklist</p>
         <h1>Prototype rounds</h1>
         <p className="overview-lede">
-          Each round answers one design question with five distinct options.
-          Newest first. HA opens here. Older rounds link to GitHub. T links to
-          the implementation PR.
+          Newest first. Earlier standalone experiments link to their original
+          pull requests.
         </p>
       </header>
       <ol className="overview-list">

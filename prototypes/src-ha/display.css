@@ -1,0 +1,297 @@
+.cp-round {
+  max-width: calc(2 * 390px + 4 * var(--hl-space-9));
+}
+.cp-guide,
+.cp-demo {
+  min-width: 0;
+}
+.cp-demo > .ak-pills {
+  margin-bottom: var(--s);
+}
+.cp-round .stage {
+  grid-template-columns: minmax(0, 1fr) 390px;
+}
+.cp-data {
+  padding: var(--m);
+  font-size: var(--mk-detail-size);
+}
+.cp-data th,
+.cp-data td {
+  padding: var(--s) var(--hl-space-1);
+}
+.cp-data th {
+  vertical-align: bottom;
+}
+.cp {
+  --line: var(--hl-border-width-thin) solid var(--mk-divider);
+  --edge: var(--hl-border-width) solid var(--mk-boundary);
+  --corner: var(--mk-round) var(--mk-tight);
+  --target: var(--hl-size-target);
+  --unit: var(--hl-space-1);
+}
+.cp button {
+  min-height: var(--target);
+  padding: var(--s);
+  font: var(--type-action);
+}
+.cp-bar,
+.cp-heading,
+.cp-heading button,
+.cp-row,
+.cp-entry,
+.cp-toggle,
+.cp-add,
+.cp nav button {
+  display: flex;
+  align-items: center;
+  gap: var(--s);
+}
+.cp-bar {
+  background: var(--mk-cover);
+  color: var(--mk-on-cover);
+  padding: var(--s) var(--m) var(--m);
+  border-radius: 0 0 var(--mk-round) var(--mk-round);
+  font: var(--type-section);
+  font-size: var(--mk-item);
+}
+.cp-bar button {
+  font-size: var(--mk-button);
+  border: var(--hl-border-width) solid currentColor;
+  border-radius: var(--corner);
+  min-width: var(--target);
+  padding-inline: var(--hl-space-3);
+}
+.cp-bar button:first-child {
+  margin-right: auto;
+  background: var(--mk-paper);
+  color: var(--mk-text);
+}
+.cp button.cp-display {
+  font-size: var(--mk-button);
+  background: var(--mk-field);
+  border-bottom: var(--line);
+}
+.cp .scroll {
+  padding: var(--s) var(--m);
+  gap: 0;
+  min-height: 0;
+}
+.cp .scroll h4 {
+  margin: var(--m) 0 var(--s);
+  font: var(--type-section);
+}
+.cp .scroll p {
+  font: var(--type-detail);
+  margin: var(--s) 0 var(--m);
+  color: var(--mk-detail);
+}
+.cp-heading button {
+  font: var(--type-section);
+  text-align: left;
+  padding-inline: 0;
+  min-height: calc(var(--target) + var(--unit));
+}
+.cp-heading button:first-child,
+.cp-heading i {
+  flex: 1;
+}
+.cp-heading button + button {
+  justify-content: center;
+  min-width: var(--target);
+  background: var(--mk-field);
+  border-radius: var(--corner);
+}
+.cp-heading i {
+  border-top: var(--line);
+}
+.cp-heading b {
+  background: var(--mk-selection);
+  color: var(--mk-on-selection);
+  font: var(--type-action);
+  padding: var(--unit) var(--s);
+  border-radius: var(--mk-smallRound) var(--mk-smallTight);
+  flex: none;
+}
+.cp-row {
+  font: var(--type-row);
+  min-height: var(--target);
+  padding-block: var(--mk-tight);
+}
+.cp-row + .cp-row {
+  border-top: var(--line);
+}
+.cp-row img {
+  width: var(--hl-space-6);
+}
+.cp-row input {
+  appearance: none;
+  min-height: 0;
+  padding: 0;
+  margin: 0 var(--s) 0 0;
+  width: var(--l);
+  height: var(--l);
+  flex: none;
+  border: var(--edge);
+  border-radius: var(--mk-checkRound) var(--mk-checkTight);
+}
+.cp-row input:checked {
+  background: var(--mk-selection);
+  box-shadow: inset 0 0 0 var(--unit) var(--mk-paper);
+}
+.cp-row input:checked ~ span {
+  text-decoration: line-through;
+}
+.cp-row em {
+  font: var(--type-detail);
+  color: var(--mk-detail);
+  margin-left: auto;
+  flex: none;
+}
+.cp-add,
+.cp nav,
+.cp-tip {
+  background: var(--mk-field);
+  border: var(--edge);
+  border-radius: var(--corner);
+}
+.cp-add {
+  margin: var(--s) var(--m);
+  padding: var(--s) var(--m);
+  min-height: calc(var(--target) + var(--unit));
+  color: var(--mk-detail);
+  justify-content: space-between;
+  font: var(--type-body);
+}
+.cp-add b {
+  font-size: var(--mk-item);
+}
+.cp nav {
+  margin: var(--unit) auto var(--m);
+  padding: var(--unit);
+  width: 80%;
+  gap: 0;
+}
+.cp nav button {
+  justify-content: center;
+  flex: 1;
+  font-size: min(calc(var(--hl-type-label-size) * var(--ts)), var(--mk-title));
+  border-radius: var(--mk-smallRound) var(--mk-smallTight);
+}
+.cp nav svg {
+  width: var(--l);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--hl-border-width);
+  stroke-linecap: round;
+}
+.cp[data-large="true"] nav {
+  width: 95%;
+}
+.cp .cp-entry,
+.cp button.cp-toggle {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  padding: var(--m) 0;
+  border-bottom: var(--line);
+  font: var(--type-row);
+}
+.cp-toggle i {
+  flex: none;
+  background: var(--mk-field);
+  border: var(--edge);
+  border-radius: var(--hl-radius-full);
+  padding: var(--unit);
+  width: calc(var(--target) + var(--s));
+  display: flex;
+}
+.cp-toggle i:before {
+  content: "";
+  width: var(--l);
+  height: var(--l);
+  border-radius: 50%;
+  background: var(--mk-boundary);
+}
+.cp-toggle[aria-checked="true"] i {
+  background: var(--mk-selection);
+  justify-content: flex-end;
+}
+.cp-toggle[aria-checked="true"] i:before {
+  background: var(--mk-on-selection);
+}
+.cp-tip {
+  padding: var(--s) var(--m);
+  background: var(--mk-highlight);
+  border-color: var(--mk-divider);
+}
+.cp button.cp-done {
+  width: 100%;
+  background: var(--mk-action);
+  color: var(--mk-on-action);
+  border-radius: var(--corner);
+}
+.cp-overlay {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--mk-notice) 35%, transparent);
+  display: flex;
+  align-items: end;
+}
+.cp-overlay .scroll {
+  background: var(--mk-paper);
+  border-radius: var(--mk-round) var(--mk-round) 0 0;
+  padding: var(--m);
+  max-height: 95%;
+  min-width: 0;
+}
+.cp-menu {
+  align-items: start;
+  padding: var(--hl-space-9) var(--s) 0 var(--hl-space-6);
+}
+.cp-menu .scroll {
+  border-radius: var(--corner);
+}
+.cp button.cp-close {
+  align-self: end;
+  font-size: var(--mk-title);
+  width: var(--target);
+  background: var(--mk-field);
+  border-radius: 50%;
+}
+@media (max-width: 800px) {
+  .cp-round .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cp-guide {
+    display: contents;
+  }
+  .cp-demo {
+    align-self: center;
+    max-width: 100%;
+    width: 390px;
+  }
+  .cp-data {
+    order: 1;
+  }
+}
+.cp[data-large="true"] .cp-heading button:first-child {
+  flex-wrap: wrap;
+}
+.cp[data-large="true"] .cp-heading i {
+  display: none;
+}
+.cp[data-large="true"] .cp-heading button + button {
+  font-size: var(--mk-item);
+}
+.cp[data-large="true"] .cp-heading {
+  align-items: start;
+}
+.cp[data-large="true"] .cp-heading b,
+.cp[data-large="true"] .cp-heading span {
+  font-size: var(--mk-title);
+}
+.cp[data-large="true"] .cp-add {
+  line-height: var(--hl-type-label-line);
+}

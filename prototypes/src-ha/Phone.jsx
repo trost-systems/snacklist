@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import copy from "./copy.json";
-function StatusBar() {
+export function StatusBar() {
   return (
     <div className="ak-status" aria-hidden="true">
       <span>9:41</span>

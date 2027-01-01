@@ -37,6 +37,23 @@ for (const [i, palette] of dart
       .join("") +
     "}";
 }
+const type = read("../../app/lib/design/market_type.g.dart", "utf8");
+for (const [, name, family, size, weight, line] of type.matchAll(
+  /static const (\w+) = TextStyle\(\s+fontFamily: HlFont\.(\w+),\s+fontSize: ([\d.]+),\s+fontWeight: FontWeight.w(\d+),\s+height: ([\d.]+)/g,
+)) {
+  css +=
+    "\n.cp{--type-" +
+    name +
+    ":" +
+    weight +
+    " calc(" +
+    size +
+    "px * var(--ts))/" +
+    line +
+    " var(--mk-font-" +
+    family +
+    ");}";
+}
 write("market.css", css);
 for (const name of [
   "last-drop",
@@ -57,7 +74,7 @@ const strings = {};
 for (const lang of ["en", "de"]) {
   const arb = JSON.parse(read("../../app/l10n/app_" + lang + ".arb"));
   strings[lang] = Object.fromEntries(
-    "startGo startLogIn marketLastDrop marketRemember analyticsConsentTitle analyticsConsentBody analyticsConsentPrivacyLink analyticsAccept analyticsDecline onboardingProgress flatFirst marketNameStores listMain marketLocalDraft marketLocalInfo marketStarterOil marketStarterMilk marketStarterSalt marketStarterPaste needListTitle addFieldHint marketStartEmpty joinWithCode onboardingSkip onboardingNext flatNameTitle nameBody listNameLabel storesStepTitle onboardingStoresHint accountStepTitle marketAccountSave signUp signInWithGoogle hintInviteTitle later onboardingExitTitle onboardingExitBody onboardingExitStay onboardingExitDiscard done"
+    "startGo startLogIn marketLastDrop marketRemember analyticsConsentTitle analyticsConsentBody analyticsConsentPrivacyLink analyticsAccept analyticsDecline onboardingProgress flatFirst marketNameStores listMain marketLocalDraft marketLocalInfo marketStarterOil marketStarterMilk marketStarterSalt marketStarterPaste needListTitle addFieldHint marketStartEmpty joinWithCode onboardingSkip onboardingNext flatNameTitle nameBody listNameLabel storesStepTitle onboardingStoresHint accountStepTitle marketAccountSave signUp signInWithGoogle hintInviteTitle later onboardingExitTitle onboardingExitBody onboardingExitStay onboardingExitDiscard done tabList tabMore listEdit account settingsTitle language settingsPush marketPersonalSettings"
       .split(" ")
       .map((k) => [k, arb[k]]),
   );
@@ -77,3 +94,19 @@ await build({
 });
 mkdirSync("../heard/ha", { recursive: true });
 copy("../index.html", "../heard/ha/index.html");
+
+mkdirSync("../display/cp", { recursive: true });
+copy("../index.html", "../display/cp/index.html");
+for (const [alias, target] of Object.entries({
+  round: "onboarding/t",
+  ha: "heard/ha",
+  heard: "heard/ha",
+  cp: "display/cp",
+  display: "display/cp",
+})) {
+  mkdirSync("../" + alias, { recursive: true });
+  write(
+    "../" + alias + "/index.html",
+    `<!doctype html><meta charset="utf-8"><script>location.replace("/${target}/"+location.search+location.hash)</script><a href="/${target}/">Open round</a>`,
+  );
+}

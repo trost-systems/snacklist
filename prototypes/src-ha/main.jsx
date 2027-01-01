@@ -7,6 +7,8 @@ import "./market.css";
 import "./base.css";
 import "./style.css";
 
+import { DisplayRound } from "./DisplayRound";
+import "./display.css";
 function Round() {
   const [params, update] = useState(new URLSearchParams(location.search));
   const [run, restart] = useState({ key: 0 });
@@ -181,6 +183,23 @@ function Round() {
     </main>
   );
 }
-createRoot(document.getElementById("root")).render(
-  location.pathname.startsWith("/heard/ha") ? <Round /> : <Overview />,
-);
+const path = location.pathname;
+const oldOption = new URLSearchParams(location.search).get("o");
+const shortcut =
+  path === "/" &&
+  (/^ha[1-5]$/i.test(oldOption)
+    ? "/heard/ha/"
+    : /^cp[1-5]$/i.test(oldOption)
+      ? "/display/cp/"
+      : null);
+if (shortcut) location.replace(shortcut + location.search + location.hash);
+else
+  createRoot(document.getElementById("root")).render(
+    path.startsWith("/display/cp") ? (
+      <DisplayRound />
+    ) : path.startsWith("/heard/ha") ? (
+      <Round />
+    ) : (
+      <Overview />
+    ),
+  );
