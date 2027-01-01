@@ -21,7 +21,7 @@ test('both download blocks pass only campaign fields to the stores', () => {
   }
 });
 
-test('all nine planned slots reach both stores with distinct Apple alphanumeric tokens of at most 30 characters', () => {
+test('all 18 planned slots reach both stores with distinct Apple alphanumeric tokens of at most 30 characters', () => {
   const tokens = new Set();
   for (const slot of POST_SLOTS) {
     const [, campaign, source] = slot.split('-');
@@ -33,7 +33,7 @@ test('all nine planned slots reach both stores with distinct Apple alphanumeric 
     tokens.add(token);
     assert.equal(campaignLink(googlePlay, search), googlePlay + '&referrer=' + encodeURIComponent(search));
   }
-  assert.equal(tokens.size, 9);
+  assert.equal(tokens.size, 18);
 });
 
 test('a source or campaign that disagrees with the slot leaves both links untouched', () => {

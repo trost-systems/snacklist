@@ -11,6 +11,9 @@ export const POST_SLOTS = [
   'w1-founder-linkedin-1', 'w1-founder-x-1', 'w1-founder-linkedin-2',
   'w1-brand-x-1', 'w1-brand-linkedin-1', 'w1-founder-x-2',
   'w1-brand-x-2', 'w1-founder-x-3', 'w1-brand-linkedin-2',
+  'w2-founder-linkedin-1', 'w2-founder-x-1', 'w2-founder-linkedin-2',
+  'w2-brand-x-1', 'w2-brand-linkedin-1', 'w2-founder-x-2',
+  'w2-brand-x-2', 'w2-founder-x-3', 'w2-brand-linkedin-2',
 ];
 
 // Only pass complete campaign tags. Never copy the incoming query into a store URL.
