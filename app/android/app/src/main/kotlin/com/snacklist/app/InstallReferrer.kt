@@ -9,6 +9,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 // Serialize claims across engines, including a cancellation racing file creation.
 private val worker = Executors.newSingleThreadExecutor()
@@ -42,7 +43,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
     }
 
     private inner class Request(private val result: MethodChannel.Result) : InstallReferrerStateListener {
-        @Volatile private var cancelled = false
+        private val state = AtomicReference(ReadState.PENDING)
         private lateinit var marker: File
         private var client: InstallReferrerClient? = null
         private val timeout = Runnable { finish(null) }
@@ -55,7 +56,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
                     !marker.exists()
                 }.getOrDefault(false)
                 main.post {
-                    if (!cancelled && needed) {
+                    if (state.get() == ReadState.PENDING && needed) {
                         try {
                             client = InstallReferrerClient.newBuilder(context).build()
                             client?.startConnection(this)
@@ -77,10 +78,10 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
             worker.execute {
                 val raw = readOnce(
                     marker,
-                    { cancelled },
+                    state,
                     { client?.installReferrer?.installReferrer },
                 )
-                if (!cancelled) main.post { finish(raw) }
+                main.post { finish(raw) }
             }
         }
 
@@ -90,23 +91,34 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
 
         // All completion paths run on main. Late callbacks never reply twice.
         fun finish(raw: String?) {
-            if (cancelled) return
-            cancelled = true
+            val previous = state.getAndSet(ReadState.FINISHED)
+            if (previous == ReadState.FINISHED) return
             main.removeCallbacks(timeout)
             pending = null
+            if (previous == ReadState.READING) {
+                // Queue behind the Binder call without blocking main on withdrawal or timeout.
+                worker.execute { main.post { disconnect() } }
+            } else {
+                disconnect()
+            }
+            result.success(raw)
+        }
+
+        private fun disconnect() {
             runCatching { client?.endConnection() }
             client = null
-            result.success(raw)
         }
     }
 }
 
+internal enum class ReadState { PENDING, READING, FINISHED }
+
 // Claim only after setup succeeds. A Binder failure still counts as a read.
-internal fun readOnce(marker: File, cancelled: () -> Boolean, read: () -> String?): String? =
+internal fun readOnce(marker: File, state: AtomicReference<ReadState>, read: () -> String?): String? =
     try {
-        if (cancelled() || !marker.createNewFile()) {
+        if (state.get() != ReadState.PENDING || !marker.createNewFile()) {
             null
-        } else if (cancelled()) {
+        } else if (!state.compareAndSet(ReadState.PENDING, ReadState.READING)) {
             marker.delete()
             null
         } else {

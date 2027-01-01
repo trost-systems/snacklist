@@ -3,6 +3,7 @@ package com.snacklist.app
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -15,9 +16,33 @@ class InstallReferrerTest {
 
     @Test
     fun cancellationDuringClaimLeavesNoMarkerOrRead() {
-        val marker = File(folder.root, "read")
-        assertNull(readOnce(marker, { marker.exists() }) { error("unexpected read") })
+        val state = AtomicReference(ReadState.PENDING)
+        val marker = object : File(folder.root, "read") {
+            override fun createNewFile(): Boolean {
+                // Withdraw after the initial check and file creation, just before the Binder claim.
+                check(super.createNewFile())
+                assertEquals(ReadState.PENDING, state.getAndSet(ReadState.FINISHED))
+                return true
+            }
+        }
+        var reads = 0
+        assertNull(readOnce(marker, state) { reads++; "unexpected" })
+        assertEquals(ReadState.FINISHED, state.get())
+        assertEquals(0, reads)
         assertFalse(marker.exists())
+        assertEquals("retry", readOnce(File(folder.root, "read"), AtomicReference(ReadState.PENDING)) { "retry" })
+    }
+
+    @Test
+    fun withdrawalDuringReadKeepsMarker() {
+        val state = AtomicReference(ReadState.PENDING)
+        val marker = File(folder.root, "read")
+        readOnce(marker, state) {
+            assertEquals(ReadState.READING, state.getAndSet(ReadState.FINISHED))
+            "private"
+        }
+        assertEquals(ReadState.FINISHED, state.get())
+        assertEquals("", marker.readText())
     }
 
     @Test
@@ -30,9 +55,9 @@ class InstallReferrerTest {
         try {
             System.setOut(PrintStream(output))
             System.setErr(PrintStream(output))
-            assertEquals("private", readOnce(marker, { false }) { reads++; "private" })
-            assertNull(readOnce(marker, { false }) { reads++; "duplicate" })
-            assertNull(readOnce(File(folder.root, "failure"), { false }) { error("private") })
+            assertEquals("private", readOnce(marker, AtomicReference(ReadState.PENDING)) { reads++; "private" })
+            assertNull(readOnce(marker, AtomicReference(ReadState.PENDING)) { reads++; "duplicate" })
+            assertNull(readOnce(File(folder.root, "failure"), AtomicReference(ReadState.PENDING)) { error("private") })
         } finally {
             System.setOut(out)
             System.setErr(err)
