@@ -25,13 +25,14 @@ export function campaignLink(href, search) {
   const medium = single('utm_medium');
   const campaign = single('utm_campaign');
   const content = single('utm_content');
-  if (!['x', 'linkedin'].includes(source) || medium !== 'organic' ||
-      !['founder', 'brand'].includes(campaign) || !POST_SLOTS.includes(content)) return href;
+  if (medium !== 'organic' || !POST_SLOTS.includes(content)) return href;
+  const [, slotCampaign, slotSource] = content.split('-');
+  if (campaign !== slotCampaign || source !== slotSource) return href;
 
   const url = new URL(href);
   if (href === STORE_URLS.appStore) {
     url.searchParams.set('pt', APP_STORE_CAMPAIGN.pt);
-    url.searchParams.set('ct', `${source}-${campaign}-${content}`.slice(0, 40));
+    url.searchParams.set('ct', content.replaceAll('-', ''));
     url.searchParams.set('mt', APP_STORE_CAMPAIGN.mt);
   } else {
     const tags = new URLSearchParams({ utm_source: source, utm_medium: medium, utm_campaign: campaign, utm_content: content });

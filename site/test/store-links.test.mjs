@@ -15,24 +15,31 @@ test('both download blocks pass only campaign fields to the stores', () => {
     const links = () => badges.map((a) => a.getAttribute('href'));
     assert.deepEqual(links(), [appStore, googlePlay, appStore, googlePlay]);
     tagStoreBadges(page, search);
-    const apple = appStore + '?pt=128982820&ct=linkedin-founder-w1-founder-linkedin-1&mt=8';
+    const apple = appStore + '?pt=128982820&ct=w1founderlinkedin1&mt=8';
     const play = googlePlay + '&referrer=' + encodeURIComponent(tags);
     assert.deepEqual(links(), [apple, play, apple, play]);
   }
 });
 
-test('all nine planned slots reach both stores with distinct Apple tokens of at most 40 characters', () => {
+test('all nine planned slots reach both stores with distinct Apple alphanumeric tokens of at most 30 characters', () => {
   const tokens = new Set();
   for (const slot of POST_SLOTS) {
     const [, campaign, source] = slot.split('-');
     const search = `utm_source=${source}&utm_medium=organic&utm_campaign=${campaign}&utm_content=${slot}`;
-    const token = `${source}-${campaign}-${slot}`;
-    assert.equal(campaignLink(appStore, search), appStore + `?pt=128982820&ct=${token}&mt=8`);
-    assert.ok(token.length <= 40);
+    const token = new URL(campaignLink(appStore, search)).searchParams.get('ct');
+    assert.equal(token, slot.replaceAll('-', ''));
+    assert.match(token, /^[A-Za-z0-9]+$/);
+    assert.ok(token.length <= 30);
     tokens.add(token);
     assert.equal(campaignLink(googlePlay, search), googlePlay + '&referrer=' + encodeURIComponent(search));
   }
   assert.equal(tokens.size, 9);
+});
+
+test('a source or campaign that disagrees with the slot leaves both links untouched', () => {
+  for (const search of [tags.replace('utm_source=linkedin', 'utm_source=x'), tags.replace('utm_campaign=founder', 'utm_campaign=brand')]) {
+    for (const href of [appStore, googlePlay]) assert.equal(campaignLink(href, search), href, search);
+  }
 });
 
 test('other destinations and missing, duplicate or unsafe tags leave links untouched', () => {

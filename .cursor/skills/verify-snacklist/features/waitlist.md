@@ -2,7 +2,7 @@
 
 The checked-in stage in `site/config/stage.ts` is `launch`. This version of `/de` and `/en` opens on the last drop of oil. It offers an interactive example and direct downloads. Registration is closed. Old confirmation links offer the app. Unsubscribe still works.
 
-**Campaign links.** On `/de` and `/en`, both sets of download badges can pass the source, campaign and post slot to the chosen store for organic X and LinkedIn posts. The website counts no visits or clicks. Without JavaScript the badges open the same listings without tags. Mobile store redirects from `/get` use the same rules. Try `?utm_source=x&utm_medium=organic&utm_campaign=founder&utm_content=w1-founder-x-1` and check for Apple `pt=128982820&ct=x-founder-w1-founder-x-1&mt=8` or the four tags inside one Play `referrer`. The QR code stays unchanged.
+**Campaign links.** On `/de` and `/en`, both sets of download badges can pass the source, campaign and post slot to the chosen store for organic X and LinkedIn posts. The website counts no visits or clicks. Without JavaScript the badges open the same listings without tags. Mobile store redirects from `/get` use the same rules. Try `?utm_source=x&utm_medium=organic&utm_campaign=founder&utm_content=w1-founder-x-1` and check for Apple `pt=128982820&ct=w1founderx1&mt=8` or the four tags inside one Play `referrer`. The QR code stays unchanged.
 
 **Last verified.** 1 January 2027 at `a2925e26` for campaign links. Site tests covered both languages and mobile redirects. Chromium checked both pages with and without JavaScript.
 
