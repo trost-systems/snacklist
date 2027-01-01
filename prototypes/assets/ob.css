@@ -1106,3 +1106,160 @@ progress {
 .conversation s {
   color: var(--mk-detail);
 }
+
+/* Each demo occupies the same space throughout its loop. */
+.clip {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--mk-divider);
+  border-radius: var(--mk-round);
+  background: var(--mk-field);
+  font-size: 0.94em;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.draft-preview:not(:empty) + .clip {
+  display: none;
+}
+.clip-source {
+  background: var(--mk-highlight);
+  padding: 6px 10px;
+  border-radius: 12px 12px 2px 12px;
+  justify-self: end;
+}
+.clip-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.clip-pair > div {
+  display: grid;
+  align-content: space-between;
+  gap: 4px;
+}
+.clip-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--mk-paper);
+  border-radius: 12px;
+  padding: 6px;
+  font-weight: 650;
+}
+.clip-item img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  flex: none;
+}
+.clip[data-clip="stores"] .clip-item {
+  flex-direction: column;
+  gap: 2px;
+}
+.clip[data-clip="live"] .clip-pair > div:first-child::before {
+  content: "→";
+  position: absolute;
+  right: 4px;
+}
+.clip[data-clip="live"] .clip-pair > div {
+  position: relative;
+}
+.tick {
+  color: var(--mk-success);
+}
+.strike {
+  text-decoration: line-through;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-animation="loop"]
+    .clip
+    :is(.arrive, .sync, .sort-left, .sort-right, .tick, .strike, .clip-source) {
+    animation: clip-arrive 3s ease-in-out infinite;
+  }
+  html[data-animation="loop"] .clip .clip-source {
+    animation-name: clip-source;
+  }
+  html[data-animation="loop"] .clip :is(.sync, .tick, .arrive:nth-child(2)) {
+    animation-name: clip-sync;
+  }
+  html[data-animation="loop"] .clip .strike {
+    animation-name: clip-strike;
+  }
+  html[data-animation="loop"] .clip :is(.sort-left, .sort-right) {
+    animation-name: clip-sort;
+  }
+  .sort-left {
+    --offset: 22%;
+  }
+  .sort-right {
+    --offset: -22%;
+  }
+}
+@keyframes clip-source {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  14%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes clip-arrive {
+  0%,
+  18%,
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  33%,
+  89% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes clip-sync {
+  0%,
+  39%,
+  100% {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  53%,
+  89% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes clip-strike {
+  0%,
+  46%,
+  97%,
+  100% {
+    text-decoration: none;
+  }
+  47%,
+  96% {
+    text-decoration: line-through;
+  }
+}
+@keyframes clip-sort {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateX(var(--offset)) scale(0.49);
+  }
+  16%,
+  29% {
+    opacity: 1;
+    transform: translateX(var(--offset)) scale(0.49);
+  }
+  55%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -207,21 +207,63 @@ function preview(items) {
   if (!items.length) return "";
   return `<strong>${items.length} ${t("to buy", "auf der Liste")}</strong><div class="draft-items">${items.map((x) => `<span>${icon(x)}${name(x)}</span>`).join("")}</div>`;
 }
-function assistantExample() {
+// Render the finished outcome. Motion is progressive enhancement only.
+const clipItem = (item, cls = "") =>
+  `<span class="clip-item ${cls}">${icon(item)}${name(item)}</span>`;
+function pasteClip() {
+  const raw = ["milk", "bread", "milk"].map(name).join(", ");
+  return `<section class="clip" data-clip="paste">
+ <strong>${t("Example · Paste", "Beispiel · Einfügen")}</strong>
+ <div class="clip-source">${raw}</div>
+ <div class="clip-pair">${parse(raw)
+   .map((x) => clipItem(x, "arrive"))
+   .join("")}</div></section>`;
+}
+function liveClip() {
+  return `<section class="clip" data-clip="live">
+ <strong>${t("Example · Shared list", "Beispiel · Gemeinsame Liste")}</strong>
+ <div class="clip-pair">
+ <div>Alex${clipItem("eggs", "arrive")}</div>
+ <div>${t("You", "Du")}${clipItem("eggs", "sync")}</div>
+ </div></section>`;
+}
+function storeClip() {
+  return `<section class="clip" data-clip="stores">
+ <strong>${t("Example · Group by store", "Beispiel · Nach Laden gruppieren")}</strong>
+ <div class="clip-pair">
+ <div>${t("Supermarket", "Supermarkt")}${clipItem("milk", "sort-left")}</div>
+ <div>${t("Drugstore", "Drogerie")}${clipItem("paste", "sort-right")}</div>
+ </div></section>`;
+}
+function assistantExample(compact = false) {
   const open = s.items.filter((x) => !s.checked?.includes(x));
   const items = open.length ? open : ["milk", "bread"];
   const label =
     open.length && !s.title
       ? t("Example chat · your list", "Beispielchat · deine Liste")
       : t("Example chat · sample list", "Beispielchat · Beispielliste");
+  const request =
+    t("Check off “", "Hake „") +
+    name(items[0]) +
+    t("” on my shopping list.", "“ auf meiner Einkaufsliste ab.");
+  const notice = t(
+    "Nothing was sent to an assistant.",
+    "Es wurde nichts an einen Assistenten gesendet.",
+  );
+  if (compact)
+    return `<section class="clip" data-clip="premium">
+ <strong>Premium · ${label}</strong>
+ <div class="clip-source">${request}</div>
+ <div class="clip-item">${icon(items[0])}<span class="tick">✓</span><span class="strike">${name(items[0])}</span></div>
+ <small>${notice}</small></section>`;
   return `<section class="conversation">
  <strong>${label}</strong>
- <div class="request">${t("Check off “", "Hake „")}${name(items[0])}${t("” on my shopping list.", "“ auf meiner Einkaufsliste ab.")}</div>
+ <div class="request">${request}</div>
  <div class="reply"><s>✓ ${name(items[0])}</s>${items
    .slice(1, 3)
    .map((item) => `<div>□ ${name(item)}</div>`)
    .join("")}${items.length > 3 ? " …" : ""}</div>
- <small>${t("Nothing was sent to an assistant.", "Es wurde nichts an einen Assistenten gesendet.")}</small></section>`;
+ <small>${notice}</small></section>`;
 }
 const connect = () =>
   t(
@@ -376,7 +418,7 @@ function winnerScreen(c) {
   switch (step) {
     case "partner":
       return (
-        result() +
+        assistantExample(true) +
         h(t("Who shops with you?", "Wie kauft ihr ein?")) +
         t(
           ["We take turns", "Shop together", "Just me"],
@@ -389,6 +431,7 @@ function winnerScreen(c) {
       return (
         result() +
         h(t("Pass the list along?", "Liste weitergeben?")) +
+        liveClip() +
         shareButton(c) +
         btn("handoff", t("Share as text", "Als Text teilen"), "text") +
         btn("handoff", c.joinWithCode, "join") +
@@ -432,6 +475,7 @@ function winnerScreen(c) {
         ) +
         `<textarea autocomplete="off" aria-label="${c.listMain}" placeholder="${t("e.g. 6 eggs, milk, bread", "z. B. 6 Eier, Milch, Brot")}">${esc(s.raw ?? "")}</textarea>` +
         `<div class="draft-preview" aria-live="polite">${preview(parse(s.raw ?? ""))}</div>` +
+        pasteClip() +
         btn("example", t("Use example", "Beispiel einsetzen")) +
         primary(c.onboardingNext, "go", "partner")
       );
@@ -476,6 +520,7 @@ function winnerScreen(c) {
             "Optional. Lebensmittel kommen in den ersten Supermarkt. Du kannst sie später verschieben.",
           ),
         ) +
+        storeClip() +
         '<div class="store-options">' +
         [...new Set([...regional, ...s.stores])]
           .map((x) => select("shop", esc(x), x, s.stores.includes(x)))

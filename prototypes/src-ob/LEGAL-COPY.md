@@ -30,6 +30,27 @@ the yearly total by twelve and rounds to the nearest cent.
   preference fields and personalized chat are absent from v6.
   There is no analytics consent or consent version change.
 
+## OB-R2 and OB-R2B mini explainers · 2027-01-01 · 21:53 CET
+
+These are the same in motion and as still frames. The Premium example
+illustrates tick_items locally before the offer, without changing the list or
+contacting an assistant. Alex is a fictional example, independent of user input.
+
+| English | Deutsch | Status |
+| --- | --- | --- |
+| Example · Paste | Beispiel · Einfügen | needs Legal check |
+| Milk, Bread, Milk | Milch, Brot, Milch | needs Legal check |
+| Premium · Example chat · your list | Premium · Beispielchat · deine Liste | needs Legal check |
+| Premium · Example chat · sample list | Premium · Beispielchat · Beispielliste | needs Legal check |
+| Example · Shared list | Beispiel · Gemeinsame Liste | needs Legal check |
+| Alex → You | Alex → Du | needs Legal check |
+| Example · Group by store | Beispiel · Nach Laden gruppieren | needs Legal check |
+| Supermarket | Supermarkt | needs Legal check |
+| Drugstore | Drogerie | needs Legal check |
+| Milk / Bread / Eggs / Toothpaste | Milch / Brot / Eier / Zahnpasta | verbatim sample items |
+| Check off “{item}” on my shopping list. | Hake „{Artikel}“ auf meiner Einkaufsliste ab. | verbatim example chat |
+| Nothing was sent to an assistant. | Es wurde nichts an einen Assistenten gesendet. | verbatim example chat |
+
 ## OB-R2 and OB-R2B follow-up · 2027-01-01 · 21:44 and 21:46 CET
 
 Changes since 9315030a. The account explanation applies only to live sharing

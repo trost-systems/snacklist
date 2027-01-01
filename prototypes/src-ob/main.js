@@ -1,6 +1,8 @@
 const root = document.documentElement,
   main = document.querySelector("main");
 const params = new URLSearchParams(location.search);
+const stillFrames = params.get("anim") === "0";
+root.dataset.animation = stillFrames ? "still" : "loop";
 const options = ["obw", "obr2b"];
 let o = params.get("o") === "obr2b" ? 1 : 0;
 let de = params.get("lang") === "de",
@@ -95,6 +97,7 @@ function render(keep = false) {
     theme: root.dataset.theme,
     text: big ? 150 : 100,
     step,
+    ...(stillFrames ? { anim: "0" } : {}),
     ...(pinnedStore ? { store: pinnedStore } : {}),
     ...(s.billed ? { billed: "1" } : {}),
   });

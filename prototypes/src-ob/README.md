@@ -23,6 +23,25 @@ Close or continue free leads through optional consent to the editable list.
 Purchases and restores show the simulated result first. No answers are
 persisted or transmitted. Jump controls reset the demo with sample data.
 
+### Comparing motion
+
+Append `&anim=0` to either route for still frames, for example
+`/onboarding/ob/?o=obw&anim=0` or `/onboarding/ob/?o=obr2b&anim=0`.
+The URL preserves the setting through steps, variant changes and reloads.
+Remove the parameter to restore three-second silent CSS loops. The system
+preference `prefers-reduced-motion: reduce` always shows the finished frames.
+The clips use local assets and never control navigation or setup timing.
+
+- Paste shows the parser removing a duplicate. Entering items replaces the example with the live draft.
+- The household screen illustrates Premium checking off the first item in chat. Empty drafts use a labelled example. The clip never checks an item on the real list.
+- Handoff shows Alex adding eggs and the same item appearing for you.
+- The optional store editor shows milk and toothpaste grouped by store type.
+
+Entry, household and handoff decisions all precede setup. The only automatic
+transition is from setup to the offer or the existing OB-R2B direct list path.
+
+### Frozen versions
+
 - /onboarding/ob-v6/?o=obw preserves 411e75a2, including the original OB1–OB5 comparisons.
 - /onboarding/ob-v5/?o=obw uses the exact JS and CSS from 8c279ad7.
   Only the HTML asset references point to versioned filenames. Its original

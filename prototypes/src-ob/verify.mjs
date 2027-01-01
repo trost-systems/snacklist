@@ -140,6 +140,77 @@ try {
     )
       errors.push(r.url());
   });
+  for (const variant of ["obw", "obr2b"]) {
+    for (const mode of ["loop", "reduce", "off"]) {
+      await page.emulateMedia({
+        reducedMotion: mode === "reduce" ? "reduce" : "no-preference",
+      });
+      await page.goto(
+        baseUrl +
+          "?o=" +
+          variant +
+          (variant === "obr2b" ? "&lang=de&text=150&theme=light" : "") +
+          (mode === "off" ? "&anim=0" : ""),
+      );
+      const checkClip = async (key) => {
+        const clip = phone.locator('[data-clip="' + key + '"]');
+        assert.ok(await clip.isVisible(), key);
+        const animations = await clip.evaluate((el) =>
+          el.getAnimations({ subtree: true }).map((a) => {
+            const timing = a.effect.getTiming();
+            return (
+              timing.iterations === Infinity &&
+              timing.duration >= 2000 &&
+              timing.duration <= 4000 &&
+              a.playState === "running"
+            );
+          }),
+        );
+        if (mode === "loop")
+          assert.ok(animations.length >= 2 && animations.every(Boolean), key);
+        else {
+          assert.deepEqual(animations, []);
+          assert.ok(
+            await clip
+              .locator(".clip-item")
+              .evaluateAll((items) =>
+                items.every(
+                  (el) =>
+                    getComputedStyle(el).opacity === "1" &&
+                    getComputedStyle(el).transform === "none",
+                ),
+              ),
+          );
+        }
+        if (mode === "off")
+          assert.equal(new URL(page.url()).searchParams.get("anim"), "0");
+        await layout();
+        if (mode === "off" && variant === "obr2b") await shot(key + "-still");
+      };
+      await checkClip("paste");
+      await phone.locator("textarea").fill("Kiwi, pears");
+      assert.ok(await phone.locator("[data-clip=paste]").isHidden());
+      await click("go", "partner");
+      assert.equal(step(), "partner");
+      await checkClip("premium");
+      assert.match(
+        await phone.locator("[data-clip=premium]").innerText(),
+        /Kiwi/,
+      );
+      await click("answer", 0);
+      assert.equal(step(), "handoff");
+      await checkClip("live");
+      await click("handoff", "later");
+      assert.equal(step(), "labor");
+      await page.waitForURL((u) => u.searchParams.get("step") === "pay", {
+        timeout: 1800,
+      });
+      assert.equal(await phone.locator(".close").count(), 1);
+      await click("jump", "setup");
+      await checkClip("stores");
+    }
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const consent = async (choice) => {
     assert.equal(step(), "consent");
     assert.equal(await phone.locator("input:checked").count(), 0);
