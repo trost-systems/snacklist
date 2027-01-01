@@ -50,11 +50,13 @@ const groups = {
     'scripts/release/legal-check.mjs', 'scripts/release/legal-check.test.mjs',
     'scripts/release/legal-paths.mjs', 'scripts/release/pm-check.mjs',
     'scripts/release/pm-check.test.mjs', 'scripts/release/workflow_test.ts',
-    'docs/AGENT_FIRST.md', 'docs/BACKUP.md', 'docs/BOT_MERGING.md', 'docs/BUSINESS_VALUES.md',
-    'docs/CI.md', 'docs/DEPLOY.md', 'docs/FOCUS.md', 'docs/MAC_CI.md', 'docs/PM_CHECK.md',
-    'docs/RELEASE.md', 'docs/RELEASE_AUTOMATION.md', 'docs/TEST_FIXTURES.md', 'docs/VERIFICATION_ROADMAP.md',
+    'docs/AGENT_FIRST.md', 'docs/BACKUP.md', 'docs/BOT_MERGING.md',
+    'docs/CI.md', 'docs/DEPLOY.md', 'docs/MAC_CI.md', 'docs/PM_CHECK.md',
+    'docs/RELEASE_AUTOMATION.md', 'docs/TEST_FIXTURES.md', 'docs/VERIFICATION_ROADMAP.md',
   ],
-  product: ['app/lib/list.dart', 'app/l10n/en.arb', 'app/lib/l10n/app.dart', 'site/content/index.md',
+  releasePolicyUncertain: ['docs/RELEASE.md'],
+  product: ['docs/FOCUS.md', 'docs/BUSINESS_VALUES.md',
+    'app/lib/list.dart', 'app/l10n/en.arb', 'app/lib/l10n/app.dart', 'site/content/index.md',
     'docs/connectors/claude-listing.md', 'docs/connectors/chatgpt-app.md', 'docs/screenshots/215/CAPTIONS.md',
     'marketing/post.md', 'marketing/store-screenshots/captions.yaml', 'marketing/store-listings/title.txt',
     'supabase/templates/invite.html', 'emails/src/welcome.tsx', 'mcp-proxy/public/index.html',
@@ -284,6 +286,19 @@ test('the Claude directory listing alone needs PM input', t => {
   commit({ [path]: 'previous listing' });
   commit({ [path]: 'updated listing' });
   assert.deepEqual(check('pm_required').reasons, [{ path, rule: 'product' }]);
+});
+
+test('late NUL bytes prevent internal exemptions on either side of the diff', t => {
+  const { commit, check } = fixture(t);
+  const path = 'docs/BACKUP.md';
+  const binary = 'a'.repeat(100_000) + '\0';
+  commit({});
+  for (const content of [binary, 'plain text', binary, null]) {
+    commit({ [path]: content });
+    assert.deepEqual(check('pm_uncertain').reasons, [{ path, rule: 'binary' }]);
+  }
+  commit({ 'docs/FOCUS.md': binary, 'docs/RELEASE.md': 'release notes' });
+  check('pm_required');
 });
 
 test('mixed changes and binary ambiguity', t => {

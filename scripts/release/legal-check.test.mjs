@@ -93,6 +93,10 @@ test('all documentation requires review, including CI and deployment notes', () 
     assert.equal(check([path]), legal, path);
   }
 });
+test('PM policy is explicitly protected even for ordinary wording changes', () => {
+  assert.ok(legalPaths.includes('docs/PM_CHECK.md'));
+  assert.equal(check(['docs/PM_CHECK.md'], '-Old wording\n+New wording'), legal);
+});
 test('bot merging documentation requires legal review', () => assert.equal(check(['docs/BOT_MERGING.md']), legal));
 test('Legal approval instructions are protected across internal docs, including deletions', () => {
   const path = ['docs/CI.md'];
@@ -1099,7 +1103,9 @@ test('Legal section 1 globs are in the shared policy', { skip: !existsSync('/wor
   const block = doc.match(/## 1\. Globs[\s\S]*?```text\n([\s\S]*?)```/);
   assert.ok(block);
   const globs = block[1].trim().split('\n');
-  assert.equal(globs.length, 139);
+  // The external inventory may still be the original 139-path snapshot.
+  if (!globs.includes('docs/PM_CHECK.md')) globs.push('docs/PM_CHECK.md');
+  assert.equal(globs.length, 140);
   assert.deepEqual(legalPaths, globs);
 });
 

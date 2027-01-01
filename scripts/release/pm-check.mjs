@@ -45,13 +45,14 @@ const exceptions = new Set([
 // Top-level docs can contain notices and templates sent directly to shoppers.
 // Only exempt known internal references. New Markdown files need review.
 const internalDocs = new Set([
-  'docs/AGENT_FIRST.md', 'docs/BACKUP.md', 'docs/BOT_MERGING.md', 'docs/BUSINESS_VALUES.md',
-  'docs/CI.md', 'docs/DEPLOY.md', 'docs/FOCUS.md', 'docs/MAC_CI.md', 'docs/PM_CHECK.md',
-  'docs/RELEASE.md', 'docs/RELEASE_AUTOMATION.md', 'docs/TEST_FIXTURES.md', 'docs/VERIFICATION_ROADMAP.md',
+  'docs/AGENT_FIRST.md', 'docs/BACKUP.md', 'docs/BOT_MERGING.md',
+  'docs/CI.md', 'docs/DEPLOY.md', 'docs/MAC_CI.md', 'docs/PM_CHECK.md',
+  'docs/RELEASE_AUTOMATION.md', 'docs/TEST_FIXTURES.md', 'docs/VERIFICATION_ROADMAP.md',
 ]);
 
 // Native store price and subscription handlers live in general entry points.
 const productFiles = new Set([
+  'docs/FOCUS.md', 'docs/BUSINESS_VALUES.md',
   'app/android/app/src/main/kotlin/com/snacklist/app/MainActivity.kt',
   'app/ios/Runner/AppDelegate.swift', 'app/ios/RunnerTests/RunnerTests.swift',
   'releases/releases.json', 'design/studio/listing/copy.json',
@@ -69,7 +70,16 @@ function flagSettings(ref, path) {
   return data;
 }
 
-function ruleFor(path, binary, start, tip) {
+// Git's numstat samples only a prefix. Check both complete blobs before
+// granting an exemption, including the old content on edits and deletions.
+function hasNul(oid) {
+  return execFileSync('git', ['cat-file', 'blob', oid], {
+    stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20,
+  }).includes(0);
+}
+
+function ruleFor(path, binary, blobs, start, tip) {
+  if (path === 'docs/RELEASE.md') return 'releasePolicyUncertain';
   if (path === 'releases/flags.json') {
     try {
       return isDeepStrictEqual(flagSettings(start, path), flagSettings(tip, path)) ? 'unknown' : 'product';
@@ -94,6 +104,11 @@ function ruleFor(path, binary, start, tip) {
       /^app\/android\/(?:.*\/)?strings[^/]*\.xml$/.test(path)) return 'product';
   if (path.startsWith('ops/release-guard/public/') || path.startsWith('ops/release-guard/api/')) return 'publicOrLegal';
   if (binary) return 'binary';
+  try {
+    if (blobs.some(hasNul)) return 'binary';
+  } catch {
+    return 'unreadable';
+  }
   if (/^docs\/[^/]+\.md$/i.test(path) && !internalDocs.has(path)) return 'publicOrLegal';
   if (exceptions.has(path) || /^docs\/(consent|legal|store|public|api|voice|guides?|emails?|listings?)\//.test(path) ||
       /^scripts\/.*(public[-_]?(text|copy|notes)|(?:write|generate)[-_]?(copy|changelog|release[-_]notes|store[-_]listing))/i.test(path)) {
@@ -113,12 +128,25 @@ function changes(base, head) {
   const tip = resolve(head);
   const start = git('merge-base', '--all', resolve(base), tip).trim();
   if (!start || start.includes('\n')) throw Error('ambiguous merge base');
-  const diff = git('diff', '--numstat', '-z', '--no-relative', '--no-ext-diff', '--no-textconv',
+  const diff = git('diff', '--raw', '--no-abbrev', '--numstat', '-z', '--no-relative', '--no-ext-diff', '--no-textconv',
     '--ignore-submodules=none', '--find-copies-harder', '-C', '-l0', start, tip, '--');
   const fields = diff.split('\0');
   if (fields.pop() !== '') throw Error('incomplete diff');
   const files = new Map();
-  for (let i = 0; i < fields.length;) {
+  // Raw records precede numstat. Keep blob IDs by path so product rules
+  // can take priority without having to read large product assets.
+  const blobs = new Map();
+  let i = 0;
+  while (fields[i]?.startsWith(':')) {
+    const [, , before, after, status] = fields[i++].split(' ');
+    const source = fields[i++];
+    const target = /^[RC]/.test(status) ? fields[i++] : source;
+    for (const [path, oid] of [[source, before], [target, after]]) {
+      if (!blobs.has(path)) blobs.set(path, []);
+      if (!/^0+$/.test(oid)) blobs.get(path).push(oid);
+    }
+  }
+  while (i < fields.length) {
     const [, added, removed, name] = /^(\d+|-)\t(\d+|-)\t(.*)$/s.exec(fields[i++]);
     // With -z a rename or copy has an empty name followed by two NUL-delimited paths.
     for (const path of name ? [name] : [fields[i++], fields[i++]]) {
@@ -126,20 +154,23 @@ function changes(base, head) {
       files.set(path, files.get(path) || added === '-' || removed === '-');
     }
   }
-  return { files, start, tip };
+  return { files, blobs, start, tip };
 }
 
 function report({ base, head }) {
   let reasons;
   try {
-    const { files, start, tip } = changes(base, head);
-    reasons = Array.from(files, ([path, binary]) => ({ path, rule: ruleFor(path, binary, start, tip) }));
+    const { files, blobs, start, tip } = changes(base, head);
+    reasons = Array.from(files, ([path, binary]) => ({ path, rule: ruleFor(path, binary, blobs.get(path), start, tip) }));
     if (!reasons.length) reasons.push({ path: null, rule: 'empty_diff' });
   } catch {
     reasons = [{ path: null, rule: 'diff_error' }];
   }
   const pm = reasons.some(r => r.rule === 'product') ? 'pm_required'
     : reasons.every(r => r.rule === 'internal') ? 'pm_not_required' : 'pm_uncertain';
+  // No PM verdict decides Legal review. pm_uncertain means ask PM.
+  // pm_not_required counts toward a Legal "PM check" condition only after
+  // PM approves and the PR number, head SHA and verdict are recorded per PR.
   return { mode: 'report_only', pm, reasons, files: reasons.map(r => r.path).filter(Boolean) };
 }
 

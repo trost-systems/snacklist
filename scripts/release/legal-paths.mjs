@@ -141,6 +141,7 @@ supabase/tests/**
 scripts/lists/**
 .cursor/skills/verify-snacklist/features/FEATURES-FOR-WRITERS.md
 docs/BOT_MERGING.md
+docs/PM_CHECK.md
 `.trim().split('\n'));
 
 // Match repository paths, including dotfiles. Support only the three

@@ -2,7 +2,8 @@
 
 **PM approved this table on January 1, 2027. Legal's part is still pending.**
 Peter approved separating PM and Legal decisions (GS2) that day. This
-document and the report leave CI, merging and the Legal gate unchanged.
+report runs outside CI, merge automation and required checks. Legal
+protects changes to this document independently.
 Existing Legal conditions, including any PM check and green `ci-ok`, still apply.
 
 | What changed? | Ask PM? |
@@ -81,8 +82,19 @@ since the merge base and one overall `pm` verdict for the PR.
   Unknown paths and unreadable or empty diffs leave the verdict uncertain
   unless a product path is established.
 
-The internal allowlist in `scripts/release/pm-check.mjs` uses exact file
-paths, including 13 named internal docs. No directory grants an exemption.
+Changes to `docs/FOCUS.md` and `docs/BUSINESS_VALUES.md` are `pm_required`.
+Content changes also need Peter's own yes. A typo or broken-link fix needs
+only PM's check on the product side.
+
+`docs/RELEASE.md` is internal except for decisions about how to write
+release notes or store text and how to decide rollouts or flag defaults.
+Those decisions require PM. The checker cannot reliably distinguish them
+from routine edits, so it reports every change to this file as
+`pm_uncertain` with the reason `releasePolicyUncertain`.
+
+The internal allowlist in `scripts/release/pm-check.mjs` contains 32 exact
+paths, including 10 internal docs. `docs/BACKUP.md` and `docs/BOT_MERGING.md`
+remain internal for PM. No directory grants an exemption.
 A new or unlisted path is `pm_uncertain` unless a product rule applies.
 
 Text that automation posts to GitHub needs a look. Files that write or
@@ -90,6 +102,9 @@ forward check titles, check summaries, commit statuses, issue or PR comments,
 or Actions summaries are `pm_uncertain`. For example, #1010 is internal CI
 work under P2, but its workflow invokes an Actions summary writer.
 
-No result grants approval or decides Legal review.
+**`pm_uncertain` means ask PM.** No PM result grants approval or decides
+Legal review. A `pm_not_required` result counts toward a Legal “PM check”
+condition only once PM approves that use and only when the PR number,
+head SHA and verdict are recorded for each PR.
 
 Run the tests with `node --test scripts/release/pm-check.test.mjs`.
