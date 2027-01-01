@@ -25,6 +25,10 @@ const server = createServer(async (req, res) => {
     );
     assert(file.startsWith(base));
     const data = await readFile(file);
+    // The favicon is also a list image. Reuse it across rapid navigations
+    // instead of starting another request just before leaving the page.
+    if (extname(file) === ".png")
+      res.setHeader("Cache-Control", "public, max-age=600");
     res.writeHead(200, { "Content-Type": types[extname(file)] }).end(data);
   } catch {
     res.writeHead(404).end();
@@ -34,6 +38,7 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 let browser;
 try {
   browser = await chromium.launch({
+    slowMo: 20,
     executablePath: process.env.VERIFY_CHROME || "/usr/bin/chromium",
   });
   const page = await browser.newPage({
@@ -49,7 +54,9 @@ try {
   page.on("response", (r) => {
     if (!r.ok()) errors.push(r.url());
   });
-  page.on("requestfailed", (r) => errors.push(r.url()));
+  page.on("requestfailed", (r) =>
+    errors.push([r.url(), r.failure()?.errorText, page.url()]),
+  );
   await page.goto("http://127.0.0.1:" + server.address().port);
   await page.locator('a[href="./onboarding/ob/"]').click();
   await page.waitForSelector(".ak-phone");
@@ -78,6 +85,12 @@ try {
     US: ["$24.99", "$3.99", "$149.99", "$2.08"],
     AU: ["A$39.99", "A$6.99", "A$229.99", "A$3.33"],
     GB: ["£21.99", "£3.99", "£129.99", "£1.83"],
+  };
+  const presets = {
+    US: ["Trader Joe's", "Costco", "Kroger", "Walmart", "Target"],
+    GB: ["Tesco", "Aldi", "Sainsbury's", "Boots", "M&S"],
+    AU: ["Woolworths", "Coles", "Aldi"],
+    DE: ["Aldi", "REWE", "Edeka", "Lidl", "dm", "Rossmann"],
   };
   const arb = async (lang) =>
     JSON.parse(
@@ -158,26 +171,40 @@ try {
       await press("next");
       assert.deepEqual(
         await button("shop").allTextContents(),
-        german
-          ? ["Aldi", "REWE", "Edeka", "Lidl", "dm"]
-          : ["Trader Joe's", "Costco", "Walmart", "Tesco", "Aldi"],
+        german ? presets.DE : presets.US,
       );
-      await press("shop", "Aldi");
+      if (german) await press("shop", "Aldi");
+      else await enter("Aldi");
       await enter("Market & Co");
-      if (!dinner) await enter("Rossmann");
+      if (!dinner) {
+        if (german) await press("shop", "Rossmann");
+        else await enter("Rossmann");
+      }
       await press("household", dinner ? 0 : 1);
       const sharing = phone.getByText(/live list|Live-Liste/);
       assert.equal(await sharing.count(), dinner ? 0 : 1);
+      if (!dinner) {
+        await press("partner");
+        assert.match(
+          await phone.locator(".partner").innerText(),
+          /Alex.*[\s\S]*(Bread|Brot)/,
+        );
+        assert.equal(await saved(), null);
+      }
       await layout();
       await press("next");
       assert.equal(step(), "labor");
       assert.match(
         await phone.innerText(),
-        dinner
-          ? /Removing 2 pantry items|2 Vorräte/
-          : /Preparing 3 items|3 Artikel/,
+        dinner ? /Aldi.*(Pasta|Nudeln)/ : /Rossmann.*(Toothpaste|Zahnpasta)/,
       );
-      await phone.getByText(/Aldi & Market & Co/).waitFor();
+      if (dinner) {
+        assert.match(
+          await phone.locator("s").innerText(),
+          /Olive oil, Salt|Olivenöl, Salz/,
+        );
+        await press("showList");
+      }
       await page.waitForURL(/step=preview/);
       const groups = phone.locator(".store-group");
       assert.deepEqual(
@@ -185,6 +212,10 @@ try {
         dinner ? ["Aldi", "Market & Co"] : ["Aldi", "Market & Co", "Rossmann"],
       );
       assert.equal(await groups.nth(1).locator(".row").count(), 0);
+      assert.match(
+        await groups.nth(1).innerText(),
+        /Move to store|Zu einem Laden verschieben/,
+      );
       assert.equal(await button("chooseStore").count(), dinner ? 2 : 3);
       assert.match(
         await groups.first().innerText(),
@@ -195,6 +226,10 @@ try {
         assert.match(await groups.last().innerText(), /Toothpaste|Zahnpasta/);
         assert.equal(await button("move").count(), 0);
         await click("chooseStore", 0);
+        assert.match(
+          await button("chooseStore", 0).innerText(),
+          /Choose a store for Milk|Laden wählen für Milch/,
+        );
         await layout();
         await click("move", "0:1");
         assert.match(await groups.nth(1).innerText(), /Milk|Milch/);
@@ -215,7 +250,13 @@ try {
         await phone.locator(".remember").innerText(),
         /better suggestions next time|bessere Vorschläge beim nächsten Mal/,
       );
+      assert.match(
+        await phone.locator(".remember").innerText(),
+        /either way|beiden Fällen/,
+      );
+      const before = await button("remove").allTextContents();
       await press("remember", dinner ? "yes" : "no");
+      assert.deepEqual(await button("remove").allTextContents(), before);
       assert.deepEqual(
         await saved(),
         dinner
@@ -233,7 +274,22 @@ try {
         await button("plan", 0).getAttribute("aria-pressed"),
         "true",
       );
-      assert.equal(await phone.locator(".recovery button").count(), 1);
+      if (dinner) {
+        assert.match(await phone.locator(".added").innerText(), /Feta/);
+        assert.doesNotMatch(
+          await phone.locator(".added").innerText(),
+          /Pasta|Nudeln/,
+        );
+      }
+      assert.equal(await phone.locator(".recovery button").count(), 2);
+      assert.match(
+        await phone.locator(".conversation").innerText(),
+        dinner ? /Pasta|Nudeln/ : /Kiwi/,
+      );
+      assert.match(
+        await phone.locator(".free-note").innerText(),
+        /No account needed.*no subscription|kein Konto.*kein Abo/s,
+      );
       assert.equal(await phone.locator(".recovery p").innerHTML(), note);
       assert.match(
         await phone.innerText(),
@@ -267,6 +323,10 @@ try {
         assert.match(await groups.nth(1).innerText(), /Milk|Milch/);
         assert.equal(await button("move").count(), 0);
         await click("chooseStore", 0);
+        assert.match(
+          await button("chooseStore", 0).innerText(),
+          /Choose a store for Milk|Laden wählen für Milch/,
+        );
         await layout();
         await click("move", "0:2");
         assert.match(await groups.last().innerText(), /Milk|Milch/);
@@ -307,6 +367,30 @@ try {
       await press("restore");
       assert.equal(await button("manage").count(), 1);
     }
+    await press("option", 6);
+    await press("jump", "preview");
+    await enter(german ? "Gurke" : "Cucumber");
+    await press("next");
+    assert.doesNotMatch(
+      await phone.locator(".added").innerText(),
+      /Gurke|Cucumber/,
+    );
+    assert.match(
+      await phone.locator(".added").innerText(),
+      /Radishes|Radieschen/,
+    );
+    await press("sign", "list");
+    assert.equal(step(), "list");
+    assert.equal(await button("check").count(), 3);
+    assert.match(await phone.innerText(), /backed up|gesichert/);
+    assert.doesNotMatch(await phone.innerText(), /Radishes|Radieschen/);
+    assert.equal(await saved(), null);
+    await layout();
+    await press("go", "more");
+    assert.equal(await button("manage").count(), 0);
+    await press("jump", "list");
+    await press("sign", "list");
+    assert.match(await phone.innerText(), /backed up|gesichert/);
     await press("option", 6);
     await press("meal", 1);
     assert.match(await phone.innerText(), /Avocado/);
@@ -387,7 +471,7 @@ try {
     "next answer:0 toggle:milk next next consent:no next next go:list",
     "next stores:0 stores:1 next toggle:milk toggle:bread next next answer:0 answer:0 consent:no next go:list",
     "next parse next next answer:0 consent:no next go:list",
-    "meal:0 subtract:oil subtract:salt next shop:Aldi household:0 next next go:list",
+    "meal:0 subtract:oil subtract:salt next shop:Kroger household:0 next next go:list",
   ];
   for (const [i, path] of paths.entries()) {
     await click("option", i);
@@ -517,7 +601,7 @@ try {
   await phone.locator("form input").press("Enter");
   await click("back");
   assert.equal(step(), "setup");
-  await click("shop", "Aldi");
+  await click("shop", "Kroger");
   await click("next");
   await page.waitForURL(/step=preview/);
   assert.match(await phone.innerText(), /Rice/);
@@ -525,7 +609,7 @@ try {
   assert.equal(await button("remove").count(), 4);
   await shot("obw-preview");
   await click("back");
-  await click("shop", "Tesco");
+  await click("shop", "Target");
   await click("next");
   await page.waitForURL(/step=preview/);
   assert.equal(await button("move").count(), 0);
@@ -596,7 +680,7 @@ try {
           assert.equal(
             await phone
               .locator(
-                ".renewal + [data-act=buy] + [data-value=list] + .recovery + .limits",
+                ".renewal + [data-act=buy] + [data-value=list] + .free-note + .recovery + .limits",
               )
               .count(),
             1,
@@ -638,6 +722,12 @@ try {
           }
           await press("restore");
           assert.ok((await phone.innerText()).includes(amounts[0]));
+          await press("jump", "setup");
+          assert.deepEqual(
+            await button("shop").allTextContents(),
+            presets[code],
+          );
+          await layout();
         }
       }
   }
@@ -660,6 +750,16 @@ try {
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: output + "round.png" });
   assert.deepEqual(errors, []);
+  await page.goto(
+    `http://127.0.0.1:${server.address().port}/onboarding/ob-v4/?o=obw&step=preview`,
+  );
+  const preferences = await saved();
+  await click("remember", "yes");
+  assert.deepEqual(await saved(), preferences);
+  await click("next");
+  assert.equal(await phone.locator(".conversation").count(), 0);
+  assert.match(await button("buy").innerText(), /\$24\.99/);
+  await layout();
   console.log("PASS", checked, "layouts, 0 console or asset errors");
 } finally {
   await browser?.close();

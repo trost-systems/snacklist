@@ -70,12 +70,16 @@ function jump(key) {
     if (key === "pay") historySteps = ["preview"];
   }
   step = key;
+  if (winner() && step === "labor") prepareSetup();
   render();
 }
 function go(key) {
   historySteps.push(step);
   step = key;
-  if (key === "labor") s.phase = 0;
+  if (key === "labor") {
+    s.phase = 0;
+    if (winner()) prepareSetup();
+  }
   s.notice = "";
   render();
 }

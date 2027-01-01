@@ -419,7 +419,15 @@ function paywall() {
       actions
     );
   return (
-    title + p(connect()) + included + tiles + actions + reassurance() + limits
+    title +
+    conversation() +
+    p(connect()) +
+    included +
+    tiles +
+    actions +
+    `<section class="free-note">${trust()}${p(t("Viewing plans or continuing free starts no subscription.", "Wenn du die Tarife ansiehst oder kostenlos weitermachst, schließt du kein Abo ab."))}</section>` +
+    reassurance() +
+    usageLimits()
   );
 }
 function screen(c) {

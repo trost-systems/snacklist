@@ -538,3 +538,65 @@ progress {
 .store-item .link[aria-expanded="true"]::after {
   content: " ⌃";
 }
+[data-obw] .conversation {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--mk-round);
+  background: var(--mk-field);
+  border: 1px solid var(--mk-divider);
+}
+.conversation .request {
+  margin-left: 8%;
+  padding: 10px 12px;
+  border-radius: var(--mk-round) var(--mk-round) var(--mk-tight) var(--mk-round);
+  background: var(--mk-selection);
+  color: var(--mk-on-selection);
+}
+.conversation .added,
+.partner div {
+  color: var(--mk-success);
+  font-weight: 650;
+}
+[data-obw] .free-note {
+  text-align: center;
+  font-size: 0.94em;
+}
+[data-obw] .free-note p:first-child {
+  color: var(--mk-text);
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+[data-obw] .limits {
+  font-size: calc(var(--mk-detail-size) * var(--ts));
+}
+[data-obw] .limits p,
+[data-obw] .remember p:last-child {
+  margin-top: 8px;
+}
+[data-obw] .remember {
+  padding: 12px;
+  border-radius: var(--mk-round);
+  background: var(--mk-field);
+}
+[data-obw] .remember button {
+  padding: 8px;
+}
+[data-obw] .remember p:last-child {
+  color: var(--mk-text);
+  text-align: center;
+}
+[data-obw] .store-options [data-act="shop"] {
+  padding: 8px 12px;
+  min-height: 44px;
+  border-radius: var(--mk-round);
+}
+[data-obw] .partner {
+  border-top: 1px solid var(--mk-divider);
+  padding-top: 8px;
+}
+[data-obw] .store-item:has([aria-expanded="true"]) {
+  background: var(--mk-field);
+  padding-inline: 8px;
+  border-radius: var(--mk-round);
+}

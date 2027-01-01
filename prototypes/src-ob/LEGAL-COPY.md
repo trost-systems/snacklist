@@ -1,8 +1,7 @@
 # OB-W copy and pricing record
 
 ARB means the same key in `app/l10n/app_en.arb` and `app/l10n/app_de.arb`.
-The inventory covers the winner from 07004db6 through a34ce01e, d44dc427
-and v4. Retired rows are historical only. Values in braces stand for
+The inventory covers 07004db6, a34ce01e, d44dc427, v4 (c38e6bf3) and v5. Retired rows are historical only. Values in braces stand for
 sample data, counts or store prices. Append future changes and retain old
 wording in the retired section. A factual reference does not clear a translation.
 
@@ -26,18 +25,69 @@ the yearly total by twelve and rounds to the nearest cent.
 - docs/MCP.md and site/content/guides/en/claude.md describe list writes
   and approval. site/content/legal/support-en.md explains free features.
   The local draft is in app/lib/onboarding/onboarding_cubit.dart. Text
-  sharing here is a simulated static copy. The last sentence of the Claude
-  description reuses the external AI disclaimer from d44dc427.
-- The optional preference prompt retains d44dc427 wording. The Save button stores
+  sharing here is a simulated static copy.
+- The optional preference prompt was revised in v5. Explicit opt-in stores
   only the selected stores, household choice and optional starterMeal.
   There is no analytics consent or consent version change.
+
+## Round 6 · OB-W v5
+
+The records below are new or rewritten unless a source is given. Product
+evidence comes from origin/main at 4646a805.
+
+- For the example conversation see docs/MCP.md and supabase/functions/mcp/tools.ts
+  (list_items, add_items). The example only reads mock items in memory.
+  The final disconnect sentence in both languages reuses site/content/legal/support-en.md
+  and site/content/legal/support.md, line 115. The preceding sentences need review.
+- Those support pages also describe invite links and codes. The mock backup
+  shows the success case after sign-in and sync in app/lib/onboarding/onboarding_cubit.dart.
+- docs/API.md lines 508–511 specify the account allowance, per-key rate and
+  50-item API batch. docs/MCP.md documents a separate assistant batch size.
+  All limits are visible. No new consent or analytics version is introduced.
+
+| English | Deutsch | Source or review status |
+| --- | --- | --- |
+| Already at home | Schon zu Hause | needs Legal check |
+| Show my list | Meine Liste anzeigen | needs Legal check |
+| Choose a store for {item} | Laden wählen für {item} | needs Legal check |
+| Use “Move to store” on an item to put it here. | Wähle beim Artikel „Zu einem Laden verschieben“, um ihn hier einzuordnen. | needs Legal check |
+| Pears | Birnen | needs Legal check |
+| Share a copy as text, or sign in and invite someone by link or code for a free live list. | Teile eine Kopie als Text oder melde dich an und lade jemanden per Link oder Code zur kostenlosen Live-Liste ein. | needs Legal check |
+| Preview live sharing | Live-Teilen ansehen | needs Legal check |
+| Preview · Alex added | Vorschau · Alex hat hinzugefügt | needs Legal check |
+| With Premium you can connect Claude, an optional external AI service. Sign in to Snacklist to approve which lists Claude can read and edit. You can disconnect it under Connected apps. | Mit Premium kannst du Claude verbinden, einen optionalen externen KI-Dienst. Melde dich bei Snacklist an und bestätige, welche Listen Claude lesen und ändern darf. Unter Verbundene Apps kannst du die Verbindung wieder trennen. | First two sentences need Legal check. Final sentence from support-en.md and support.md line 115. |
+| Add what I still need for pasta salad with cucumber and feta. | Ergänze, was mir für Nudelsalat mit Gurke und Feta fehlt. | needs Legal check |
+| Cucumber | Gurke | needs Legal check |
+| Add what I still need for avocado salad with tomatoes and lime. | Ergänze, was mir für Avocadosalat mit Tomaten und Limette fehlt. | needs Legal check |
+| Lime | Limette | needs Legal check |
+| Add what’s missing for a salad with cucumber, lettuce and radishes. | Ergänze, was für einen Salat mit Gurke, Kopfsalat und Radieschen fehlt. | needs Legal check |
+| Lettuce | Kopfsalat | needs Legal check |
+| Radishes | Radieschen | needs Legal check |
+| Example chat with Claude | Beispielchat mit Claude | needs Legal check |
+| On your list | Auf deiner Liste | needs Legal check |
+| Added to Snacklist | Zu Snacklist hinzugefügt | needs Legal check |
+| Everything is on your list. | Alles steht auf deiner Liste. | needs Legal check |
+| Usage limits | Nutzungsgrenzen | needs Legal check |
+| Your assistants and API keys share 1,000 requests per account each day. Each assistant call counts. The daily limit resets at 00:00 UTC. | Für Assistenten und API-Schlüssel zusammen hast du täglich 1.000 Anfragen pro Konto. Jeder Assistentenaufruf zählt. Um 00:00 UTC beginnt der neue Tag. | needs Legal check |
+| Each API key can send up to 20 requests at once. Capacity refills at 60 requests per minute. One API request can add up to 50 items. | Jeder API-Schlüssel erlaubt bis zu 20 Anfragen auf einmal. Pro Minute kommen 60 Anfragen nach. Mit einer API-Anfrage kannst du bis zu 50 Artikel hinzufügen. | needs Legal check |
+| Demo · Signed in. Your list is backed up. | Demo · Angemeldet. Deine Liste ist gesichert. | needs Legal check |
+| Tap what you have to leave it off the list. Tap again to undo. | Tippe an, was du schon hast. Es kommt nicht auf die Liste. Erneut tippen macht das rückgängig. | needs Legal check |
+| Pick items or type your own to start your list. | Wähle Artikel oder gib eigene ein, um deine Liste zu starten. | needs Legal check |
+| Optional. Groceries start at your first grocery store. You can move them later. | Optional. Lebensmittel kommen in den ersten Supermarkt. Du kannst sie später verschieben. | needs Legal check |
+| Choose partner or family to see how sharing works. | Wähle Partner oder Familie, um das Teilen auszuprobieren. | needs Legal check |
+| Optional. Remember your stores, who shops and any starter meal on this device for better suggestions next time? Clear preferences in More anytime. | Optional. Läden, wer einkauft und ggf. das gewählte Gericht für bessere Vorschläge beim nächsten Mal auf diesem Gerät merken? Unter Mehr jederzeit löschbar. | needs Legal check |
+| Remember preferences | Einstellungen merken | needs Legal check |
+| Don’t remember preferences | Einstellungen nicht merken | needs Legal check |
+| You keep your shopping list either way. | Deine Einkaufsliste bleibt in beiden Fällen erhalten. | needs Legal check |
+| Viewing plans or continuing free starts no subscription. | Wenn du die Tarife ansiehst oder kostenlos weitermachst, schließt du kein Abo ab. | needs Legal check |
+| Your list stays free. No account needed to try it. | Deine Liste bleibt kostenlos. Zum Ausprobieren brauchst du kein Konto. | Reused from v4 near Continue free · needs Legal check |
+| Sign in to back up & sync | Anmelden und Liste auf allen Geräten sichern | Reused from v4 on List and after the paywall note · needs Legal check |
+| Feta | Feta | needs Legal check |
 
 ## Round 5 · OB-W v4
 
 | English | Deutsch | Source or review status |
 | --- | --- | --- |
-| A text copy won’t update. Sign in to edit a live list together. | Eine Textkopie bleibt unverändert. Melde dich an, um eine Live-Liste gemeinsam zu bearbeiten. | needs Legal check |
-| With Premium, you can ask Claude to add groceries to your list. Sign in to Snacklist and allow access to connect Claude. External AI is separate and optional. | Mit Premium kannst du Claude bitten, Artikel auf deine Liste zu setzen. Melde dich bei Snacklist an und erlaube den Zugriff, um Claude zu verbinden. Externe KI ist separat und freiwillig. | needs Legal check |
 | Your list stays free. No account needed to try it. | Deine Liste bleibt kostenlos. Zum Ausprobieren brauchst du kein Konto. | needs Legal check |
 | Storefront | Store-Region | needs Legal check |
 
@@ -46,7 +96,6 @@ the yearly total by twelve and rounds to the nearest cent.
 | English | Deutsch | Source or review status |
 | --- | --- | --- |
 | Try 246810 to preview a shared list. Joining simulates sign-in. | Mit 246810 öffnest du eine gemeinsame Liste. Die Anmeldung wird simuliert. | needs Legal check |
-| No store selected | Kein Laden ausgewählt | needs Legal check |
 | Your shopping list | Deine Einkaufsliste | needs Legal check |
 | Sign in to back up & sync | Anmelden und Liste auf allen Geräten sichern | needs Legal check |
 | Upgrade to Premium | Auf Premium upgraden | needs Legal check |
@@ -60,7 +109,6 @@ the yearly total by twelve and rounds to the nearest cent.
 | Avocado toast | Avocadotoast | needs Legal check |
 | Start with groceries | Direkt Artikel wählen | needs Legal check |
 | Join a shared list with a code | Mit Einladungscode beitreten | needs Legal check |
-| Tap to cross off. Tap again to undo. | Zum Streichen antippen. Nochmals tippen macht es rückgängig. | needs Legal check |
 | Store name | Ladenname | needs Legal check |
 | Who shops? | Wer kauft ein? | needs Legal check |
 | With partner or family | Mit Partner oder Familie | needs Legal check |
@@ -71,15 +119,9 @@ the yearly total by twelve and rounds to the nearest cent.
 | Go to my list | Zu meiner Liste | needs Legal check |
 | Share as text | Als Text teilen | needs Legal check |
 | Preview only · | Nur Vorschau · | needs Legal check |
-| Sign in | Anmelden | ARB `signInTitle` |
-| Signed in | Angemeldet | needs Legal check |
 | Setup not saved | Auswahl nicht gespeichert | needs Legal check |
 | Editable list | Bearbeitbare Liste | needs Legal check |
 | Start with dinner or groceries. Edit the list before choosing whether to connect an assistant. The comparison uses tomato pasta, two items at home and one store. | Mit einem Gericht oder Artikeln starten. Erst die Liste bearbeiten, dann über den Assistenten entscheiden. Der Vergleich nutzt Tomatenpasta, zwei Vorräte und einen Laden. | needs Legal check |
-| Removing {count} pantry item(s) | {count} Vorrat/Vorräte streichen | needs Legal check |
-| Preparing {count} item(s) | {count} Artikel vorbereiten | needs Legal check |
-| Grouping items under | Artikel zuordnen zu | needs Legal check |
-| Setting up your editable list | Bearbeitbare Liste erstellen | needs Legal check |
 | No items yet | Noch keine Artikel | needs Legal check |
 | + Add | + Hinzufügen | needs Legal check |
 | Other store | Anderer Laden | needs Legal check |
@@ -88,9 +130,6 @@ the yearly total by twelve and rounds to the nearest cent.
 | Move to store | Zu einem Laden verschieben | needs Legal check |
 | No account needed. Without sign-in, your list stays only on this device. Restore purchases with your Apple or Google account, or sign in later to back up the list. | Kein Konto nötig. Ohne Anmeldung bleibt deine Liste nur auf diesem Gerät. Käufe wiederherstellen geht mit deinem Apple- oder Google-Konto. Melde dich später an, um die Liste zu sichern. Alle Preise inkl. MwSt. | Legal review at d44dc427, exact recovery note |
 | Your previous subscription keeps billing until you cancel it. | Dein bisheriges Abo wird bis zur Kündigung weiter abgerechnet. | needs Legal check |
-| Save your stores, who shops and any starter meal on this device for better suggestions next time? Optional. Clear them in More anytime without changing your list. | Läden, wer einkauft und ggf. das gewählte Gericht für bessere Vorschläge beim nächsten Mal auf diesem Gerät speichern? Freiwillig. Unter Mehr kannst du die Einstellungen jederzeit löschen. Deine Liste bleibt erhalten. | needs Legal check |
-| Save | Speichern | ARB `save` |
-| Don’t save | Nicht speichern | needs Legal check |
 | Setup saved on this device | Auswahl auf diesem Gerät gespeichert | needs Legal check |
 | Clear saved preferences | Gespeicherte Einstellungen löschen | needs Legal check |
 | Yearly | Jährlich | ARB `premiumYearlyTitle` |
@@ -99,7 +138,6 @@ the yearly total by twelve and rounds to the nearest cent.
 | About {value} per month, billed yearly. | Rechnerisch rund {value} pro Monat, abgerechnet jährlich. | needs Legal check |
 | One-time payment. Does not renew. | Einmalzahlung. Keine Verlängerung. | needs Legal check |
 | Lists, sharing, Siri and Alexa are free. | Listen, Teilen, Siri und Alexa sind kostenlos. | needs Legal check |
-| Up to 1,000 requests per account per day across assistants and API keys. Each assistant call counts. Resets at 00:00 UTC. Each API key allows 20 requests in a burst, refilling at 60 per minute. Create up to 50 items per request. | Bis zu 1.000 Anfragen pro Konto und Tag für Assistenten und API-Schlüssel zusammen. Jeder Assistentenaufruf zählt. Neustart um 00:00 UTC. Pro API-Schlüssel 20 Anfragen direkt hintereinander, danach kommen 60 pro Minute hinzu. Pro Anfrage bis zu 50 Artikel anlegen. | d44dc427, required usage limits retained · needs Legal check |
 | Add an item first. | Füge zuerst einen Artikel hinzu. | needs Legal check |
 | Use the sample code 246810. | Nutze den Beispielcode 246810. | needs Legal check |
 | Nothing here yet. | Noch keine Artikel. | needs Legal check |
@@ -182,3 +220,17 @@ $149.99 to $49.99 USD. These strings are retained for audit only.
 | Cancel in App Store subscriptions at least 24 hours before renewal. | Mindestens 24 Stunden vor Verlängerung im App Store unter „Abos“ kündigen. | needs Legal check (a34ce01e) |
 | Example price | Beispielpreis | retired with v4 pricing correction |
 | Includes example prices. Plans may vary by store. | Enthält Beispielpreise. Tarife können je nach Store variieren. | retired with v4 pricing correction |
+| A text copy won’t update. Sign in to edit a live list together. | Eine Textkopie bleibt unverändert. Melde dich an, um eine Live-Liste gemeinsam zu bearbeiten. | needs Legal check · retired in v5 |
+| With Premium, you can ask Claude to add groceries to your list. Sign in to Snacklist and allow access to connect Claude. External AI is separate and optional. | Mit Premium kannst du Claude bitten, Artikel auf deine Liste zu setzen. Melde dich bei Snacklist an und erlaube den Zugriff, um Claude zu verbinden. Externe KI ist separat und freiwillig. | needs Legal check · retired in v5 |
+| No store selected | Kein Laden ausgewählt | needs Legal check · retired in v5 |
+| Tap to cross off. Tap again to undo. | Zum Streichen antippen. Nochmals tippen macht es rückgängig. | needs Legal check · retired in v5 |
+| Sign in | Anmelden | ARB `signInTitle` · retired in v5 |
+| Signed in | Angemeldet | needs Legal check · retired in v5 |
+| Removing {count} pantry item(s) | {count} Vorrat/Vorräte streichen | needs Legal check · retired in v5 |
+| Preparing {count} item(s) | {count} Artikel vorbereiten | needs Legal check · retired in v5 |
+| Grouping items under | Artikel zuordnen zu | needs Legal check · retired in v5 |
+| Setting up your editable list | Bearbeitbare Liste erstellen | needs Legal check · retired in v5 |
+| Save your stores, who shops and any starter meal on this device for better suggestions next time? Optional. Clear them in More anytime without changing your list. | Läden, wer einkauft und ggf. das gewählte Gericht für bessere Vorschläge beim nächsten Mal auf diesem Gerät speichern? Freiwillig. Unter Mehr kannst du die Einstellungen jederzeit löschen. Deine Liste bleibt erhalten. | needs Legal check · retired in v5 |
+| Save | Speichern | ARB `save` · retired in v5 |
+| Don’t save | Nicht speichern | needs Legal check · retired in v5 |
+| Up to 1,000 requests per account per day across assistants and API keys. Each assistant call counts. Resets at 00:00 UTC. Each API key allows 20 requests in a burst, refilling at 60 per minute. Create up to 50 items per request. | Bis zu 1.000 Anfragen pro Konto und Tag für Assistenten und API-Schlüssel zusammen. Jeder Assistentenaufruf zählt. Neustart um 00:00 UTC. Pro API-Schlüssel 20 Anfragen direkt hintereinander, danach kommen 60 pro Minute hinzu. Pro Anfrage bis zu 50 Artikel anlegen. | d44dc427, required usage limits retained · needs Legal check · retired in v5 |
