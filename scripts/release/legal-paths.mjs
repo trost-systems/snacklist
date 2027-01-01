@@ -157,3 +157,40 @@ function compile(pattern) {
 
 const patterns = legalPaths.map(compile);
 export const matchesLegalPath = path => patterns.some(re => re.test(path));
+
+// Report only. N1/N2 relax just these two folder globs. A second match
+// (for example scripts/release/** or **/*.lproj/**) still protects the file.
+const manifests = new Set(['package.json', 'package-lock.json', 'pubspec.yaml', 'pubspec.lock',
+  'pubspec_overrides.yaml', 'deno.json', 'deno.jsonc', 'deno.lock', 'Gemfile', 'Gemfile.lock']);
+export const dependencyManifest = path => manifests.has(path.split('/').at(-1));
+
+// Native build trees override the basename, even for an otherwise
+// verifiable package-lock.json. No checkout or project discovery is needed.
+const nativeTree = /^app\/(?:android|ios|macos)\/|gradle|build[-_ ]?(?:src|logic)|included?[-_ ]?build|swift|\.xc[^/]*\//i;
+const verifiable = new Set(['package.json', 'package-lock.json', 'deno.json', 'deno.lock']);
+export const dr1VerifiablePath = path => !nativeTree.test(path) && verifiable.has(path.split('/').at(-1));
+
+// A diff may omit the parent Gradle project and version catalogs can
+// have arbitrary names. Treat TOML as potential build configuration.
+const dependencyNames = [
+  /^Package\.resolved$/i,
+  /\.(?:dcl|kts?|java|groovy|scala|swift|m|mm|[ch](?:pp|xx|c|h)?|plist|xc.*|pbxproj|podspec(?:\.json)?|toml|cmake|bazel)$/i,
+  /^(?:settings\.gradle.*|gradle(?:-wrapper)?\.properties|gradlew.*|Podfile.*|Cartfile.*)$/i,
+  /^(?:AndroidManifest\.xml|Info\.plist|.*\.entitlements)$/i,
+  /^(?:CMakeLists\.txt|Makefile|Dockerfile|BUILD|WORKSPACE|build)(?:$|\.(?:[cm]?[jt]s|py|rb|sh|xml|ya?ml|json|sbt))$/i,
+  /(?:^tsconfig|^jsconfig|[.-]config)(?:\.[\w-]+)*\.(?:[cm]?[jt]s|jsonc?|ya?ml)$/i,
+  /(?:^|[._-])(?:lock(?:file)?|shrinkwrap|deps|dependencies|dependency|versions)(?:[._-]|$)/i,
+  /^(?:package|pubspec|deno|gemfile|pipfile|requirements|constraints|composer|cargo|pyproject|pnpm|yarn|bun|import[_-]?map)(?:[._-]|$)/i,
+  /^(?:go\.(?:mod|sum)|pom\.xml|.*\.(?:csproj|gemspec)|\.npmrc|\.yarnrc.*|setup\.(?:cfg|py))$/i,
+];
+export function dependencyPath(path) {
+  const name = path.split('/').at(-1);
+  return nativeTree.test(path) || dependencyManifest(path) || dependencyNames.some(pattern => pattern.test(name));
+}
+
+const otherPatterns = legalPaths.filter(path => !['site/**', 'marketing/**'].includes(path)).map(compile);
+export function dr1ProtectedPaths(paths, verdict, nativeContent = new Set()) {
+  return paths.filter(path => verdict === 'skip' && dr1VerifiablePath(path)
+    ? otherPatterns.some(re => re.test(path))
+    : nativeContent.has(path) || matchesLegalPath(path) || dependencyPath(path));
+}

@@ -9,7 +9,7 @@ import { crc32, inflateSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
-import { matchesLegalPath } from './legal-paths.mjs';
+import { dependencyPath, dr1ProtectedPaths, dr1VerifiablePath, matchesLegalPath } from './legal-paths.mjs';
 
 // A. A name pattern cannot identify every section 4.6 SDK. Only admit known
 // non-SDK registry identities. Unknown names, scopes, aliases and case variants
@@ -527,6 +527,366 @@ function inspectUI(changes) {
   return { decision: 'no_legal_review_needed', reasons: [{ path: null, trigger: 'ui_only: no legal input' }], reminders };
 }
 
+// DR1 is advisory only. Keep the category inventory in the protected
+// controller. Plain network clients still have to pass every bump check.
+const sensitivePackages = [
+  /purchas|revenue.?cat|billing|payment|store.?kit|in.?app|paywall|stripe|paypal|subscription/,
+  /analytics|measurement|telemetry|posthog|mixpanel|amplitude|segment|firebase|flutterfire|sentry|crash|bugsnag/,
+  /supabase|gotrue|postgres|postgrest|realtime|functions?|storage|backend|(?:^|[/_.-])pg(?:$|[/_.-])/,
+  /firestore|google.?cloud|aws.?sdk|azure|mongodb|redis|prisma|drizzle|database/,
+  /clerk|okta|cognito|kinde|auth|openid|sign.?in|pass.?key|jwt|jose|pkce|credential|secure.storage|keychain|biometric/,
+  /push|notification|messaging|resend|mail|onesignal|twilio|ses|sendgrid|postmark|smtp|sms/,
+  /speech|microphone|recording|camera|image.pick|location|geo(?:code|locator)|contacts|permission|consent|cookies?|fingerprint|bluetooth/,
+  /attribution|referr?er|appsflyer|adjust|device.?info|identifier|advertis|tracking|admob|ads|idfa|gaid/,
+  /app.?links?|deep.?links?|review|shar(?:e|ing)|widget|sensor|feedback/,
+  /health|google.?fit|fitness|fitbit|workout|pedometer|heart.?rate/,
+  /model.?context.?protocol|mcp|elevenlabs|openai|llm|gemini|anthropic|generative|genai|ollama|mistral|cohere|groq|hugging.?face|langchain|vertex|(?:^|[@/_.-])ai(?:$|[/_.-])/,
+];
+
+function requireDiff(ok, reason) {
+  if (!ok) throw new Error(reason);
+}
+
+// Exact registry identities only. New names (including new binary targets)
+// require review even when no sensitive category matches.
+const dr1Allowed = new Set([
+  'http', 'ws', 'connectivity_plus', 'url_launcher', 'web_socket',
+  'js-yaml', 'markdown-it', 'semver', 'parse5', 'lodash', 'typescript',
+  ...[
+    'aix-ppc64', 'android-arm64', 'darwin-arm64', 'darwin-x64', 'freebsd-arm64', 'freebsd-x64',
+    'linux-arm', 'linux-arm64', 'linux-loong64', 'linux-mips64el', 'linux-ppc64', 'linux-riscv64',
+    'linux-s390x', 'linux-x64', 'netbsd-arm64', 'netbsd-x64', 'openbsd-arm64', 'openbsd-x64',
+    'sunos-x64', 'win32-arm64', 'win32-x64',
+  ].map(target => '@typescript/typescript-' + target),
+]);
+
+function checkPackageName(name) {
+  requireDiff(!sensitivePackages.some(pattern => pattern.test(name.toLowerCase())), 'sensitive package ' + name);
+  requireDiff(dr1Allowed.has(name), 'package outside the DR1 allowlist: ' + name);
+}
+
+function checkUpgrade(name, from, to) {
+  checkPackageName(name);
+  requireDiff(typeof from.license === 'string' && from.license.trim() &&
+    !/^(?:unknown|unlicensed|noassertion|see licen[cs]e.*)$/i.test(from.license.trim()) &&
+    from.license === to.license, 'missing or changed licence for ' + name);
+  requireDiff(validVersion(from.version) && validVersion(to.version) && bump(from.version, to.version) &&
+    (!from.version.startsWith('0.') || from.version.split('.')[1] === to.version.split('.')[1]),
+  'not a stable patch or minor upgrade of ' + name);
+}
+
+function registryPackage(name, pkg) {
+  const leaf = name.split('/').at(-1);
+  requireDiff(!pkg.link && (!('name' in pkg) || pkg.name === name) &&
+    pkg.resolved === 'https://registry.npmjs.org/' + name + '/-/' + leaf + '-' + pkg.version + '.tgz',
+  'unverified package source for ' + name);
+}
+
+// A platform binary must be explicitly pinned by its upgraded parent
+// in the same graph. A similar name alone never exempts a new package.
+const binaryFields = new Set(['version', 'resolved', 'integrity', 'license', 'optional', 'os', 'cpu', 'libc']);
+function binaryOf(parent, name, pkg, owner) {
+  if (!Object.keys(pkg).every(field => binaryFields.has(field)) || !sri(pkg.integrity) ||
+      pkg.optional !== true || !strings(pkg.os) || !strings(pkg.cpu) ||
+      pkg.os.length !== 1 || pkg.cpu.length !== 1 || ('libc' in pkg && !strings(pkg.libc))) return false;
+  const leaf = parent.split('/').at(-1);
+  const scope = parent.startsWith('@') ? parent.split('/')[0] : '@' + parent;
+  const [os] = pkg.os;
+  const [cpu] = pkg.cpu;
+  if (!/^(linux|darwin|win32|freebsd|openbsd|netbsd|android|aix|sunos)$/.test(os) ||
+      !/^(x64|ia32|arm|arm64|ppc64|riscv64|s390x|loong64|mips64el)$/.test(cpu)) return false;
+  const platform = os + '-' + cpu;
+  return (name === scope + '/' + leaf + '-' + platform || name === scope + '/' + platform) &&
+    owner.optionalDependencies?.[name] === owner.version &&
+    pkg.version === owner.version && pkg.license === owner.license;
+}
+
+// Unrecognized project configuration could select another package manager,
+// workspace, registry or lock. Admit only fields understood by DR1.
+const npmFields = new Set(['name', 'version', 'description', 'private', 'type', 'license',
+  'main', 'scripts', 'engines', ...dependencyFields]);
+
+function dr1Npm(change, manifest) {
+  const a = json(change.before);
+  const b = json(change.after);
+  const old = json(manifest?.before ?? change.unchangedManifest);
+  const next = json(manifest?.after ?? change.unchangedManifest);
+  requireDiff(record(old) && record(next), 'invalid npm manifest');
+  requireDiff(same(old.scripts, next.scripts) && (!('scripts' in old) || stringMap(old.scripts)), 'npm scripts changed or invalid');
+  for (const [lock, pkg] of [[a, old], [b, next]]) {
+    requireDiff(record(lock) && [2, 3].includes(lock.lockfileVersion) && record(lock.packages) &&
+      record(lock.packages['']) && !('dependencies' in lock) && Object.keys(pkg).every(key => npmFields.has(key)),
+    'unsupported npm lock or manifest');
+    for (const field of dependencyFields) {
+      requireDiff((!(field in pkg) || stringMap(pkg[field])) &&
+        isDeepStrictEqual(pkg[field], lock.packages[''][field]), 'manifest and lock disagree');
+    }
+    for (const [key, row] of Object.entries(lock.packages)) {
+      const nested = key.lastIndexOf('/node_modules/');
+      requireDiff(record(row) && (!key || (npmEntry.test(key) && typeof row.version === 'string')) &&
+        !key.split('/').some(part => part === '.' || part === '..') &&
+        (nested < 0 || Object.hasOwn(lock.packages, key.slice(0, nested))) &&
+        dependencyFields.every(field => !(field in row) || stringMap(row[field])) &&
+        (!('integrity' in row) || sri(row.integrity)), 'invalid npm package entry');
+    }
+  }
+
+  const before = a.packages;
+  const after = b.packages;
+  const upgrades = new Map();
+  for (const [key, from] of Object.entries(before)) {
+    const to = after[key];
+    if (!key || !to || same(from, to)) continue;
+    const name = npmEntry.exec(key)[1];
+    checkUpgrade(name, from, to);
+    registryPackage(name, from);
+    registryPackage(name, to);
+    requireDiff(('integrity' in from) === ('integrity' in to), 'missing integrity for ' + name);
+    upgrades.set(key, name);
+  }
+  requireDiff(upgrades.size, 'no verified npm upgrade');
+
+  // Account for added/removed binaries on both sides before comparing
+  // the complete graphs. Leave all unrelated fields intact for comparison.
+  for (const [graph, other] of [[before, after], [after, before]]) {
+    for (const [key, pkg] of Object.entries(graph)) {
+      if (Object.hasOwn(other, key)) continue;
+      const name = npmEntry.exec(key)[1];
+      const parent = [...upgrades].find(([id, owner]) =>
+        (key === 'node_modules/' + name || key === id + '/node_modules/' + name) &&
+        binaryOf(owner, name, pkg, graph[id]));
+      requireDiff(parent, 'added or removed ' + name);
+      checkPackageName(name);
+      registryPackage(name, pkg);
+      const owner = graph[parent[0]];
+      delete owner.optionalDependencies[name];
+      if (!Object.keys(owner.optionalDependencies).length && !other[parent[0]].optionalDependencies) delete owner.optionalDependencies;
+      delete graph[key];
+    }
+  }
+
+  function declarations(from, to) {
+    for (const field of dependencyFields) {
+      for (const [name, spec] of Object.entries(from[field] ?? {})) {
+        const updated = to[field]?.[name];
+        if (spec === updated) continue;
+        const id = 'node_modules/' + name;
+        requireDiff(upgrades.has(id) && ['', '^', '~'].some(prefix =>
+          spec === prefix + before[id].version && updated === prefix + after[id].version),
+        'unverified declaration for ' + name);
+        from[field][name] = updated;
+      }
+    }
+  }
+  for (const [key, name] of upgrades) {
+    for (const graph of [before, after]) {
+      requireDiff(satisfiesAll(Object.values(graph), name, graph[key].version), 'inconsistent resolution for ' + name);
+    }
+  }
+  declarations(old, next);
+  declarations(before[''], after['']);
+  for (const key of upgrades.keys()) declarations(before[key], after[key]);
+  for (const key of upgrades.keys()) {
+    for (const field of ['version', 'resolved', 'integrity']) {
+      if (field in after[key]) before[key][field] = after[key][field];
+    }
+  }
+  requireDiff(isDeepStrictEqual(a, b) && same(old, next), 'additional npm manifest or lock changes');
+}
+
+// Check references independently in both snapshots. Comparing just the
+// changed keys would miss a stale pin shared by both sides of the diff.
+// Admit only npm-only v5 graphs with exact pins and one version per name.
+function denoPackages(lock, manifest) {
+  requireDiff(validFields(lock, {
+    version: value => value === '5', npm: record, specifiers: stringMap,
+    workspace: value => validFields(value, { dependencies: strings }),
+  }) && lock.version === '5' && record(lock.npm) && stringMap(lock.specifiers), 'unsupported Deno lock');
+  const packages = new Map();
+  for (const [key, pkg] of Object.entries(lock.npm)) {
+    const match = /^((?:@[\w.-]+\/)?[\w.-]+)@([^@]+)$/.exec(key);
+    requireDiff(match && validVersion(match[2]) && !packages.has(match[1]) &&
+      validFields(pkg, { integrity: sri, license: scalar, dependencies: strings, bin: value => typeof value === 'boolean' }) &&
+      sri(pkg.integrity), 'ambiguous Deno dependency');
+    packages.set(match[1], { key, version: match[2], pkg });
+  }
+  const pending = [];
+  for (const [pin, version] of Object.entries(lock.specifiers)) {
+    const key = pin.slice(4);
+    requireDiff(pin.startsWith('npm:') && Object.hasOwn(lock.npm, key) &&
+      key.endsWith('@' + version) && validVersion(version), 'inconsistent Deno specifier');
+    pending.push(key);
+  }
+  const workspace = lock.workspace?.dependencies;
+  if (lock.workspace) {
+    requireDiff(strings(workspace) && new Set(workspace).size === workspace.length &&
+      workspace.every(pin => Object.hasOwn(lock.specifiers, pin)), 'inconsistent Deno workspace');
+  }
+  requireDiff(validFields(manifest, { imports: stringMap, lock: value => value === true }) &&
+    stringMap(manifest.imports), 'missing Deno manifest or unsupported lock configuration');
+  requireDiff(Object.values(manifest.imports).every(pin => Object.hasOwn(lock.specifiers, pin) &&
+    (!workspace || workspace.includes(pin))), 'inconsistent Deno imports');
+  const reached = new Set();
+  while (pending.length) {
+    const key = pending.pop();
+    if (reached.has(key)) continue;
+    reached.add(key);
+    for (const dep of lock.npm[key].dependencies ?? []) {
+      const resolved = packages.get(dep)?.key ?? dep;
+      requireDiff(Object.hasOwn(lock.npm, resolved), 'unresolved Deno dependency');
+      pending.push(resolved);
+    }
+  }
+  requireDiff(reached.size === packages.size, 'unreferenced Deno dependency');
+  return packages;
+}
+
+// For a lock-only edit inspect the unchanged sibling from the same Git
+// snapshot. Keep this extra read inside DR1 so failures cannot affect live evidence.
+function denoManifest(change, dir, base) {
+  if (change.unchangedManifest !== undefined) return change.unchangedManifest;
+  if (!base) return;
+  const entry = text(run(['--literal-pathspecs', 'ls-tree', '-z', base, '--', dir + 'deno.json']));
+  requireDiff(entry.startsWith('100644 blob '), 'missing or unsupported Deno manifest');
+  return text(run(['cat-file', 'blob', base + ':' + dir + 'deno.json']));
+}
+
+function dr1Deno(change, manifest, dir, base) {
+  const a = json(change.before);
+  const b = json(change.after);
+  const unchanged = manifest ? undefined : denoManifest(change, dir, base);
+  const source = manifest ? manifest.before : unchanged;
+  requireDiff(typeof source === 'string', 'missing Deno manifest');
+  const old = json(source);
+  const next = manifest ? json(manifest.after) : old;
+  const before = denoPackages(a, old);
+  const after = denoPackages(b, next);
+  let count = 0;
+  for (const [name, from] of before) {
+    const to = after.get(name);
+    requireDiff(to, 'removed Deno package ' + name);
+    if (from.key === to.key) continue;
+    checkUpgrade(name, { ...from.pkg, version: from.version }, { ...to.pkg, version: to.version });
+    requireDiff(sri(from.pkg.integrity) && sri(to.pkg.integrity), 'invalid Deno integrity');
+    delete a.npm[from.key];
+    a.npm[to.key] = { ...from.pkg, integrity: to.pkg.integrity };
+    const pin = 'npm:' + from.key;
+    const updated = 'npm:' + to.key;
+    if (Object.hasOwn(a.specifiers, pin)) {
+      requireDiff(a.specifiers[pin] === from.version && !Object.hasOwn(a.specifiers, updated), 'invalid Deno pin');
+      delete a.specifiers[pin];
+      a.specifiers[updated] = to.version;
+      if (a.workspace?.dependencies) a.workspace.dependencies = a.workspace.dependencies.map(dep => dep === pin ? updated : dep);
+      for (const [alias, spec] of Object.entries(old?.imports ?? {})) {
+        if (spec === pin) old.imports[alias] = updated;
+      }
+    }
+    count++;
+  }
+  requireDiff(count && isDeepStrictEqual(a, b) && same(old, next), 'unverified Deno change or missing licence');
+}
+
+// Path checks cannot identify arbitrary included build scripts. Verify the
+// patch against both snapshots before trusting its added and removed lines.
+const nativeDeclarations = [
+  /\.\s*(?:package|product|target|binaryTarget)\s*\(|swift-tools-version|PackageDescription/i,
+  /(?:implementation|api|compileOnly|runtimeOnly|annotationProcessor|classpath|kapt|ksp)\s*(?:\(|["']|libs\.|project\b|platform\b)/i,
+  /\b(?:compileOnly|runtimeOnly|classpath|buildscript|mavenCentral|pluginManagement|includeBuild|dependencyResolutionManagement|versionCatalogs)\b/i,
+  /\blibs\s*\.\s*versions|\b(?:google|maven|dependencies|repositories|plugins)\s*[({]/i,
+];
+
+function declaresNativeDependency(change) {
+  const { status, before, after, patch } = change;
+  const matches = line => nativeDeclarations.some(pattern => pattern.test(line));
+  if (status === 'M') {
+    requireDiff(typeof before === 'string' && typeof after === 'string' && typeof patch === 'string' &&
+      completePatch(patch, before, after), 'cannot inspect changed lines');
+    const lines = patch.slice(patch.indexOf('\n@@')).split('\n');
+    return ['+', '-'].some(sign => matches(lines.filter(line => line.startsWith(sign))
+      .map(line => line.slice(1)).join('\n')));
+  }
+  // Every line changes in an addition or deletion. Other statuses such
+  // as copies and renames lack independently verified snapshots here.
+  requireDiff(['A', 'D', 'untracked'].includes(status) && typeof change.dr1Content === 'string',
+    'cannot inspect file content');
+  return matches(change.dr1Content);
+}
+
+// An unchanged sibling can still override the default lock or registry.
+// Changed siblings already require review through dependencyPath.
+function checkLockContext(base, dir, lock) {
+  if (!base) return;
+  const conflicts = lock === 'deno.lock' ? ['deno.jsonc', 'package.json'] : ['npm-shrinkwrap.json', '.npmrc'];
+  const paths = conflicts.map(name => dir + name);
+  if (dir && lock === 'package-lock.json') paths.push('.npmrc');
+  requireDiff(!run(['--literal-pathspecs', 'ls-tree', '-z', base, '--', ...paths]).length,
+    'conflicting dependency configuration');
+}
+
+const lockFor = new Map([['package.json', 'package-lock.json'], ['pubspec.yaml', 'pubspec.lock'],
+  ['pubspec_overrides.yaml', 'pubspec.lock'], ['deno.jsonc', 'deno.lock'],
+  ['deno.json', 'deno.lock'], ['Gemfile', 'Gemfile.lock']]);
+
+// No registry lookups. Pub and Bundler locks here lack licence records.
+// Native files cannot be cleared as manifests, even alongside a safe bump.
+export function dr1Report(changes, base) {
+  const reasons = [];
+  let paths = [];
+  let path = null;
+  try {
+    paths = changes.flatMap(change => change.paths);
+    const files = new Map();
+    const nativeContent = new Set();
+    for (const change of changes) {
+      requireDiff(Array.isArray(change.paths) && change.paths.length && change.paths.every(p =>
+        typeof p === 'string' && !/[\\\0\r\n]|(?:^|\/)\.{0,2}(?:\/|$)/.test(p)), 'invalid change path');
+      path = change.paths[0];
+      for (const key of ['notes', 'warnings', 'note', 'warning', 'undecidable', 'error']) {
+        const value = change[key];
+        requireDiff(!value || (Array.isArray(value) && !value.length), 'inspection reported ' + key);
+      }
+      if (!change.paths.some(dependencyPath)) {
+        if (declaresNativeDependency(change)) {
+          nativeContent.add(path);
+          reasons.push({ path, trigger: 'native dependency declaration' });
+        }
+        continue;
+      }
+      requireDiff(change.status === 'M' && change.paths.length === 1 && !files.has(path) &&
+        typeof change.before === 'string' && typeof change.after === 'string' && change.before !== change.after &&
+        typeof change.patch === 'string' && completePatch(change.patch, change.before, change.after),
+      'missing, unreadable or incomplete dependency edit');
+      files.set(path, change);
+    }
+    for (const [file, change] of files) {
+      path = file;
+      const name = file.split('/').at(-1);
+      const dir = file.slice(0, -name.length);
+      try {
+        const lock = lockFor.get(name);
+        if (lock) requireDiff(files.has(dir + lock), 'manifest changed without its lockfile');
+        requireDiff(dr1VerifiablePath(file), 'native or unsupported dependency file requires Legal');
+        // Validate manifests with their sibling lock, independent of diff order.
+        if (lock) continue;
+        checkLockContext(base, dir, name);
+        if (name === 'package-lock.json') {
+          dr1Npm(change, files.get(dir + 'package.json'));
+        } else if (name === 'deno.lock') {
+          dr1Deno(change, files.get(dir + 'deno.json'), dir, base);
+        } else {
+          throw new Error('missing dependency validator');
+        }
+      } catch (error) {
+        reasons.push({ path, trigger: error instanceof SyntaxError ? 'cannot parse dependency file' : error.message });
+      }
+    }
+    const verdict = reasons.length ? 'ask' : files.size ? 'skip' : 'not_applicable';
+    return { verdict, reasons, protectedPaths: dr1ProtectedPaths(paths, verdict, nativeContent) };
+  } catch (error) {
+    return { verdict: 'ask', reasons: [{ path, trigger: error.message }], protectedPaths: paths };
+  }
+}
+
 // Loose snapshots have no provenance. Tests supply a PR context with mocked gh responses.
 export function classify(changes, context) {
   try {
@@ -639,6 +999,7 @@ function collect(base, head) {
         change.sha256 = createHash('sha256').update(bytes).digest('hex');
       }
       change.patch = text(patch);
+      if (['A', 'D', 'untracked'].includes(change.status)) change.dr1Content = text(bytes);
       if (change.status === 'M') {
         change.before = text(run(['cat-file', 'blob', `${mergeBase}:${change.paths[0]}`]));
         change.after = text(bytes);
@@ -709,11 +1070,13 @@ function main(argv) {
       result.patch_id = evidence.patch_id;
       if (hashes) result.files = evidence.files;
     } else if (hashes || result.decision === 'ask_legal') result.files = data.changes.map(({ paths, status, sha256, patch_id, undecidable }) => ({ paths, status, sha256: sha256 || null, patch_id: patch_id || null, ...(undecidable ? { error: undecidable } : {}) }));
+    if (json) result.dr1 = dr1Report(data.changes, data.merge_base);
     const reasons = result.reasons.map(r => result.decision === 'no_legal_review_needed' ? r.trigger : `${r.path}: ${r.trigger}`);
     console.log(json ? JSON.stringify(result, null, 2) : `${result.decision}\n${reasons.join('\n')}\n${result.reminders.map(r => `Reminder: ${r}`).join('\n')}${result.files ? `\n${JSON.stringify(result.files, null, 2)}\nwhole patch-id: ${result.patch_id || 'unavailable'}` : ''}`);
     return result.decision === 'ask_legal' ? 2 : 0;
   } catch (error) {
     const result = { decision: 'ask_legal', reasons: [{ trigger: error.message }] };
+    if (json) result.dr1 = { verdict: 'ask', reasons: result.reasons };
     console.log(json ? JSON.stringify(result, null, 2) : `ask_legal\n${error.message}`);
     return 2;
   }
