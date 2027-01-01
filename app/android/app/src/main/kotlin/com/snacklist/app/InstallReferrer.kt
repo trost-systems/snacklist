@@ -10,6 +10,8 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 // Serialize claims across engines, including a cancellation racing file creation.
 private val worker = Executors.newSingleThreadExecutor()
@@ -43,7 +45,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
     }
 
     private inner class Request(private val result: MethodChannel.Result) : InstallReferrerStateListener {
-        private val state = AtomicReference(ReadState.PENDING)
+        private val gate = ReadGate()
         private lateinit var marker: File
         private var client: InstallReferrerClient? = null
         private val timeout = Runnable { finish(null) }
@@ -56,7 +58,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
                     !marker.exists()
                 }.getOrDefault(false)
                 main.post {
-                    if (state.get() == ReadState.PENDING && needed) {
+                    if (gate.state.get() == ReadState.PENDING && needed) {
                         try {
                             client = InstallReferrerClient.newBuilder(context).build()
                             client?.startConnection(this)
@@ -78,7 +80,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
             worker.execute {
                 val raw = readOnce(
                     marker,
-                    state,
+                    gate,
                     read = { client?.installReferrer?.installReferrer },
                 )
                 main.post { finish(raw) }
@@ -91,22 +93,25 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
 
         // All completion paths run on main. Late callbacks never reply twice.
         fun finish(raw: String?, cancel: MethodChannel.Result? = null) {
-            val previous = state.getAndSet(ReadState.FINISHED)
-            if (previous == ReadState.FINISHED) return
+            if (pending !== this) return
+            val finished = gate.tryFinish()
             main.removeCallbacks(timeout)
             pending = null
-            fun complete() {
+            if (finished) {
                 disconnect()
-                result.success(raw)
                 cancel?.success(null)
-            }
-            if (previous == ReadState.READING) {
-                // Serialize completion with the final check and Binder call. A withdrawal
-                // signals FINISHED immediately, but cannot return ahead of a claimed read.
-                worker.execute { main.post { complete() } }
             } else {
-                complete()
+                // Binder owns the gate. Defer disconnect and cancellation acknowledgement
+                // behind it, but let the read time out without blocking main.
+                worker.execute {
+                    gate.lock.withLock { gate.state.set(ReadState.FINISHED) }
+                    main.post {
+                        disconnect()
+                        cancel?.success(null)
+                    }
+                }
             }
+            result.success(raw)
         }
 
         private fun disconnect() {
@@ -118,29 +123,45 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
 
 internal enum class ReadState { PENDING, READING, FINISHED }
 
+internal class ReadGate {
+    val state = AtomicReference(ReadState.PENDING)
+    val lock = ReentrantLock()
+
+    fun tryFinish(): Boolean {
+        if (!lock.tryLock()) return false
+        try {
+            state.set(ReadState.FINISHED)
+            return true
+        } finally {
+            lock.unlock()
+        }
+    }
+}
+
 // Claim only after setup succeeds. A Binder failure still counts as a read.
 internal fun readOnce(
     marker: File,
-    state: AtomicReference<ReadState>,
+    gate: ReadGate,
     afterClaim: () -> Unit = {},
     read: () -> String?,
-): String? =
-    try {
+): String? {
+    return try {
+        val state = gate.state
         if (state.get() != ReadState.PENDING || !marker.createNewFile()) {
             null
         } else {
             val claimed = state.compareAndSet(ReadState.PENDING, ReadState.READING)
             if (claimed) afterClaim()
-            if (claimed && state.get() == ReadState.READING) {
-                read()
-            } else {
-                releaseMarker(marker)
-                null
+            gate.lock.withLock {
+                if (claimed && state.get() == ReadState.READING) return read()
             }
+            releaseMarker(marker)
+            null
         }
     } catch (_: Exception) {
         null
     }
+}
 
 private fun releaseMarker(marker: File) {
     // Only the serial worker touches this empty reservation. Move it out of the
