@@ -94,11 +94,16 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
         // All completion paths run on main. Late callbacks never reply twice.
         fun finish(raw: String?, cancel: MethodChannel.Result? = null) {
             if (pending !== this) return
-            gate.finish()
+            val reading = gate.finish() == ReadState.READING
             main.removeCallbacks(timeout)
             pending = null
-            disconnect()
-            cancel?.success(null)
+            fun complete() {
+                disconnect()
+                cancel?.success(null)
+            }
+            // Never race endConnection against an in-flight Binder call. Timeout
+            // still completes the Flutter read immediately, even if Play stalls.
+            if (reading) worker.execute { main.post { complete() } } else complete()
             result.success(raw)
         }
 
@@ -114,9 +119,7 @@ internal enum class ReadState { PENDING, CLAIMED, READING, FINISHED }
 internal class ReadGate(val main: Executor) {
     val state = AtomicReference(ReadState.PENDING)
 
-    fun finish() {
-        state.set(ReadState.FINISHED)
-    }
+    fun finish(): ReadState = state.getAndSet(ReadState.FINISHED)
 }
 
 // Claim only after setup succeeds. A Binder failure still counts as a read.
@@ -135,17 +138,13 @@ internal fun readOnce(
             try {
                 if (!state.compareAndSet(ReadState.PENDING, ReadState.CLAIMED)) return null
                 afterClaim()
-                // Only the serial worker waits, keeping retries behind marker cleanup.
-                // The final check and synchronous Play call run in one main looper turn.
-                // Main-thread cancellation cannot interleave between them.
-                CompletableFuture.supplyAsync({
-                    if (!state.compareAndSet(ReadState.CLAIMED, ReadState.READING)) {
-                        null
-                    } else {
-                        started = true
-                        read().takeIf { state.get() == ReadState.READING }
-                    }
-                }, gate.main).join()
+                // Drain cancellations already queued on main. Only the worker waits,
+                // and only the worker calls Play. Never put the response in a future.
+                CompletableFuture.runAsync({}, gate.main).join()
+                if (!state.compareAndSet(ReadState.CLAIMED, ReadState.READING)) return null
+                if (state.get() != ReadState.READING) return null
+                started = true
+                read().takeIf { state.get() == ReadState.READING }
             } finally {
                 if (!started) releaseMarker(marker)
             }

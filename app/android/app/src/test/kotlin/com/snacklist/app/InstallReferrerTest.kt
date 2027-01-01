@@ -42,7 +42,7 @@ class InstallReferrerTest {
     fun cancellationAfterClaimReleasesMarkerWithoutReading() {
         val marker = File(folder.root, "read")
         val gate = directGate()
-        val cancel = {
+        val cancel: () -> Unit = {
             assertEquals(ReadState.CLAIMED, gate.state.get())
             gate.finish()
         }
@@ -62,8 +62,7 @@ class InstallReferrerTest {
             readOnce(marker, gate) { reads++; "private" }
         }
         Thread(worker).apply { isDaemon = true }.start()
-        // The worker has committed to dispatching the read. Process cancellation
-        // on the same thread that will now run the queued Play invocation.
+        // Cancel before the main queue drains and the worker resumes.
         val invoke = checkNotNull(main.poll(5, TimeUnit.SECONDS))
         assertEquals(ReadState.CLAIMED, gate.state.get())
         gate.finish()
@@ -73,11 +72,11 @@ class InstallReferrerTest {
         assertEquals(ReadState.FINISHED, gate.state.get())
         assertFalse(marker.exists())
 
-        // A successful retry must invoke Play on the cancellation thread too.
+        // The main queue only authorizes the retry. Binder stays on the worker.
         val cancellationThread = Thread.currentThread()
         val retry = FutureTask {
             readOnce(marker, ReadGate { main.add(it) }) {
-                assertEquals(cancellationThread, Thread.currentThread())
+                assertFalse(cancellationThread === Thread.currentThread())
                 "retry"
             }
         }
