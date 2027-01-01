@@ -369,7 +369,7 @@ The list scrolls behind the [Quick Add field](quick-add.md) and tabs. You can sc
 
 **How to get there.**
 1. Tap the checkbox beside an item. Tap „Rückgängig“ (EN “Undo”) to reverse it.
-2. Scroll to the bottom: „Zuletzt verwendet“ (EN: "Recently used") is open. A tap on its title folds it or opens it again.
+2. Scroll to „Zuletzt verwendet“ (EN “Recently used”) at the bottom. If it is folded, tap its title to open it.
 3. Tap the return arrow or the item name to put it back. It reappears in its old place. Putting an item back from here shows no message.
 4. To remove an item, tick it off. Screen reader users also find „Löschen“ (EN: "Delete") among an item's actions, with „Rückgängig“ (EN: "Undo") right after.
 
@@ -384,7 +384,7 @@ The list scrolls behind the [Quick Add field](quick-add.md) and tabs. You can sc
 
 **Unverified.** Whether ticked items are ever removed from the section by age: no cleanup job was found in the code, but it was not run. That a tick survives closing the app right after the tap is checked in the browser (reload, closed tab, a tab closed while the page is busy) and by the app's automatic tests for a phone going to the background or the app being killed; it was not tried on a phone.
 
-**Last verified.** 19 December 2026, local changes on `9c6d29b9`. The German web app restored the same item through Undo and again through „Zuletzt verwendet“ after the message disappeared.
+**Last verified.** Flutter tests on 1 January 2027 based on `70253bec` covered startup folds. On 19 December 2026, with local changes on `9c6d29b9`, the German web app restored the same item through Undo and again through „Zuletzt verwendet“ after the message disappeared.
 
 ## Edit an item
 
@@ -476,6 +476,8 @@ Items are still classified automatically. The shopping list has no category head
 **Last verified.** 28 December 2026 at `6268578e`, German web list, item details, stores and saved category for Joghurt.
 
 ## Stores, walk order and the sections of the list
+
+Under More → Settings → Display (Mehr → Einstellungen → Anzeige), “Start with lists collapsed” / „Listen beim Start eingeklappt“ is off by default. Turn it on to fold all sections, including “No store” and “Recently used”, on every list on this device at each fresh start. Tap a heading to open it. Your choices last through tab changes, list switches within a household and resume. Turn it off to restore your saved folds on the next launch. Last verified locally on 1 January 2027 with Flutter tests based on `70253bec`.
 
 > **Market.** Both store pickers track the latest search. The store-app step is optional. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 

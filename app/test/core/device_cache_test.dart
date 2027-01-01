@@ -35,6 +35,40 @@ void main() {
     cache = DeviceCache(SharedPreferencesAsync());
   });
 
+  test(
+    'start collapsed persists but expanded sections last one session',
+    () async {
+      DeviceCache restart() => DeviceCache(SharedPreferencesAsync());
+      ListCache list(DeviceCache device) => device.list('user', 'home');
+      expect(await cache.startListsCollapsed(), isFalse);
+      await cache.remember('user', households: [home], shown: home.id);
+      await list(cache).savePrefs(const ListPrefs(folded: {'a'}));
+      await cache.saveStartListsCollapsed(on: true);
+      expect((await list(cache).loadPrefs())!.sectionFolded('b'), isFalse);
+
+      final next = restart();
+      expect(await next.startListsCollapsed(), isTrue);
+      final prefs = (await list(next).loadPrefs())!;
+      expect(prefs.sectionFolded('a'), isTrue);
+      expect(prefs.sectionFolded('b'), isTrue);
+      expect(prefs.sectionFolded(recentlyUsedFoldKey), isTrue);
+      await list(next).savePrefs(
+        prefs.copyWith(expandedThisSession: {'a', recentlyUsedFoldKey}),
+      );
+      final sameSession = (await list(next).loadPrefs())!;
+      expect(sameSession.sectionFolded('a'), isFalse);
+      expect(sameSession.sectionFolded(recentlyUsedFoldKey), isFalse);
+      final fresh = (await list(restart()).loadPrefs())!;
+      expect(fresh.sectionFolded('a'), isTrue);
+      expect(fresh.sectionFolded(recentlyUsedFoldKey), isTrue);
+      await next.saveStartListsCollapsed(on: false);
+      final restored = (await list(restart()).loadPrefs())!;
+      expect(restored.sectionFolded('a'), isTrue);
+      expect(restored.sectionFolded('b'), isFalse);
+      expect(restored.sectionFolded(recentlyUsedFoldKey), isFalse);
+    },
+  );
+
   test('an update waits for pending edits in every cached list', () async {
     expect(await cache.hasPendingListWrites(), isFalse);
     await cache.remember('peter', households: [home, work], shown: home.id);

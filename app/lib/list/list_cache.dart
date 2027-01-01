@@ -182,18 +182,19 @@ abstract interface class ListCache() {
 /// [ListPrefs.folded] next to store ids.
 const noStoreKey = 'none';
 
-/// The key of „Zuletzt verwendet“ in [ListPrefs.folded] while the flag
-/// `recently-used-open` is on: the section starts open, so the key means the
-/// user closed it.
+/// Recently used shares the session override with store sections.
 const recentlyUsedFoldKey = 'recently-used';
 
 /// How the user left the list on this device: which sections are folded
-/// (store ids and [noStoreKey]; ids of deleted stores are ignored), whether
+/// (store ids, [noStoreKey] and [recentlyUsedFoldKey]), whether
 /// the explainer card was dismissed, and which of the household's lists
 /// shows (job 169b K; null or a deleted list: the first).
 @immutable
 class const ListPrefs({
   final Set<String> folded = const {},
+
+  /// Non-null when starting collapsed. Never written to disk.
+  final Set<String>? expandedThisSession,
   final bool hintDismissed = false,
   final String? shownList,
 
@@ -229,6 +230,11 @@ class const ListPrefs({
     },
   );
 
+  bool sectionFolded(String key) => switch (expandedThisSession) {
+    final expanded? => !expanded.contains(key),
+    null => folded.contains(key),
+  };
+
   Map<String, Object?> toJson() => {
     'folded': [...folded],
     'hint_dismissed': hintDismissed,
@@ -247,6 +253,7 @@ class const ListPrefs({
 
   ListPrefs copyWith({
     Set<String>? folded,
+    Set<String>? expandedThisSession,
     bool? hintDismissed,
     String? shownList,
     bool? storeAppTipClosed,
@@ -254,6 +261,7 @@ class const ListPrefs({
     Map<String, StoreDoneDismissal>? storeDoneDismissed,
   }) => ListPrefs(
     folded: folded ?? this.folded,
+    expandedThisSession: expandedThisSession ?? this.expandedThisSession,
     hintDismissed: hintDismissed ?? this.hintDismissed,
     shownList: shownList ?? this.shownList,
     storeAppTipClosed: storeAppTipClosed ?? this.storeAppTipClosed,

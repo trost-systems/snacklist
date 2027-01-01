@@ -873,6 +873,40 @@ void main() {
     expect(row('Seife'), findsOneWidget);
   });
 
+  testWidgets(
+    'start collapsed covers every store and respects taps on resume',
+    (tester) async {
+      await pumpList(
+        tester,
+        seed: (repo) => repo
+          ..remoteAdd('Seife', storeId: 'dm')
+          ..remoteAdd('Milch', storeId: 'lidl')
+          ..remoteAdd('Brot'),
+      );
+      expect(row('Seife'), findsOneWidget);
+      expect(row('Milch'), findsOneWidget);
+      cache.prefs = const ListPrefs(expandedThisSession: {});
+      await pumpList(tester, keepCache: true);
+      for (final key in ['dm', 'lidl', noStoreKey]) {
+        expect(storeDivider(key), findsOneWidget);
+      }
+      expect(row('Seife'), findsNothing);
+      expect(row('Milch'), findsNothing);
+      expect(row('Brot'), findsNothing);
+      await tester.tap(storeDivider('dm'));
+      await tester.pumpAndSettle();
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(row('Seife'), findsOneWidget);
+      expect(row('Milch'), findsNothing);
+      await tester.tap(storeDivider('dm'));
+      await tester.pumpAndSettle();
+      expect(row('Seife'), findsNothing);
+    },
+  );
+
   testWidgets('a stale folded store id is ignored', (tester) async {
     await pumpList(tester, seed: (repo) => repo.remoteAdd('Seife'));
     cache.prefs = const ListPrefs(folded: {'gone'});

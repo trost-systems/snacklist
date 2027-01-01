@@ -753,6 +753,7 @@ void main() {
         location: appSettingsPath,
         theme: ThemeMode.values.byName(mode),
       );
+      await _settleImages(tester);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/settings-$mode.png'),
@@ -766,6 +767,7 @@ void main() {
         location: appSettingsPath,
         deviceBrightness: Brightness.values.byName(mode),
       );
+      await _settleImages(tester);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/settings-system-$mode.png'),

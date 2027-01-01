@@ -2456,6 +2456,24 @@ abstract class AppLocalizations {
   /// **'Feedback'**
   String get settingsFeedback;
 
+  /// No description provided for @settingsDisplay.
+  ///
+  /// In de, this message translates to:
+  /// **'Anzeige'**
+  String get settingsDisplay;
+
+  /// No description provided for @startListsCollapsedDetail.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Abschnitte beim App-Start einklappen.'**
+  String get startListsCollapsedDetail;
+
+  /// No description provided for @startListsCollapsed.
+  ///
+  /// In de, this message translates to:
+  /// **'Listen beim Start eingeklappt'**
+  String get startListsCollapsed;
+
   /// Settings (job 267, iOS and Android): switch, on by default
   ///
   /// In de, this message translates to:

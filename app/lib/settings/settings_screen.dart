@@ -10,6 +10,7 @@ import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/feedback/shake.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/settings/market_picker.dart';
+import 'package:family_groceries/settings/start_lists_collapsed.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -94,6 +95,7 @@ class const SettingsScreen({
             onTap: () => context.go(languagePath),
           ),
         ),
+        const StartListsCollapsed(),
         ?tripDetection,
         if (shake != null && fb2 && shakeHere) ...[
           MarketPreferenceToggle(
