@@ -1,51 +1,330 @@
 #!/usr/bin/env node
-// Run the classifier and its imported policy from a trusted, protected checkout.
-import { matchesLegalPath } from './legal-paths.mjs';
+// Run the classifier from a trusted, protected checkout.
+import { isDeepStrictEqual } from 'node:util';
+import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
 
-const filename = /(consent|privac|datenschutz|legal|impressum|imprint|terms|nutzungsbedingungen|paywall|premium|purchase|revenuecat|subscription|billing|refund|cookie|analytics|telemetry|posthog|firebase|resend|e-?mail|retention|oauth|xcprivacy)/i;
-const sensitive = /consent|einwillig|zustimm|privac|datenschutz|data.?shar|daten.?teil|\bage\b|alter|account|konto|delet|lösch|preis|price|kostenlos|free|trial|probeabo|subscription|abonnement|refund|erstattung|brand|marke|store.?availab|verfügbar|premium|permission|berechtigung/i;
-const behavior = /premium|consent|einwillig|zustimm|privac|datenschutz|personal.?data|personenbezogen|retention|aufbewahr|delet|lösch|\brls\b|row.level.security|policy\s|oauth|scope|access.?key|api.?key|permission|berechtigung|analytics|telemetry|posthog|firebase|recipient|processor|empfänger|auftragsverarbeiter|app_switches|mcp_lists|host(?:ing)?|region|country|länder|log(?:ging)?|free.?text|freitext|\bai\b|\bllm\b/i;
-const hold = /::: *(?:once|until)\b|\b(?:once|until)\s*=|\breleased\b|app_switches|mcp_lists/i;
-const sdk = /gotrue|auth|e-?mail|push|openai|anthropic|gemini|purchases_flutter|revenuecat|posthog|firebase|supabase|google_sign_in|sign_in_with_apple|speech_to_text|resend|sentry|camera|location|speech|analytics|purchase|device.?id|\bai\b/i;
-const manifest = /(?:^|\/)(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|uv\.lock|Pipfile\.lock|pubspec\.(?:yaml|lock)|deno(?:\.jsonc?|\.lock)|Podfile(?:\.lock)?|Gemfile(?:\.lock)?|Cargo\.(?:toml|lock)|go\.(?:mod|sum)|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|build\.gradle(?:\.kts)?|gradle\.lockfile|Package\.resolved)$/i;
-const code = /\.(?:py|dart|swift|kt|kts|tsx?|jsx?|mjs|cjs|html?|ya?ml|jsonc?|toml|xml|plist|sql|sh)$/i;
+// A. A name pattern cannot identify every section 4.6 SDK. Only admit known
+// non-SDK registry identities. Unknown names, scopes, aliases and case variants
+// require review, including when nested under another package.
+const eligible = new Set(['npm:ws', 'npm:lodash', 'npm:semver', 'npm:parse5']);
+function licensed(name, from, to) {
+  return eligible.has(name) && typeof from.license === 'string' &&
+    from.license.trim() !== '' && from.license === to.license;
+}
 
-// Verify every hunk's declared line counts; an incomplete patch must never pass.
-function completePatch(patch, emptyFileVerified) {
-  if (!patch || !patch.startsWith('diff --git ')) return false;
-  if (!patch.endsWith('\n') && !patch.endsWith('\n\\ No newline at end of file')) return false;
-  if (/^(?:Binary files |GIT binary patch)/m.test(patch)) return false;
-  const lines = patch.split('\n');
-  let hunks = 0;
-  for (let i = 0; i < lines.length; i++) {
-    if (!lines[i].startsWith('@@')) continue;
-    const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(lines[i]);
-    if (!match) return false;
-    hunks++;
-    let before = Number(match[2] ?? 1);
-    let after = Number(match[4] ?? 1);
-    while (i + 1 < lines.length && !lines[i + 1].startsWith('@@') && !lines[i + 1].startsWith('diff --git ')) {
-      const line = lines[++i];
-      if (line.startsWith('\\')) {
-        if (line !== '\\ No newline at end of file' || !/^[ +\-]/.test(lines[i - 1])) return false;
-        continue;
-      }
-      if (line.startsWith('-')) before--;
-      else if (line.startsWith('+')) after--;
-      else if (line.startsWith(' ')) { before--; after--; }
-      else if (line === '' && i === lines.length - 1) break;
-      else return false;
-      if (before < 0 || after < 0) return false;
-    }
-    if (before !== 0 || after !== 0) return false;
+const version = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+function bump(from, to) {
+  const a = typeof from === 'string' && version.exec(from);
+  const b = typeof to === 'string' && version.exec(to);
+  if (!a || !b || a[1] !== b[1]) return false;
+  return BigInt(a[2]) < BigInt(b[2]) || (a[2] === b[2] && BigInt(a[3]) < BigInt(b[3]));
+}
+
+function json(text) {
+  const data = JSON.parse(text);
+  // Reject duplicate keys and ambiguous spellings, allowing JSON whitespace.
+  if (JSON.stringify(data) !== text.replace(/("(?:[^"\\]|\\.)*")|\s+/g, '$1')) throw new Error('ambiguous JSON');
+  return data;
+}
+
+// Preserve key order, including package.json conditional exports.
+function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+
+function record(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function sri(value) {
+  if (typeof value !== 'string') return false;
+  const match = /^sha(256|384|512)-([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match) return false;
+  const bytes = Buffer.from(match[2], 'base64');
+  return bytes.length * 8 === Number(match[1]) && bytes.toString('base64') === match[2];
+}
+
+// Load only for rule A. A missing parser is caught by inspect and requires review.
+let parser;
+function semver() {
+  parser ??= createRequire(import.meta.url)('../../site/node_modules/semver');
+  return parser;
+}
+
+function validVersion(value) {
+  return typeof value === 'string' && version.test(value) && semver().valid(value) === value;
+}
+
+const directFields = ['dependencies', 'devDependencies', 'optionalDependencies'];
+const dependencyFields = [...directFields, 'peerDependencies'];
+
+const strings = value => Array.isArray(value) && value.every(item => typeof item === 'string');
+const stringMap = value => record(value) && Object.values(value).every(item => typeof item === 'string');
+const fundingSource = value => typeof value === 'string' || (stringMap(value) && typeof value.url === 'string');
+
+function validPackage(pkg) {
+  if (!record(pkg) || ('name' in pkg && typeof pkg.name !== 'string') ||
+      ('version' in pkg && !validVersion(pkg.version)) ||
+      ('license' in pkg && typeof pkg.license !== 'string') ||
+      ('resolved' in pkg && typeof pkg.resolved !== 'string')) return false;
+  if ('overrides' in pkg || pkg.link === true) return false;
+  for (const field of ['dev', 'optional', 'devOptional', 'peer', 'link', 'inBundle']) {
+    if (field in pkg && typeof pkg[field] !== 'boolean') return false;
   }
-  return hunks > 0 || emptyFileVerified === true;
+  if ('workspaces' in pkg && !strings(pkg.workspaces) &&
+      !(record(pkg.workspaces) && strings(pkg.workspaces.packages))) return false;
+  if ('peerDependenciesMeta' in pkg && (!record(pkg.peerDependenciesMeta) ||
+      !Object.values(pkg.peerDependenciesMeta).every(meta => record(meta) &&
+        (!('optional' in meta) || typeof meta.optional === 'boolean')))) return false;
+  if ('engines' in pkg && !stringMap(pkg.engines)) return false;
+  if ('bin' in pkg && typeof pkg.bin !== 'string' && !stringMap(pkg.bin)) return false;
+  if ('funding' in pkg && !fundingSource(pkg.funding) &&
+      !(Array.isArray(pkg.funding) && pkg.funding.length && pkg.funding.every(fundingSource))) return false;
+  for (const field of dependencyFields) {
+    if (!(field in pkg)) continue;
+    if (!record(pkg[field])) return false;
+    for (const spec of Object.values(pkg[field])) {
+      if (typeof spec !== 'string' || !validVersion(spec.replace(/^(?:[~^]|[<>]=?)/, ''))) return false;
+    }
+  }
+  return true;
+}
+
+const npmEntry = /^(?:node_modules\/(?:@[\w.-]+\/)?[\w.-]+\/)*node_modules\/((?:@[\w.-]+\/)?[\w.-]+)$/;
+function validNpm(lock, manifest) {
+  if (!validPackage(manifest)) return false;
+  if (!validPackage(lock) || ![2, 3].includes(lock.lockfileVersion) || !record(lock.packages) || !record(lock.packages[''])) return false;
+  if (!dependencyFields.every(field => isDeepStrictEqual(lock.packages[''][field], manifest[field]))) return false;
+  // A second legacy dependency tree could disagree with the packages map.
+  if (dependencyFields.some(field => field in lock) || 'integrity' in lock ||
+      ('requires' in lock && typeof lock.requires !== 'boolean')) return false;
+  for (const [key, pkg] of Object.entries(lock.packages)) {
+    if (!validPackage(pkg) || (key && (!npmEntry.test(key) || !('version' in pkg)))) return false;
+    if (key.split('/').some(part => part === '.' || part === '..')) return false;
+    const nested = key.lastIndexOf('/node_modules/');
+    if (nested !== -1 && !Object.hasOwn(lock.packages, key.slice(0, nested))) return false;
+    if ('integrity' in pkg && !sri(pkg.integrity)) return false;
+  }
+  return true;
+}
+
+// Direct manifest edits require matching root specs and actual upgraded
+// packages in the sibling lock. Never infer a licence from the manifest.
+function directBump(a, b, oldLock, newLock) {
+  for (const field of directFields) {
+    for (const [name, old] of Object.entries(a[field] ?? {})) {
+      const next = b[field]?.[name];
+      if (old === next) continue;
+      const key = 'node_modules/' + name;
+      const from = oldLock[key];
+      const to = newLock[key];
+      if (oldLock[''][field][name] !== old || newLock[''][field][name] !== next ||
+          !licensed('npm:' + name, from, to) || !bump(from.version, to.version) ||
+          !['', '^', '~'].some(prefix => old === prefix + from.version && next === prefix + to.version)) return false;
+      a[field][name] = next;
+    }
+  }
+  return same(a, b);
+}
+
+function satisfiesAll(packages, name, resolved) {
+  return packages.every(pkg => dependencyFields.every(field => {
+    const range = pkg[field]?.[name];
+    return range === undefined || semver().satisfies(resolved, range);
+  }));
+}
+
+function npmBump(a, b, manifest) {
+  if (!manifest || typeof manifest.before !== 'string' || typeof manifest.after !== 'string') return false;
+  const oldManifest = json(manifest.before);
+  const newManifest = json(manifest.after);
+  if (!validNpm(a, oldManifest) || !validNpm(b, newManifest)) return false;
+  // The root mirrors the manifest. Check both snapshots before normalizing any ranges.
+  const oldDeclarations = Object.values(a.packages);
+  const newDeclarations = Object.values(b.packages);
+  const upgrades = [];
+  for (const [key, from] of Object.entries(a.packages)) {
+    const to = b.packages[key];
+    if (!key || same(from, to)) continue;
+    const name = npmEntry.exec(key)?.[1];
+    if (!name || !to ||
+        'name' in from || !licensed('npm:' + name, from, to) ||
+        !bump(from.version, to.version)) return false;
+    const tarball = version => 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + version + '.tgz';
+    if (from.resolved !== tarball(from.version) || to.resolved !== tarball(to.version)) return false;
+    if (!from.integrity || !to.integrity || from.integrity === to.integrity ||
+        !satisfiesAll(oldDeclarations, name, from.version) ||
+        !satisfiesAll(newDeclarations, name, to.version)) return false;
+    upgrades.push([from, to]);
+  }
+  if (!upgrades.length || !directBump(oldManifest, newManifest, a.packages, b.packages) ||
+      !directBump(a.packages[''], b.packages[''], a.packages, b.packages)) return false;
+  for (const [from, to] of upgrades) {
+    from.resolved = to.resolved;
+    from.integrity = to.integrity;
+    from.version = to.version;
+  }
+  return same(a, b);
+}
+
+// B. Only trust ancestry on a locally supplied ref for this action repository.
+// Never fetch a URL or run code supplied by the workflow.
+function forward(action, old, next) {
+  const repo = action.split('/').slice(0, 2).join('/');
+  const tip = text(run(['show-ref', '--verify', '--hash', 'refs/legal-actions/' + repo])).trim();
+  for (const sha of [old, next]) {
+    if (text(run(['cat-file', '-t', sha])).trim() !== 'commit') return false;
+  }
+  run(['merge-base', '--is-ancestor', old, next]);
+  run(['merge-base', '--is-ancestor', next, tip]);
+  return true;
+}
+
+function uniqueKeys(node) {
+  if (Array.isArray(node)) return node.every(uniqueKeys);
+  if (!record(node)) return true;
+  const keys = Object.keys(node);
+  return new Set(keys.map(key => key.toLowerCase())).size === keys.length &&
+    Object.values(node).every(uniqueKeys);
+}
+
+// FAILSAFE_SCHEMA reads all scalar values as strings, including booleans.
+const scalar = value => typeof value === 'string';
+const expression = value => scalar(value) && /^\$\{\{.+\}\}$/.test(value);
+const stepFields = {
+  id: scalar, name: scalar, if: scalar, uses: scalar, run: scalar,
+  shell: scalar, 'working-directory': scalar, with: stringMap, env: stringMap,
+  'continue-on-error': value => expression(value) || ['true', 'false'].includes(value),
+  'timeout-minutes': value => expression(value) || (scalar(value) && /^[1-9]\d*$/.test(value)),
+};
+const jobFields = {
+  name: scalar, if: scalar, uses: scalar, with: stringMap, env: stringMap,
+  'continue-on-error': stepFields['continue-on-error'],
+  'timeout-minutes': stepFields['timeout-minutes'],
+  needs: value => scalar(value) || strings(value),
+  'runs-on': value => scalar(value) || strings(value) || record(value),
+  permissions: value => stringMap(value) || ['read-all', 'write-all'].includes(value),
+  secrets: value => stringMap(value) || value === 'inherit',
+  outputs: stringMap, defaults: record, strategy: record, services: record,
+  environment: value => scalar(value) || record(value),
+  concurrency: value => scalar(value) || record(value),
+  container: value => scalar(value) || record(value),
+  steps: Array.isArray,
+};
+
+function validFields(value, fields) {
+  return record(value) && Object.entries(value).every(([key, item]) =>
+    Object.hasOwn(fields, key) && fields[key](item));
+}
+
+function validWorkflow(workflow) {
+  if (!record(workflow) || !uniqueKeys(workflow) || !record(workflow.jobs) ||
+      ('env' in workflow && !stringMap(workflow.env))) return false;
+  return Object.values(workflow.jobs).every(job => {
+    if (!validFields(job, jobFields)) return false;
+    if ('uses' in job) return !('steps' in job) && !('runs-on' in job);
+    return 'runs-on' in job && !('with' in job) && !('secrets' in job) &&
+      job.steps?.length > 0 && job.steps.every(step =>
+        validFields(step, stepFields) && ('uses' in step
+          ? !('run' in step || 'shell' in step || 'working-directory' in step)
+          : 'run' in step && !('with' in step)));
+  });
+}
+
+function actionBump(before, after) {
+  // js-yaml tolerates tabs and omitted flow entries. Reject even lookalikes
+  // in scalar text rather than trying to infer YAML quoting or indentation.
+  for (const source of [before, after]) {
+    if (source.includes('\t') || /[\[{,](?:\s|#[^\n]*\n)*,/.test(source)) return false;
+  }
+  const yaml = createRequire(import.meta.url)('../../site/node_modules/js-yaml');
+  const parse = source => yaml.safeLoad(source, {
+    schema: yaml.FAILSAFE_SCHEMA,
+    onWarning(error) { throw error; },
+    listener(event, state) {
+      if (event === 'close' && (state.anchor || state.tag === 'tag:yaml.org,2002:merge')) throw new Error('ambiguous workflow');
+    },
+  });
+  const a = parse(before);
+  const b = parse(after);
+  if (!validWorkflow(a) || !validWorkflow(b)) return false;
+  const pin = /^([\w-]+\/[\w.-]+(?:\/[\w.-]+)*)@([a-fA-F0-9]{40})$/;
+  let expected = before;
+  for (const [job, value] of Object.entries(a.jobs)) {
+    if (!Array.isArray(value.steps)) continue;
+    for (const [i, step] of value.steps.entries()) {
+      const replacement = b.jobs[job].steps[i].uses;
+      if (step.uses === replacement) continue;
+      if (typeof step.uses !== 'string' || typeof replacement !== 'string' || 'run' in step) return false;
+      const from = pin.exec(step.uses);
+      const to = pin.exec(replacement);
+      if (!from || !to || from[1] !== to[1] || from[2].toLowerCase() === to[2].toLowerCase() ||
+          !forward(from[1], from[2], to[2])) return false;
+      expected = expected.replace(step.uses, replacement);
+      step.uses = replacement;
+    }
+  }
+  // Also compare the source to exclude hidden edits in comments or formatting.
+  return expected === after && same(a, b);
+}
+
+function allowed(path, before, after, changes, unchangedManifest) {
+  if (!before || !after || before === after || /[\0\r\u2028\u2029]/.test(before + after)) return false;
+  if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(path)) return actionBump(before, after);
+  const file = path.split('/').at(-1);
+  if (file !== 'package.json' && file !== 'package-lock.json') return false;
+  const dir = path.slice(0, -file.length);
+  const siblings = name => changes.filter(change => change.paths?.[0] === dir + name);
+  // Validate both files together when visiting the lock, regardless of diff order.
+  if (file === 'package.json') {
+    return siblings('package-lock.json').length === 1 && !same(json(before), json(after));
+  }
+  const manifests = siblings('package.json');
+  if (manifests.length > 1 || siblings(file).length !== 1) return false;
+  const manifest = manifests[0] ?? (unchangedManifest === undefined ? null :
+    { before: unchangedManifest, after: unchangedManifest });
+  return npmBump(json(before), json(after), manifest);
+}
+
+// Walk both snapshots in lockstep. Outside hunks every byte must be identical.
+function completePatch(patch, before, after) {
+  if (!patch.startsWith('diff --git ') || patch.includes('\0') ||
+      (!patch.endsWith('\n') && !patch.endsWith('\n\\ No newline at end of file'))) return false;
+  const lines = patch.replace(/\n$/, '').split('\n');
+  let i = 1;
+  if (/^index [a-f0-9]+\.\.[a-f0-9]+(?: 100(?:644|755))?$/.test(lines[i])) i++;
+  if (!lines[i++]?.startsWith('--- ') || !lines[i++]?.startsWith('+++ ')) return false;
+  const oldLines = before.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const newLines = after.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  let old = 0;
+  let next = 0;
+  while (i < lines.length) {
+    const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: |$)/.exec(lines[i++]);
+    if (!match) return false;
+    const removed = Number(match[2] ?? 1);
+    const added = Number(match[4] ?? 1);
+    const start = Number(match[1]) - (removed ? 1 : 0);
+    const target = Number(match[3]) - (added ? 1 : 0);
+    if (start < old || start > oldLines.length || start - old !== target - next) return false;
+    while (old < start) {
+      if (oldLines[old++] !== newLines[next++]) return false;
+    }
+    while (i < lines.length && !lines[i].startsWith('@@')) {
+      const line = lines[i++];
+      if (!/^[ +\-]/.test(line) || /^[+-]Subproject commit /.test(line)) return false;
+      const noNewline = lines[i] === '\\ No newline at end of file';
+      if (noNewline) i++;
+      const content = line.slice(1) + (noNewline ? '' : '\n');
+      if (line[0] !== '+' && oldLines[old++] !== content) return false;
+      if (line[0] !== '-' && newLines[next++] !== content) return false;
+    }
+    if (old !== start + removed || next !== target + added) return false;
+  }
+  return oldLines.slice(old).join('') === newLines.slice(next).join('');
 }
 
 const reminders = [
@@ -54,42 +333,101 @@ const reminders = [
   'Sections 4.4, 4.5 and 4.10: check manual switches, production SQL/configuration and external publication separately.',
 ];
 
-// Conservative lexical checks: uncertain dependency changes go to Legal.
-export function classify(changes) {
+const repository = 'trost-systems/snacklist';
+const sha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
+const dependabot = user => user?.login === 'dependabot[bot]' && user.type === 'Bot';
+
+function github(...args) {
+  const result = spawnSync('gh', args, { timeout: 30000, maxBuffer: 16 * 1024 * 1024 });
+  if (result.error || result.status !== 0) throw new Error('GitHub lookup failed');
+  return JSON.parse(text(result.stdout));
+}
+
+function prContext(base, head, number) {
+  if (!sha(head)) return;
+  const env = process.env;
+  if (env.GITHUB_ACTIONS || env.GITHUB_EVENT_NAME || env.GITHUB_EVENT_PATH) {
+    if (env.GITHUB_EVENT_NAME !== 'pull_request' || env.GITHUB_REPOSITORY !== repository) return;
+    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
+    const pr = event.pull_request;
+    if (event.repository.full_name !== repository || pr.number !== event.number ||
+        pr.base.repo.full_name !== repository || pr.base.sha !== base || pr.head.sha !== head ||
+        (number !== undefined && number !== event.number)) return;
+    number = event.number;
+  }
+  if (!Number.isSafeInteger(number) || number < 1) return;
+  const oids = text(run(['rev-list', base + '..' + head])).trim().split('\n');
+  return { number, base, head, oids, gh: github };
+}
+
+function verified({ number, base, head, oids, gh }) {
+  if (!Number.isSafeInteger(number) || number < 1 || !sha(base) || !sha(head) ||
+      !Array.isArray(oids) || !oids.length || !oids.every(sha) || !oids.includes(head)) return false;
+  const view = gh('pr', 'view', String(number), '--repo', 'github.com/' + repository,
+    '--json', 'author,commits,number,url,headRefOid');
+  if (view.number !== number || view.url !== `https://github.com/${repository}/pull/${number}` ||
+      view.headRefOid !== head || view.author.is_bot !== true || view.author.login !== 'app/dependabot') return false;
+
+  const api = path => gh('api', '--hostname', 'github.com', 'repos/' + repository + '/' + path);
+  const pr = api('pulls/' + number);
+  if (pr.number !== number || pr.base.repo.full_name !== repository || pr.head.repo.full_name !== repository ||
+      pr.base.sha !== base || pr.head.sha !== head || !dependabot(pr.user)) return false;
+
+  // gh can truncate commits. Require the REST count and the exact local range.
+  const remaining = new Set(oids);
+  if (remaining.size !== oids.length || pr.commits !== oids.length || !Array.isArray(view.commits) ||
+      view.commits.length !== pr.commits || view.commits.at(-1).oid !== head) return false;
+  for (const { oid, authors } of view.commits) {
+    if (!remaining.delete(oid) || !Array.isArray(authors) || authors.length !== 1 ||
+        authors[0].login !== 'dependabot[bot]') return false;
+    const detail = api('commits/' + oid);
+    const { verification, committer } = detail.commit;
+    if (!record(committer)) return false;
+    const direct = dependabot(detail.committer) && committer.name === 'dependabot[bot]' &&
+      (committer.email === '49699333+dependabot[bot]@users.noreply.github.com' || committer.email === 'support@github.com');
+    // GitHub signs Dependabot updates with its own web-flow committer.
+    const webFlow = detail.committer.login === 'web-flow' && detail.committer.type === 'User' &&
+      committer.name === 'GitHub' && committer.email === 'noreply@github.com';
+    if (detail.sha !== oid || !dependabot(detail.author) || verification.verified !== true ||
+        verification.reason !== 'valid' || !(direct || webFlow)) return false;
+  }
+  return remaining.size === 0;
+}
+
+// Loose snapshots have no provenance. Tests supply a PR context with mocked gh responses.
+export function classify(changes, context) {
+  try {
+    if (!context || !verified(context)) throw new Error('unverified');
+  } catch {
+    return { decision: 'ask_legal', reasons: [{ path: null, trigger: 'unverified Dependabot PR' }], reminders };
+  }
+  try {
+    return inspect(changes);
+  } catch {
+    return { decision: 'ask_legal', reasons: [{ path: null, trigger: 'invalid changes' }], reminders };
+  }
+}
+
+function inspect(changes) {
+  if (!Array.isArray(changes)) throw new Error('expected file list');
   const reasons = [];
-  const add = (path, trigger) => reasons.push({ path, trigger });
-  for (const change of changes) {
-    const { paths, patch, undecidable } = change;
-    for (const path of paths) {
-      if (matchesLegalPath(path)) add(path, 'section 1 path');
-      if (!path.startsWith('docs/') && filename.test(path)) add(path, 'section 4.1 filename');
+  if (!changes.length) reasons.push({ path: null, trigger: 'no changes to inspect' });
+  for (const { paths, status, patch, before, after, undecidable, unchangedManifest } of changes) {
+    const path = paths?.at(-1);
+    let trigger = undecidable;
+    if (!trigger) {
+      if (!path || paths.length !== 1 || status !== 'M') {
+        trigger = 'only edits to existing files can qualify';
+      } else if (typeof patch !== 'string' || typeof before !== 'string' || typeof after !== 'string' || !completePatch(patch, before, after)) {
+        trigger = 'missing, incomplete or uninspectable change';
+      } else {
+        try {
+          if (allowed(path, before, after, changes, unchangedManifest)) continue;
+          trigger = 'outside the dependency and action ref exceptions';
+        } catch { trigger = 'cannot verify both file versions'; }
+      }
     }
-    const path = paths.at(-1);
-    if (undecidable || typeof patch !== 'string' || !completePatch(patch, change.emptyFileVerified)) { add(path, undecidable || 'missing, empty or incomplete patch'); continue; }
-    if (/^(?:Binary files |GIT binary patch)/m.test(patch)) { add(path, 'binary patch cannot be inspected'); continue; }
-    const lines = patch.split('\n').filter(line => /^[+-]/.test(line) && !/^(?:\+\+\+|---)/.test(line)).map(line => line.slice(1));
-    const changed = lines.join('\n');
-    if (hold.test(changed)) add(path, 'section 4.4 hold or switch');
-    if (paths.some(p => code.test(p))) {
-      if (/no-hardcoded-ui-text|(?:lint|ignore|suppress|disable)[-_: ]/i.test(changed)) add(path, 'section 4.2 lint suppression');
-      if (sensitive.test(changed) && /["'`]/.test(changed)) add(path, 'section 4.2 sensitive copy or localization');
-      if (behavior.test(changed)) add(path, 'section 4.3/4.5/4.7 sensitive behavior');
-      if (/\b(?:display_?name|full_?name|email|phone|device_?id|idfv|ip_?address|personal_?data)\b/i.test(changed)) add(path, 'section 4.7 personal data handling requires review');
-      // Lexical analysis cannot prove arbitrary shipped code has no indirect effect.
-      if (/^(?:app\/lib|app\/ios|app\/android|supabase|site|mcp-proxy|alexa)\//.test(path)) add(path, 'shipped code requires semantic review');
-      // URLs can introduce external recipients even without a recognizable name.
-      if (/https?:\/\/|\b(?:fetch|send|request|track|capture|log|print)\s*\(|\bconsole\.(?:info|debug|log|warn|error)\s*\(/i.test(changed)) add(path, 'section 4.7 external recipient or data flow requires review');
-    }
-    if (paths.some(p => manifest.test(p))) {
-      if (sdk.test([changed, change.before, change.after].join('\n'))) add(path, 'section 4.6 sensitive dependency');
-      if (/licen[cs]e/i.test(changed) || /(?:^|\/)licen[cs]e/i.test(path)) add(path, 'section 4.6 license');
-      // Inspect both complete snapshots when available. Any manifest change is held: without
-      // a format-specific dependency graph removals and license changes cannot be ruled out.
-      add(path, 'section 4.6 dependency or license change requires review');
-      // Without a format-specific dependency graph, additions cannot be proven non-runtime.
-      if (patch.split('\n').some(line => /^\+(?!\+\+)/.test(line) && /[a-z]/i.test(line))) add(path, 'section 4.6 dependency addition or version requires review');
-    }
-    if (/(?:^|\/)(?:licen[cs]e|copying)(?:\.|$)/i.test(path)) add(path, 'section 4.6 license');
+    reasons.push({ path, trigger });
   }
   return { decision: reasons.length ? 'ask_legal' : 'no_legal_review_needed', reasons, reminders };
 }
@@ -99,7 +437,7 @@ function run(args, input) {
   if (p.error || p.status !== 0) throw new Error(`git ${args[0]} failed: ${p.error?.message || p.stderr.toString().trim()}`);
   return p.stdout;
 }
-function text(buffer) { return new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
+function text(buffer) { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer); }
 function patchId(patch) {
   if (!patch.length) return null;
   return text(run(['patch-id', '--stable'], patch)).trim().split(/\s+/)[0] || null;
@@ -107,7 +445,7 @@ function patchId(patch) {
 function collect(base, head) {
   const mergeBase = text(run(['merge-base', base, head || 'HEAD'])).trim();
   const range = head ? [mergeBase, head] : [mergeBase];
-  const args = ['diff', '--no-ext-diff', '--no-textconv', '--find-renames', '--find-copies', '--find-copies-harder', ...range];
+  const args = ['diff', '--unified=3', '--no-ext-diff', '--no-textconv', '--ignore-submodules=none', '--find-renames', '--find-copies', '--find-copies-harder', ...range];
   const entries = text(run([...args, '--name-status', '-z', '--'])).split('\0');
   const changes = [];
   for (let i = 0; i < entries.length - 1;) {
@@ -127,6 +465,7 @@ function collect(base, head) {
       let patch;
       let bytes;
       if (change.status === 'untracked') {
+        if (!lstatSync(change.paths[0]).isFile()) throw new Error('not a regular file');
         bytes = readFileSync(change.paths[0]);
         if (bytes.includes(0)) throw new Error('binary file');
         const content = text(bytes);
@@ -135,7 +474,7 @@ function collect(base, head) {
         change.sha256 = createHash('sha256').update(bytes).digest('hex');
         extraPatches.push(patch);
       } else {
-        patch = run([...args, '--', ...change.paths]);
+        patch = run(['--literal-pathspecs', ...args, '--', ...change.paths]);
         if (!patch.length) throw new Error('missing patch');
         const path = change.paths.at(-1);
         if (change.status.startsWith('D')) bytes = run(['show', `${mergeBase}:${change.paths[0]}`]);
@@ -146,19 +485,14 @@ function collect(base, head) {
         change.sha256 = createHash('sha256').update(bytes).digest('hex');
       }
       change.patch = text(patch);
-      if (change.paths.some(p => manifest.test(p))) {
-        const status = change.status[0];
-        change.before = status === 'A' || change.status === 'untracked' ? '' : text(run(['show', `${mergeBase}:${change.paths[0]}`]));
-        change.after = status === 'D' ? '' : head ? text(run(['show', `${head}:${change.paths.at(-1)}`])) : text(readFileSync(change.paths.at(-1)));
-      }
-      // Git emits no hunks for a verified empty-file add/delete or pure rename/copy.
-      if (!/^@@/m.test(change.patch) && change.status !== 'untracked') {
-        const status = change.status[0];
-        if ((status === 'A' || status === 'D') && bytes.length === 0 && /^(?:new file mode|deleted file mode)/m.test(change.patch)) {
-          change.emptyFileVerified = true;
-        } else if ((status === 'R' || status === 'C') && /^similarity index 100%$/m.test(change.patch)) {
-          const original = run(['show', `${mergeBase}:${change.paths[0]}`]);
-          change.emptyFileVerified = original.equals(bytes);
+      if (change.status === 'M') {
+        change.before = text(run(['cat-file', 'blob', `${mergeBase}:${change.paths[0]}`]));
+        change.after = text(bytes);
+        if (change.paths[0].split('/').at(-1) === 'package-lock.json') {
+          const sibling = change.paths[0].slice(0, -'package-lock.json'.length) + 'package.json';
+          if (!changes.some(c => c.paths[0] === sibling)) {
+            change.unchangedManifest = text(run(['cat-file', 'blob', mergeBase + ':' + sibling]));
+          }
         }
       }
       change.patch_id = patchId(patch);
@@ -171,20 +505,30 @@ function collect(base, head) {
 function main(argv) {
   let base = 'origin/main';
   let head;
+  let number;
   let json = false;
   let hashes = false;
   try {
     for (let i = 0; i < argv.length; i++) {
       if (argv[i] === '--json') json = true;
       else if (argv[i] === '--hash-table') hashes = true;
-      else if (argv[i] === '--base' || argv[i] === '--head') {
+      else if (argv[i] === '--pr') {
+        if (number !== undefined || !/^[1-9]\d*$/.test(argv[++i])) throw new Error('invalid PR number');
+        number = Number(argv[i]);
+      } else if (argv[i] === '--base' || argv[i] === '--head') {
         const flag = argv[i]; const value = argv[++i];
         if (!value || value.startsWith('--')) throw new Error(`missing value for ${flag}`);
         if (flag === '--base') base = value; else head = value;
       } else throw new Error(`unknown argument: ${argv[i]}`);
     }
+    // Freeze both revisions before collecting the diff or checking GitHub.
+    const resolve = ref => text(run(['rev-parse', '--verify', '--end-of-options', ref + '^{commit}'])).trim();
+    base = resolve(base);
+    if (head) head = resolve(head);
     const data = collect(base, head);
-    const result = { ...classify(data.changes), 'merge_base': data.merge_base, 'patch_id': data.patch_id };
+    let context;
+    try { context = prContext(base, head, number); } catch { /* Keep hashes for the Legal request. */ }
+    const result = { ...classify(data.changes, context), 'merge_base': data.merge_base, 'patch_id': data.patch_id };
     if (hashes || result.decision === 'ask_legal') result.files = data.changes.map(({ paths, status, sha256, patch_id, undecidable }) => ({ paths, status, sha256: sha256 || null, patch_id: patch_id || null, ...(undecidable ? { error: undecidable } : {}) }));
     console.log(json ? JSON.stringify(result, null, 2) : `${result.decision}\n${result.reasons.map(r => `${r.path}: ${r.trigger}`).join('\n')}\n${result.reminders.map(r => `Reminder: ${r}`).join('\n')}${result.files ? `\n${JSON.stringify(result.files, null, 2)}\nwhole patch-id: ${result.patch_id || 'unavailable'}` : ''}`);
     return result.decision === 'ask_legal' ? 2 : 0;
