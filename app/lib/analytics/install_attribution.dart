@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:family_groceries/analytics/events.dart';
 import 'package:flutter/services.dart';
 
@@ -41,3 +43,26 @@ Future<Map<String, Object>?> readInstallAttribution() async {
     return null;
   }
 }
+
+/// Use the same EU project and batch format as server telemetry. Only the
+/// native reader can release the body, while its original grant still holds.
+Future<void> sendInstallAttribution({
+  required Uri endpoint,
+  required String projectKey,
+  required String distinctId,
+  required Map<String, Object> properties,
+}) => _channel.invokeMethod<void>('send', {
+  'endpoint': endpoint.toString(),
+  'body': utf8.encode(
+    jsonEncode({
+      'api_key': projectKey,
+      'batch': [
+        {
+          'event': 'install_attribution',
+          'distinct_id': distinctId,
+          'properties': properties,
+        },
+      ],
+    }),
+  ),
+});

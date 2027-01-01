@@ -158,8 +158,9 @@ class _QueuedStep(final Future<void> Function() step) {
 /// The SDK is set up only after a yes on this install and stopped by a no.
 /// Without a current yes the one request is for the flags every install
 /// without consent shares ([PostHogClient.sharedFlags], Legal §18 FL1').
-/// Events and errors also need someone signed in. Every Dart-side event
-/// passes [checkEvent] and [checkContext] twice: here, and in the SDK's
+/// Events and errors also need someone signed in. Android attribution
+/// passes [checkEvent] and [checkContext] before a one-shot request. Other
+/// events pass the checks twice, here and in the SDK's
 /// `beforeSend` ([_admit]), which also scrubs error reports.
 class Analytics(
   final PostHogClient? _posthog,
@@ -652,7 +653,15 @@ class Analytics(
       }
       final tags = await readInstallAttribution();
       if (tags != null && eligible()) {
-        track('install_attribution', tags);
+        final context = _context();
+        checkContext(context);
+        final posthog = _posthog!;
+        await sendInstallAttribution(
+          endpoint: Uri.parse(posthog.host).resolve('/batch/'),
+          projectKey: posthog.projectKey,
+          distinctId: userId ?? id!,
+          properties: {...tags, ...context},
+        );
       }
     } on Object {
       // Fail closed on storage errors. Never report referrer details.
@@ -910,7 +919,8 @@ class Analytics(
   /// Hands [event] to PostHog if analytics is live; refuses (and drops)
   /// anything [checkEvent] does not allow.
   void track(String event, [Map<String, Object> properties = const {}]) {
-    if (!_willSend) {
+    // Attribution must never enter the SDK's persistent queue.
+    if (!_willSend || event == 'install_attribution') {
       return;
     }
     try {

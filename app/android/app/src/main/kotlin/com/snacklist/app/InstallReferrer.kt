@@ -2,43 +2,53 @@ package com.snacklist.app
 
 import android.content.Context
 import android.os.Handler
-import android.os.HandlerThread
 import android.os.Looper
 import com.android.installreferrer.api.InstallReferrerClient
 import com.android.installreferrer.api.InstallReferrerStateListener
-import com.posthog.flutter.PosthogFlutterPlugin
 import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.RequestBody
+import okio.BufferedSink
 
 // Serialize claims across engines, including a cancellation racing file creation.
 private val worker = Executors.newSingleThreadExecutor()
 
-// One background looper orders cancellation and Binder entry across engines.
-// Keep the disk worker separate: it waits for this looper during a claim.
-private val play by lazy {
-    Handler(HandlerThread("InstallReferrer").apply { start() }.looper)
-}
-
-// Play-looper confined. A new engine may load a
+// Main-looper confined, like the channel handlers. A new engine may load a
 // stored yes, but withdrawal fences even engines created during the disk write.
 // Only an explicit yes can join the new generation.
 internal class ReferrerConsent {
     private var generation: Any? = Any()
     private val pending = mutableSetOf<Engine>()
 
-    // Play can return a value only once per installation. A later yes must
-    // never revive that value while the SDK is building the event.
-    @Volatile var canSend = false
-        private set
+    private var delivery: Engine? = null
 
-    inner class Engine(private val cancel: () -> Unit) {
+    inner class Engine(private val stopRead: () -> Unit) {
         private var token = generation
+        private var body: AttributionBody? = null
+
+        val canSend get() = delivery === this && body == null
+
+        fun prepare(bytes: ByteArray, main: Executor): AttributionBody? {
+            if (!canSend) return null
+            return AttributionBody(bytes, main).also { body = it }
+        }
+
+        fun cancel() {
+            if (delivery === this) delivery = null
+            body?.discard()
+            body = null
+            if (this in pending) stopRead()
+        }
 
         fun grant() {
             if (generation == null) generation = Any()
@@ -48,25 +58,59 @@ internal class ReferrerConsent {
         fun begin(): Boolean = token != null && token === generation && pending.add(this)
 
         fun finish(delivered: Boolean) {
-            if (pending.remove(this) && delivered) canSend = true
+            if (pending.remove(this) && delivered) delivery = this
         }
 
         fun withdraw() {
             generation = null
-            canSend = false
+            delivery?.cancel()
             pending.toList().forEach { it.cancel() }
+        }
+    }
+}
+
+// PostHog SDK capture can persist an event after beforeSend returns. Use a
+// one-shot streaming body instead. Connect and wait for the response off main.
+// Only the small, write-timeout-bounded flush shares a turn with the last
+// consent check. The network thread never waits for main while main waits for it.
+internal class AttributionBody(payload: ByteArray, private val main: Executor) : RequestBody() {
+    private var bytes: ByteArray? = payload
+    private val size = payload.size.toLong()
+
+    fun discard() { bytes = null }
+
+    override fun contentType() = "application/json".toMediaType()
+    override fun contentLength() = size
+    override fun isOneShot() = true
+
+    override fun writeTo(sink: BufferedSink) {
+        val allowed = CompletableFuture<ByteArray?>()
+        val flushed = CompletableFuture<Unit>()
+        main.execute {
+            val value = bytes
+            discard()
+            allowed.complete(value)
+            if (value != null) flushed.join()
+        }
+        val value = allowed.join() ?: throw IOException("Attribution cancelled")
+        try {
+            sink.write(value).flush()
+        } finally {
+            flushed.complete(Unit)
         }
     }
 }
 
 internal class InstallReferrer(private val context: Context, messenger: BinaryMessenger) {
     private companion object {
-        private val consent = ReferrerConsent().also { shared ->
-            // PostHog builds asynchronously after Dart's last check. This native
-            // hook runs at queue admission, after the Dart allowlist.
-            PosthogFlutterPlugin.addBeforeSend { event ->
-                event.takeUnless { it.event == "install_attribution" && !shared.canSend }
-            }
+        private val consent = ReferrerConsent()
+        private val http by lazy {
+            OkHttpClient.Builder()
+                .followRedirects(false)
+                .retryOnConnectionFailure(false)
+                .writeTimeout(500, TimeUnit.MILLISECONDS)
+                .callTimeout(10, TimeUnit.SECONDS)
+                .build()
         }
     }
 
@@ -74,63 +118,54 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
     private val main = Handler(Looper.getMainLooper())
     private var pending: Request? = null
 
-    private lateinit var engine: ReferrerConsent.Engine
+    private val engine = consent.Engine { pending?.finish(null) }
+
+    private val onMain = Executor { check(main.post(it)) }
 
     init {
-        play.post { engine = consent.Engine { pending?.finish(null) } }
-        channel.setMethodCallHandler { call, result ->
-            play.post { handle(call.method, result) }
-        }
+        channel.setMethodCallHandler(ReferrerHandler(engine, ::read, ::send))
     }
 
-    private fun handle(method: String, result: MethodChannel.Result) {
-        when (method) {
-            "grant" -> {
-                engine.grant()
+    private fun read(result: MethodChannel.Result) {
+        pending?.finish(null)
+        if (!engine.begin()) {
+            result.success(null)
+            return
+        }
+        val request = Request(result)
+        pending = request
+        request.start()
+    }
+
+    private fun send(call: MethodCall, result: MethodChannel.Result) {
+        val body = engine.prepare(call.argument<ByteArray>("body")!!, onMain)
+        if (body == null) {
+            result.success(null)
+            return
+        }
+        val endpoint = call.argument<String>("endpoint")!!
+        CompletableFuture.runAsync {
+            runCatching {
+                val request = okhttp3.Request.Builder().url(endpoint).post(body).build()
+                http.newCall(request).execute().close()
+            }
+            main.post {
+                body.discard()
                 result.success(null)
             }
-            "withdraw" -> {
-                engine.withdraw()
-                result.success(null)
-            }
-            "current" -> result.success(consent.canSend)
-            "read" -> {
-                pending?.finish(null)
-                if (!engine.begin()) {
-                    result.success(null)
-                    return
-                }
-                val request = Request(result)
-                pending = request
-                request.start()
-            }
-            "cancel" -> {
-                val request = pending
-                if (request == null) result.success(null) else request.finish(null, result)
-            }
-            else -> result.notImplemented()
         }
     }
 
     fun close() {
         channel.setMethodCallHandler(null)
-        play.post { pending?.finish(null) }
+        engine.cancel()
     }
 
     private inner class Request(private val result: MethodChannel.Result) : InstallReferrerStateListener {
-        private val gate = ReadGate { check(play.post(it)) }
+        private val gate = ReadGate(onMain)
         private lateinit var marker: File
         private var client: InstallReferrerClient? = null
-        // The watchdog must still reply if Play blocks its own looper. It
-        // never touches clients or consent state, and late replies are dropped.
-        private val replied = AtomicBoolean()
-        private val timeout = Runnable {
-            if (replied.compareAndSet(false, true)) {
-                gate.finish()
-                result.success(null)
-                play.post { finish(null) }
-            }
-        }
+        private val timeout = Runnable { finish(null) }
 
         fun start() {
             main.postDelayed(timeout, 10_000L)
@@ -139,7 +174,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
                     marker = File(context.noBackupFilesDir, "install-referrer-read")
                     !marker.exists()
                 }.getOrDefault(false)
-                play.post {
+                main.post {
                     if (gate.state.get() == ReadState.PENDING && needed) {
                         try {
                             client = InstallReferrerClient.newBuilder(context).build()
@@ -156,7 +191,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
 
         override fun onInstallReferrerSetupFinished(code: Int) {
             if (code != InstallReferrerClient.InstallReferrerResponse.OK) {
-                play.post { finish(null) }
+                main.post { finish(null) }
                 return
             }
             worker.execute {
@@ -165,25 +200,23 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
                     gate,
                     read = { client?.installReferrer?.installReferrer },
                 )
-                play.post { finish(raw) }
+                main.post { finish(raw) }
             }
         }
 
         override fun onInstallReferrerServiceDisconnected() {
-            play.post { finish(null) }
+            main.post { finish(null) }
         }
 
-        // The Play looper owns connection cleanup, including after a timeout.
-        fun finish(raw: String?, cancel: MethodChannel.Result? = null) {
+        // All completion paths run on main. Late callbacks never reply twice.
+        fun finish(raw: String?) {
             if (pending !== this) return
             gate.finish()
-            val deliver = replied.compareAndSet(false, true)
-            engine.finish(delivered = deliver && raw != null)
+            engine.finish(delivered = raw != null)
             main.removeCallbacks(timeout)
             pending = null
             disconnect()
-            cancel?.success(null)
-            if (deliver) result.success(raw)
+            result.success(raw)
         }
 
         private fun disconnect() {
@@ -193,9 +226,30 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
     }
 }
 
+// Registered directly on Flutter's default (main) task queue. Never post
+// cancellation to another looper behind a Play invocation already in flight.
+internal class ReferrerHandler(
+    private val engine: ReferrerConsent.Engine,
+    private val read: (MethodChannel.Result) -> Unit,
+    private val send: (MethodCall, MethodChannel.Result) -> Unit,
+) : MethodChannel.MethodCallHandler {
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "grant" -> engine.grant()
+            "withdraw" -> engine.withdraw()
+            "cancel" -> engine.cancel()
+            "current" -> return result.success(engine.canSend)
+            "read" -> return read(result)
+            "send" -> return send(call, result)
+            else -> return result.notImplemented()
+        }
+        result.success(null)
+    }
+}
+
 internal enum class ReadState { PENDING, CLAIMED, READING, FINISHED }
 
-internal class ReadGate(val dispatcher: Executor) {
+internal class ReadGate(val main: Executor) {
     val state = AtomicReference(ReadState.PENDING)
 
     fun finish() {
@@ -220,8 +274,8 @@ internal fun readOnce(
                 if (!state.compareAndSet(ReadState.PENDING, ReadState.CLAIMED)) return null
                 afterClaim()
                 // Only the serial worker waits, keeping retries behind marker cleanup.
-                // The final check and synchronous Play call run in one background looper turn.
-                // Channel cancellation cannot interleave between them.
+                // The final check and synchronous Play call run in one main looper turn.
+                // Main-thread cancellation cannot interleave between them.
                 CompletableFuture.supplyAsync({
                     if (!state.compareAndSet(ReadState.CLAIMED, ReadState.READING)) {
                         null
@@ -229,7 +283,7 @@ internal fun readOnce(
                         started = true
                         read().takeIf { state.get() == ReadState.READING }
                     }
-                }, gate.dispatcher).join()
+                }, gate.main).join()
             } finally {
                 if (!started) releaseMarker(marker)
             }

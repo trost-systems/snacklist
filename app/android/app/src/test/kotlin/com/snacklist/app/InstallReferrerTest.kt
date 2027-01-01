@@ -1,11 +1,15 @@
 package com.snacklist.app
 
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.File
 import java.io.PrintStream
 import java.util.concurrent.FutureTask
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,6 +22,57 @@ class InstallReferrerTest {
     @get:Rule val folder = TemporaryFolder()
 
     private fun directGate() = ReadGate { it.run() }
+
+    private fun notifyEngine(engine: ReferrerConsent.Engine, method: String) {
+        val handler = ReferrerHandler(engine, { error("read") }, { _, _ -> error("send") })
+        val caller = Thread.currentThread()
+        var replied = false
+        handler.onMethodCall(MethodCall(method, null), object : MethodChannel.Result {
+            override fun success(result: Any?) {
+                assertEquals(caller, Thread.currentThread())
+                replied = true
+            }
+            override fun error(code: String, message: String?, details: Any?) = error(code)
+            override fun notImplemented() = error(method)
+        })
+        assertTrue(replied)
+    }
+
+    @Test
+    fun queuedBodyCannotWriteAfterLocalCancelOrIdleWithdrawalAndRegrant() {
+        for (method in listOf("cancel", "withdraw", "unrelated cancel")) {
+            val consent = ReferrerConsent()
+            val reader = consent.Engine {}
+            val idle = consent.Engine {}
+            val main = LinkedBlockingQueue<Runnable>()
+            assertTrue(reader.begin())
+            reader.finish(delivered = true)
+            val body = checkNotNull(reader.prepare("private".toByteArray()) { main.add(it) })
+            assertTrue(body.isOneShot())
+            val sink = Buffer()
+            val write = FutureTask {
+                try {
+                    body.writeTo(sink)
+                    true
+                } catch (_: IOException) {
+                    false
+                }
+            }
+            Thread(write).apply { isDaemon = true }.start()
+            val flush = checkNotNull(main.poll(5, TimeUnit.SECONDS))
+            when (method) {
+                "cancel" -> notifyEngine(reader, "cancel")
+                "withdraw" -> notifyEngine(idle, "withdraw")
+                else -> notifyEngine(idle, "cancel")
+            }
+            notifyEngine(reader, "grant")
+            flush.run()
+            val allowed = method == "unrelated cancel"
+            assertEquals(allowed, write.get(5, TimeUnit.SECONDS))
+            assertEquals(if (allowed) "private" else "", sink.readUtf8())
+            assertFalse(reader.canSend)
+        }
+    }
 
     @Test
     fun idleEngineWithdrawsAfterAnotherEngineClaims() {
@@ -33,7 +88,7 @@ class InstallReferrerTest {
         assertTrue(reader.begin())
         val withdraw = {
             assertEquals(ReadState.CLAIMED, gate.state.get())
-            idle.withdraw()
+            notifyEngine(idle, "withdraw")
         }
         assertNull(readOnce(marker, gate, withdraw) { throw AssertionError("read after withdrawal") })
         assertFalse(marker.exists())
@@ -54,11 +109,11 @@ class InstallReferrerTest {
         assertTrue(other.begin())
         other.finish(delivered = false) // Local close leaves the reader alone.
         reader.finish(delivered = true)
-        assertTrue(consent.canSend)
+        assertTrue(reader.canSend)
         other.withdraw()
-        assertFalse(consent.canSend)
+        assertFalse(reader.canSend)
         other.grant()
-        assertFalse(consent.canSend)
+        assertFalse(reader.canSend)
     }
 
     @Test
@@ -98,8 +153,11 @@ class InstallReferrerTest {
     @Test
     fun cancellationBeforeQueuedPlayInvocationReleasesMarkerWithoutReading() {
         val marker = File(folder.root, "read")
-        val queue = LinkedBlockingQueue<Runnable>()
-        val gate = ReadGate { queue.add(it) }
+        val main = LinkedBlockingQueue<Runnable>()
+        val gate = ReadGate { main.add(it) }
+        val consent = ReferrerConsent()
+        val reader = consent.Engine { gate.finish() }
+        assertTrue(reader.begin())
         var reads = 0
         val worker = FutureTask {
             readOnce(marker, gate) { reads++; "private" }
@@ -107,29 +165,26 @@ class InstallReferrerTest {
         Thread(worker).apply { isDaemon = true }.start()
         // The worker has committed to dispatching the read. Process cancellation
         // on the same thread that will now run the queued Play invocation.
-        val invoke = checkNotNull(queue.poll(5, TimeUnit.SECONDS))
+        val invoke = checkNotNull(main.poll(5, TimeUnit.SECONDS))
         assertEquals(ReadState.CLAIMED, gate.state.get())
-        gate.finish()
+        notifyEngine(reader, "cancel")
+        assertEquals(ReadState.FINISHED, gate.state.get())
         invoke.run()
         assertNull(worker.get(5, TimeUnit.SECONDS))
         assertEquals(0, reads)
         assertEquals(ReadState.FINISHED, gate.state.get())
         assertFalse(marker.exists())
 
-        // Retry on a dedicated dispatcher, never on the channel caller.
-        val caller = Thread.currentThread()
-        val dispatcher = Thread {
-            checkNotNull(queue.poll(5, TimeUnit.SECONDS)).run()
-        }.apply { isDaemon = true }
+        // A successful retry must invoke Play on the cancellation thread too.
+        val cancellationThread = Thread.currentThread()
         val retry = FutureTask {
-            readOnce(marker, ReadGate { queue.add(it) }) {
-                assertEquals(dispatcher, Thread.currentThread())
-                assertFalse(caller === Thread.currentThread())
+            readOnce(marker, ReadGate { main.add(it) }) {
+                assertEquals(cancellationThread, Thread.currentThread())
                 "retry"
             }
         }
         Thread(retry).apply { isDaemon = true }.start()
-        dispatcher.start()
+        checkNotNull(main.poll(5, TimeUnit.SECONDS)).run()
         assertEquals("retry", retry.get(5, TimeUnit.SECONDS))
     }
 

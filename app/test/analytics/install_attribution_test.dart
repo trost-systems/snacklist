@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:flutter/foundation.dart';
@@ -19,6 +20,8 @@ void main() {
   late int reads;
   late int cancels;
   late bool claimed;
+  late List<MethodCall> sends;
+  Completer<void>? sending;
 
   setUp(() {
     native = NativePostHog()..install();
@@ -26,11 +29,18 @@ void main() {
     reads = 0;
     cancels = 0;
     claimed = false;
+    sends = [];
+    sending = null;
     reply = () async => '$valid&gclid=$secret&invite=private';
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('familygroceries/install_referrer'),
           (call) async {
+            if (call.method == 'send') {
+              sends.add(call);
+              await sending?.future;
+              return null;
+            }
             if (call.method == 'grant') {
               return null;
             }
@@ -104,8 +114,17 @@ void main() {
   test('one sanitized event across opt-out, new yes and restart', () async {
     final analytics = await start();
     await allow(analytics);
-    expect(native.names, ['first_open', 'install_attribution']);
-    final properties = native.events.last['properties']! as Map;
+    expect(native.names, ['first_open']);
+    final request = sends.single.arguments as Map;
+    expect(request['endpoint'], 'https://posthog.invalid/batch/');
+    final json = utf8.decode(request['body'] as Uint8List);
+    expect(json, isNot(contains(secret)));
+    final payload = jsonDecode(json) as Map;
+    expect(payload['api_key'], 'phc_unit_test');
+    final event = (payload['batch'] as List).single as Map;
+    expect(event['event'], 'install_attribution');
+    expect(event['distinct_id'], store.id);
+    final properties = event['properties']! as Map;
     expect(properties['install_id'], store.id);
     expect(properties['utm_source'], 'x');
     expect(properties['utm_medium'], 'organic');
@@ -123,7 +142,8 @@ void main() {
     await analytics.close();
     await start();
     expect(reads, 1);
-    expect(native.names.where((n) => n == 'install_attribution'), hasLength(1));
+    expect(sends, hasLength(1));
+    expect(native.names, isNot(contains('install_attribution')));
   });
 
   for (final bad in [
@@ -139,6 +159,7 @@ void main() {
       reply = () async => bad;
       await allow(await start());
       expect(reads, 1);
+      expect(sends, isEmpty);
       expect(native.names, ['first_open']);
     });
   }
@@ -197,6 +218,10 @@ void main() {
       messenger.setMockMethodCallHandler(
         const MethodChannel('familygroceries/install_referrer'),
         (call) async {
+          if (call.method == 'send') {
+            sends.add(call);
+            return null;
+          }
           if (call.method == 'grant') {
             return null;
           }
@@ -225,9 +250,11 @@ void main() {
       connected.complete();
       await pumpEventQueue();
       expect(reads, 0);
+      expect(sends, isEmpty);
       expect(native.names, ['first_open']);
       await allow(analytics);
       expect(reads, 1);
+      expect(sends, hasLength(1));
     },
   );
 
@@ -242,6 +269,8 @@ void main() {
           const MethodChannel('familygroceries/install_referrer'),
           (call) async {
             switch (call.method) {
+              case 'send':
+                sends.add(call);
               case 'read':
                 return valid;
               case 'current':
@@ -261,7 +290,23 @@ void main() {
     expect(reader.hasCurrentConsent, isTrue);
     resume.complete();
     await pumpEventQueue();
+    expect(sends, isEmpty);
     expect(native.calls.toString(), isNot(contains('install_attribution')));
+  });
+
+  test('sign-out cancels a prepared attribution before delivery', () async {
+    final pending = Completer<void>();
+    sending = pending;
+    final analytics = await start();
+    await allow(analytics);
+    expect(sends, hasLength(1));
+    expect(native.names, ['first_open']);
+    analytics.setUser(null);
+    await pumpEventQueue();
+    expect(cancels, 1);
+    pending.complete();
+    await pumpEventQueue();
+    expect(native.names, ['first_open']);
   });
 
   test('withdrawal during the read discards the result', () async {
@@ -295,6 +340,7 @@ void main() {
       expect(reads, 1);
       expect(logs.join(), isNot(contains(secret)));
       expect(native.calls.toString(), isNot(contains(secret)));
+      expect(sends, isEmpty);
       expect(native.names, ['first_open']);
     },
   );
