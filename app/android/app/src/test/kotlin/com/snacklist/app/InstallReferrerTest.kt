@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
 import java.util.concurrent.FutureTask
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,15 +16,17 @@ import org.junit.rules.TemporaryFolder
 class InstallReferrerTest {
     @get:Rule val folder = TemporaryFolder()
 
+    private fun directGate() = ReadGate { it.run() }
+
     @Test
     fun cancellationDuringClaimLeavesNoMarkerOrRead() {
-        val gate = ReadGate()
+        val gate = directGate()
         val marker = object : File(folder.root, "read") {
             override fun createNewFile(): Boolean {
                 // Withdraw after the initial check and file creation, just before the Binder claim.
                 check(super.createNewFile())
                 assertEquals(ReadState.PENDING, gate.state.get())
-                check(gate.tryFinish())
+                gate.finish()
                 return true
             }
         }
@@ -32,70 +35,83 @@ class InstallReferrerTest {
         assertEquals(ReadState.FINISHED, gate.state.get())
         assertEquals(0, reads)
         assertFalse(marker.exists())
-        assertEquals("retry", readOnce(File(folder.root, "read"), ReadGate()) { "retry" })
+        assertEquals("retry", readOnce(File(folder.root, "read"), directGate()) { "retry" })
     }
 
     @Test
     fun cancellationAfterClaimReleasesMarkerWithoutReading() {
         val marker = File(folder.root, "read")
-        val gate = ReadGate()
+        val gate = directGate()
         val cancel = {
             assertEquals(ReadState.CLAIMED, gate.state.get())
-            check(gate.tryFinish())
+            gate.finish()
         }
         assertNull(readOnce(marker, gate, cancel) { throw AssertionError("read after cancellation") })
         assertEquals(ReadState.FINISHED, gate.state.get())
         assertFalse(marker.exists())
-        assertEquals("retry", readOnce(marker, ReadGate()) { "retry" })
+        assertEquals("retry", readOnce(marker, directGate()) { "retry" })
     }
 
     @Test
-    fun cancellationUnderFinalLockReleasesMarkerWithoutReading() {
+    fun cancellationBeforeQueuedPlayInvocationReleasesMarkerWithoutReading() {
         val marker = File(folder.root, "read")
-        val gate = ReadGate()
-        val cancel = {
-            check(gate.lock.isHeldByCurrentThread)
-            val finish = FutureTask { gate.tryFinish() }
-            Thread(finish).start()
-            assertFalse(finish.get(5, TimeUnit.SECONDS))
+        val main = LinkedBlockingQueue<Runnable>()
+        val gate = ReadGate { main.add(it) }
+        var reads = 0
+        val worker = FutureTask {
+            readOnce(marker, gate) { reads++; "private" }
         }
-        assertNull(readOnce(marker, gate, afterLock = cancel) {
-            throw AssertionError("read after cancellation")
-        })
+        Thread(worker).apply { isDaemon = true }.start()
+        // The worker has committed to dispatching the read. Process cancellation
+        // on the same thread that will now run the queued Play invocation.
+        val invoke = checkNotNull(main.poll(5, TimeUnit.SECONDS))
+        assertEquals(ReadState.CLAIMED, gate.state.get())
+        gate.finish()
+        invoke.run()
+        assertNull(worker.get(5, TimeUnit.SECONDS))
+        assertEquals(0, reads)
         assertEquals(ReadState.FINISHED, gate.state.get())
         assertFalse(marker.exists())
-        assertEquals("retry", readOnce(marker, ReadGate()) { "retry" })
+
+        // A successful retry must invoke Play on the cancellation thread too.
+        val cancellationThread = Thread.currentThread()
+        val retry = FutureTask {
+            readOnce(marker, ReadGate { main.add(it) }) {
+                assertEquals(cancellationThread, Thread.currentThread())
+                "retry"
+            }
+        }
+        Thread(retry).apply { isDaemon = true }.start()
+        checkNotNull(main.poll(5, TimeUnit.SECONDS)).run()
+        assertEquals("retry", retry.get(5, TimeUnit.SECONDS))
     }
 
     @Test
     fun failedDeletionAfterLostClaimAllowsOneRetry() {
-        val gate = ReadGate()
+        val gate = directGate()
         val marker = object : File(folder.root, "read") {
             override fun createNewFile(): Boolean {
                 check(super.createNewFile())
-                check(gate.tryFinish())
+                gate.finish()
                 return true
             }
             override fun delete() = false
         }
         assertNull(readOnce(marker, gate) { throw AssertionError("read after cancellation") })
         val retry = File(folder.root, "read")
-        assertEquals("retry", readOnce(retry, ReadGate()) { "retry" })
-        assertNull(readOnce(retry, ReadGate()) { throw AssertionError("duplicate") })
+        assertEquals("retry", readOnce(retry, directGate()) { "retry" })
+        assertNull(readOnce(retry, directGate()) { throw AssertionError("duplicate") })
     }
 
     @Test
     fun withdrawalDuringReadKeepsMarker() {
-        val gate = ReadGate()
+        val gate = directGate()
         val marker = File(folder.root, "read")
-        readOnce(marker, gate) {
+        assertNull(readOnce(marker, gate) {
             assertEquals(ReadState.READING, gate.state.get())
-            val cancel = FutureTask { gate.tryFinish() }
-            Thread(cancel).start()
-            assertFalse(cancel.get(5, TimeUnit.SECONDS))
+            gate.finish()
             "private"
-        }
-        check(gate.tryFinish())
+        })
         assertEquals(ReadState.FINISHED, gate.state.get())
         assertEquals("", marker.readText())
     }
@@ -110,9 +126,9 @@ class InstallReferrerTest {
         try {
             System.setOut(PrintStream(output))
             System.setErr(PrintStream(output))
-            assertEquals("private", readOnce(marker, ReadGate()) { reads++; "private" })
-            assertNull(readOnce(marker, ReadGate()) { reads++; "duplicate" })
-            assertNull(readOnce(File(folder.root, "failure"), ReadGate()) { error("private") })
+            assertEquals("private", readOnce(marker, directGate()) { reads++; "private" })
+            assertNull(readOnce(marker, directGate()) { reads++; "duplicate" })
+            assertNull(readOnce(File(folder.root, "failure"), directGate()) { error("private") })
         } finally {
             System.setOut(out)
             System.setErr(err)

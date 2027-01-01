@@ -8,10 +8,10 @@ import com.android.installreferrer.api.InstallReferrerStateListener
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.locks.ReentrantLock
-import kotlin.concurrent.withLock
 
 // Serialize claims across engines, including a cancellation racing file creation.
 private val worker = Executors.newSingleThreadExecutor()
@@ -45,7 +45,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
     }
 
     private inner class Request(private val result: MethodChannel.Result) : InstallReferrerStateListener {
-        private val gate = ReadGate()
+        private val gate = ReadGate { check(main.post(it)) }
         private lateinit var marker: File
         private var client: InstallReferrerClient? = null
         private val timeout = Runnable { finish(null) }
@@ -94,22 +94,11 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
         // All completion paths run on main. Late callbacks never reply twice.
         fun finish(raw: String?, cancel: MethodChannel.Result? = null) {
             if (pending !== this) return
-            val finished = gate.tryFinish()
+            gate.finish()
             main.removeCallbacks(timeout)
             pending = null
-            if (finished) {
-                disconnect()
-                cancel?.success(null)
-            } else {
-                // The worker holds the gate. Defer disconnect and cancellation acknowledgement
-                // behind it, but let the read time out without blocking main.
-                worker.execute {
-                    main.post {
-                        disconnect()
-                        cancel?.success(null)
-                    }
-                }
-            }
+            disconnect()
+            cancel?.success(null)
             result.success(raw)
         }
 
@@ -122,17 +111,11 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
 
 internal enum class ReadState { PENDING, CLAIMED, READING, FINISHED }
 
-internal class ReadGate {
+internal class ReadGate(val main: Executor) {
     val state = AtomicReference(ReadState.PENDING)
-    val lock = ReentrantLock()
 
-    fun tryFinish(): Boolean {
-        // Publish cancellation even if the worker holds the lock before the read.
-        // The lock only tells main whether it is safe to disconnect immediately.
+    fun finish() {
         state.set(ReadState.FINISHED)
-        if (!lock.tryLock()) return false
-        lock.unlock()
-        return true
     }
 }
 
@@ -141,7 +124,6 @@ internal fun readOnce(
     marker: File,
     gate: ReadGate,
     afterClaim: () -> Unit = {},
-    afterLock: () -> Unit = {},
     read: () -> String?,
 ): String? {
     return try {
@@ -153,12 +135,17 @@ internal fun readOnce(
             try {
                 if (!state.compareAndSet(ReadState.PENDING, ReadState.CLAIMED)) return null
                 afterClaim()
-                gate.lock.withLock {
-                    afterLock()
-                    if (!state.compareAndSet(ReadState.CLAIMED, ReadState.READING)) return null
-                    started = state.get() == ReadState.READING
-                    if (started) read() else null
-                }
+                // Only the serial worker waits, keeping retries behind marker cleanup.
+                // The final check and synchronous Play call run in one main looper turn.
+                // Main-thread cancellation cannot interleave between them.
+                CompletableFuture.supplyAsync({
+                    if (!state.compareAndSet(ReadState.CLAIMED, ReadState.READING)) {
+                        null
+                    } else {
+                        started = true
+                        read().takeIf { state.get() == ReadState.READING }
+                    }
+                }, gate.main).join()
             } finally {
                 if (!started) releaseMarker(marker)
             }
