@@ -39,9 +39,21 @@ function fixture(t) {
 }
 
 const groups = {
-  internal: ['.github/workflows/ci.yml', 'scripts/release/legal-check.mjs',
-    'scripts/ci/mac/trust.mjs', 'scripts/gates/lint.sh', 'scripts/checks/check.ts', 'docs/MAC_CI.md',
-    'docs/CI.md', 'docs/PM_CHECK.md', 'ops/tool'],
+  internal: [
+    'ops/release-guard/.gitignore', 'ops/release-guard/.vercelignore', 'ops/release-guard/lib/ci.mjs',
+    'scripts/checks/auth-templates-no-draft-test.sh', 'scripts/checks/auth-templates-no-draft.sh',
+    'scripts/checks/hummlist-allow.txt', 'scripts/checks/no-hummlist-test.sh',
+    'scripts/checks/no-hummlist.sh', 'scripts/ci/download-test.sh', 'scripts/ci/download.sh',
+    'scripts/ci/impact.mjs', 'scripts/ci/impact.test.mjs', 'scripts/ci/mac/trust.mjs',
+    'scripts/ci/mac/trust.test.mjs', 'scripts/ci/maven-central-mirror.init.gradle',
+    'scripts/ci/maven-central-mirror.test.gradle', 'scripts/gates/gitleaks.sh', 'scripts/gates/lint.sh',
+    'scripts/release/internal.mjs', 'scripts/release/internal.test.mjs',
+    'scripts/release/legal-check.mjs', 'scripts/release/legal-check.test.mjs',
+    'scripts/release/legal-paths.mjs', 'scripts/release/loc.mjs', 'scripts/release/loc.test.mjs',
+    'scripts/release/pm-check.mjs', 'scripts/release/pm-check.test.mjs', 'scripts/release/quality.mjs',
+    'scripts/release/quality.test.mjs', 'scripts/release/workflow_test.ts',
+    'docs/MAC_CI.md', 'docs/CI.md', 'docs/PM_CHECK.md',
+  ],
   product: ['app/lib/list.dart', 'app/l10n/en.arb', 'app/lib/l10n/app.dart', 'site/content/index.md',
     'docs/connectors/claude-listing.md', 'docs/connectors/chatgpt-app.md', 'docs/screenshots/215/CAPTIONS.md',
     'marketing/post.md', 'marketing/store-screenshots/captions.yaml', 'marketing/store-listings/title.txt',
@@ -146,6 +158,52 @@ test('Release Guard public copy and listing plan need review even alongside inte
     assert.deepEqual(check('pm_uncertain').reasons, [{ path, rule: 'publicOrLegal' }]);
   }
   check('pm_uncertain', 'HEAD~7');
+});
+
+test('release inputs and GitHub publishers cannot claim an internal exemption', t => {
+  const { commit, check } = fixture(t);
+  commit({});
+  for (const path of [
+    'scripts/release/plan.sh', 'ops/release-guard/build.sh', 'ops/release-guard/lib/http.mjs',
+    'ops/release-guard/lib/pulls.mjs', 'ops/release-guard/lib/merge-queue.mjs',
+    'ops/release-guard/lib/withdraw.mjs', 'ops/release-guard/lib/github.mjs',
+    'ops/release-guard/lib/lead-rehearsal.mjs', 'ops/release-guard/lib/lead-check.mjs',
+    'scripts/ci/mac/service.mjs', 'scripts/ci/mac/receipt.mjs', 'scripts/release/lead-rehearsal.mjs',
+    '.github/workflows/ci.yml', '.github/workflows/e2e.yml', '.github/workflows/add-sheet-timing.yml',
+    '.github/workflows/posthog-flag-sync.yml', '.github/workflows/push-android-e2e.yml',
+    '.github/workflows/supabase-deploy.yml',
+  ]) {
+    commit({ [path]: path });
+    assert.deepEqual(check('pm_uncertain').files, [path]);
+  }
+});
+
+// Exercise every tracked path losing its old directory exemption in one
+// fixture. The separate positive cases above pin the reviewed exceptions.
+test('no other tracked file inherits an exemption from its directory', t => {
+  const areas = ['.github/workflows', 'ops', 'scripts/ci', 'scripts/gates', 'scripts/checks', 'scripts/release'];
+  const tracked = execFileSync('git', ['ls-files', '-z', '--', ...areas], {
+    cwd: fileURLToPath(new URL('../../', import.meta.url)), encoding: 'utf8',
+  }).split('\0').filter(Boolean);
+  const paths = tracked.filter(path => !groups.internal.includes(path));
+  const { commit, check } = fixture(t);
+  commit({});
+  commit(Object.fromEntries(paths.map(path => [path, path])));
+  const { files, reasons } = check('pm_uncertain');
+  assert.deepEqual(files.sort(), paths.sort());
+  assert.deepEqual(reasons.filter(r => r.rule === 'internal'), []);
+});
+
+test('unlisted siblings of internal files and newly introduced paths need review', t => {
+  const { commit, check } = fixture(t);
+  commit({});
+  const paths = [
+    '.github/workflows/new.yml', 'scripts/ci/mac/new.mjs', 'scripts/gates/new.sh',
+    'scripts/checks/check.ts', 'scripts/release/new.mjs', 'ops/tool', 'ops/release-guard/lib/new.mjs',
+    'scripts/release/pm-check.mjs.bak', 'scripts/release/nested/pm-check.mjs',
+  ];
+  commit(Object.fromEntries(paths.map(path => [path, path])));
+  assert.deepEqual(check('pm_uncertain').reasons, paths.sort().map(path => ({ path, rule: 'unknown' })));
 });
 
 test('unlisted scripts and docs each default to uncertain', t => {

@@ -48,10 +48,21 @@ since the merge base and one overall `pm` verdict for the PR.
 
 - Any product path makes the verdict `pm_required`, even alongside uncertain
   files. This includes #1035 because a path cannot verify a restoration.
-- Every file under `app/test/**` counts as `pm_uncertain` because even an
+- Every file under `app/test/**` or `app/test_driver/**` counts as `pm_uncertain` because even an
   ordinary test can supply public screenshots. Ask PM if the verdict is uncertain.
 - Only a nonempty diff made up entirely of internal files gets `pm_not_required`.
   Unknown paths and unreadable or empty diffs leave the verdict uncertain
   unless a product path is established.
 
+The internal allowlist in `scripts/release/pm-check.mjs` uses exact file
+paths, including 13 named internal docs. No directory grants an exemption.
+A new or unlisted path is `pm_uncertain` unless a product rule applies.
+
+Text that automation posts to GitHub needs a look. Files that write or
+forward check titles, check summaries, commit statuses, issue or PR comments,
+or Actions summaries are `pm_uncertain`. For example, #1010 is internal CI
+work under the proposal, but its workflow invokes an Actions summary writer.
+
 No result grants approval or decides Legal review.
+
+Run the tests with `node --test scripts/release/pm-check.test.mjs`.
