@@ -57,7 +57,7 @@ export type Action =
    * RevenueCat's API and stored as it is now (promotional.ts).
    */
   | { do: 'promotional'; appUserId: string }
-  /** No write. [refused] is logged; TRANSFER and PRODUCT_CHANGE are logged by type. */
+  /** No write. [refused] is logged; TRANSFER is logged by type. */
   | { do: 'ignore'; refused?: Refusal };
 
 export interface WebhookEvent {
@@ -87,6 +87,8 @@ const recordTypes = new Set(['INITIAL_PURCHASE', 'NON_RENEWING_PURCHASE', 'RENEW
  * cancelled plan stays premium until it expires; only EXPIRATION ends it.
  */
 const lifecycleStates: Record<string, (f: Fields) => SubscriptionState> = {
+  // Refresh only the renewal flag. A scheduled switch is not a new paid period.
+  PRODUCT_CHANGE: () => ({ expiresAt: null, autoRenew: null, billingIssue: null }),
   CANCELLATION: (f) => ({ expiresAt: f.expiresAt, autoRenew: false, billingIssue: null }),
   UNCANCELLATION: (f) => ({ expiresAt: f.expiresAt, autoRenew: true, billingIssue: null }),
   // Premium through the grace period when the store grants one, else to the period's end. On

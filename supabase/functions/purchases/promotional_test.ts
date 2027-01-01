@@ -2,8 +2,9 @@
 // recorded answer shapes (GET /v2/projects/{project}/customers/{id}/subscriptions).
 import { assertEquals, assertRejects } from '@std/assert';
 import {
+  autoRenewOf,
   fetchPromotional,
-  fetchSubscriptionAccess,
+  fetchSubscription,
   promotionalOf,
   RevenueCatUnavailable,
 } from './promotional.ts';
@@ -138,14 +139,14 @@ Deno.test('v2 checks the exact store subscription, environment and ownership wit
             { ...play, store: 'app_store' },
             { ...play, environment: 'sandbox' },
             { ...play, ownership: 'family_shared' },
-            { ...play, gives_access: active },
+            { ...play, gives_access: active, auto_renewal_status: 'will_not_renew' },
           ],
         },
       },
     });
     assertEquals(
-      await fetchSubscriptionAccess(key, 'google', 'Production', 'GPA.123&order=2', fetch),
-      active,
+      await fetchSubscription(key, 'google', 'Production', 'GPA.123&order=2', fetch),
+      { access: active, renewalStatus: 'will_not_renew' },
     );
     assertEquals(seen, [{ url: search, auth: 'Bearer sk_test_for_tests' }]);
   }
@@ -168,8 +169,20 @@ Deno.test('a missing or ambiguous v2 subscription, malformed state or API error 
   ) {
     const { fetch } = api({ [search]: page });
     await assertRejects(
-      () => fetchSubscriptionAccess(key, 'google', 'Production', 'GPA.123&order=2', fetch),
+      () => fetchSubscription(key, 'google', 'Production', 'GPA.123&order=2', fetch),
       RevenueCatUnavailable,
     );
+  }
+});
+
+Deno.test('renewal is independent of access and unknown statuses have no value', () => {
+  for (const status of ['will_renew', 'has_already_renewed', 'will_change_product']) {
+    assertEquals(autoRenewOf(status), true);
+  }
+  for (const status of ['will_not_renew', 'will_pause', 'requires_price_increase_consent']) {
+    assertEquals(autoRenewOf(status), false);
+  }
+  for (const status of [undefined, null, false, 'unknown']) {
+    assertEquals(autoRenewOf(status), null);
   }
 });

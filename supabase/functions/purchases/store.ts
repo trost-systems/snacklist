@@ -5,7 +5,12 @@
 // they commit with its id (firstDelivery).
 import type { Sql, Tx } from '../_shared/db.ts';
 import type { AppStore } from '../_shared/purchases.ts';
-import type { PromotionalPremium } from './promotional.ts';
+import {
+  autoRenewOf,
+  type fetchSubscription,
+  type PromotionalPremium,
+  RevenueCatUnavailable,
+} from './promotional.ts';
 import type { Lifecycle } from './revenuecat.ts';
 import {
   type Plan,
@@ -75,26 +80,57 @@ export async function firstDelivery(sql: Tx, id: string, type: string): Promise<
 }
 
 /** Null only for the local fake store. */
-export type ReadAccess =
-  | ((store: AppStore, env: StoreEnvironment, id: string) => Promise<boolean>)
+export type ReadSubscription =
+  | ((store: AppStore, env: StoreEnvironment, id: string) => ReturnType<typeof fetchSubscription>)
   | null;
+
+/** Only the renewal flag is optional when a webhook supplies a paid period or
+ * its end. Required access checks for revoked purchases and refunds bypass this. */
+async function readRenewal(
+  read: NonNullable<ReadSubscription>,
+  purchase: StorePurchase | Lifecycle,
+  id: string,
+  optional: boolean,
+): Promise<boolean | null> {
+  let snapshot;
+  try {
+    snapshot = await read(purchase.store, purchase.environment, id);
+  } catch (error) {
+    if (!optional) throw error;
+    return null;
+  }
+  const renews = autoRenewOf(snapshot.renewalStatus);
+  if (renews === null && !optional) throw new RevenueCatUnavailable(200);
+  return renews;
+}
 
 /** Serialize the read from RevenueCat with writes for this original transaction, even before
  * the first purchase exists. Leave the owner and account locks to the existing record functions. */
-async function subscription(sql: Tx, p: StorePurchase | Refund | Lifecycle) {
+async function subscription(sql: Tx, p: StorePurchase | Refund | Lifecycle, hmac: string) {
   await sql`select pg_advisory_xact_lock(hashtext(${p.store}), hashtext(${p.transactionId}))`;
   const [row] = await sql<{
     id: string;
     product_id: string;
     latest_transaction_id: string | null;
     owner: string | null;
+    can_sync: boolean;
+    auto_renew: boolean | null;
     state_at: Date | null;
     revoked_at: Date | null;
     environment: StoreEnvironment;
     plan: string;
   }[]>`select id, product_id, latest_transaction_id, coalesce(bound_user, bound_household) as owner,
-      state_at, revoked_at, environment, plan
-    from public.purchases where store = ${p.store} and transaction_id = ${p.transactionId}`;
+      ((bound_user is null and bound_household is null) or public.purchase_owner_exists(p)) as can_sync,
+      auto_renew, state_at, revoked_at, environment, plan
+    from public.purchases p where store = ${p.store} and transaction_id = ${p.transactionId}`;
+  // A refund can create a row before first binding. Deleted owners retain their
+  // binding until purge, after which only the original transaction HMAC remains.
+  if (
+    !row?.owner &&
+    (await sql`select 1 from public.purchase_tombstones where transaction_hmac = ${hmac}`).length
+  ) {
+    return 'tombstoned' as const;
+  }
   return row;
 }
 
@@ -113,29 +149,45 @@ async function syncProduct(sql: Tx, p: StorePurchase | Lifecycle, sameSale = fal
   if (changed) await sql`select public.purchase_entitlement_sync(${changed.id}::uuid)`;
 }
 
+function refused(outcome: 'revoked' | 'tombstoned'): Recorded {
+  return {
+    outcome,
+    alreadyUnlocked: false,
+    householdGone: false,
+    internal: false,
+    buyer: null,
+    householdId: null,
+    sendCompleted: false,
+    secondYearly: false,
+  };
+}
+
 /** [hmac] is the original transaction's tombstone key. */
 export async function record(
   sql: Tx,
   p: StorePurchase,
   hmac: string,
-  read: ReadAccess,
+  read: ReadSubscription,
+  renewal: boolean,
 ): Promise<Recorded> {
   const owner = await ownerOf(sql, p.appUserId);
   const plan = storedPlan(p.plan);
-  const previous = p.subscription && await subscription(sql, p);
+  const previous = p.subscription && await subscription(sql, p, hmac);
+  if (previous === 'tombstoned') return refused('tombstoned');
   // Both record functions replace latest_transaction_id even on a stale replay.
   const stale = previous?.state_at && p.eventAt < previous.state_at;
   const latest = stale ? previous.latest_transaction_id : p.latestTransactionId;
+  let snapshot;
   if (
     previous?.revoked_at && read && previous.plan === 'yearly' &&
     (!previous.owner || previous.owner === p.appUserId)
   ) {
     // A refund can arrive before a paid renewal, or before the very renewal it refunded.
     // Ask RevenueCat which it is, independently of the refund's delivery or event time.
-    if (
-      previous.environment !== p.environment ||
-      !await read(p.store, p.environment, latest ?? p.transactionId)
-    ) {
+    if (previous.environment === p.environment) {
+      snapshot = await read(p.store, p.environment, latest ?? p.transactionId);
+    }
+    if (!snapshot?.access) {
       if (!stale && previous.owner) {
         await sql`select public.purchase_state_apply(${previous.id}::uuid,
           ${p.eventAt.toISOString()}::timestamptz, ${
@@ -143,18 +195,26 @@ export async function record(
         }::timestamptz, true, false)`;
         await syncProduct(sql, p);
       }
-      return {
-        outcome: 'revoked',
-        alreadyUnlocked: false,
-        householdGone: false,
-        internal: false,
-        buyer: null,
-        householdId: null,
-        sendCompleted: false,
-        secondYearly: false,
-      };
+      return refused('revoked');
     }
     await sql`update public.purchases set revoked_at = null where id = ${previous.id}::uuid`;
+  }
+  // Keep first purchases independent of v2 availability. A renewal (including a
+  // resubscription) or replay of an existing plan can already be cancelled.
+  let autoRenew = p.subscription?.autoRenew ?? null;
+  if (p.subscription && read && owner) {
+    const refresh = previous
+      ? previous.plan === 'yearly' && previous.environment === p.environment &&
+        previous.can_sync && (!previous.revoked_at || snapshot?.access)
+      : renewal;
+    if (refresh) {
+      const renews = snapshot
+        ? autoRenewOf(snapshot.renewalStatus)
+        : await readRenewal(read, p, latest ?? p.transactionId, true);
+      // Before first binding the reversal may already have confirmed the flag.
+      autoRenew = renews ?? (previous?.owner === null ? previous.auto_renew : null) ?? autoRenew;
+      if (stale && previous && renews !== null) await syncRenewal(sql, previous.id, renews);
+    }
   }
   const fn = owner === 'user' ? sql`public.purchase_record_user` : sql`public.purchase_record`;
   const [row] = await sql<{ r: Record<string, unknown> }[]>`
@@ -163,9 +223,7 @@ export async function record(
       ${plan}, ${p.environment}, ${p.purchasedAt.toISOString()}::timestamptz, ${p.price}::numeric,
       ${p.currency}, ${p.country}, ${p.appUserId}::uuid, ${p.eventAt.toISOString()}::timestamptz,
       ${p.subscription?.expiresAt?.toISOString() ?? null}::timestamptz,
-      ${p.subscription?.autoRenew ?? null}::boolean, ${
-    p.subscription?.billingIssue ?? null
-  }::boolean
+      ${autoRenew}::boolean, ${p.subscription?.billingIssue ?? null}::boolean
     ) as r`;
   const r = row.r;
   if (previous && !stale && (r.outcome === 'restored' || r.outcome === 'used_elsewhere')) {
@@ -186,14 +244,50 @@ export async function record(
 /** purchase_lifecycle's outcome (see the migration). */
 export type LifecycleOutcome = 'updated' | 'stale' | 'unknown' | 'lifetime' | 'revoked';
 
-export async function lifecycle(sql: Tx, c: Lifecycle): Promise<LifecycleOutcome> {
-  const previous = await subscription(sql, c);
+/** Fresh v2 state is independent of webhook order. Never advance state_at for
+ * a scheduled switch or let an old event overwrite the current period. */
+async function syncRenewal(sql: Tx, id: string, autoRenew: boolean, restoring = false) {
+  const changed = await sql`update public.purchases set auto_renew = ${autoRenew}
+    where id = ${id}::uuid and plan = 'yearly' and (revoked_at is null or ${restoring})
+      and auto_renew is distinct from ${autoRenew} returning id`;
+  if (changed.length) await sql`select public.purchase_entitlement_sync(${id}::uuid)`;
+}
+
+export async function lifecycle(
+  sql: Tx,
+  c: Lifecycle,
+  read: ReadSubscription,
+  eventType: string,
+  hmac: string,
+): Promise<LifecycleOutcome> {
+  const productChange = eventType === 'PRODUCT_CHANGE';
+  const previous = await subscription(sql, c, hmac);
+  if (previous === 'tombstoned') return 'stale';
+  if (!previous || previous.environment !== c.environment) return 'unknown';
+  if (previous.plan !== 'yearly') return 'lifetime';
+  if (previous.revoked_at) return 'revoked';
+  let autoRenew = c.state.autoRenew;
+  if (read && previous.can_sync) {
+    const stale = previous.state_at && c.eventAt < previous.state_at;
+    const id = stale || productChange
+      ? previous.latest_transaction_id ?? c.transactionId
+      : c.latestTransactionId;
+    const periodUpdate = eventType === 'EXPIRATION' || eventType === 'BILLING_ISSUE' ||
+      eventType === 'SUBSCRIPTION_EXTENDED';
+    const renews = await readRenewal(read, c, id, periodUpdate);
+    autoRenew = renews ?? autoRenew;
+    if (productChange || stale) {
+      if (renews !== null) await syncRenewal(sql, previous.id, renews);
+      return productChange ? 'updated' : 'stale';
+    }
+  }
+  if (productChange) return 'stale';
   const [row] = await sql<{ r: { outcome: LifecycleOutcome } }[]>`
     select public.purchase_lifecycle(${c.store}, ${c.transactionId},
       ${c.eventAt.toISOString()}::timestamptz, ${
     c.state.expiresAt?.toISOString() ?? null
   }::timestamptz,
-      ${c.state.autoRenew}::boolean, ${c.state.billingIssue}::boolean) as r`;
+      ${autoRenew}::boolean, ${c.state.billingIssue}::boolean) as r`;
   if (row.r.outcome === 'updated') {
     // A cancellation can omit the sale details needed for a later refund.
     const sameSale = previous?.product_id === c.productId &&
@@ -225,18 +319,36 @@ const saleOf = (r: Record<string, unknown>, store: AppStore, transactionId: stri
 
 /** A refund or its reversal is a trigger to check the currently recorded subscription.
  * Looking up the charge in the event instead could target a superseded product. */
-async function shouldChange(sql: Tx, f: Refund, read: ReadAccess, restore: boolean) {
+async function shouldChange(
+  sql: Tx,
+  f: Refund,
+  read: ReadSubscription,
+  restore: boolean,
+  hmac: string,
+) {
   if (f.plan === 'lifetime') return true;
-  const current = await subscription(sql, f);
+  const current = await subscription(sql, f, hmac);
+  if (current === 'tombstoned') return false;
   if (current && (current.plan !== 'yearly' || current.environment !== f.environment)) return false;
   if (!read) return true;
   const id = current?.latest_transaction_id ?? f.periodTransactionId ?? f.transactionId;
-  return await read(f.store, f.environment, id) === restore;
+  const snapshot = await read(f.store, f.environment, id);
+  const renews = autoRenewOf(snapshot.renewalStatus);
+  if (snapshot.access && current?.can_sync && renews !== null) {
+    // A revoked row stays hidden until purchase_reinstate syncs its entitlement.
+    await syncRenewal(sql, current.id, renews, restore);
+  }
+  return snapshot.access === restore;
 }
 
 /** Null when the subscription still grants access or we have already recorded this refund. */
-export async function revoke(sql: Tx, f: Refund, read: ReadAccess): Promise<Revoked | null> {
-  if (!await shouldChange(sql, f, read, false)) return null;
+export async function revoke(
+  sql: Tx,
+  f: Refund,
+  read: ReadSubscription,
+  hmac: string,
+): Promise<Revoked | null> {
+  if (!await shouldChange(sql, f, read, false, hmac)) return null;
   const plan = storedPlan(f.plan);
   const [row] = await sql<{ revoked: Record<string, unknown> | null }[]>`
     select public.purchase_revoke(${f.store}, ${f.transactionId},
@@ -253,8 +365,13 @@ export async function revoke(sql: Tx, f: Refund, read: ReadAccess): Promise<Revo
   };
 }
 
-export async function reinstate(sql: Tx, f: Refund, read: ReadAccess): Promise<boolean> {
-  if (!await shouldChange(sql, f, read, true)) return false;
+export async function reinstate(
+  sql: Tx,
+  f: Refund,
+  read: ReadSubscription,
+  hmac: string,
+): Promise<boolean> {
+  if (!await shouldChange(sql, f, read, true, hmac)) return false;
   const [row] = await sql<{ changed: boolean }[]>`
     select public.purchase_reinstate(${f.store}, ${f.transactionId}) as changed`;
   return row.changed;

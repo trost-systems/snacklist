@@ -9,18 +9,14 @@ import type { PurchasesConfig } from './config.ts';
 import type { Deps, Ledger } from './handler.ts';
 import { hmacHex } from './revenuecat.ts';
 import { deleteDueCustomers, type Fetch } from './deletions.ts';
-import {
-  fetchPromotional,
-  fetchSubscriptionAccess,
-  RevenueCatNotConfigured,
-} from './promotional.ts';
+import { fetchPromotional, fetchSubscription, RevenueCatNotConfigured } from './promotional.ts';
 import {
   claim,
   deletionDone,
   firstDelivery,
   lifecycle,
   promotional,
-  type ReadAccess,
+  type ReadSubscription,
   record,
   reinstate,
   revoke,
@@ -43,10 +39,12 @@ export function productionDeps(
   const webhook = config.webhook;
   const revenueCat = config.revenueCat;
   // The local fake store has no corresponding RevenueCat subscription.
-  const readAccess: ReadAccess = config.local && !revenueCat ? null : (store, environment, id) => {
-    if (!revenueCat) throw new RevenueCatNotConfigured();
-    return fetchSubscriptionAccess(revenueCat, store, environment, id, fetchApi);
-  };
+  const readSubscription: ReadSubscription = config.local && !revenueCat
+    ? null
+    : (store, environment, id) => {
+      if (!revenueCat) throw new RevenueCatNotConfigured();
+      return fetchSubscription(revenueCat, store, environment, id, fetchApi);
+    };
   /** The customer's promotional premium, read now (null without the API key). */
   const readPromotional = revenueCat
     ? (appUserId: string) => () => fetchPromotional(revenueCat, appUserId, fetchApi, new Date())
@@ -61,12 +59,22 @@ export function productionDeps(
     once: async (event, work) => {
       const result = await serviceDb().begin(async (tx) => {
         if (!await firstDelivery(tx, event.id, event.type)) return { first: false as const };
+        const transactionHmac = (id: string) => hmacHex(webhook!.tombstoneKey, id);
         const ledger: Ledger = {
           record: async (p) =>
-            record(tx, p, await hmacHex(webhook!.tombstoneKey, p.transactionId), readAccess),
-          lifecycle: (c) => lifecycle(tx, c),
-          revoke: (r) => revoke(tx, r, readAccess),
-          reinstate: (r) => reinstate(tx, r, readAccess),
+            record(
+              tx,
+              p,
+              await transactionHmac(p.transactionId),
+              readSubscription,
+              event.type === 'RENEWAL',
+            ),
+          lifecycle: async (c) =>
+            lifecycle(tx, c, readSubscription, event.type, await transactionHmac(c.transactionId)),
+          revoke: async (r) =>
+            revoke(tx, r, readSubscription, await transactionHmac(r.transactionId)),
+          reinstate: async (r) =>
+            reinstate(tx, r, readSubscription, await transactionHmac(r.transactionId)),
           promotional: (appUserId) => {
             // The handler answers 503 before this without the key.
             if (!readPromotional) throw new Error('REVENUECAT_SECRET_KEY is not set');

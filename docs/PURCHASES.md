@@ -259,7 +259,27 @@ work. Stores: `APP_STORE` is `apple`, `PLAY_STORE` `google`, `PROMOTIONAL` the p
 
 RevenueCat's event types and fields:
 https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields (read 2026-11-01).
-For expiry, billing and auto-renewal, a subscription keeps the newest `event_timestamp_ms`
+
+On subscription renewals and lifecycle events the webhook follows
+[RevenueCat’s sync recommendation](https://www.revenuecat.com/docs/integrations/webhooks).
+It reads [the specific subscription in API v2](https://www.revenuecat.com/docs/api-v2/subscription)
+under the original transaction lock. This distinguishes overlapping plans and promotional grants.
+Only `auto_renew` comes from `auto_renewal_status`. A scheduled product change or an already
+charged renewal counts as continuing. A scheduled pause or outstanding price consent does not.
+If the status lookup fails or returns an unknown value, paid renewals, extensions, billing
+grace periods and expirations still apply their webhook dates and original renewal defaults.
+A stale event can only correct the flag with a known current value. Other lifecycle events
+retry on lookup failure.
+A first purchase can still unlock without this read. If a refund created the purchase before
+its first binding, the webhook can save the renewal flag without granting access. At binding,
+a fresh value wins, with the stored flag as fallback. A deleted owner retains its binding until
+purge, after which the transaction tombstone prevents reuse. The local fake store uses event defaults.
+
+Even a late event can refresh the flag against the latest recorded charge. The app reads the
+synced entitlement after restart without starting the SDK. Until RevenueCat reports the change
+and a webhook succeeds, the previous wording can still appear. There is no launch-time polling.
+
+For expiry and billing, a subscription keeps the newest `event_timestamp_ms`
 applied (`state_at`) and ignores older updates (`stale`). Lifecycle events for an unrecorded
 transaction write nothing (`unknown`). Younger than 2 hours, such an event is answered 503
 `not_recorded_yet` and its id is not stored, so RevenueCat delivers it again once its
@@ -271,7 +291,7 @@ grace period holds (job 67).
 | Event | Yearly or monthly plan | Lifetime |
 | --- | --- | --- |
 | `INITIAL_PURCHASE`, `NON_RENEWING_PURCHASE` | Record and bind (H-56); end = `expiration_at_ms`, renews | Record and bind |
-| `RENEWAL` | Same transaction: new end, renews, billing problem cleared (also "a lapsed user resubscribed" on Apple). A new transaction (Google resubscribe: new purchase token) is a new row in the same household only. Never a second `purchase_completed` | (as a record) |
+| `RENEWAL` | Same transaction: new end, current renewal status, billing problem cleared (also "a lapsed user resubscribed" on Apple). A new transaction (Google resubscribe: new purchase token) is a new row in the same household only. Never a second `purchase_completed` | (as a record) |
 | `CANCELLATION`, refund (see below) | Revoke this row and send `purchase_refunded` only if RevenueCat confirms access ended | Revoke, `purchase_refunded` |
 | `CANCELLATION`, not a refund | Auto-renew off; premium stays until the end | (every cancellation is a refund) |
 | `UNCANCELLATION` | Auto-renew on | nothing |
@@ -280,7 +300,7 @@ grace period holds (job 67).
 | `SUBSCRIPTION_EXTENDED` | New end | nothing |
 | `SUBSCRIPTION_PAUSED` (Google) | Auto-renew off, premium to the end; `EXPIRATION` (reason SUBSCRIPTION_PAUSED) ends it; a resume is a `RENEWAL` | nothing |
 | `REFUND_REVERSED` | Reinstate with the stored state only if RevenueCat confirms Premium access | Reinstate |
-| `PRODUCT_CHANGE` | Logged by type; the following `RENEWAL` carries the new product, which maps to premium | logged |
+| `PRODUCT_CHANGE` | Refresh only auto-renew. The following `RENEWAL` carries the new product | logged |
 | `TRANSFER` | Logged by type, nothing moves (H-56). A later `RENEWAL` under the other App User ID is refused there (`used_elsewhere`) and renews the plan in its own household (job 67) | same |
 | `TEMPORARY_ENTITLEMENT_GRANT`, `TEST`, others | 200, no write | same |
 
@@ -290,8 +310,9 @@ For subscription refunds and reversals, the webhook checks current access in Rev
 using the latest recorded store transaction ID. A renewal of a revoked subscription also needs
 RevenueCat to confirm Premium access before it can restore the purchase. This protects a newer
 paid period from a delayed refund and prevents a late renewal from restoring a refunded period.
-If the lookup fails or is ambiguous, the webhook leaves the purchase and event ID untouched so
-RevenueCat can retry.
+If this access check fails or is ambiguous, the webhook leaves the purchase and event ID
+untouched so RevenueCat can retry. When access continues or is restored, the same response
+refreshes the renewal flag if known. An unknown flag never blocks a refund or reinstatement.
 
 Lifecycle events that omit the price, currency or country keep the known values for the same
 charge and product so `purchase_refunded` can report the original sale.
@@ -491,8 +512,8 @@ The calls our server makes to RevenueCat: `DELETE https://api.revenuecat.com/v2/
 and the `GET` that confirms it (404), for deleted households ("Retention"; API v2,
 https://www.revenuecat.com/docs/api-v2/customer, read 2026-10-31), and
 `GET …/customers/{household_id}/subscriptions` for a household a promotional event or the
-reconcile route names ("Free premium"). For subscription refunds, reversals and renewals of
-revoked subscriptions, the server checks `GET …/subscriptions?store_subscription_identifier=…`.
+reconcile route names ("Free premium"). For subscription lifecycle events, renewals, repeated purchase records,
+refunds and reversals, the server checks `GET …/subscriptions?store_subscription_identifier=…`.
 
 ### Where it runs (Legal Review H-54)
 

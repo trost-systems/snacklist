@@ -243,11 +243,18 @@ Deno.test('SUBSCRIPTION_EXTENDED moves the end; SUBSCRIPTION_PAUSED keeps premiu
   });
 });
 
-Deno.test('TRANSFER, PRODUCT_CHANGE and others write nothing', () => {
+Deno.test('PRODUCT_CHANGE refreshes renewal without applying the scheduled period', () => {
+  assertEquals(stateOf(action('PRODUCT_CHANGE')), {
+    expiresAt: null,
+    autoRenew: null,
+    billingIssue: null,
+  });
+});
+
+Deno.test('TRANSFER and others write nothing', () => {
   for (
     const type of [
       'TRANSFER',
-      'PRODUCT_CHANGE',
       'TEMPORARY_ENTITLEMENT_GRANT',
       'TEST',
       'INVOICE_ISSUANCE',
