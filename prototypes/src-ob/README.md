@@ -23,8 +23,14 @@ OB-W v4 defaults to US for English and DE for German. Use the Storefront
 control or append &store=DE, &store=US, &store=GB or &store=AU to pin
 a storefront across language changes. Remove store from the URL to follow
 the language again. See [LEGAL-COPY.md](LEGAL-COPY.md) for all pricing
-sources, example amounts and the bilingual review inventory. The older
+sources and the bilingual review inventory. The older
 comparisons retain their German storefront.
+
+OB-W uses the recorded Apple App Store prices for all four storefronts.
+Yearly and Lifetime prices were verified in App Store Connect on 2026-11-11.
+The 2026-12-30 readbacks confirm GB yearly (£21.99) and all four monthly
+prices. GB monthly uses Apple's £3.99 throughout. Google Play recorded
+£3.39 for the same plan.
 
 Groceries go to the first selected grocery store. Recognized household
 items prefer the first selected drugstore. If neither has a suitable match,

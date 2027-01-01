@@ -347,7 +347,7 @@ function plans() {
     ["Yearly", "Monthly", "Lifetime"],
     ["Jährlich", "Monatlich", "Lifetime"],
   );
-  return names.map((label, i) => label + " · " + price(i) + examplePrice(i));
+  return names.map((label, i) => label + " · " + price(i));
 }
 const restore = () =>
   btn("restore", t("Restore purchases", "Käufe wiederherstellen"), "", "link");
@@ -394,7 +394,7 @@ function paywall() {
         "plan",
         i
           ? x
-          : `<span>${winner() ? t("Yearly", "Jährlich") + ' <strong class="year-total">' + price(0) + "</strong>" + examplePrice(0) : '<strong class="year-total">' + x + "</strong>"}<small>${detail}</small></span>`,
+          : `<span>${winner() ? t("Yearly", "Jährlich") + ' <strong class="year-total">' + price(0) + "</strong>" : '<strong class="year-total">' + x + "</strong>"}<small>${detail}</small></span>`,
         i,
         i === s.plan,
       ),
@@ -420,24 +420,8 @@ function paywall() {
       reassurance() +
       actions
     );
-  const examples =
-    storePrices[storefront()].examples.length > 1
-      ? '<small class="examples">' +
-        t(
-          "Includes example prices. Plans may vary by store.",
-          "Enthält Beispielpreise. Tarife können je nach Store variieren.",
-        ) +
-        "</small>"
-      : "";
   return (
-    title +
-    p(connect()) +
-    included +
-    examples +
-    tiles +
-    actions +
-    reassurance() +
-    limits
+    title + p(connect()) + included + tiles + actions + reassurance() + limits
   );
 }
 function screen(c) {
@@ -1122,26 +1106,22 @@ const trust = () =>
       "Deine Liste bleibt kostenlos. Zum Ausprobieren brauchst du kein Konto.",
     ),
   );
-// origin/main 4646a805 scripts/iap/product.ts. Historical and illustrative amounts
-// are marked per plan. See LEGAL-COPY.md for provenance.
+// Recorded App Store prices in cents, ordered yearly, monthly, Lifetime.
+// See LEGAL-COPY.md for the App Store Connect verification dates.
 const storePrices = {
-  DE: { amounts: cents, examples: [] },
-  US: { amounts: [2499, 399, 14999], examples: [] },
-  GB: { amounts: [899, 349, 2499], examples: [0, 1, 2] },
-  AU: { amounts: [3999, 699, 22999], examples: [0, 2] },
+  DE: cents,
+  US: [2499, 399, 14999],
+  GB: [2199, 399, 12999],
+  AU: [3999, 699, 22999],
 };
 function price(index, equivalent = false) {
   if (!winner()) return euro(cents[index]);
   const code = storefront();
-  const amount = storePrices[code].amounts[index];
+  const amount = storePrices[code][index];
   const value = equivalent ? Math.round(amount / 12) : amount;
   if (code === "DE") return euro(value);
   return { US: "$", GB: "£", AU: "A$" }[code] + (value / 100).toFixed(2);
 }
-const examplePrice = (i) =>
-  winner() && storePrices[storefront()].examples.includes(i)
-    ? " · " + t("Example price", "Beispielpreis")
-    : "";
 function reassurance() {
   const note = t(
     "No account needed. Without sign-in, your list stays only on this device. Restore purchases with your Apple or Google account, or sign in later to back up the list.",

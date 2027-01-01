@@ -77,7 +77,7 @@ try {
     DE: [...prices, "2,08 €"],
     US: ["$24.99", "$3.99", "$149.99", "$2.08"],
     AU: ["A$39.99", "A$6.99", "A$229.99", "A$3.33"],
-    GB: ["£8.99", "£3.49", "£24.99", "£0.75"],
+    GB: ["£21.99", "£3.99", "£129.99", "£1.83"],
   };
   const arb = async (lang) =>
     JSON.parse(
@@ -590,10 +590,8 @@ try {
             "true",
           );
           assert.ok((await button("plan", 0).innerText()).includes(amounts[3]));
-          assert.equal(
-            await phone.locator(".examples").count(),
-            Number(["AU", "GB"].includes(code)),
-          );
+          const exampleLabel = /example price|Beispielpreis/i;
+          assert.doesNotMatch(await phone.innerText(), exampleLabel);
           assert.equal(await button("go", "list").count(), 1);
           assert.equal(
             await phone
@@ -607,11 +605,10 @@ try {
             assert.ok(await phone.locator(sel).isVisible());
           for (const i of [0, 1, 2]) {
             await press("plan", i);
-            const example = code === "GB" || (code === "AU" && i !== 1);
             const checkPrice = async (locator) => {
               const value = await locator.innerText();
               assert.ok(value.includes(amounts[i]), value);
-              assert.equal(/Example price|Beispielpreis/.test(value), example);
+              assert.doesNotMatch(value, exampleLabel);
             };
             await checkPrice(button("plan", i));
             assert.equal(

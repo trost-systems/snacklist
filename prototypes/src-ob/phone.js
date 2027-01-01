@@ -345,7 +345,7 @@ function plans() {
     ["Yearly", "Monthly", "Lifetime"],
     ["Jährlich", "Monatlich", "Lifetime"],
   );
-  return names.map((label, i) => label + " · " + price(i) + examplePrice(i));
+  return names.map((label, i) => label + " · " + price(i));
 }
 const restore = () =>
   btn("restore", t("Restore purchases", "Käufe wiederherstellen"), "", "link");
@@ -392,7 +392,7 @@ function paywall() {
         "plan",
         i
           ? x
-          : `<span>${winner() ? t("Yearly", "Jährlich") + ' <strong class="year-total">' + price(0) + "</strong>" + examplePrice(0) : '<strong class="year-total">' + x + "</strong>"}<small>${detail}</small></span>`,
+          : `<span>${winner() ? t("Yearly", "Jährlich") + ' <strong class="year-total">' + price(0) + "</strong>" : '<strong class="year-total">' + x + "</strong>"}<small>${detail}</small></span>`,
         i,
         i === s.plan,
       ),
@@ -418,24 +418,8 @@ function paywall() {
       reassurance() +
       actions
     );
-  const examples =
-    storePrices[storefront()].examples.length > 1
-      ? '<small class="examples">' +
-        t(
-          "Includes example prices. Plans may vary by store.",
-          "Enthält Beispielpreise. Tarife können je nach Store variieren.",
-        ) +
-        "</small>"
-      : "";
   return (
-    title +
-    p(connect()) +
-    included +
-    examples +
-    tiles +
-    actions +
-    reassurance() +
-    limits
+    title + p(connect()) + included + tiles + actions + reassurance() + limits
   );
 }
 function screen(c) {

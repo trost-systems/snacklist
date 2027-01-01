@@ -15,17 +15,14 @@ the yearly total by twelve and rounds to the nearest cent.
 | --- | --- | --- | --- | --- |
 | DE | 24,99 € | 3,99 € | 149,99 € | 2,08 € |
 | US | $24.99 | $3.99 | $149.99 | $2.08 |
-| GB | £8.99 example | £3.49 example | £24.99 example | £0.75 example |
-| AU | A$39.99 example | A$6.99 | A$229.99 example | A$3.33 example |
+| GB | £21.99 | £3.99 | £129.99 | £1.83 |
+| AU | A$39.99 | A$6.99 | A$229.99 | A$3.33 |
 
-- At origin/main 4646a805, scripts/iap/product.ts expectedPrices and docs/PURCHASES.md
-  confirm DE, US and AU monthly. DE uses the matching app/ios/Snacklist.storekit.
-- GB yearly and Lifetime were observed in docs/PURCHASES.md at 6e912630
-  (line 753). Current amounts are store-managed. GB monthly is illustrative.
-  scripts/iap/price_drift_test.ts contains fixtures. No UK monthly target
-  or live availability is inferred.
-- AU yearly and Lifetime use the earlier App Store observation supplied in
-  the round 5 brief. No current targets for these were found.
+- Source for all four storefronts is the App Store Connect record supplied
+  for the v4 pricing correction. Yearly and Lifetime were changed and verified
+  on 2026-11-11. The 2026-12-30 readbacks confirm GB yearly and all four
+  monthly prices. These supersede the October GB amounts. DE uses the
+  matching app/ios/Snacklist.storekit.
 - docs/MCP.md and site/content/guides/en/claude.md describe list writes
   and approval. site/content/legal/support-en.md explains free features.
   The local draft is in app/lib/onboarding/onboarding_cubit.dart. Text
@@ -42,8 +39,6 @@ the yearly total by twelve and rounds to the nearest cent.
 | A text copy won’t update. Sign in to edit a live list together. | Eine Textkopie bleibt unverändert. Melde dich an, um eine Live-Liste gemeinsam zu bearbeiten. | needs Legal check |
 | With Premium, you can ask Claude to add groceries to your list. Sign in to Snacklist and allow access to connect Claude. External AI is separate and optional. | Mit Premium kannst du Claude bitten, Artikel auf deine Liste zu setzen. Melde dich bei Snacklist an und erlaube den Zugriff, um Claude zu verbinden. Externe KI ist separat und freiwillig. | needs Legal check |
 | Your list stays free. No account needed to try it. | Deine Liste bleibt kostenlos. Zum Ausprobieren brauchst du kein Konto. | needs Legal check |
-| Example price | Beispielpreis | needs Legal check |
-| Includes example prices. Plans may vary by store. | Enthält Beispielpreise. Tarife können je nach Store variieren. | needs Legal check |
 | Storefront | Store-Region | needs Legal check |
 
 ## Carried forward from earlier rounds
@@ -185,3 +180,5 @@ $149.99 to $49.99 USD. These strings are retained for audit only.
 | No trial | Ohne Probezeit | needs Legal check (a34ce01e) |
 | One payment, no subscription | Einmalzahlung ohne Abo | needs Legal check (a34ce01e) |
 | Cancel in App Store subscriptions at least 24 hours before renewal. | Mindestens 24 Stunden vor Verlängerung im App Store unter „Abos“ kündigen. | needs Legal check (a34ce01e) |
+| Example price | Beispielpreis | retired with v4 pricing correction |
+| Includes example prices. Plans may vary by store. | Enthält Beispielpreise. Tarife können je nach Store variieren. | retired with v4 pricing correction |
