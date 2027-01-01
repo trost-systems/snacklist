@@ -12,7 +12,7 @@ import { legalPaths } from './legal-paths.mjs';
 
 function fixture(number = 973, base = 'a'.repeat(40), head = 'c'.repeat(40), oids = ['b'.repeat(40), head]) {
   const bot = () => ({ login: 'dependabot[bot]', type: 'Bot' });
-  const repo = { full_name: 'trost-systems/snacklist' };
+  const repo = { 'full_name': 'trost-systems/snacklist' };
   const view = {
     number, url: `https://github.com/${repo.full_name}/pull/${number}`, headRefOid: head,
     author: { login: 'app/dependabot', is_bot: true },
