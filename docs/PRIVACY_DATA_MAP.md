@@ -270,6 +270,8 @@ text describes.
 No advertising, no sale of data, no location (PostHog GeoIP off), no contacts, no tracking or
 analytics without consent, no cookies or browser trackers on snacklist.app (`site/test/preview.test.mjs`;
 the server itself counts campaign visits and store clicks anonymously, see "Website counts (policy §2)" above).
+The anonymous server-side website counts are the exception: once switched on, they run without
+consent under legitimate interests (policy §2).
 The web app's posthog-js sets no cookie and no localStorage key (job 44, memory persistence).
 
 ## Differences to the privacy policy (`site/content/legal/datenschutz.md`)
