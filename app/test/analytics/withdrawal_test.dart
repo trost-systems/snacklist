@@ -8,11 +8,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import 'fakes.dart';
 
-class _FailWithdrawal extends SharedPreferencesAsync {
-  _FailWithdrawal(this.silent);
-
-  final bool silent;
-
+class _FailWithdrawal(final bool silent) extends SharedPreferencesAsync {
   @override
   Future<void> setBool(String key, bool value) async {
     if (key == 'analytics.consent' && !value) {

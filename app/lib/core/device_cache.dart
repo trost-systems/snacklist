@@ -97,7 +97,7 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   static const _installIdKey = 'analytics.install_id';
   static const _consentKey = 'analytics.consent';
   static const _withdrawnKey = 'analytics.withdrawn';
-  bool _withdrawalPending = false;
+  var _withdrawalPending = false;
   static const _consentVersionKey = 'analytics.consent_text_version';
   static const _firstOpenKey = 'analytics.first_open';
   static const _internalKey = 'analytics.internal';
