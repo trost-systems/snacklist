@@ -97,7 +97,8 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   static const _installIdKey = 'analytics.install_id';
   static const _consentKey = 'analytics.consent';
   static const _withdrawnKey = 'analytics.withdrawn';
-  var _withdrawalPending = false;
+  Object? _pendingWithdrawal;
+  var _consentWrites = Future<void>.value();
   static const _consentVersionKey = 'analytics.consent_text_version';
   static const _firstOpenKey = 'analytics.first_open';
   static const _internalKey = 'analytics.internal';
@@ -310,7 +311,8 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   @override
   Future<bool?> consent() async {
     try {
-      if (_withdrawalPending || await _prefs.containsKey(_withdrawnKey)) {
+      if (_pendingWithdrawal != null ||
+          await _prefs.containsKey(_withdrawnKey)) {
         return false;
       }
       return await _prefs.getBool(_consentKey);
@@ -326,48 +328,70 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   Future<void> saveConsent({
     required bool granted,
     required String textVersion,
-  }) async {
+  }) {
+    // Block reads immediately, even behind a slow grant. Only this
+    // withdrawal or a later successful decision may lift the block.
     if (!granted) {
-      _withdrawalPending = true;
-      try {
-        await _prefs.setBool(_consentKey, false);
-        if (await _prefs.getBool(_consentKey) != false) {
-          throw StateError('Withdrawal was not saved');
-        }
-      } on Object {
-        // A stale current-version yes must not survive a failed write.
-        // Try a different key and type, then invalidate the old answer.
-        try {
-          await _prefs.setString(_withdrawnKey, textVersion);
-          if (!await _prefs.containsKey(_withdrawnKey)) {
-            throw StateError('Withdrawal marker was not saved');
-          }
-        } on Object {
-          await _prefs.remove(_consentKey);
-          if (await _prefs.containsKey(_consentKey)) {
-            throw StateError('Could not invalidate consent');
-          }
-        }
-      }
-      _withdrawalPending = false;
-      await _write(() => _prefs.setString(_consentVersionKey, textVersion));
-      return;
+      _pendingWithdrawal = Object();
     }
-    await _write(() async {
-      await _prefs.setBool(_consentKey, true);
-      await _prefs.setString(_consentVersionKey, textVersion);
-      // Only a fully saved explicit grant supersedes a withdrawal.
-      await _prefs.remove(_withdrawnKey);
-      _withdrawalPending = false;
+    final pending = _pendingWithdrawal;
+    return _queueConsentWrite(() async {
+      if (granted) {
+        try {
+          await _prefs.setBool(_consentKey, true);
+          await _prefs.setString(_consentVersionKey, textVersion);
+          await _prefs.remove(_withdrawnKey);
+        } on Object {
+          return;
+        }
+      } else {
+        await _withdraw(textVersion);
+      }
+      if (identical(pending, _pendingWithdrawal)) {
+        _pendingWithdrawal = null;
+      }
     });
   }
 
+  Future<void> _queueConsentWrite(Future<void> Function() write) {
+    final result = _consentWrites.then((_) => write());
+    // Propagate failures to the caller without blocking later decisions.
+    _consentWrites = result.catchError((Object _) {});
+    return result;
+  }
+
+  Future<void> _withdraw(String textVersion) async {
+    try {
+      await _prefs.setBool(_consentKey, false);
+      if (await _prefs.getBool(_consentKey) != false) {
+        throw StateError('Withdrawal was not saved');
+      }
+    } on Object {
+      // A stale current-version yes must not survive a failed write.
+      // Try a different key and type, then invalidate the old answer.
+      try {
+        await _prefs.setString(_withdrawnKey, textVersion);
+        if (!await _prefs.containsKey(_withdrawnKey)) {
+          throw StateError('Withdrawal marker was not saved');
+        }
+      } on Object {
+        await _prefs.remove(_consentKey);
+        if (await _prefs.containsKey(_consentKey)) {
+          throw StateError('Could not invalidate consent');
+        }
+      }
+    }
+    await _write(() => _prefs.setString(_consentVersionKey, textVersion));
+  }
+
   @override
-  Future<void> forgetConsent() => _write(() async {
-    await _prefs.remove(_consentKey);
-    await _prefs.remove(_consentVersionKey);
-    await _prefs.remove(_withdrawnKey);
-  });
+  Future<void> forgetConsent() => _queueConsentWrite(
+    () => _write(() async {
+      await _prefs.remove(_consentKey);
+      await _prefs.remove(_consentVersionKey);
+      await _prefs.remove(_withdrawnKey);
+    }),
+  );
 
   @override
   Future<String?> firstOpenSentFor() => _readString(_firstOpenKey);

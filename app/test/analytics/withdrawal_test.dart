@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/consent_version.dart';
 import 'package:family_groceries/core/device_cache.dart';
@@ -21,8 +23,44 @@ class _FailWithdrawal(final bool silent) extends SharedPreferencesAsync {
   }
 }
 
+class _SlowGrant(super.silent) extends _FailWithdrawal {
+  final started = Completer<void>();
+  final resume = Completer<void>();
+
+  @override
+  Future<void> setString(String key, String value) async {
+    if (key == 'analytics.consent_text_version' && !started.isCompleted) {
+      started.complete();
+      await resume.future;
+    }
+    await super.setString(key, value);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('a slow grant cannot erase a later withdrawal on restart', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final prefs = _SlowGrant(false);
+    final cache = DeviceCache(prefs);
+    final grant = cache.saveConsent(
+      granted: true,
+      textVersion: consentTextVersion,
+    );
+    await prefs.started.future;
+    final withdrawal = cache.saveConsent(
+      granted: false,
+      textVersion: consentTextVersion,
+    );
+    await pumpEventQueue();
+    expect(await cache.consent(), isFalse);
+    prefs.resume.complete();
+    await Future.wait([grant, withdrawal]);
+    expect(await prefs.getBool('analytics.consent'), isTrue);
+    expect(await DeviceCache(SharedPreferencesAsync()).consent(), isFalse);
+  });
 
   for (final silent in [true, false]) {
     test(
