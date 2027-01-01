@@ -5,6 +5,7 @@ import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter/foundation.dart' show immutable;
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Where a purchase or restore stands.
@@ -59,6 +60,7 @@ class const PurchaseState({
   /// Why this build sells nothing; null where Buy and Restore ask a store.
   final NoSale? noSale,
   final PurchaseFlow flow = const FlowIdle(),
+  final Set<SubscriptionPeriod> cancellations = const {},
 }) {
   /// A purchase or restore is under way: Buy does nothing. Awaiting approval
   /// is not: iOS never reports a declined Ask to Buy, so Buy asks again.
@@ -89,6 +91,7 @@ class PurchaseCubit(
 }) extends Cubit<PurchaseState> {
   this : super(PurchaseState(noSale: _store.withoutStore)) {
     _user = _userOf(_session.state);
+    _observeServerRenewal();
     _sessions = _session.stream.listen(_onSession);
     _unlocks = _entitlements.stream.listen((_) => _onEntitlements());
   }
@@ -97,6 +100,79 @@ class PurchaseCubit(
   late final StreamSubscription<EntitlementsState> _unlocks;
   RevenueCatUserId? _user;
   Timer? _unlockTimeout;
+  RenewalWatch? _watch;
+  SubscriptionPeriod? _serverCancellation;
+  // The ledger exposes no update timestamp. Keep the first observation of
+  // renewed billing so repeated ledger reads don't hide a later cancellation.
+  DateTime? _renewalObservedAt;
+  AppLifecycleListener? _lifecycle;
+
+  void _watchRenewals(RevenueCatUserId user) {
+    final store = _store;
+    if (_watch != null || store is! RenewalSource) {
+      return;
+    }
+    _watch = store.watchCancellations(user, (cancellations, requested) {
+      final renewed = _renewalObservedAt;
+      if (renewed != null && requested.isAfter(renewed)) {
+        _renewalObservedAt = null;
+        _serverCancellation = null;
+      }
+      emit(
+        PurchaseState(
+          noSale: state.noSale,
+          flow: state.flow,
+          cancellations: cancellations,
+        ),
+      );
+    });
+    _lifecycle = AppLifecycleListener(onResume: refreshRenewals);
+  }
+
+  void refreshRenewals() => unawaited(_watch?.refresh());
+
+  void _stopWatching() {
+    _lifecycle?.dispose();
+    _lifecycle = null;
+    _watch?.dispose();
+    _watch = null;
+    _renewalObservedAt = null;
+    _serverCancellation = null;
+  }
+
+  SubscriptionPeriod? get _ownPeriod => switch (_entitlements.ownPremium) {
+    ActivePremium(
+      source: PremiumSource.yearly,
+      :final monthly,
+      expiresAt: final end?,
+    ) =>
+      (
+        plan: monthly ? PremiumPlan.monthly : PremiumPlan.yearly,
+        endSeconds: end.millisecondsSinceEpoch ~/ 1000,
+      ),
+    _ => null,
+  };
+
+  void _observeServerRenewal() {
+    final period = _ownPeriod;
+    if (period == null) {
+      return;
+    }
+    if (_entitlements.ownPremium case ActivePremium(renews: false)) {
+      _serverCancellation = period;
+      _renewalObservedAt = null;
+    } else if (period == _serverCancellation) {
+      _renewalObservedAt ??= _entitlements.clock;
+    }
+  }
+
+  /// Only the buyer's matching paid period can override a lagging renewal
+  /// flag. Supabase still decides access, expiry and what can be bought.
+  bool get subscriptionEnding {
+    final period = _ownPeriod;
+    return period != _serverCancellation &&
+        state.cancellations.contains(period);
+  }
 
   /// The plan bought or restored last: the unlock it waits for.
   PremiumPlan _plan = PremiumPlan.yearly;
@@ -168,6 +244,7 @@ class PurchaseCubit(
     if (user == _user) {
       return;
     }
+    _stopWatching();
     _user = user;
     _reachedStore = false;
     _unlockTimeout?.cancel();
@@ -175,10 +252,16 @@ class PurchaseCubit(
   }
 
   void _onEntitlements() {
+    _observeServerRenewal();
     if ((state.flow is FlowUnlocking ||
             state.flow is FlowUnlockDelayed ||
             state.flow is FlowAwaitingApproval) &&
         _arrived) {
+      if (state.flow is FlowAwaitingApproval && _plan.subscription) {
+        if (_user case final user?) {
+          _watchRenewals(user);
+        }
+      }
       _unlockTimeout?.cancel();
       _emit(flow: const FlowIdle());
     }
@@ -205,6 +288,9 @@ class PurchaseCubit(
     }
     switch (outcome) {
       case Bought():
+        if (plan.subscription) {
+          _watchRenewals(user);
+        }
         _reachedStore = true;
         _unlocking();
       case Canceled():
@@ -242,6 +328,7 @@ class PurchaseCubit(
     }
     switch (outcome) {
       case Restored():
+        _watchRenewals(user);
         _reachedStore = true;
         _unlocking();
       case NothingToRestore():
@@ -297,12 +384,19 @@ class PurchaseCubit(
 
   void _emit({required PurchaseFlow flow}) {
     if (!isClosed) {
-      emit(PurchaseState(noSale: state.noSale, flow: flow));
+      emit(
+        PurchaseState(
+          noSale: state.noSale,
+          flow: flow,
+          cancellations: state.cancellations,
+        ),
+      );
     }
   }
 
   @override
   Future<void> close() async {
+    _stopWatching();
     _unlockTimeout?.cancel();
     await _sessions.cancel();
     await _unlocks.cancel();

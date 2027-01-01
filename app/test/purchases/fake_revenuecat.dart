@@ -46,6 +46,21 @@ class FakeRevenueCat() {
   /// no Lifetime), by the id the SDK reports: Play adds the base plan.
   var products = <String>{lifetimeProductId, yearlyProductId, monthlyProductId};
 
+  var requestDate = '2026-10-31T12:00:00Z';
+  var willRenew = true;
+  DateTime? expiration;
+
+  Future<void> notifyCustomerInfo() async {
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          'purchases_flutter',
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall('Purchases-CustomerInfoUpdated', customerInfo),
+          ),
+          null,
+        );
+  }
+
   Map<String, Object?> get customerInfo => {
     'entitlements': {'all': _entitlements, 'active': _entitlements},
     'allPurchaseDates': <String, Object?>{},
@@ -55,7 +70,7 @@ class FakeRevenueCat() {
     'firstSeen': '2026-10-31T12:00:00Z',
     'originalAppUserId': appUserId,
     'allExpirationDates': <String, Object?>{},
-    'requestDate': '2026-10-31T12:00:00Z',
+    'requestDate': requestDate,
   };
 
   Map<String, Object?> get _entitlements => {
@@ -63,7 +78,8 @@ class FakeRevenueCat() {
       'premium$i': {
         'identifier': 'premium',
         'isActive': true,
-        'willRenew': true,
+        'willRenew': willRenew,
+        'expirationDate': expiration?.toUtc().toIso8601String(),
         'latestPurchaseDate': '2026-10-31T12:00:00Z',
         'originalPurchaseDate': '2026-10-31T12:00:00Z',
         'productIdentifier': id,
@@ -139,6 +155,9 @@ class FakeRevenueCat() {
             'purchaseDate': '2026-10-31T12:00:00Z',
           },
         };
+      case 'invalidateCustomerInfoCache':
+        return null;
+      case 'getCustomerInfo':
       case 'restorePurchases':
         return customerInfo;
     }

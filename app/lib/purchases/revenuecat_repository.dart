@@ -20,7 +20,7 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 class RevenueCatRepository(
   final String _apiKey,
   final Future<void> Function() _noteCustomer,
-) implements PurchaseRepository {
+) implements RenewalSource {
   /// The one configure call; two taps at once share it.
   Future<void>? _configuring;
 
@@ -133,6 +133,52 @@ class RevenueCatRepository(
     } on PlatformException catch (e) {
       return _failure(_codeOf(e));
     }
+  }
+
+  @override
+  RenewalWatch watchCancellations(
+    RevenueCatUserId user,
+    void Function(Set<SubscriptionPeriod>, DateTime requested) changed,
+  ) {
+    var disposed = false;
+    DateTime? latest;
+    void receive(CustomerInfo info) {
+      // The SDK replays its last update on registration. Never apply another
+      // account's snapshot or an older fetch that finished after an update.
+      final requested = DateTime.parse(info.requestDate);
+      if (disposed ||
+          info.originalAppUserId != user.value ||
+          (latest != null && requested.isBefore(latest!))) {
+        return;
+      }
+      latest = requested;
+      changed({
+        for (final item in info.entitlements.active.values)
+          if (!item.willRenew)
+            if (DateTime.tryParse(item.expirationDate ?? '') case final end?)
+              for (final plan in PremiumPlan.values)
+                if (plan.subscription && plan.owns(item.productIdentifier))
+                  (plan: plan, endSeconds: end.millisecondsSinceEpoch ~/ 1000),
+      }, requested);
+    }
+
+    Purchases.addCustomerInfoUpdateListener(receive);
+    return (
+      refresh: () async {
+        try {
+          await Purchases.invalidateCustomerInfoCache();
+          if (!disposed) {
+            receive(await Purchases.getCustomerInfo());
+          }
+        } on PlatformException {
+          // Offline: keep the current status until the next update.
+        }
+      },
+      dispose: () {
+        disposed = true;
+        Purchases.removeCustomerInfoUpdateListener(receive);
+      },
+    );
   }
 
   /// Play's base plan, never RevenueCat's default option: that picks a free

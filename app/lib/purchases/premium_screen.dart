@@ -133,6 +133,15 @@ class const _PremiumView({
         premium is ActivePremium && premium.source == PremiumSource.yearly ||
         entitlements.yearlyBilled;
     final manage = !kIsWeb && subscriptionRuns;
+    Future<void> managePlan() async {
+      await openManageSubscriptions(context);
+      // Apple's in-app sheet can close without a resume event.
+      if (context.mounted) {
+        cubit.refreshRenewals();
+        await entitlements.refresh();
+      }
+    }
+
     void buy(PremiumPlan plan) => unawaited(() async {
       if (plan == PremiumPlan.lifetime &&
           entitlements.yearlyBilled &&
@@ -173,13 +182,13 @@ class const _PremiumView({
               :final free,
             ))
               _Unlocked(free: free, switch (source) {
-                PremiumSource.yearly when monthly && renews =>
+                PremiumSource.yearly
+                    when monthly && renews && !cubit.subscriptionEnding =>
                   l10n.premiumMonthlyStatusRenews(expiresAt!.toLocal()),
                 PremiumSource.yearly when monthly =>
                   l10n.premiumMonthlyStatusEnds(expiresAt!.toLocal()),
-                PremiumSource.yearly when renews => l10n.premiumStatusRenews(
-                  expiresAt!.toLocal(),
-                ),
+                PremiumSource.yearly when renews && !cubit.subscriptionEnding =>
+                  l10n.premiumStatusRenews(expiresAt!.toLocal()),
                 PremiumSource.yearly => l10n.premiumStatusEnds(
                   expiresAt!.toLocal(),
                 ),
@@ -219,7 +228,7 @@ class const _PremiumView({
                         ? l10n.premiumLifetimeWhileYearlySubscriber
                         : l10n.premiumLifetimeWhileYearly,
                     key: const ValueKey('premium-lifetime-while-yearly-manage'),
-                    onTap: () => unawaited(openManageSubscriptions(context)),
+                    onTap: () => unawaited(managePlan()),
                   ),
                 ),
               ),
@@ -236,7 +245,7 @@ class const _PremiumView({
                   leading: const Icon(Icons.manage_accounts_outlined),
                   title: Text(l10n.premiumManage),
                   trailing: const Icon(Icons.open_in_new),
-                  onTap: () => unawaited(openManageSubscriptions(context)),
+                  onTap: () => unawaited(managePlan()),
                 ),
               ),
             if (kIsWeb && subscriptionRuns) _ManageOnWeb(language: language),
