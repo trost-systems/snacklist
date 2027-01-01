@@ -6,7 +6,13 @@ The dependency-free build reads Flutter Market Pickle tokens, assets and
 localized strings, then emits the static overview, round and local bundles.
 The shell, overview history and licensed fonts come from HA at 1373ec64.
 
-Serve prototypes as the web root. Try
+Serve prototypes as the web root. OB-W is the default at /onboarding/ob/?o=obw.
+Its seven-screen comparison uses tomato pasta, oil and salt at home, Aldi,
+and one shopper. Setup advances automatically after 1.4 seconds. The editable
+preview also offers a six-screen route that skips prices. Purchase adds a
+confirmation screen. Renewal dates are examples based on the demo date.
+
+For the original dinner comparison try
 /onboarding/ob/?o=ob2&lang=de&theme=light&text=150&step=pay
 or use the jump controls. Jumps reset the demo. Sample join code is 246810.
 Answers, access and list changes exist only in the page session. No analytics,

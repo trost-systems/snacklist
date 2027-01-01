@@ -75,6 +75,7 @@ write(
   [
     "const copy=" + JSON.stringify(strings) + ";",
     source("phone.js"),
+    source("winner.js"),
     source("notes.js"),
     source("main.js"),
   ].join("\n"),
@@ -101,7 +102,7 @@ const pr = "https://github.com/trost-systems/snacklist/pull/";
 ROUNDS.unshift(
   {
     href: "./onboarding/ob/",
-    code: "OB1–OB5",
+    code: "OB1–OB5 + OB-W",
     title: "Onboarding & Premium without an account",
     question: "How can each step help build a useful list?",
   },

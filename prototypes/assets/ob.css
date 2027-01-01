@@ -882,3 +882,41 @@ progress {
   min-height: 36px;
   text-align: right;
 }
+.meal-card,
+.upgrade {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--mk-boundary);
+  border-radius: var(--mk-round);
+}
+.meal-card h4 {
+  margin: 0;
+}
+.store-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.store-options button {
+  max-width: 100%;
+}
+.remember {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.91em;
+}
+.remember input {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  accent-color: var(--mk-success);
+}
+.recovery {
+  font-size: 0.92em;
+}
+.recovery strong,
+.recovery button {
+  display: block;
+}

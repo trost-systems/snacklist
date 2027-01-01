@@ -17,15 +17,29 @@ const esc = (x) =>
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll('"', "&quot;");
-const name = (x) => (Object.hasOwn(products, x) ? t(...products[x]) : esc(x));
+const name = (x) =>
+  winner() && x === "avocado"
+    ? "Avocado"
+    : Object.hasOwn(products, x)
+      ? t(...products[x])
+      : esc(x);
 const img = (x, cls = "") =>
   `<img class="${cls}" alt="" src="../../synced/${x}.png">`;
 const icon = (x) => img(Object.hasOwn(products, x) ? x : "bag");
-const recipe = () => [
-  ...(s.meal ? ["bread", "cheese", "eggs"] : ["pasta", "tomatoes", "basil"]),
-  "oil",
-  "salt",
-];
+const recipe = () =>
+  winner()
+    ? [
+        ...(s.meal ? ["bread", "avocado"] : ["pasta", "tomatoes"]),
+        "oil",
+        "salt",
+      ]
+    : [
+        ...(s.meal
+          ? ["bread", "cheese", "eggs"]
+          : ["pasta", "tomatoes", "basil"]),
+        "oil",
+        "salt",
+      ];
 const sample = () =>
   o === 5
     ? [...staples, "paste", "salt"]
@@ -63,6 +77,7 @@ function toggle(array, key) {
   else array.splice(i, 1);
 }
 function handle(act, v) {
+  if (winner() && handleWinner(act, v)) return;
   const i = Number(v);
   switch (act) {
     case "back":
@@ -159,6 +174,10 @@ function handle(act, v) {
       break;
     case "buy":
       s.paid = s.plan;
+      if (winner()) {
+        historySteps = [];
+        return go("success");
+      }
       return go("list");
     case "restore":
       s.paid ??= 0;
@@ -380,6 +399,7 @@ function paywall() {
       "Zahlungspflichtig kaufen · 149,99 EUR",
     ],
   )[s.plan];
+  if (winner()) return winnerOffer(details, legal, buy);
   return (
     h("Snacklist Premium") +
     p(
@@ -412,6 +432,7 @@ function paywall() {
   );
 }
 function screen(c) {
+  if (winner() && step !== "join") return winnerScreen(c);
   const add = field("add", c.addFieldHint);
   const more = (disabled = false) =>
     primary(c.onboardingNext, "next", "", disabled);
@@ -834,6 +855,7 @@ function phone() {
     c = copy[t("en", "de")];
   const back =
     !post &&
+    !(winner() && ["success", "labor"].includes(step)) &&
     historySteps.length &&
     (step !== "bridge" || o === 3) &&
     step !== "handoff"
