@@ -142,6 +142,7 @@ scripts/lists/**
 .cursor/skills/verify-snacklist/features/FEATURES-FOR-WRITERS.md
 docs/BOT_MERGING.md
 docs/PM_CHECK.md
+scripts/release/legal-l10n-keys.json
 `.trim().split('\n'));
 
 // Match repository paths, including dotfiles. Support only the three

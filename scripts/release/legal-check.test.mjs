@@ -1108,7 +1108,9 @@ test('Legal section 1 globs are in the shared policy', { skip: !existsSync('/wor
   const globs = block[1].trim().split('\n');
   // The external inventory may still be the original 139-path snapshot.
   if (!globs.includes('docs/PM_CHECK.md')) globs.push('docs/PM_CHECK.md');
-  assert.equal(globs.length, 140);
+  const keys = 'scripts/release/legal-l10n-keys.json';
+  if (!globs.includes(keys)) globs.push(keys);
+  assert.equal(globs.length, 141);
   assert.deepEqual(legalPaths, globs);
 });
 
@@ -2159,3 +2161,334 @@ test('N1/N2 release only the manifests after a PR-wide DR1 skip', () => {
   }
   assert.equal(dr1Report(drPair('supabase/functions')).protectedPaths.length, 2);
 });
+
+// Use actual Git modes, patches and pinned Dart sources. Only GitHub and
+// the SDK are fixtures. The checker never runs from the candidate tree.
+function exactFixture(t, files) {
+  const cwd = mkdtempSync(join(tmpdir(), 'legal-exact-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  const bin = join(cwd, '.git');
+  const tool = (name, body) => writeFileSync(join(bin, name), '#!/bin/sh\n' + body, { mode: 0o700 });
+  function commit(entries) {
+    for (const [path, data] of Object.entries(entries)) {
+      const file = join(cwd, path);
+      mkdirSync(join(file, '..'), { recursive: true });
+      if (data === null) rmSync(file);
+      else if (typeof data.link === 'string') {
+        rmSync(file);
+        symlinkSync(data.link, file);
+      } else {
+        writeFileSync(file, data.content ?? data);
+        if (data.mode) chmodSync(file, data.mode);
+      }
+    }
+    git('add', '-A');
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'change');
+    return git('rev-parse', 'HEAD');
+  }
+  const base = commit(files);
+  git('update-ref', 'refs/remotes/origin/main', base);
+  function check(entries, expected = legal, overrides = {}) {
+    git('switch', '--detach', '-q', base);
+    const head = commit(entries);
+    const { pr, view } = fixture(42, base, head, [head]);
+    view.author = humanPR().view.author;
+    pr.user = humanPR().pr.user;
+    pr.head.ref = 'bot/test';
+    pr.labels = [];
+    Object.assign(pr, overrides);
+    tool('gh', 'if [ "$1" = pr ]; then echo \'' + JSON.stringify(view) + '\'; else echo \'' + JSON.stringify(pr) + '\'; fi');
+    const result = spawnSync(process.execPath, [join(process.cwd(), 'scripts/release/legal-check.mjs'),
+      '--base', 'origin/main', '--head', head, '--json', '--hash-table', '--pr', '42'],
+    { cwd, encoding: 'utf8', env: { ...process.env, PATH: bin + ':' + process.env.PATH,
+      GITHUB_ACTIONS: '', GITHUB_EVENT_NAME: '', GITHUB_EVENT_PATH: '' } });
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.decision, expected, Object.keys(entries).join(', ') + result.stdout);
+    return report.files;
+  }
+  return { check, tool };
+}
+
+const note118 = 'docs/done/118-fix-ios-ci-timeout.md';
+const note164 = 'docs/done/164-ios-gate-sim-retry.md';
+const hex = 'app/test/design/hex_border_test.dart';
+const focus = 'app/test/list/add_field_autofocus_test.dart';
+const floating = 'app/test/list/floating_field_focus_test.dart';
+const timing = 'The iOS CI timeout is now 45 minutes.\n';
+const geometry = '    expect(bounds.width, greaterThan(1));\n';
+
+test('X2 limits edits to two internal notes and rejects holds, mixed PRs and uncertain content', t => {
+  const others = ['docs/done/119.md', 'docs/ANALYTICS.md', writers];
+  const old = 'The iOS CI timeout is now 40 minutes.\n';
+  const { check } = exactFixture(t, { [note118]: old, [note164]: 'CI retry once.\n', [hex]: '    expect(bounds.width, greaterThan(0));\n',
+    ...Object.fromEntries(others.map(path => [path, old])) });
+  check({ [note118]: timing, [note164]: 'CI runner retried twice.\n' }, safe);
+  for (const path of others) check({ [path]: timing });
+  for (const line of ['Costs 5 EUR', 'Privacy', 'Apple', 'John Smith', 'a@example.org', 'CVE-123', 'Safe for everyone',
+    '// ignore: rule', 'ast-grep-ignore', '\0', Buffer.from([255])]) {
+    check({ [note118]: Buffer.concat([Buffer.from(timing), Buffer.from(line)]) });
+  }
+  check({ [note118]: null });
+  check({ [note118]: null, 'docs/done/moved.md': old });
+  check({ [note118]: { content: timing, mode: 0o755 } });
+  check({ [note118]: { link: 'note' } });
+  check({ [note118]: timing, [hex]: geometry });
+  check({ [note118]: timing, 'app/test/added.png': png(1) });
+  check({ [note118]: timing }, legal, { labels: [{ name: 'do-not-merge' }] });
+  check({ [note118]: timing }, legal, { labels: null });
+  check({ [note118]: timing }, legal, { head: null });
+});
+
+test('X2 rejects platform claims and loose CI vocabulary even as additions', t => {
+  const { check } = exactFixture(t, { [note118]: timing });
+  check({ [note118]: timing + 'The iOS CI job took 10 minutes.\n' }, safe);
+  for (const claim of ['iOS now boots in 1 second.', 'iOS is slow.', 'iOS runs for 10 minutes on a cold boot.',
+    'Simulator retry twice.', 'The runner is slow.', 'CI iOS is slow.', 'The CI runner boots in 1 second.',
+    'CI job took 10 minutes on a cold boot.', 'CI job took 10 minutes. iOS is slow.']) {
+    check({ [note118]: timing + claim + '\n' });
+  }
+});
+
+test('X2 and X3 reject exact copies and edits of already executable files', t => {
+  const source = readFileSync(hex, 'utf8');
+  const { check } = exactFixture(t, { 'old.md': timing, 'old.dart': source });
+  for (const [path, content] of [[note118, timing], [hex, source]]) {
+    assert.equal(check({ [path]: content })[0].status, 'C100');
+  }
+  const executable = exactFixture(t, { [note118]: { content: timing, mode: 0o755 } });
+  assert.equal(executable.check({ [note118]: timing.replace('45', '46') })[0].status, 'M');
+});
+
+test('X2 and X3 cannot add an approved path', t => {
+  const { check } = exactFixture(t, { other: 'base' });
+  check({ [note118]: timing });
+  check({ [hex]: geometry });
+});
+
+test('X3 accepts only bounded assertion edits and keeps tests intact', t => {
+  const others = ['app/test/design/hex_test.dart', hex.toUpperCase()];
+  const files = Object.fromEntries([hex, focus, floating].map(path => [path, readFileSync(path, 'utf8')]));
+  const { check } = exactFixture(t, { ...files, ...Object.fromEntries(others.map(path => [path, files[hex]])) });
+  const edit = line => files[hex].replace('expect(bounds.width, greaterThan(0));', line);
+  const updated = edit(geometry.trim());
+  check({ [hex]: updated, [focus]: files[focus].replace('hasFocus, isTrue', 'hasFocus, isFalse'),
+    [floating]: files[floating].replace('checked, 12', 'checked, 13') }, safe);
+  for (const path of others) check({ [path]: updated });
+  for (const line of ['expect(find.text("Buy"), findsWidgets);', 'expect(label, "Hello");', 'expect(price, 1);',
+    'expect(consent, isTrue);', 'expect(semanticsLabel, isTrue);', 'matchesGoldenFile(x);', 'takeScreenshot();',
+    'golden();', '// ignore: x', '// ignore_for_file: x', '// ast-grep-ignore: x', 'skip: true', 'return;',
+    'expect(reverse, 10);', '']) {
+    check({ [hex]: edit(line) });
+  }
+  check({ [hex]: null });
+  check({ [hex]: '' });
+});
+
+test('X3 rejects sensitive definitions already on main behind familiar subjects', t => {
+  for (const [path, definition, replacement, from, to] of [
+    [floating, 'var checked = 0;', 'final checked = priceInCents;', 'checked, 12', 'checked, 13'],
+    [hex, 'final bounds =', 'final bounds = consentLabel.bounds;\n    final other =', 'greaterThan(0)', 'greaterThan(1)'],
+    [focus, 'final field =', 'final field = priceField;\n    final other =', 'hasFocus, isTrue', 'hasFocus, isFalse'],
+  ]) {
+    const source = readFileSync(path, 'utf8');
+    const changed = source.replace(definition, replacement);
+    assert.notEqual(changed, source, path);
+    exactFixture(t, { [path]: changed }).check({ [path]: changed.replace(from, to) });
+  }
+});
+
+const arbDe = 'app/l10n/app_de.arb';
+const arbEn = 'app/l10n/app_en.arb';
+const generated = 'app/lib/l10n/app_localizations';
+const widget = 'app/lib/settings/start_lists_collapsed.dart';
+const encode = data => JSON.stringify(data, null, 2) + '\n';
+const localized = (settingsDisplay, startListsCollapsed, startListsCollapsedDetail) =>
+  ({ settingsDisplay, startListsCollapsed, startListsCollapsedDetail, other: 'unchanged', '@@locale': 'test',
+    settingsTrips: ['Anzeige', 'Darstellung'].includes(settingsDisplay) ? 'Einkäufe' : 'Shopping trips',
+    settingsFeedback: 'Feedback' });
+const de = localized('Darstellung', 'Listen beim Start einklappen', 'Alle Bereiche beim App-Start einklappen.');
+const en = localized('Appearance', 'Collapse lists at startup', 'Collapse all sections at startup.');
+const generatedFiles = (a, b) => ({
+  [arbDe]: encode(a), [arbEn]: encode(b),
+  [generated + '.dart']: encode(a), [generated + '_de.dart']: encode(a), [generated + '_en.dart']: encode(b),
+});
+const translated = generatedFiles(de, en);
+const delegateConfig = 'app/lib/core/localizations.dart';
+const appShell = 'app/lib/shell/app.dart';
+const settingsRouter = 'app/lib/shell/router.dart';
+function localizationFixture(t, extra = {}, realSDK = false) {
+  const files = [settingsRouter, 'app/lib/shell/shell.dart', delegateConfig, appShell, 'app/lib/feedback/annotator.dart', 'app/test/l10n/arb_parity_test.dart',
+    widget, 'app/lib/more/more_screen.dart', 'app/lib/trip/detection.dart',
+    'app/lib/design/market_menu.dart', 'app/lib/design/word_wrap.dart', 'app/lib/settings/settings_screen.dart', 'app/lib/design/market_selection.dart',
+    'app/lib/core/device_cache.dart', 'app/test/core/device_cache_test.dart', 'app/test/design/market_fixture.dart',
+    'app/pubspec.yaml', 'app/pubspec.lock', 'app/l10n.yaml', '.fvmrc'];
+  const original = generatedFiles(localized('Anzeige', 'Listen beim Start eingeklappt', 'Alle Abschnitte beim App-Start einklappen.'),
+    localized('Display', 'Start with lists collapsed', 'Fold all sections when the app starts.'));
+  const fixture = exactFixture(t, { ...Object.fromEntries(files.map(path => [path, readFileSync(path)])), ...original, ...extra });
+  if (realSDK) return fixture;
+  fixture.tool('flutter', 'set -eu\nif [ "$1" = --version ]; then echo \'{"frameworkVersion":"3.50.0"}\'; exit; fi\n' +
+    '[ "$1" = gen-l10n ] && [ -s l10n.yaml ] && [ ! -e lib/l10n/app_localizations.dart ] || exit 1\n' +
+    'cp l10n/app_de.arb lib/l10n/app_localizations.dart\nfor lang in de en; do cp l10n/app_$lang.arb lib/l10n/app_localizations_$lang.dart; done');
+  return { ...fixture, original };
+}
+
+test('X7/X9 require matching bilingual values, strict metadata and fresh byte-identical output', t => {
+  const { check, tool, original } = localizationFixture(t);
+  check(translated, safe);
+  check(generatedFiles(de, { ...en, '@settingsDisplay': { description: en.settingsDisplay, placeholders: {} } }), safe);
+  check(generatedFiles(de, { ...en, startListsCollapsed: 'Start with lists collapsed' }));
+  check(generatedFiles(de, { ...en, '@settingsDisplay': { description: en.settingsDisplay, placeholders: { name: {} } } }));
+  check({ ...translated, [arbEn]: original[arbEn] });
+  check({ [generated + '.dart']: 'generated only' });
+  check({ [arbDe]: encode(de), [arbEn]: encode(en) });
+  check({ ...translated, [generated + '_de.dart']: 'mismatch' });
+  check({ ...translated, [generated + '.dart']: '// ignore: lint\n' + encode(de) });
+  for (const changes of [{ other: 'changed' }, { '@other': {} }, { '@@locale': 'new' },
+    { '@settingsDisplay': { description: 'claim' } }, { settingsDisplay: 'Free forever' }]) {
+    check(generatedFiles(de, { ...en, ...changes }));
+  }
+  for (const value of ['{', encode(en).replace('{', '{"other":"first",'), Buffer.from([255])]) {
+    check({ ...translated, [arbEn]: value });
+  }
+  for (const path of ['app/l10n.yaml', 'app/pubspec.yaml', 'app/pubspec.lock', '.fvmrc',
+    'scripts/release/legal-l10n-keys.json', 'app/l10n/template.arb', note118, hex]) check({ ...translated, [path]: 'changed' });
+  tool('flutter', 'echo \'{"frameworkVersion":"0.0.1"}\'');
+  check(translated);
+  tool('flutter', 'exit 1');
+  check(translated);
+});
+
+test('X7 checks use and section placement even when the change is already on main', t => {
+  for (const key of ['settingsDisplay', 'startListsCollapsed', 'startListsCollapsedDetail']) {
+    localizationFixture(t, { 'app/lib/other.dart': 'final copy = t.' + key + ';' }).check(translated);
+  }
+  const source = readFileSync(widget, 'utf8');
+  for (const edit of [source.replace('section: t.settingsDisplay', 'section: t.other'),
+    source.replace('value: on,', 'extra: OtherItem(), value: on,')]) {
+    localizationFixture(t, { [widget]: edit }).check(translated);
+  }
+});
+
+test('X7 rejects an unheaded control after Display even without another key reference', t => {
+  for (const [path, from, to] of [
+    ['app/lib/more/more_screen.dart', 'tripDetection: DetectTripsSettings()', 'tripDetection: OtherControl()'],
+    ['app/lib/trip/detection.dart', 'section: l10n.settingsTrips', "section: ''"],
+    ['app/lib/design/market_menu.dart', 'header: true', 'header: false'],
+  ]) {
+    const source = readFileSync(path, 'utf8');
+    const changed = source.replace(from, to);
+    assert.notEqual(changed, source);
+    localizationFixture(t, { [path]: changed }).check(translated);
+  }
+  localizationFixture(t, { 'app/lib/other.dart': 'final screen = SettingsScreen(tripDetection: OtherControl());' })
+    .check(translated);
+  for (const heading of ['settingsTrips', 'settingsFeedback']) {
+    const { check } = localizationFixture(t, generatedFiles(
+      { ...localized('Anzeige', 'Listen beim Start eingeklappt', 'Alle Abschnitte beim App-Start einklappen.'), [heading]: '' },
+      localized('Display', 'Start with lists collapsed', 'Fold all sections when the app starts.')));
+    check(generatedFiles({ ...de, [heading]: '' }, en));
+  }
+});
+
+function extraSettingsRoute(router) {
+  const anchor = '  GoRoute(path: historyPath,';
+  assert.ok(router.includes(anchor));
+  return router.replace(anchor,
+    "  GoRoute(path: '/extra', builder: (_, _) => const MoreScreen(page: MorePage.settings)),\n" + anchor);
+}
+
+test('X7 checks indirect More routes and callers already on main', t => {
+  const router = readFileSync(settingsRouter, 'utf8');
+  for (const changed of [extraSettingsRoute(router), router.replace("path: 'settings',", "path: 'other',"),
+    router.replace('routes: moreTabRoutes()', 'routes: [...moreTabRoutes(), ...moreTabRoutes()]')]) {
+    assert.notEqual(changed, router);
+    localizationFixture(t, { [settingsRouter]: changed }).check(translated);
+  }
+  for (const use of ['MoreScreen(page: MorePage.settings)', 'moreTabRoutes()', 'context.go(appSettingsPath)']) {
+    localizationFixture(t, { 'app/lib/other.dart': 'final other = ' + use + ';' }).check(translated);
+  }
+  const unrelated = router.replace("const historyPath = '/history';", "const historyPath = '/past';");
+  assert.notEqual(unrelated, router);
+  localizationFixture(t, { [settingsRouter]: unrelated }).check(translated, safe);
+});
+
+test('X9 rejects pre-existing drift in any generated file even if the head repairs it', t => {
+  for (const suffix of ['.dart', '_de.dart', '_en.dart']) {
+    localizationFixture(t, { [generated + suffix]: 'stale output\n' }).check(translated);
+  }
+});
+
+test('X7 checks runtime delegates and heading overrides already on main', t => {
+  const config = readFileSync(delegateConfig, 'utf8');
+  const shell = readFileSync(appShell, 'utf8');
+  const override = "class BlankTrips extends AppLocalizationsEn {\n  @override\n  String get settingsTrips => '';\n}\n";
+  const custom = "import 'package:family_groceries/l10n/app_localizations_en.dart';\n" +
+    config.replace('  AppLocalizations.delegate,', '  const CustomDelegate(),\n  AppLocalizations.delegate,') +
+    override + 'class CustomDelegate extends LocalizationsDelegate<AppLocalizations> {\n' +
+    '  const CustomDelegate();\n  bool isSupported(Locale locale) => locale.languageCode == "en";\n' +
+    '  Future<AppLocalizations> load(Locale locale) async => BlankTrips();\n' +
+    '  bool shouldReload(CustomDelegate old) => false;\n}\n';
+  localizationFixture(t, { [delegateConfig]: custom }).check(translated);
+  localizationFixture(t, { [delegateConfig]: config.replace('AppLocalizations.delegate,', 'other,') }).check(translated);
+  localizationFixture(t, { [appShell]: shell.replace('appLocalizationsDelegates,', 'other,') }).check(translated);
+  localizationFixture(t, { [appShell]: shell + '\n// Unrelated shell edit.\n' }).check(translated, safe);
+  for (const source of [override, "String get settingsTrips => '';",
+    "String get settingsFeedback => '';", 'final heading = t.settingsFeedback;',
+    'final wrapper = Localizations.override(context: context, delegates: other, child: child);']) {
+    localizationFixture(t, { 'app/lib/other.dart': source }).check(translated);
+  }
+});
+
+test('X9 preserves main’s inline German metadata and rejects duplicates at every depth', t => {
+  const source = readFileSync(arbDe, 'utf8');
+  const inline = '  "@heardAboutTitle": {"description": "Optional first-list referral question, Title."},';
+  assert.ok(source.includes(inline));
+  const english = readFileSync(arbEn, 'utf8');
+  const snapshot = (a, b) => ({
+    [arbDe]: a, [arbEn]: b, [generated + '.dart']: a,
+    [generated + '_de.dart']: a, [generated + '_en.dart']: b,
+  });
+  const { check } = localizationFixture(t, snapshot(source, english));
+  const edited = source.replace('"settingsDisplay": "Anzeige"', '"settingsDisplay": "Darstellung"');
+  // The fixture generator copies the ARBs verbatim. Keep output matching
+  // even for invalid inputs so a generator mismatch cannot mask a parser bug.
+  const candidate = value => snapshot(value,
+    english.replace('"settingsDisplay": "Display"', '"settingsDisplay": "Appearance"'));
+  check(candidate(edited), safe);
+  for (const [from, to] of [
+    [inline, inline + '\n' + inline],
+    [inline, inline.replace('{"description"', '{"description": "shadow", "description"')],
+    [inline, inline.replace('{"description"', '{"descr\\u0069ption": "shadow", "description"')],
+    ['"type": "String"', '"type": "shadow", "type": "String"'],
+    [inline, inline.replace('Title.', 'Changed.')],
+    [inline, inline.replace('{"description"', '{\n    "description"').replace('},', '\n  },')],
+    [inline, inline.replace('": {', '":  {')],
+  ]) {
+    const invalid = edited.replace(from, to);
+    assert.notEqual(invalid, edited);
+    check(candidate(invalid));
+  }
+});
+
+test('X7/X9 real SDK verifies both snapshots and rejects drift, extra routes and extra bytes',
+  { skip: process.env.GS2_TEST_FLUTTER !== '1' }, t => {
+    const paths = [arbDe, arbEn, ...['', '_de', '_en'].map(suffix => generated + suffix + '.dart')];
+    const files = Object.fromEntries(paths.map(path => [path, readFileSync(path, 'utf8')]));
+    const { check } = localizationFixture(t, files, true);
+    const edits = {
+      [arbDe]: files[arbDe].replace('"settingsDisplay": "Anzeige"', '"settingsDisplay": "Darstellung"'),
+      [arbEn]: files[arbEn].replace('"settingsDisplay": "Display"', '"settingsDisplay": "Appearance"'),
+      [paths[2]]: files[paths[2]].replace("**'Anzeige'**\n  String get settingsDisplay", "**'Darstellung'**\n  String get settingsDisplay"),
+      [paths[3]]: files[paths[3]].replace("settingsDisplay => 'Anzeige'", "settingsDisplay => 'Darstellung'"),
+      [paths[4]]: files[paths[4]].replace("settingsDisplay => 'Display'", "settingsDisplay => 'Appearance'"),
+    };
+    check(edits, safe);
+    check({ ...edits, [paths[3]]: edits[paths[3]] + '\n' });
+    const stale = files[paths[4]].replace("settingsTrips => 'Shopping trips'", "settingsTrips => ''");
+    assert.notEqual(stale, files[paths[4]]);
+    localizationFixture(t, { ...files, [paths[4]]: stale }, true).check(edits);
+    const router = readFileSync(settingsRouter, 'utf8');
+    localizationFixture(t, { ...files, [settingsRouter]: extraSettingsRoute(router) }, true).check(edits);
+  });

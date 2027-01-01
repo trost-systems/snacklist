@@ -42,16 +42,16 @@ This review policy never transfers a signature or approval to a new SHA.
    Without `--head`, the command checks the local working tree, including
    untracked files; use a committed exact head for an actual merge.
 2. Apply the path inventory and section 4 of
-   `/workspace/snacklist/legal-copy-review-paths.md` with only the two
-   exceptions below and the PNG golden exception for unprotected
-   `app/test/**` files. If a change is unclear, ask Legal.
+   `/workspace/snacklist/legal-copy-review-paths.md` with only the
+   exceptions below. If a change is unclear, ask Legal.
 3. Independently inspect the PR description and public `## Changelog` for
    price, privacy, brand or data claims. Ask Legal before merging such claims.
    Recheck the description and labels immediately before merge: hold
    `do-not-merge`, `legal-go` and legal/copy-review labels. Hold `legal/` and
    `hold-flip/` branches and PRs with unresolved Legal conditions or NO-GO,
    including those in `/workspace/snacklist/open-legal-asks.txt` and reviews.
-   These inputs can change without a commit and are not classified by the script.
+   These inputs can change without a commit. Repeat all manual checks
+   even when the script has checked the branch and labels.
 4. For a gated PR, obtain Legal GO and PM GO where applicable; no per-PR
    approval from Peter is required. Merge only the approved head, or a clean
    carry-over confirmed by `/workspace/legal/bin/rebase-check.sh`. Include all
@@ -81,6 +81,89 @@ path or filename (such as `consent` or `paywall`) always require Legal.
 The checker validates non-interlaced 8-bit RGBA PNGs up to 16,777,216 pixels,
 including chunk order, checksums and decompressed scanlines. Any other file
 or failed check sends the whole PR to Legal.
+
+### GS2 exact lists
+
+For X2, X3 and X9, require a same-repository PR targeting current
+`origin/main`, based on that tip, with a confirmed non-Dependabot author.
+The checker requires branch and label data. It rejects `legal/` and
+`hold-flip/` branches and labels matching `do-not-merge`, Legal or copy
+review. Operators must still check the description, changelog, labels,
+branches, open asks, reviews and unresolved holds in step 3. L10 and
+the PM check still apply. `pm_not_required` cannot satisfy that check.
+
+Every file must be an edit to an existing regular 100644 file in **one**
+category. Additions, deletions, copies, renames, mode changes, symlinks,
+binary or unreadable data, incomplete patches, new or changed lint
+suppressions, parse failures and uncertainty require Legal. No combinations,
+including with FL-1. Judge changes to the classifier, inventories, key list
+or this runbook using the old policy on protected main. They require Legal.
+
+**X2. Internal iOS CI notes.** Only `docs/done/118-fix-ios-ci-timeout.md`
+and `docs/done/164-ios-gate-sim-retry.md` qualify. The checker accepts
+only complete CI timeout, duration or retry statements on both sides of
+an edit. A line must explicitly identify CI, such as “The iOS CI job took
+10 minutes.” or “CI runner retried twice.” Platform performance claims
+require Legal even in a CI note. User-facing claims, prices, privacy,
+brands, personal data and security findings require Legal. Remove a note
+from the list if it is ever published, quoted in public copy or used as a
+source for it. No directory exception applies.
+
+**X3. Test assertions.** Only `app/test/design/hex_border_test.dart`,
+`app/test/list/add_field_autofocus_test.dart` and
+`app/test/list/floating_field_focus_test.dart` qualify. Replace complete
+single-line assertions on geometry, focus, hit testing or navigation counts
+within the recognized forms. Both versions must match the reviewed
+SHA-256 for that file after replacing each recognized assertion line
+with its subject marker. This preserves subject definitions, assertion
+positions and the surrounding test code. Deleting or skipping tests, changing test
+structure, asserting on displayed text, prices, consent or accessibility,
+and generating screenshots or goldens all require Legal.
+
+**X7. Display wording and section 4.3 placement.** The protected list
+`scripts/release/legal-l10n-keys.json` contains only `settingsDisplay`,
+`startListsCollapsed` and `startListsCollapsedDetail`. Additions need
+Legal. Change the same existing values in German and English together,
+using only the recognized display and collapse-at-startup phrases without
+new claims. New or moved Dart uses of any key and any other item under
+Anzeige/Display require Legal. The checker scans Dart references and pins
+the reviewed widget, settings screen, More screen, injected Trips widget,
+toggle and heading renderers and existing cache references by Git blob ID.
+It checks the More tab route subtree and the app’s route references,
+including indirect callers through `MoreScreen` and `MorePage`. A new
+route to Settings or a moved route requires Legal. Unrelated router
+edits outside these checks do not invalidate placement on main.
+The checker verifies the Trips and Feedback
+headings in both languages. It pins the localization delegate configuration
+and the ARB parity test, checks the delegate imports and installations in
+the app shell and feedback annotator, and rejects new delegate sites or
+unreviewed Dart uses and overrides of `settingsTrips` and `settingsFeedback`.
+Display ends at Trips, at Feedback if Trips
+is hidden, or at the end of the list if both are hidden. Changes to these
+sources require review before updating the pins. Remove `settingsDisplay` from X7 if a protected
+item is ever approved for that section.
+
+**X9. Reproducible localization.** Only `app/l10n/app_de.arb`,
+`app/l10n/app_en.arb` and the matching generated files
+`app/lib/l10n/app_localizations.dart`, `app/lib/l10n/app_localizations_de.dart`
+and `app/lib/l10n/app_localizations_en.dart` qualify. Require canonical
+two-space JSON with the 13 German `@heardAbout…` descriptions from #1030
+kept inline exactly as on main. Duplicate keys at any depth and formatting
+changes require Legal. Changed metadata may only describe
+a changed X7 value literally with no placeholders (an empty map is fine).
+Global `@@` fields, other metadata, generated-only edits and changes to
+templates, generator versions, `.fvmrc`, `app/l10n.yaml`, pubspec or locks
+require Legal.
+
+Supply a trusted Flutter SDK on PATH matching protected main's `.fvmrc`.
+The checker runs `flutter gen-l10n` in two clean temporary projects using
+main's generator configuration, pubspec and lock. First, main's own ARBs
+must reproduce all three generated files on main byte for byte. Then only
+the two verified ARBs change and all three outputs must match the PR head
+byte for byte. Existing drift requires Legal even if the PR repairs it.
+Missing tools, failures or mismatches also require Legal.
+
+### Dependency and action exceptions
 
 **Dependabot only.** Both A and B require a verified Dependabot-only
 PR in `trost-systems/snacklist`. The checker matches the PR number,
