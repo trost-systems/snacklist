@@ -101,10 +101,9 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
                 disconnect()
                 cancel?.success(null)
             } else {
-                // Binder owns the gate. Defer disconnect and cancellation acknowledgement
+                // The worker holds the gate. Defer disconnect and cancellation acknowledgement
                 // behind it, but let the read time out without blocking main.
                 worker.execute {
-                    gate.lock.withLock { gate.state.set(ReadState.FINISHED) }
                     main.post {
                         disconnect()
                         cancel?.success(null)
@@ -121,20 +120,19 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
     }
 }
 
-internal enum class ReadState { PENDING, READING, FINISHED }
+internal enum class ReadState { PENDING, CLAIMED, READING, FINISHED }
 
 internal class ReadGate {
     val state = AtomicReference(ReadState.PENDING)
     val lock = ReentrantLock()
 
     fun tryFinish(): Boolean {
+        // Publish cancellation even if the worker holds the lock before the read.
+        // The lock only tells main whether it is safe to disconnect immediately.
+        state.set(ReadState.FINISHED)
         if (!lock.tryLock()) return false
-        try {
-            state.set(ReadState.FINISHED)
-            return true
-        } finally {
-            lock.unlock()
-        }
+        lock.unlock()
+        return true
     }
 }
 
@@ -143,6 +141,7 @@ internal fun readOnce(
     marker: File,
     gate: ReadGate,
     afterClaim: () -> Unit = {},
+    afterLock: () -> Unit = {},
     read: () -> String?,
 ): String? {
     return try {
@@ -150,13 +149,19 @@ internal fun readOnce(
         if (state.get() != ReadState.PENDING || !marker.createNewFile()) {
             null
         } else {
-            val claimed = state.compareAndSet(ReadState.PENDING, ReadState.READING)
-            if (claimed) afterClaim()
-            gate.lock.withLock {
-                if (claimed && state.get() == ReadState.READING) return read()
+            var started = false
+            try {
+                if (!state.compareAndSet(ReadState.PENDING, ReadState.CLAIMED)) return null
+                afterClaim()
+                gate.lock.withLock {
+                    afterLock()
+                    if (!state.compareAndSet(ReadState.CLAIMED, ReadState.READING)) return null
+                    started = state.get() == ReadState.READING
+                    if (started) read() else null
+                }
+            } finally {
+                if (!started) releaseMarker(marker)
             }
-            releaseMarker(marker)
-            null
         }
     } catch (_: Exception) {
         null

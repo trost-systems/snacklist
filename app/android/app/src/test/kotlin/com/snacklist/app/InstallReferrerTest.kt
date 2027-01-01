@@ -40,10 +40,28 @@ class InstallReferrerTest {
         val marker = File(folder.root, "read")
         val gate = ReadGate()
         val cancel = {
-            assertEquals(ReadState.READING, gate.state.get())
+            assertEquals(ReadState.CLAIMED, gate.state.get())
             check(gate.tryFinish())
         }
         assertNull(readOnce(marker, gate, cancel) { throw AssertionError("read after cancellation") })
+        assertEquals(ReadState.FINISHED, gate.state.get())
+        assertFalse(marker.exists())
+        assertEquals("retry", readOnce(marker, ReadGate()) { "retry" })
+    }
+
+    @Test
+    fun cancellationUnderFinalLockReleasesMarkerWithoutReading() {
+        val marker = File(folder.root, "read")
+        val gate = ReadGate()
+        val cancel = {
+            check(gate.lock.isHeldByCurrentThread)
+            val finish = FutureTask { gate.tryFinish() }
+            Thread(finish).start()
+            assertFalse(finish.get(5, TimeUnit.SECONDS))
+        }
+        assertNull(readOnce(marker, gate, afterLock = cancel) {
+            throw AssertionError("read after cancellation")
+        })
         assertEquals(ReadState.FINISHED, gate.state.get())
         assertFalse(marker.exists())
         assertEquals("retry", readOnce(marker, ReadGate()) { "retry" })
