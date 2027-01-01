@@ -4,7 +4,7 @@ description: "Privacy policy of Snacklist: which data the app and the website pr
 locale: en
 path: /en/privacy
 translation_key: privacy
-updated: 2026-12-30
+updated: 2027-01-01
 ---
 
 # Privacy policy
@@ -21,6 +21,8 @@ Peter Trost, Yalovastr. 5, 72108 Rottenburg am Neckar, Germany. E-mail: [support
 ## 2. Website snacklist.app
 
 The website sets no cookies, loads nothing from other servers and uses no analytics. The pages are served as static files. Only the pages for confirming or deleting a waitlist entry (section 2a) and the [Report content](/en/report) form (section 10, "Reports of illegal content") send your details to our server, each a function at Vercel (/api/waitlist and /api/report). The connection is received by the Vercel location nearest to you. Vercel is a US company; access from the USA is possible, and the transfer relies on the EU-US Data Privacy Framework and Standard Contractual Clauses (section 13). When you visit it, our host Vercel Inc. (440 N Barranca Ave #4133, Covina, CA 91723, USA) processes technically necessary data: IP address, time, page requested and browser identifier. This is needed to deliver the site and protect it from attacks (Art. 6(1)(f) GDPR; our legitimate interest is secure operation). Server logs are kept for at most 30 days.
+
+If you come to this website through one of our posts on X or LinkedIn and then open the App Store or Google Play through a download link (or are redirected there via /get on your phone), the store link contains predefined campaign tags: the platform, the campaign and the post. Apple or Google receives these tags together with your visit to the store, which the store also receives through our other store links. We use the stores' campaign reports to see which posts lead people to view or download Snacklist in the store. The tags are the same for everyone using the same post and contain no information that identifies you as an individual. For this purpose, we store nothing on your device and create no separate visit data; the retention period above applies to Vercel's server logs, and Apple and Google handle data under their own privacy policies (sections 12 and 13). The legal basis is Art. 6(1)(f) GDPR; our legitimate interest is understanding which posts lead people to Snacklist. You can object (section 15) and open the store without these tags by visiting snacklist.app directly.
 
 ## 2a. Beta waitlist (closed since 5 December 2026)
 

@@ -4,7 +4,7 @@ description: "Datenschutzerklärung von Snacklist: welche Daten die App und die 
 locale: de
 path: /datenschutz
 translation_key: privacy
-updated: 2026-12-30
+updated: 2027-01-01
 ---
 
 # Datenschutzerklärung
@@ -26,6 +26,8 @@ Ein Datenschutzbeauftragter ist nicht benannt.
 ## 2. Website snacklist.app
 
 Die Website setzt keine Cookies, lädt keine Inhalte von anderen Servern und nutzt keine Analyse-Werkzeuge. Die Seiten werden als statische Dateien ausgeliefert. Nur die Seiten zum Bestätigen und Löschen eines Wartelisten-Eintrags (Abschnitt 2a) und das Formular [Inhalte melden](/inhalte-melden) (Abschnitt 10, „Meldungen rechtswidriger Inhalte“) schicken deine Angaben an unseren Server, je eine Funktion bei Vercel (/api/waitlist und /api/report). Die Verbindung nimmt der Vercel-Standort an, der dir am nächsten liegt. Vercel ist ein US-Unternehmen; ein Zugriff aus den USA ist möglich, die Übermittlung stützt sich auf das EU-US Data Privacy Framework und Standardvertragsklauseln (Abschnitt 13). Beim Aufruf verarbeitet unser Hosting-Anbieter Vercel Inc. (440 N Barranca Ave #4133, Covina, CA 91723, USA) technisch notwendige Daten: IP-Adresse, Zeitpunkt, aufgerufene Seite, Browser-Kennung. Das ist nötig, um die Seite auszuliefern und vor Angriffen zu schützen (Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist ein sicherer Betrieb). Speicherdauer der Server-Protokolle: höchstens 30 Tage.
+
+Kommst du über einen unserer Beiträge auf X oder LinkedIn auf diese Website und rufst dann über einen Download-Link den App Store oder Google Play auf (oder wirst auf dem Handy über /get dorthin weitergeleitet), enthält der Store-Link vorab festgelegte Kampagnenkennzeichen: die Plattform, die Kampagne und den Beitrag. Apple bzw. Google erhält diese Kennzeichen zusammen mit deinem Aufruf des Stores, den der Store auch über unsere anderen Store-Links erhält. Anhand der Kampagnenberichte der Stores sehen wir, über welche Beiträge Menschen Snacklist im Store ansehen oder herunterladen. Die Kennzeichen sind für alle gleich, die denselben Beitrag verwenden, und enthalten keine Angaben, die dich als einzelne Person kennzeichnen. Dafür speichern wir nichts auf deinem Gerät und legen keine gesonderten Besuchsdaten an; für die Server-Protokolle von Vercel gilt die oben genannte Speicherdauer, für Apple und Google deren eigene Datenschutzbestimmungen (Abschnitte 12 und 13). Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist zu verstehen, über welche Beiträge Menschen Snacklist finden. Du kannst widersprechen (Abschnitt 15) und den Store ohne diese Kennzeichen aufrufen, indem du snacklist.app direkt öffnest.
 
 ## 2a. Warteliste für die Beta (geschlossen seit 5. Dezember 2026)
 

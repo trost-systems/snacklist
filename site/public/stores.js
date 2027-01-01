@@ -1,3 +1,7 @@
+import { tagStoreBadges } from './store-links.js';
+
+tagStoreBadges(document, location.search);
+
 // The stores card on the landing page (landing.mjs renders it with the supermarket first): a
 // store button moves that store to the top. Rows that stay slide from their old place to the new one
 // and rows that join fade in (FLIP), unless the visitor asked for reduced motion. Without this

@@ -40,3 +40,21 @@ test('the preview serves /get through the vercel.json rewrite', async () => {
   const res = await serve(outDir, ['/get']);
   assert.deepEqual([res['/get'].status, res['/get'].headers.location], [302, '/de']);
 });
+
+test('/get tags mobile store redirects only', () => {
+  const url = 'https://snacklist.app/get?utm_source=x&utm_medium=organic&utm_campaign=brand&utm_content=w1-brand-x-1';
+  const location = (ua) => getApp(new Request(url, { headers: { 'user-agent': ua } })).headers.get('location');
+  assert.equal(location(IPHONE), LISTED.appStore + '?pt=128982820&ct=w1brandx1&mt=8');
+  assert.equal(location(ANDROID), LISTED.googlePlay + '&referrer=' + encodeURIComponent(new URL(url).search.slice(1)));
+  assert.equal(location(DESKTOP), '/de');
+});
+
+test('/get leaves both store URLs unchanged for unplanned content', () => {
+  for (const content of ['MaxMustermann', '0491701234567', 'unknown', 'user_12345', 'a@example.org']) {
+    const url = 'https://snacklist.app/get?utm_source=x&utm_medium=organic&utm_campaign=brand&utm_content=' + content;
+    for (const [ua, store] of [[IPHONE, LISTED.appStore], [ANDROID, LISTED.googlePlay]]) {
+      const res = getApp(new Request(url, { headers: { 'user-agent': ua } }));
+      assert.equal(res.headers.get('location'), store, content);
+    }
+  }
+});
