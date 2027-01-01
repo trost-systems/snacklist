@@ -142,7 +142,6 @@ final _screens = <String, Future<void> Function(WidgetTester, _Look)>{
         inviter: 'Peter',
         members: 3,
         openItems: 12,
-        premium: true,
       );
     await _pump(
       tester,

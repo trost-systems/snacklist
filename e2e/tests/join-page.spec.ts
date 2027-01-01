@@ -15,7 +15,6 @@ const okAnswer = {
   inviter: 'Peter',
   members: 3,
   'open_items': 12,
-  premium: true,
   'invite_kind': 'person',
 };
 
@@ -67,7 +66,7 @@ test('DE: the invite names inviter, household, members and open items, nothing o
 });
 
 test('DE: one member, one open item, no Premium', async ({ page }) => {
-  await joinPage(page, { ...okAnswer, members: 1, 'open_items': 1, premium: false });
+  await joinPage(page, { ...okAnswer, members: 1, 'open_items': 1 });
   await expect(page.getByText('1 Mitglied · 1 offener Eintrag')).toBeVisible();
   await expect(page.getByText(/Premium/)).toBeHidden();
 });

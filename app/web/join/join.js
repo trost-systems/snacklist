@@ -77,7 +77,7 @@ function language() {
 
 /**
  * The answer of preview_invite_public as one of the page's states:
- * { status: 'ok', household, inviter (null when unnamed), members, openItems, premium (parsed, not shown) }, or
+ * { status: 'ok', household, inviter (null when unnamed), members, openItems, independent }, or
  * { status: 'invalid' | 'full' | 'rate_limited' | 'error' }.
  */
 function parsePreview(body) {
@@ -89,7 +89,7 @@ function parsePreview(body) {
       const openItems = count(row.open_items);
       if (typeof row.household !== 'string' || members === null || openItems === null) return { status: 'error' };
       const inviter = typeof row.inviter === 'string' && row.inviter.trim() ? row.inviter.trim() : null;
-      return { status: 'ok', household: row.household, inviter, members, openItems, premium: row.premium === true, independent: row.independent === true };
+      return { status: 'ok', household: row.household, inviter, members, openItems, independent: row.independent === true };
     }
     case 'invalid':
     case 'full':

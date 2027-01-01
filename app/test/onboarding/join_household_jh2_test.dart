@@ -65,7 +65,6 @@ void main() {
           inviter: 'Max',
           members: 1,
           openItems: 2,
-          premium: false,
         );
         await enter(tester, 'ABCD2345');
         expect(find.textContaining('Hütte'), findsOneWidget);
@@ -239,7 +238,6 @@ void main() {
           inviter: 'Peter',
           members: 2,
           openItems: 3,
-          premium: false,
         );
       final o = await pumpJoinStep(
         tester,

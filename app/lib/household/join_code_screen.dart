@@ -27,8 +27,6 @@ class const InvitePreviewFields({
   final bool household = true,
   final bool members = true,
   final bool openItems = true,
-  // Read by no card: the preview shows no Premium line.
-  final bool premium = true,
 });
 
 /// The preview's fields in this build: the join page's set.
