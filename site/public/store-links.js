@@ -7,6 +7,12 @@ export const STORE_URLS = {
 
 export const APP_STORE_CAMPAIGN = { pt: '128982820', mt: '8' };
 
+export const POST_SLOTS = [
+  'w1-founder-linkedin-1', 'w1-founder-x-1', 'w1-founder-linkedin-2',
+  'w1-brand-x-1', 'w1-brand-linkedin-1', 'w1-founder-x-2',
+  'w1-brand-x-2', 'w1-founder-x-3', 'w1-brand-linkedin-2',
+];
+
 // Only pass complete campaign tags. Never copy the incoming query into a store URL.
 export function campaignLink(href, search) {
   if (!search || (href !== STORE_URLS.appStore && href !== STORE_URLS.googlePlay)) return href;
@@ -20,7 +26,7 @@ export function campaignLink(href, search) {
   const campaign = single('utm_campaign');
   const content = single('utm_content');
   if (!['x', 'linkedin'].includes(source) || medium !== 'organic' ||
-      !['founder', 'brand'].includes(campaign) || !/^[a-zA-Z0-9_-]{1,32}$/.test(content)) return href;
+      !['founder', 'brand'].includes(campaign) || !POST_SLOTS.includes(content)) return href;
 
   const url = new URL(href);
   if (href === STORE_URLS.appStore) {

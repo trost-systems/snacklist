@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { campaignLink, STORE_URLS, tagStoreBadges } from '../public/store-links.js';
+import { campaignLink, POST_SLOTS, STORE_URLS, tagStoreBadges } from '../public/store-links.js';
 import { buildSite } from './helpers.mjs';
 
 const { appStore, googlePlay } = STORE_URLS;
-const tags = 'utm_source=linkedin&utm_medium=organic&utm_campaign=founder&utm_content=Day_1-a';
+const tags = 'utm_source=linkedin&utm_medium=organic&utm_campaign=founder&utm_content=w1-founder-linkedin-1';
 
 test('both download blocks pass only campaign fields to the stores', () => {
   const site = buildSite();
@@ -15,16 +15,24 @@ test('both download blocks pass only campaign fields to the stores', () => {
     const links = () => badges.map((a) => a.getAttribute('href'));
     assert.deepEqual(links(), [appStore, googlePlay, appStore, googlePlay]);
     tagStoreBadges(page, search);
-    const apple = appStore + '?pt=128982820&ct=linkedin-founder-Day_1-a&mt=8';
+    const apple = appStore + '?pt=128982820&ct=linkedin-founder-w1-founder-linkedin-1&mt=8';
     const play = googlePlay + '&referrer=' + encodeURIComponent(tags);
     assert.deepEqual(links(), [apple, play, apple, play]);
   }
 });
 
-test('only the Apple token is limited to 40 characters', () => {
-  const search = tags.replace('Day_1-a', 'a'.repeat(32));
-  assert.equal(campaignLink(appStore, search), appStore + '?pt=128982820&ct=linkedin-founder-' + 'a'.repeat(23) + '&mt=8');
-  assert.equal(campaignLink(googlePlay, search), googlePlay + '&referrer=' + encodeURIComponent(search));
+test('all nine planned slots reach both stores with distinct Apple tokens of at most 40 characters', () => {
+  const tokens = new Set();
+  for (const slot of POST_SLOTS) {
+    const [, campaign, source] = slot.split('-');
+    const search = `utm_source=${source}&utm_medium=organic&utm_campaign=${campaign}&utm_content=${slot}`;
+    const token = `${source}-${campaign}-${slot}`;
+    assert.equal(campaignLink(appStore, search), appStore + `?pt=128982820&ct=${token}&mt=8`);
+    assert.ok(token.length <= 40);
+    tokens.add(token);
+    assert.equal(campaignLink(googlePlay, search), googlePlay + '&referrer=' + encodeURIComponent(search));
+  }
+  assert.equal(tokens.size, 9);
 });
 
 test('other destinations and missing, duplicate or unsafe tags leave links untouched', () => {
@@ -33,7 +41,8 @@ test('other destinations and missing, duplicate or unsafe tags leave links untou
   }
   for (const search of ['', '?utm_source=x', tags + '&utm_source=x', tags.replace('organic', 'paid'),
     tags.replace('linkedin', 'other'), tags.replace('founder', 'other'),
-    ...['', 'a'.repeat(33), 'a%40example.org', 'a%26pt%3D1', 'a+b', 'a%0A'].map((value) => tags.replace('Day_1-a', value))]) {
+    ...['MaxMustermann', '0491701234567', 'unknown', 'user_12345', 'w1-founder-linkedin-1-extra',
+      '', 'a'.repeat(33), 'a%40example.org', 'a%26pt%3D1', 'a+b', 'a%0A'].map((value) => tags.replace('w1-founder-linkedin-1', value))]) {
     for (const href of [appStore, googlePlay]) assert.equal(campaignLink(href, search), href, search);
   }
 });
