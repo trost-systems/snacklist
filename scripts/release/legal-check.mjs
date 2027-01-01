@@ -382,11 +382,14 @@ function verified({ number, base, head, oids, gh }) {
         authors[0].login !== 'dependabot[bot]') return false;
     const detail = api('commits/' + oid);
     const { verification, committer } = detail.commit;
+    if (!record(committer)) return false;
+    const direct = dependabot(detail.committer) && committer.name === 'dependabot[bot]' &&
+      (committer.email === '49699333+dependabot[bot]@users.noreply.github.com' || committer.email === 'support@github.com');
     // GitHub signs Dependabot updates with its own web-flow committer.
     const webFlow = detail.committer.login === 'web-flow' && detail.committer.type === 'User' &&
       committer.name === 'GitHub' && committer.email === 'noreply@github.com';
     if (detail.sha !== oid || !dependabot(detail.author) || verification.verified !== true ||
-        verification.reason !== 'valid' || !(dependabot(detail.committer) || webFlow)) return false;
+        verification.reason !== 'valid' || !(direct || webFlow)) return false;
   }
   return remaining.size === 0;
 }

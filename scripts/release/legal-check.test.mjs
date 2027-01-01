@@ -40,7 +40,10 @@ function checkProvenance(item) {
   assert.equal(classify([item]).decision, safe);
   const direct = fixture();
   direct.commits[0].committer = direct.commits[0].author;
-  assert.equal(classifyPR([item], direct).decision, safe);
+  for (const email of ['49699333+dependabot[bot]@users.noreply.github.com', 'support@github.com']) {
+    direct.commits[0].commit.committer = { name: 'dependabot[bot]', email };
+    assert.equal(classifyPR([item], direct).decision, safe);
+  }
   for (const mutate of [
     f => { f.view.author.login = 'app/dependabot-copy'; },
     f => { f.view.author.is_bot = false; },
@@ -262,6 +265,21 @@ function lock(version, name = 'ws', license = 'MIT', parent = '') {
       resolved: 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + version + '.tgz' },
   } });
 }
+
+test('Dependabot REST committer requires a matching Git committer', () => {
+  const context = fixture();
+  const detail = context.commits[0];
+  detail.committer = detail.author;
+  const changes = [socialBump()];
+  for (const identity of [null, {}, { name: 'GitHub', email: 'noreply@github.com' },
+    { name: 'other', email: 'support@github.com' }, { name: 'dependabot[bot]', email: 'other@example.org' },
+    { name: '', email: 'support@github.com' }, { name: 'dependabot[bot]', email: '' }]) {
+    detail.commit.committer = identity;
+    assert.equal(classifyPR(changes, context).decision, legal, JSON.stringify(identity));
+  }
+  delete detail.commit.committer;
+  assert.equal(classifyPR(changes, context).decision, legal);
+});
 
 test('Rule A requires a verified Dependabot-only PR', () => checkProvenance(socialBump()));
 
