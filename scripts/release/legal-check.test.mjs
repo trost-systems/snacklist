@@ -689,6 +689,7 @@ test('only structurally verified same-action steps with proven forward SHA ances
     assert.equal(decision(ciPath, before, after), legal);
     git('update-ref', 'refs/legal-actions/actions/checkout', b);
     assert.equal(decision(ciPath, before, after), safe);
+    assert.equal(decision('.github/workflows/pm-check.yml', before, after), legal);
     checkProvenance(edit(ciPath, before, after));
     const check = source => decision(ciPath, source, source.replace(a, b));
     // i: keys collide case-insensitively at every depth.
@@ -2318,8 +2319,10 @@ const translated = generatedFiles(de, en);
 const delegateConfig = 'app/lib/core/localizations.dart';
 const appShell = 'app/lib/shell/app.dart';
 const settingsRouter = 'app/lib/shell/router.dart';
+const driver = 'app/test_driver/paywall_review.dart';
+const tabs = 'app/lib/shell/shell.dart';
 function localizationFixture(t, extra = {}, realSDK = false) {
-  const files = [settingsRouter, 'app/lib/shell/shell.dart', delegateConfig, appShell, 'app/lib/feedback/annotator.dart', 'app/test/l10n/arb_parity_test.dart',
+  const files = [settingsRouter, driver, tabs, 'app/widgetbook/lib/src/market/navigation.dart', delegateConfig, appShell, 'app/lib/feedback/annotator.dart', 'app/test/l10n/arb_parity_test.dart',
     widget, 'app/lib/more/more_screen.dart', 'app/lib/trip/detection.dart',
     'app/lib/design/market_menu.dart', 'app/lib/design/word_wrap.dart', 'app/lib/settings/settings_screen.dart', 'app/lib/design/market_selection.dart',
     'app/lib/core/device_cache.dart', 'app/test/core/device_cache_test.dart', 'app/test/design/market_fixture.dart',
@@ -2412,6 +2415,24 @@ test('X7 checks indirect More routes and callers already on main', t => {
   const unrelated = router.replace("const historyPath = '/history';", "const historyPath = '/past';");
   assert.notEqual(unrelated, router);
   localizationFixture(t, { [settingsRouter]: unrelated }).check(translated, safe);
+});
+
+test('X7 binds the List and More branches, tab indices and review driver on main', t => {
+  const list = '      StatefulShellBranch(routes: listTabRoutes()),';
+  const more = '      StatefulShellBranch(routes: moreTabRoutes()),';
+  const route = '      StatefulShellRoute.indexedStack(';
+  for (const [path, before, after] of [
+    [settingsRouter, list + '\n' + more, more + '\n' + list],
+    [tabs, 'more(1,', 'more(0,'],
+    [tabs, 'final branch = destination.branch;', 'final branch = 1 - destination.branch;'],
+    [tabs, 'goBranch(\n      branch,', 'goBranch(\n      1 - branch,'],
+    [driver, route, "      GoRoute(path: '/extra', builder: (_, _) => const MoreScreen(page: MorePage.settings)),\n" + route],
+  ]) {
+    const source = readFileSync(path, 'utf8');
+    assert.ok(source.includes(before));
+    localizationFixture(t, { [path]: source.replace(before, after) }).check(translated);
+  }
+  localizationFixture(t, { 'app/test_driver/extra.dart': 'final screen = MoreScreen(page: MorePage.settings);' }).check(translated);
 });
 
 test('X9 rejects pre-existing drift in any generated file even if the head repairs it', t => {

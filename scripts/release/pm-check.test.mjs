@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import process from 'node:process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -26,15 +26,15 @@ function fixture(t) {
     return git('rev-parse', 'HEAD');
   }
   function check(pm, base = 'HEAD^', head = 'HEAD') {
-    const result = spawnSync(process.execPath, [cli, '--base', base, '--head', head, '--pr', '42', '--json'],
+    const result = spawnSync(process.execPath, [cli, '--base', base, '--head', head, '--json'],
       { cwd, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     const report = JSON.parse(result.stdout);
     assert.equal(report.mode, 'report_only');
     assert.equal(report.pm, pm);
     assert.deepEqual(report.record, {
-      pr: 42, head: head === 'missing' ? null : git('rev-parse', head), verdict: pm,
-      complete: report.reasons[0].rule !== 'diff_error',
+      pr: null, head: head === 'missing' ? null : git('rev-parse', head), verdict: pm,
+      complete: false,
     });
     assert.deepEqual(report.files, report.reasons.map(r => r.path).filter(Boolean));
     return report;
@@ -361,4 +361,67 @@ test('without --pr the record keeps the checked SHA but is incomplete', t => {
   const head = commit({ 'docs/CI.md': 'internal' });
   const result = execFileSync(process.execPath, [cli, '--base', base, '--head', head, '--json'], { cwd });
   assert.deepEqual(JSON.parse(result).record, { pr: null, head, verdict: 'pm_not_required', complete: false });
+});
+
+function recording(t, failure = '', path = 'docs/CI.md') {
+  const { cwd, commit, git } = fixture(t);
+  const base = commit({});
+  const head = commit({ [path]: 'internal' });
+  git('checkout', '-q', '--detach', base);
+  writeFileSync(join(cwd, 'gh'), `#!/bin/sh
+set -eu
+[ "$*" = "pr view 42 --json headRefOid --repo trost-systems/snacklist" ] || exit 2
+echo lookup >> calls
+case "$FAILURE" in
+  github) echo 'lookup ##[error] untrusted' >&2; exit 1 ;;
+  mismatch) echo '{"headRefOid":"other"}'; exit ;;
+  moved) if [ "$(wc -l < calls)" -gt 1 ]; then echo '{"headRefOid":"new"}'; exit; fi ;;
+esac
+printf '{"headRefOid":"%s"}' "$PM_HEAD"
+`, { mode: 0o755 });
+  mkdirSync(join(cwd, 'pm-uploader/dist/upload'), { recursive: true });
+  writeFileSync(join(cwd, 'pm-uploader/dist/upload/index.js'), `
+    const fs = require('node:fs');
+    const env = process.env;
+    if (env.INPUT_NAME !== 'pm-check-123-2' || env.INPUT_OVERWRITE !== 'false') process.exit(2);
+    fs.copyFileSync(env.INPUT_PATH, 'uploaded');
+    if (env.FAILURE === 'upload') { console.error('upload ##[error] untrusted'); process.exit(1); }
+    if (env.FAILURE !== 'no-id') fs.writeFileSync(env.GITHUB_OUTPUT, 'artifact-id<<end\\n77\\nend\\n');
+  `);
+  const env = { ...process.env, PATH: cwd + ':' + process.env.PATH, FAILURE: failure,
+    GITHUB_EVENT_NAME: 'pull_request_target', GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '2',
+    ACTIONS_RUNTIME_TOKEN: 'mock', PM_PR: '42', PM_HEAD: head };
+  const args = failure ? ['--base', failure === 'diff' ? 'missing' : base, '--head', head, '--pr', '42', '--json'] : [];
+  const result = spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8', env });
+  return { result, head, uploaded: join(cwd, 'uploaded'), calls: readFileSync(join(cwd, 'calls'), 'utf8') };
+}
+
+test('the protected action verifies twice and records the exact PR report before success', t => {
+  const { result, head, uploaded, calls } = recording(t);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(calls, 'lookup\nlookup\n');
+  const saved = JSON.parse(readFileSync(uploaded, 'utf8'));
+  assert.deepEqual(saved.files, ['docs/CI.md']);
+  assert.deepEqual(saved.record, { pr: 42, head, verdict: 'pm_not_required', complete: true });
+});
+
+test('the workflow keeps command-shaped filenames in the artifact only', t => {
+  const path = 'notes/prefix##[error]untrusted.md';
+  const { result, uploaded } = recording(t, '', path);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, '');
+  assert.equal(result.stderr, '');
+  const saved = JSON.parse(readFileSync(uploaded, 'utf8'));
+  assert.deepEqual(saved.files, [path]);
+  assert.deepEqual(saved.reasons, [{ path, rule: 'unknown' }]);
+});
+
+test('PR runs fail closed on mismatched or moving heads, lookup, diff and upload errors', t => {
+  for (const failure of ['mismatch', 'moved', 'github', 'diff', 'upload', 'no-id']) {
+    const { result, uploaded } = recording(t, failure);
+    assert.equal(result.status, 1, failure);
+    assert.equal(result.stdout, '');
+    assert.equal(result.stderr, 'PM recording failed.\n', failure);
+    assert.equal(existsSync(uploaded), ['upload', 'no-id'].includes(failure), failure);
+  }
 });

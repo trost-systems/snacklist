@@ -1,4 +1,7 @@
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import process from 'node:process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 
@@ -175,10 +178,42 @@ function report({ base, head, pr }) {
   return { record, mode: 'report_only', pm, reasons, files: reasons.map(r => r.path).filter(Boolean) };
 }
 
+function verifyHead(pr, head) {
+  const view = execFileSync('gh', ['pr', 'view', pr, '--json', 'headRefOid', '--repo', 'trost-systems/snacklist'],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  if (JSON.parse(view).headRefOid !== head) throw Error('PR head mismatch');
+}
+
+function publish(result) {
+  const { GITHUB_RUN_ID: run, GITHUB_RUN_ATTEMPT: attempt } = process.env;
+  if (!result.record.complete || process.env.GITHUB_EVENT_NAME !== 'pull_request_target' ||
+      !run || !attempt || !process.env.ACTIONS_RUNTIME_TOKEN) throw Error('incomplete report or missing Actions runtime');
+  const dir = mkdtempSync(join(tmpdir(), 'pm-report-'));
+  try {
+    const path = join(dir, 'report.json');
+    const output = join(dir, 'output');
+    writeFileSync(path, JSON.stringify(result) + '\n');
+    writeFileSync(output, '');
+    verifyHead(String(result.record.pr), result.record.head);
+    execFileSync(process.execPath, ['pm-uploader/dist/upload/index.js'], {
+      stdio: 'ignore',
+      env: { ...process.env, GITHUB_OUTPUT: output, INPUT_PATH: path, INPUT_NAME: 'pm-check-' + run + '-' + attempt,
+        INPUT_OVERWRITE: 'false', INPUT_ARCHIVE: 'true', 'INPUT_INCLUDE-HIDDEN-FILES': 'false',
+        'INPUT_IF-NO-FILES-FOUND': 'error' },
+    });
+    if (!/^artifact-id<<[^\n]+\n[1-9]\d*$/m.test(readFileSync(output, 'utf8'))) throw Error('missing artifact ID');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 let options;
 try {
   const ref = { type: 'string' };
-  const { values } = parseArgs({ options: { base: ref, head: ref, pr: ref, json: { type: 'boolean' } } });
+  const args = process.argv.length === 2 && process.env.PM_PR
+    ? ['--base', 'HEAD', '--head', process.env.PM_HEAD, '--pr', process.env.PM_PR, '--json']
+    : process.argv.slice(2);
+  const { values } = parseArgs({ args, options: { base: ref, head: ref, pr: ref, json: { type: 'boolean' } } });
   if (!values.base || !values.head || !values.json ||
       (values.pr !== undefined && (!/^[1-9]\d*$/.test(values.pr) || !Number.isSafeInteger(Number(values.pr))))) throw Error('invalid arguments');
   options = values;
@@ -186,4 +221,18 @@ try {
   console.error('Usage: node scripts/release/pm-check.mjs --base <ref> --head <sha> [--pr N] --json');
   process.exitCode = 1;
 }
-if (options) console.log(JSON.stringify(report(options)));
+if (options) {
+  try {
+    if (options.pr) {
+      options.head = git('rev-parse', '--verify', '--end-of-options', options.head + '^{commit}').trim();
+      verifyHead(options.pr, options.head);
+    }
+    const result = report(options);
+    // Actions interprets legacy commands even mid-line in filenames or diagnostics.
+    if (options.pr) publish(result);
+    else console.log(JSON.stringify(result));
+  } catch {
+    console.error('PM recording failed.');
+    process.exitCode = 1;
+  }
+}
