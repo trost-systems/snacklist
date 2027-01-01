@@ -42,11 +42,10 @@ const groups = {
   internal: [
     'ops/release-guard/.gitignore', 'ops/release-guard/.vercelignore', 'ops/release-guard/lib/ci.mjs',
     'scripts/checks/auth-templates-no-draft-test.sh', 'scripts/checks/auth-templates-no-draft.sh',
-    'scripts/checks/hummlist-allow.txt', 'scripts/checks/no-hummlist-test.sh',
-    'scripts/checks/no-hummlist.sh', 'scripts/ci/download-test.sh', 'scripts/ci/download.sh',
+    'scripts/ci/download-test.sh', 'scripts/ci/download.sh',
     'scripts/ci/impact.mjs', 'scripts/ci/impact.test.mjs', 'scripts/ci/mac/trust.mjs',
     'scripts/ci/mac/trust.test.mjs', 'scripts/ci/maven-central-mirror.init.gradle',
-    'scripts/ci/maven-central-mirror.test.gradle', 'scripts/gates/gitleaks.sh', 'scripts/gates/lint.sh',
+    'scripts/ci/maven-central-mirror.test.gradle', 'scripts/gates/gitleaks.sh',
     'scripts/release/internal.mjs', 'scripts/release/internal.test.mjs',
     'scripts/release/legal-check.mjs', 'scripts/release/legal-check.test.mjs',
     'scripts/release/legal-paths.mjs', 'scripts/release/pm-check.mjs',
@@ -165,7 +164,7 @@ test('release inputs and GitHub publishers cannot claim an internal exemption', 
   const { commit, check } = fixture(t);
   commit({});
   for (const path of [
-    'scripts/release/loc.mjs', 'scripts/release/loc.test.mjs',
+    'scripts/gates/lint.sh', 'scripts/release/loc.mjs', 'scripts/release/loc.test.mjs',
     'scripts/release/quality.mjs', 'scripts/release/quality.test.mjs',
     'scripts/release/plan.sh', 'ops/release-guard/build.sh', 'ops/release-guard/lib/http.mjs',
     'ops/release-guard/lib/pulls.mjs', 'ops/release-guard/lib/merge-queue.mjs',
