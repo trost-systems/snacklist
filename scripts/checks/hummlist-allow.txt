@@ -145,7 +145,6 @@ supabase/functions/_shared/spoken_list.ts  # 8: Siri on Hummlist builds still sa
 supabase/functions/voice/parse_test.ts  # 8: tests of the old app names in sentences
 supabase/functions/voice/parse_en_test.ts  # 8: tests of the old app name in sentences
 e2e/tests/voice.spec.ts  # 8: a Hummliste sentence from an old build
-supabase/functions/_shared/consent_version.ts  # 8: Hummlist builds' analytics consent version
 supabase/functions/alexa/index.ts  # 8: also serves the Hummlist skill until S5
 supabase/functions/alexa/handler.ts  # 8: also serves the Hummlist skill until S5
 supabase/functions/alexa/store_integration_test.ts  # 8: consent under Hummlist's text version

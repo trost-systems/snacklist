@@ -5,9 +5,25 @@
 /// yes was given under (Art. 7(1) DSGVO). A yes under an older or no version
 /// counts as no decision yet: nothing is sent and the app asks again.
 ///
-/// Change the text, change this: a new date, the new DE and EN text in
-/// `docs/consent/<version>.md`, and the same value in
-/// `supabase/functions/_shared/consent_version.ts`
-/// (`test/analytics/consent_version_test.dart` checks both match). Legal Review 2026-11-01,
-/// addendum 12:35.
-const consentTextVersion = '2026-12-12';
+/// Bump both versions, archive both languages and ask again before any new
+/// purpose (including advertising), recipient category, materially different
+/// data category or new device storage or access, even for the same purpose
+/// (§25 TDDDG). Send nothing under that consent until a new yes. Keep
+/// refusals. Ask again for a new controller or joint controller relying on
+/// consent, processor use for its own purposes, materially longer retention,
+/// removal of a protective promise or a third-country transfer without
+/// adequacy or appropriate safeguards. If unclear, ask again.
+///
+/// Update both policies and the §9 changelog before collection. This alone
+/// suffices for another event within the same purpose, data and recipient
+/// categories with no advertising or new device storage or access. A
+/// same-category processor doing the same job may change this way if
+/// retention is not materially longer and any new third-country transfer has
+/// adequacy or safeguards (such as SCCs). Tell users about material changes.
+///
+/// Keep a version for spelling, grammar or style only if Legal confirms
+/// unchanged meaning and the archive preserves both wordings in both
+/// languages with exact effective times. The changelog and Git history must
+/// identify the wording and policy live at each decision. Otherwise bump. See
+/// docs/consent/README.md.
+const consentTextVersion = '2027-01-01';

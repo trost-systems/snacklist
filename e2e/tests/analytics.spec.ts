@@ -204,7 +204,7 @@ test('sign-in, then consent, then onboarding; declining sends nothing, ever', as
   await expectConsentLabel(page,
     /Snacklist \(Anbieter: Peter Trost\)[\s\S]*Listeninhalte, Namen und E-Mail-Adressen werden nie gesendet\./);
   const policy = page.getByRole('link', { name: 'Datenschutzerklärung', exact: true });
-  await expect(policy).toHaveAttribute('href', 'https://snacklist.app/datenschutz');
+  await expect(policy).toHaveAttribute('href', 'https://snacklist.app/datenschutz#analytics');
   await expect.poll(() => page.locator('body').ariaSnapshot(), { message: 'approved wording: no draft mark' })
     .not.toMatch(/ENTWURF/);
   await screenshot(page, 'analytics-01-consent-after-sign-in');
@@ -213,7 +213,7 @@ test('sign-in, then consent, then onboarding; declining sends nothing, ever', as
   const popup = page.waitForEvent('popup');
   await policy.scrollIntoViewIfNeeded();
   await policy.click();
-  expect((await popup).url(), 'the policy opens in a new tab').toBe('https://snacklist.app/datenschutz');
+  expect((await popup).url(), 'the policy opens in a new tab').toBe('https://snacklist.app/datenschutz#analytics');
   await (await popup).close();
   await expect(page, 'still asking').toHaveURL(/\/analytics-consent$/);
   expectOnlyNoConsentFlags(collector, 'the login screen');
@@ -455,10 +455,10 @@ test('in English: the consent text links the English policy; the switch under Mo
   await context.route('https://snacklist.app/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<title>snacklist.app</title>' }));
   const english = page.getByRole('link', { name: 'privacy policy', exact: true });
-  await expect(english).toHaveAttribute('href', 'https://snacklist.app/en/privacy');
+  await expect(english).toHaveAttribute('href', 'https://snacklist.app/en/privacy#analytics');
   const popup = page.waitForEvent('popup');
   await english.click();
-  expect((await popup).url(), 'the English policy, in a new tab').toBe('https://snacklist.app/en/privacy');
+  expect((await popup).url(), 'the English policy, in a new tab').toBe('https://snacklist.app/en/privacy#analytics');
   await (await popup).close();
 
   const allow = page.getByRole('button', { name: 'Allow', exact: true });
@@ -623,10 +623,11 @@ function storedTextVersion(page: Page): Promise<{ key: string; raw: string } | n
 // app asks again and sends PostHog nothing but the no-consent flag request before the new yes.
 for (const [label, outdate] of [
   ['without a version (an older build)', (_raw: string) => null],
-  ['under the 2026-10-30 text', (raw: string) => raw.replace('2026-12-12', '2026-10-30')],
-  ['under the 2026-11-11 text, before it named Siri', (raw: string) => raw.replace('2026-12-12', '2026-11-11')],
-  ['under the 2026-11-14 text, before it named API keys', (raw: string) => raw.replace('2026-12-12', '2026-11-14')],
-  ['under the 2026-11-18 text, before it named the account id', (raw: string) => raw.replace('2026-12-12', '2026-11-18')],
+  ['under the 2026-12-12 text', (raw: string) => raw.replace('2027-01-01', '2026-12-12')],
+  ['under the 2026-10-30 text', (raw: string) => raw.replace('2027-01-01', '2026-10-30')],
+  ['under the 2026-11-11 text, before it named Siri', (raw: string) => raw.replace('2027-01-01', '2026-11-11')],
+  ['under the 2026-11-14 text, before it named API keys', (raw: string) => raw.replace('2027-01-01', '2026-11-14')],
+  ['under the 2026-11-18 text, before it named the account id', (raw: string) => raw.replace('2027-01-01', '2026-11-18')],
 ] as const) {
   test(`a yes ${label} is asked again; only no-consent flags before the new yes`, async ({ browser }) => {
     const context = await browser.newContext();
@@ -639,7 +640,7 @@ for (const [label, outdate] of [
     await expect.poll(() => storedInstallId(page)).toMatch(/^[0-9a-f-]{36}$/);
     const installId = await storedInstallId(page) ?? '';
     const stored = await storedTextVersion(page);
-    expect(stored?.raw, 'the yes is stored with the current version').toContain('2026-12-12');
+    expect(stored?.raw, 'the yes is stored with the current version').toContain('2027-01-01');
     if (stored === null) throw new Error('no stored consent text version');
     await received(collector, ['first_open']);
     await expect.poll(() => askedFlagsFor(collector, userId), { message: 'a current yes asks for the account\'s flags' })
@@ -667,7 +668,7 @@ for (const [label, outdate] of [
     expect(collector.leaks).toEqual([]);
 
     await answerConsent(page, 'accept');
-    await expect.poll(() => storedTextVersion(page).then((v) => v?.raw)).toContain('2026-12-12');
+    await expect.poll(() => storedTextVersion(page).then((v) => v?.raw)).toContain('2027-01-01');
     await received(collector, ['first_open']);
     const newId = await storedInstallId(page) ?? '';
     expect(newId, 'a new install id').not.toBe(installId);

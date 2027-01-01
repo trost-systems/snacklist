@@ -239,6 +239,8 @@ Deno.test({
       assertEquals(await analyticsSubject(sql, peter.userId), null, "Hummlist's text");
       await record(phone, true, '2026-11-10');
       assertEquals(await analyticsSubject(sql, peter.userId), null, 'the text before job 178');
+      await record(phone, true, '2026-12-12');
+      assertEquals(await analyticsSubject(sql, peter.userId), null, 'before layered consent');
       await record(phone, true);
       assertEquals(await analyticsSubject(sql, peter.userId), {
         installId: phone,
