@@ -179,7 +179,7 @@ export async function record(
   const latest = stale ? previous.latest_transaction_id : p.latestTransactionId;
   let snapshot;
   if (
-    previous?.revoked_at && read && previous.plan === 'yearly' &&
+    previous?.revoked_at && previous.can_sync && read && previous.plan === 'yearly' &&
     (!previous.owner || previous.owner === p.appUserId)
   ) {
     // A refund can arrive before a paid renewal, or before the very renewal it refunded.
@@ -326,15 +326,16 @@ async function shouldChange(
   restore: boolean,
   hmac: string,
 ) {
-  if (f.plan === 'lifetime') return true;
   const current = await subscription(sql, f, hmac);
   if (current === 'tombstoned') return false;
+  if (f.plan === 'lifetime') return true;
+  if (current && !current.can_sync) return false;
   if (current && (current.plan !== 'yearly' || current.environment !== f.environment)) return false;
   if (!read) return true;
   const id = current?.latest_transaction_id ?? f.periodTransactionId ?? f.transactionId;
   const snapshot = await read(f.store, f.environment, id);
   const renews = autoRenewOf(snapshot.renewalStatus);
-  if (snapshot.access && current?.can_sync && renews !== null) {
+  if (snapshot.access && current && renews !== null) {
     // A revoked row stays hidden until purchase_reinstate syncs its entitlement.
     await syncRenewal(sql, current.id, renews, restore);
   }
@@ -353,7 +354,7 @@ export async function revoke(
   const [row] = await sql<{ revoked: Record<string, unknown> | null }[]>`
     select public.purchase_revoke(${f.store}, ${f.transactionId},
       ${f.eventAt.toISOString()}::timestamptz, ${f.productId}, ${plan}, ${f.environment},
-      ${f.purchasedAt?.toISOString() ?? null}::timestamptz) as revoked`;
+      ${f.purchasedAt?.toISOString() ?? null}::timestamptz, ${hmac}) as revoked`;
   const r = row.revoked;
   if (!r) return null;
   return {

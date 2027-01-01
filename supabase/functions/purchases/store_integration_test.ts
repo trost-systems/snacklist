@@ -226,6 +226,13 @@ Deno.test({
         assertEquals(await deliver('NON_RENEWING_PURCHASE', peter.householdId, tombstoned), {
           status: 'tombstoned',
         });
+        assertEquals(await deliver('CANCELLATION', peter.householdId, tombstoned), {
+          status: 'unchanged',
+        });
+        assertEquals(
+          (await sql`select from public.purchases where transaction_id = ${tombstoned}`).length,
+          0,
+        );
         const [row] = await sql<{ transaction_hmac: string }[]>`
           select transaction_hmac from public.purchases where transaction_id = ${tx}`;
         assertEquals(row.transaction_hmac, await hmacHex(TOMBSTONE_KEY, tx));
@@ -526,6 +533,10 @@ Deno.test({
         // A late refund must not recreate a purged transaction or require a v2 key.
         assertEquals(await deliver(tx, 365, 'CANCELLATION'), 'unchanged');
         assertEquals(await deliver(tx, 365, 'REFUND_REVERSED'), 'unchanged');
+        assertEquals(
+          (await sql`select from public.purchases where transaction_id = ${tx}`).length,
+          0,
+        );
         assertEquals(await deliver(`${tx}a`, 100), 'granted');
         assertEquals(await deliver(`${tx}b`, 300), 'granted');
         const rows = await sql<{ expires_at: Date; store: string; product_id: string }[]>`
@@ -796,9 +807,16 @@ Deno.test({
       let renewalStatus: string | null = 'will_renew';
       let rateLimited = false;
       const asked: string[] = [];
-      const fetch = (url: string) => {
+      let purgeDuringLookup: string | undefined;
+      const fetch = async (url: string) => {
         const id = new URL(url).searchParams.get('store_subscription_identifier') ?? '';
         asked.push(id);
+        if (id === purgeDuringLookup) {
+          // Commit the purge's two writes on another connection, scoped to this fixture.
+          await sql`with purged as (
+            delete from public.purchases where transaction_id = ${id} returning transaction_hmac
+          ) insert into public.purchase_tombstones (transaction_hmac) select transaction_hmac from purged`;
+        }
         if (rateLimited) return Promise.resolve(new Response(null, { status: 429 }));
         const items = ['app_store', 'play_store'].map((store) => ({
           store,
@@ -1447,6 +1465,23 @@ Deno.test({
           ]);
         });
 
+        await t.step('a purge during the refund lookup cannot recreate the purchase', async () => {
+          const transactionId = crypto.randomUUID();
+          const hmac = await hmacHex(TOMBSTONE_KEY, transactionId);
+          assertEquals(await deliver('INITIAL_PURCHASE', { ...apple, transactionId }), 'granted');
+          purgeDuringLookup = transactionId;
+          access.set(transactionId, false);
+          try {
+            assertEquals(await deliver('CANCELLATION', { ...apple, transactionId }), 'unchanged');
+            const rows =
+              await sql`select from public.purchases where transaction_id = ${transactionId}`;
+            assertEquals(rows.length, 0);
+          } finally {
+            purgeDuringLookup = undefined;
+            await sql`delete from public.purchase_tombstones where transaction_hmac = ${hmac}`;
+          }
+        });
+
         await t.step('a deleted owner is never treated as awaiting first binding', async () => {
           const purchase = { ...apple, transactionId: crypto.randomUUID() };
           assertEquals(
@@ -1457,6 +1492,11 @@ Deno.test({
           const before = asked.length;
           assertEquals(await deliver('PRODUCT_CHANGE', purchase), 'stale');
           assertEquals(await deliver('RENEWAL', purchase), 'used_elsewhere');
+          assertEquals(await deliver('CANCELLATION', purchase), 'unchanged');
+          await sql`update public.purchases set revoked_at = now()
+            where transaction_id = ${purchase.transactionId}`;
+          assertEquals(await deliver('REFUND_REVERSED', purchase), 'unchanged');
+          assertEquals(await deliver('RENEWAL', { ...purchase, appUserId: lea.userId }), 'revoked');
           assertEquals(asked.length, before);
           const [row] =
             await sql`select bound_user from public.purchases where transaction_id = ${purchase.transactionId}`;
