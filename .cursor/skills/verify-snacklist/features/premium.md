@@ -66,7 +66,12 @@ Preconditions:
 
 **Subscription cancellation.** In More → Snacklist Premium, buy a simulated yearly subscription and confirm its personal entitlement. Turn off renewal in the store and keep the server row unchanged. Return to the app or dismiss Apple's sheet. Check that the renewal date becomes the end date and Manage stays available. Repeat with a monthly CustomerInfo update. With renewal enabled the date should still be a renewal date.
 
-**Last verified.** On 1 January 2027 at `ddaab74e` with Flutter widget tests and a mocked RevenueCat channel. No live store transaction.
+For a fresh launch, deliver a subscription webhook with RevenueCat reporting renewal off.
+Check that the personal or legacy list entitlement keeps its end date and says it will not renew.
+After restart the page uses this server value before Buy or Restore. A delayed store update can
+still leave the previous wording visible until a successful webhook.
+
+**Last verified.** On 1 January 2027 against `4646a805` plus this change, local PostgreSQL webhook tests with mocked RevenueCat responses and Flutter SDK startup tests. On 1 January 2027 at `ddaab74e` with Flutter widget tests and a mocked RevenueCat channel. No live store transaction.
 
 On 30 December 2026 at `dea878ad`, a Flutter widget test checked the monthly renewal date alongside a cancelled household plan and the switch to the household end date after expiry.
 

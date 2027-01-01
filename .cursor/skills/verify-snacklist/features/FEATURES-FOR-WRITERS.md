@@ -982,7 +982,7 @@ Since 10 November 2026 the skill is called Snacklist, with the invocation „sna
 
 Snacklist Premium covers all of your lists, private and shared. Sharing a list does not give other members your Premium benefits. An earlier unlock for one list stays with that list.
 
-**Subscription status.** After you cancel a yearly or monthly subscription, **More → Snacklist Premium** shows when it ends once the store update arrives. Otherwise it shows when your plan renews, even if an older yearly plan still covers the list. After your subscription expires, you can see how long the list stays covered. Monthly availability depends on the store release. Last verified on 1 January 2027 at `ddaab74e` with simulated purchases.
+**Subscription status.** After you cancel a yearly or monthly subscription, **More → Snacklist Premium** shows when it ends once the store update arrives. The end date also shows after reopening the app once the server has synced. Otherwise it shows when your plan renews, even if an older yearly plan still covers the list. After your subscription expires, you can see how long the list stays covered. Monthly availability depends on the store release. Last verified on 1 January 2027 against `4646a805` plus this change with simulated store updates and local database tests.
 
 Your appearance carries through Premium, including billing reminders and help with refunds. Last verified in the private Market pilot on 21 December 2026 at `5d21b541`.
 

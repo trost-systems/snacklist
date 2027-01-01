@@ -486,7 +486,7 @@ Deno.test({
       const handler = createHandler(productionDeps(
         {
           webhook: { authorization: AUTH, signingSecret: null, tombstoneKey: TOMBSTONE_KEY },
-          local: true,
+          local: false,
           region: null,
           revenueCat: null,
           deletionsSecret: null,
@@ -495,12 +495,17 @@ Deno.test({
       ));
       const tx = `49t${Date.now()}`;
       const eventIds: string[] = [];
-      const deliver = async (transactionId: string, expiresInDays: number) => {
+      const deliver = async (
+        transactionId: string,
+        expiresInDays: number,
+        type = 'INITIAL_PURCHASE',
+      ) => {
         const e = testEvent({
           appUserId: peter.householdId,
           transactionId,
           productId: 'com.snacklist.app.yearly:yearly',
           expiresInDays,
+          type,
         }, new Date())!;
         eventIds.push((e.event as { id: string }).id);
         const res = await handler(
@@ -516,6 +521,11 @@ Deno.test({
         await sql`insert into public.purchase_tombstones (transaction_hmac)
                   values (${await hmacHex(TOMBSTONE_KEY, tx)})`;
         assertEquals(await deliver(tx, 365), 'tombstoned');
+        // A tombstone is final even without a v2 key.
+        assertEquals(await deliver(tx, 365, 'RENEWAL'), 'tombstoned');
+        // A late refund must not recreate a purged transaction or require a v2 key.
+        assertEquals(await deliver(tx, 365, 'CANCELLATION'), 'unchanged');
+        assertEquals(await deliver(tx, 365, 'REFUND_REVERSED'), 'unchanged');
         assertEquals(await deliver(`${tx}a`, 100), 'granted');
         assertEquals(await deliver(`${tx}b`, 300), 'granted');
         const rows = await sql<{ expires_at: Date; store: string; product_id: string }[]>`
@@ -782,16 +792,20 @@ Deno.test({
       });
       // RevenueCat's v2 subscription search can resolve an earlier transaction to
       // today's state. Different store products may belong to separate subscriptions.
-      const access = new Map<string, boolean>();
+      const access = new Map<string, boolean | null>();
+      let renewalStatus: string | null = 'will_renew';
+      let rateLimited = false;
       const asked: string[] = [];
       const fetch = (url: string) => {
         const id = new URL(url).searchParams.get('store_subscription_identifier') ?? '';
         asked.push(id);
+        if (rateLimited) return Promise.resolve(new Response(null, { status: 429 }));
         const items = ['app_store', 'play_store'].map((store) => ({
           store,
           ownership: 'purchased',
           environment: 'sandbox',
-          gives_access: access.get(id),
+          gives_access: access.has(id) ? access.get(id) : true,
+          auto_renewal_status: renewalStatus,
           entitlements: { items: [{ lookup_key: 'premium' }] },
         }));
         return Promise.resolve(Response.json({ items, next_page: null }));
@@ -868,7 +882,28 @@ Deno.test({
         assertEquals(await own(peter), [['yearly', monthly, true, 30]]);
         assertEquals(await own(lea), []);
         assertEquals((await mine()).renewing, true);
+        renewalStatus = 'will_not_renew';
         assertEquals(await deliver('RENEWAL', { expiresInDays: 61 }), 'restored');
+        // Renewal is a paid period, even when the customer has already cancelled it.
+        assertEquals(await own(peter), [['yearly', monthly, false, 61]]);
+        renewalStatus = 'will_renew';
+        assertEquals(await deliver('PRODUCT_CHANGE', { expiresInDays: 365 }), 'updated');
+        assertEquals(await own(peter), [['yearly', monthly, true, 61]]);
+        renewalStatus = 'will_not_renew';
+        assertEquals(
+          await deliver('CANCELLATION', {
+            cancelReason: 'UNSUBSCRIBE',
+            eventAgoMs: 20000,
+            expiresInDays: 2,
+          }, { transaction_id: 'older-charge' }),
+          'stale',
+        );
+        assertEquals(asked.at(-1), tx);
+        assertEquals(await own(peter), [['yearly', monthly, false, 61]]);
+        renewalStatus = 'will_renew';
+        assertEquals(await deliver('UNCANCELLATION', { expiresInDays: 61 }), 'updated');
+        assertEquals(await own(peter), [['yearly', monthly, true, 61]]);
+        renewalStatus = 'will_not_renew';
         assertEquals(
           await deliver('CANCELLATION', {
             cancelReason: 'UNSUBSCRIBE',
@@ -883,6 +918,7 @@ Deno.test({
         assertEquals((await mine()).billing_issue, true);
         assertEquals(await deliver('EXPIRATION', { expiresInDays: -1 }), 'updated');
         assertEquals((await mine()).subscriber, false);
+        renewalStatus = 'will_renew';
         assertEquals(await deliver('RENEWAL'), 'restored');
         assertEquals((await mine()).billing_issue, false);
         await t.step(
@@ -897,14 +933,35 @@ Deno.test({
             if (!refund) throw new Error('no refund event');
             const id = (refund.event as { id: string }).id;
             ids.push(id);
-            const retry = (handle: typeof handler) =>
+            const retry = (handle: typeof handler, body = refund) =>
               handle(
                 new Request('http://local/functions/v1/purchases/revenuecat/webhook', {
                   method: 'POST',
                   headers: { authorization: AUTH },
-                  body: JSON.stringify(refund),
+                  body: JSON.stringify(body),
                 }),
               );
+            const changeId = crypto.randomUUID();
+            ids.push(changeId);
+            const refresh = () =>
+              retry(handler, {
+                ...refund,
+                event: { ...refund.event, id: changeId, type: 'PRODUCT_CHANGE' },
+              });
+            renewalStatus = null;
+            const failed = await refresh();
+            assertEquals(failed.status, 502);
+            await failed.body?.cancel();
+            assertEquals(await own(peter), [['yearly', monthly, true, 30]]);
+            renewalStatus = 'will_not_renew';
+            assertEquals(await (await refresh()).json(), { status: 'updated' });
+            assertEquals(await own(peter), [['yearly', monthly, false, 30]]);
+            const callsBefore = asked.length;
+            assertEquals(await (await refresh()).json(), { status: 'duplicate' });
+            assertEquals(asked.length, callsBefore);
+            renewalStatus = 'will_renew';
+            assertEquals(await deliver('UNCANCELLATION'), 'updated');
+            access.set(tx, null);
             for (const [handle, status] of [[withKey(false), 503], [handler, 502]] as const) {
               const res = await retry(handle);
               assertEquals(res.status, status);
@@ -920,6 +977,17 @@ Deno.test({
             const calls = asked.length;
             assertEquals(await (await retry(handler)).json(), { status: 'duplicate' });
             assertEquals(asked.length, calls);
+            // A renewal of a revoked purchase still needs positive access proof.
+            rateLimited = true;
+            const renewalId = crypto.randomUUID();
+            ids.push(renewalId);
+            const blocked = await retry(handler, {
+              ...refund,
+              event: { ...refund.event, id: renewalId, type: 'RENEWAL' },
+            });
+            assertEquals(blocked.status, 502);
+            await blocked.body?.cancel();
+            rateLimited = false;
           },
         );
         assertEquals(await own(peter), []);
@@ -932,9 +1000,52 @@ Deno.test({
           ['purchase_renewed', 'monthly'],
           ['purchase_refunded', 'monthly'],
         ]);
-        access.set(tx, true);
-        assertEquals(await deliver('REFUND_REVERSED'), 'reinstated');
-        assertEquals(await own(peter), [['yearly', monthly, true, 30]]);
+        await t.step(
+          'refund checks reuse renewal status without requiring it for access',
+          async () => {
+            access.set(tx, true);
+            renewalStatus = 'will_not_renew';
+            const before = asked.length;
+            assertEquals(await deliver('REFUND_REVERSED'), 'reinstated');
+            assertEquals(await own(peter), [['yearly', monthly, false, 30]]);
+            renewalStatus = 'will_renew';
+            assertEquals(await deliver('CANCELLATION'), 'unchanged');
+            assertEquals(await own(peter), [['yearly', monthly, true, 30]]);
+            renewalStatus = 'will_not_renew';
+            assertEquals(await deliver('CANCELLATION'), 'unchanged');
+            assertEquals(await own(peter), [['yearly', monthly, false, 30]]);
+            assertEquals(asked.length, before + 3);
+            renewalStatus = 'unknown';
+            access.set(tx, false);
+            assertEquals(await deliver('CANCELLATION'), 'revoked');
+            assertEquals(await own(peter), []);
+            access.set(tx, true);
+            assertEquals(await deliver('REFUND_REVERSED'), 'reinstated');
+            assertEquals(await own(peter), [['yearly', monthly, false, 30]]);
+          },
+        );
+
+        await t.step('status failures cannot block a paid period or expiration', async () => {
+          rateLimited = true;
+          assertEquals(await deliver('RENEWAL', { eventAgoMs: 20000 }), 'restored');
+          assertEquals(await own(peter), [['yearly', monthly, false, 30]]);
+          assertEquals(await deliver('RENEWAL', { expiresInDays: 60 }), 'restored');
+          assertEquals(await own(peter), [['yearly', monthly, true, 60]]);
+          assertEquals(await deliver('SUBSCRIPTION_EXTENDED', { expiresInDays: 65 }), 'updated');
+          assertEquals(await own(peter), [['yearly', monthly, true, 65]]);
+          assertEquals(
+            await deliver('BILLING_ISSUE', { expiresInDays: 0, graceDays: 5 }),
+            'updated',
+          );
+          assertEquals(await own(peter), [['yearly', monthly, true, 5]]);
+          assertEquals(await deliver('EXPIRATION', { expiresInDays: -1 }), 'updated');
+          assertEquals((await mine()).subscriber, false);
+          rateLimited = false;
+          // The API now answers, but its renewal enum is still unknown.
+          assertEquals(await deliver('RENEWAL'), 'restored');
+          assertEquals(await own(peter), [['yearly', monthly, true, 30]]);
+          renewalStatus = 'will_renew';
+        });
 
         // A store-side change can reuse the original Apple transaction. The new
         // period starts at renewal, even if a stale yearly delivery arrives later.
@@ -991,6 +1102,87 @@ Deno.test({
             transactionId: crypto.randomUUID(),
             eventAgoMs: 6000,
           });
+
+          const renewalFlags = async (id: string) => {
+            const [row] =
+              await sql`select p.auto_renew, coalesce(u.auto_renew, h.auto_renew) as synced
+                from public.purchases p
+                left join public.user_entitlements u on u.purchase_id = p.id
+                left join public.entitlements h on h.purchase_id = p.id
+                where p.transaction_id = ${id}`;
+            return row;
+          };
+          await t.step(`${owner}: reversal and later updates before first binding`, async () => {
+            for (
+              const next of [
+                'INITIAL_PURCHASE',
+                'RENEWAL',
+                'PRODUCT_CHANGE',
+                'CANCELLATION',
+              ] as const
+            ) {
+              const first = initial();
+              const id = first.transactionId;
+              access.set(id, false);
+              assertEquals(await deliver('CANCELLATION', first), 'unchanged');
+              access.set(id, true);
+              renewalStatus = 'will_not_renew';
+              assertEquals(await deliver('REFUND_REVERSED', first), 'reinstated');
+              assertEquals(await renewalFlags(id), { auto_renew: false, synced: null });
+              if (next === 'PRODUCT_CHANGE' || next === 'CANCELLATION') {
+                renewalStatus = 'will_renew';
+                assertEquals(
+                  await deliver(next, first),
+                  next === 'PRODUCT_CHANGE' ? 'updated' : 'unchanged',
+                );
+                assertEquals((await renewalFlags(id))?.auto_renew, true);
+                renewalStatus = 'will_not_renew';
+              }
+              assertEquals((await entitlement(id))?.owner, null);
+              // A failed optional lookup must not erase the reversal's confirmed flag.
+              rateLimited = next === 'RENEWAL';
+              const before = asked.length;
+              assertEquals(
+                await deliver(rateLimited ? 'RENEWAL' : 'INITIAL_PURCHASE', first),
+                'restored',
+              );
+              rateLimited = false;
+              assertEquals(asked.length, before + 1);
+              assertEquals((await entitlement(id))?.owner, appUserId);
+              assertEquals(await renewalFlags(id), { auto_renew: false, synced: false });
+            }
+            renewalStatus = 'will_renew';
+          });
+
+          await t.step(
+            `${owner}: a refund before first binding keeps confirmed renewal status`,
+            async () => {
+              for (
+                const [type, status] of [
+                  ['INITIAL_PURCHASE', 'will_not_renew'],
+                  ['RENEWAL', 'unknown'],
+                ] as const
+              ) {
+                const first = initial();
+                const id = first.transactionId;
+                access.set(id, false);
+                assertEquals(
+                  await deliver('CANCELLATION', { ...first, eventAgoMs: 1000 }),
+                  'unchanged',
+                );
+                assertEquals((await entitlement(id))?.owner, null);
+                access.set(id, true);
+                renewalStatus = status;
+                const before = asked.length;
+                assertEquals(await deliver(type, first), 'restored');
+                assertEquals(asked.length, before + 1);
+                assertEquals((await entitlement(id))?.owner, appUserId);
+                const expected = status === 'unknown';
+                assertEquals(await renewalFlags(id), { auto_renew: expected, synced: expected });
+              }
+              renewalStatus = 'will_renew';
+            },
+          );
 
           await t.step(
             `${owner}: same-product renewal reuses the id after the prior refund arrived first`,
@@ -1202,6 +1394,7 @@ Deno.test({
         });
 
         await t.step('a Monthly cancellation can arrive before its renewal', async () => {
+          renewalStatus = 'will_not_renew';
           const monthlyApple = { ...apple, transactionId: crypto.randomUUID(), productId: monthly };
           const period = {
             transaction_id: crypto.randomUUID(),
@@ -1254,6 +1447,22 @@ Deno.test({
           ]);
         });
 
+        await t.step('a deleted owner is never treated as awaiting first binding', async () => {
+          const purchase = { ...apple, transactionId: crypto.randomUUID() };
+          assertEquals(
+            await deliver('INITIAL_PURCHASE', { ...purchase, appUserId: lea.userId }),
+            'granted',
+          );
+          await sql`delete from auth.users where id = ${lea.userId}`;
+          const before = asked.length;
+          assertEquals(await deliver('PRODUCT_CHANGE', purchase), 'stale');
+          assertEquals(await deliver('RENEWAL', purchase), 'used_elsewhere');
+          assertEquals(asked.length, before);
+          const [row] =
+            await sql`select bound_user from public.purchases where transaction_id = ${purchase.transactionId}`;
+          assertEquals(row?.bound_user, lea.userId);
+        });
+
         // A household claim reads its sale back from Postgres after the webhook.
         const householdTx = crypto.randomUUID();
         assertEquals(
@@ -1273,6 +1482,17 @@ Deno.test({
           }),
           'recorded',
         );
+        assertEquals(
+          await deliver('PRODUCT_CHANGE', {
+            store: 'APP_STORE',
+            appUserId: peter.householdId,
+            transactionId: householdTx,
+          }),
+          'updated',
+        );
+        const [legacy] = await sql`select e.auto_renew, e.product_id from public.entitlements e
+          join public.purchases p on p.id = e.purchase_id where p.transaction_id = ${householdTx}`;
+        assertEquals(legacy, { auto_renew: false, product_id: monthly });
         assertEquals(events().slice(-2), [['purchase_completed', 'monthly'], [
           'initial_purchase',
           'monthly',

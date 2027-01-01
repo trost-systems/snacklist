@@ -28,6 +28,7 @@ interface Subscription {
   environment?: unknown;
   ownership?: unknown;
   gives_access?: unknown;
+  auto_renewal_status?: unknown;
   ends_at?: unknown;
   current_period_ends_at?: unknown;
   entitlements?: { items?: { lookup_key?: unknown }[] } | null;
@@ -80,13 +81,13 @@ export class RevenueCatNotConfigured extends Error {}
  * RevenueCat resolves it to the subscription, even after subsequent renewals.
  * A missing or ambiguous answer is not evidence that access ended.
  */
-export async function fetchSubscriptionAccess(
+export async function fetchSubscription(
   key: RevenueCatKey,
   store: AppStore,
   environment: StoreEnvironment,
   transactionId: string,
   fetch: Fetch,
-): Promise<boolean> {
+): Promise<{ access: boolean; renewalStatus: unknown }> {
   const path = `subscriptions?store_subscription_identifier=${encodeURIComponent(transactionId)}`;
   const items = await subscriptions(key, path, fetch, revenueCatTimeoutMs);
   const matches = items?.filter((s) =>
@@ -97,14 +98,32 @@ export async function fetchSubscriptionAccess(
   if (matches?.length !== 1 || typeof sub?.gives_access !== 'boolean') {
     throw new RevenueCatUnavailable(items ? 200 : 404);
   }
-  if (!sub.gives_access) return false;
+  const result = { access: sub.gives_access, renewalStatus: sub.auto_renewal_status };
+  if (!sub.gives_access) return result;
   const entitlements = sub.entitlements?.items;
   if (
     !Array.isArray(entitlements) || !entitlements.some((e) => e?.lookup_key === premiumEntitlement)
   ) {
     throw new RevenueCatUnavailable(200);
   }
-  return true;
+  return result;
+}
+
+/** RevenueCat v2 reports renewal separately from access. A scheduled switch continues
+ * the subscription, but the current product stays in place until the renewal. */
+export function autoRenewOf(status: unknown): boolean | null {
+  switch (status) {
+    case 'will_renew':
+    case 'has_already_renewed':
+    case 'will_change_product':
+      return true;
+    case 'will_not_renew':
+    case 'will_pause':
+    case 'requires_price_increase_consent':
+      return false;
+    default:
+      return null;
+  }
 }
 
 /** Both v2 reads use customer_information:subscriptions:read. Null means 404. */
