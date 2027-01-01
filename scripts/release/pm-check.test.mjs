@@ -41,7 +41,7 @@ function fixture(t) {
 const groups = {
   internal: ['.github/workflows/ci.yml', 'scripts/release/legal-check.mjs',
     'scripts/ci/mac/trust.mjs', 'scripts/gates/lint.sh', 'scripts/checks/check.ts', 'docs/MAC_CI.md',
-    'docs/CI.md', 'docs/PM_CHECK.md', 'ops/tool', 'app/test/settings/settings_test.dart', 'app/test/fixtures/data.json'],
+    'docs/CI.md', 'docs/PM_CHECK.md', 'ops/tool', 'app/test/settings/settings_test.dart'],
   product: ['app/lib/list.dart', 'app/l10n/en.arb', 'app/lib/l10n/app.dart', 'site/content/index.md',
     'docs/connectors/claude-listing.md', 'docs/connectors/chatgpt-app.md', 'docs/screenshots/215/CAPTIONS.md',
     'marketing/post.md', 'marketing/store-screenshots/captions.yaml', 'marketing/store-listings/title.txt',
@@ -63,8 +63,8 @@ const groups = {
   screenshotSource: [
     'app/test/list/market_site_screenshot_test.dart', 'app/test/household/market_listing_test.dart',
     'app/test/feedback/feedback_screenshots_test.dart', 'app/test/core/store_listings_test.dart',
-    'app/test/store_capture_test.dart', 'app/test/list/list_preview.dart',
-    'app/test/design/market_fixture.dart', 'app/test/design/recording_art.dart',
+    'app/test/store_capture_test.dart', 'app/test/fixtures/data.json', 'app/test/list/item_targets.dart',
+    'app/test/demo/fixture_test.dart', 'app/test/demo/harness_test.dart', 'app/test/demo/fake_test.dart',
   ],
   sensitiveGolden: ['app/test/terms.png', 'app/test/design/goldens/consent.txt', 'app/test/onboarding/screen_golden_test.dart'],
   unknown: ['site/scripts/build.js', 'supabase/config.toml', 'app/fastlane/Fastfile', 'releases/releases.json',
@@ -81,18 +81,36 @@ for (const [rule, paths] of Object.entries(groups)) {
   });
 }
 
+test('individual store and website capture inputs remain uncertain', t => {
+  const { commit, check } = fixture(t);
+  commit({});
+  // Covers the fixtures in marketing/store-screenshots/market/source.mjs plus website and driver inputs.
+  for (const path of [
+    'app/test/household/market_listing_test.dart', 'app/test/list/market_site_screenshot_test.dart',
+    'app/test/list/fake_repository.dart', 'app/test/household/switcher_harness.dart',
+    'app/test/list/list_preview.dart', 'app/test/design/recording_art.dart',
+    'app/test/design/market_fixture.dart', 'app/test/design/shell_harness.dart',
+    'app/test_driver/paywall_review.dart', 'app/test_driver/main_marionette.dart',
+    'app/test_driver/scripted_speech.dart', 'app/test_driver/new/probe_test.dart',
+  ]) {
+    commit({ [path]: path });
+    assert.deepEqual(check('pm_uncertain').reasons, [{ path, rule: 'screenshotSource' }]);
+  }
+});
+
 test('Release Guard public copy and listing plan need review even alongside internal tooling', t => {
   const { commit, check } = fixture(t);
   commit({});
   const internal = 'ops/release-guard/lib/ci.mjs';
   commit({ [internal]: 'initial' });
   check('pm_not_required');
-  for (const name of ['repair-pr.mjs', 'record.mjs', 'store-listing.json']) {
-    const path = 'ops/release-guard/lib/' + name;
+  for (const name of ['lib/repair-pr.mjs', 'lib/record.mjs', 'lib/store-listing.json',
+    'public/index.html', 'public/inbox.js', 'public/nested/page.html']) {
+    const path = 'ops/release-guard/' + name;
     commit({ [path]: name });
     assert.deepEqual(check('pm_uncertain').reasons, [{ path, rule: 'publicOrLegal' }]);
   }
-  check('pm_uncertain', 'HEAD~4');
+  check('pm_uncertain', 'HEAD~7');
 });
 
 test('unlisted scripts and docs each default to uncertain', t => {

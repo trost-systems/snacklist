@@ -10,7 +10,7 @@ const product = [
 // New script areas and nested docs need review unless explicitly exempted.
 const internalPrefixes = [
   '.github/workflows/', 'scripts/ci/', 'scripts/gates/', 'scripts/release/',
-  'scripts/checks/', 'ops/', 'app/test/',
+  'scripts/checks/', 'ops/',
 ];
 // Exclude public copy, its generators and the plan that selects the reviewed store listing.
 const exceptions = new Set([
@@ -33,6 +33,8 @@ function ruleFor(path, binary) {
   if (/^docs\/screenshots\/.*\/CAPTIONS\.md$/i.test(path)) return 'product';
   if (/^app\/ios\/.*\.lproj\//.test(path) || /\.(xcstrings|strings|stringsdict)$/.test(path) ||
       /^app\/android\/(?:.*\/)?strings[^/]*\.xml$/.test(path)) return 'product';
+  if (path.startsWith('ops/release-guard/public/')) return 'publicOrLegal';
+  if (path.startsWith('app/test_driver/')) return 'screenshotSource';
   if (binary) return 'binary';
   if (/^docs\/[^/]+\.md$/i.test(path) && !internalDocs.has(path)) return 'publicOrLegal';
   if (exceptions.has(path) || /^docs\/(consent|legal|store|public|api|voice|guides?|emails?|listings?)\//.test(path) ||
@@ -43,9 +45,14 @@ function ruleFor(path, binary) {
       /consent|privacy|legal|terms|cookie|billing|refund|telemetry|onboarding|paywall|premium|purchase|subscription|settings|analytics|auth|login|permission|tracking|checkout|pricing/i.test(path)) {
     return 'sensitiveGolden';
   }
-  // Flutter tests and their fixtures render images for the site and store listings.
-  if (/^app\/test\/(?:.*\/)?[^/]*(?:screenshot|listing|store|preview|market_|recording_art)[^/]*\.dart$/i.test(path)) {
-    return 'screenshotSource';
+  // Store and website captures reuse helpers and data throughout app/test.
+  // Only ordinary test cases qualify for the internal exemption.
+  if (path.startsWith('app/test/')) {
+    if (!path.endsWith('_test.dart') ||
+        /screenshot|listing|store|preview|market_|recording_art|fixture|harness|fake/i.test(path)) {
+      return 'screenshotSource';
+    }
+    return 'internal';
   }
   if (internalDocs.has(path) || internalPrefixes.some(prefix => path.startsWith(prefix))) return 'internal';
   return 'unknown';
