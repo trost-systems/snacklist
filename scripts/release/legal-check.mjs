@@ -5,9 +5,11 @@ import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
+import { crc32, inflateSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
+import { matchesLegalPath } from './legal-paths.mjs';
 
 // A. A name pattern cannot identify every section 4.6 SDK. Only admit known
 // non-SDK registry identities. Unknown names, scopes, aliases and case variants
@@ -345,34 +347,68 @@ function github(...args) {
 
 function prContext(base, head, number) {
   if (!sha(head)) return;
+  let eventPR;
   const env = process.env;
   if (env.GITHUB_ACTIONS || env.GITHUB_EVENT_NAME || env.GITHUB_EVENT_PATH) {
     if (env.GITHUB_EVENT_NAME !== 'pull_request' || env.GITHUB_REPOSITORY !== repository) return;
     const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
     const pr = event.pull_request;
+    eventPR = pr;
     if (event.repository.full_name !== repository || pr.number !== event.number ||
-        pr.base.repo.full_name !== repository || pr.base.sha !== base || pr.head.sha !== head ||
+        pr.base.repo.full_name !== repository || pr.head.sha !== head ||
         (number !== undefined && number !== event.number)) return;
     number = event.number;
   }
   if (!Number.isSafeInteger(number) || number < 1) return;
   const oids = text(run(['rev-list', base + '..' + head])).trim().split('\n');
-  return { number, base, head, oids, gh: github };
+  const mergeBases = text(run(['merge-base', '--all', base, head])).trim();
+  return { number, base, head, oids, eventPR, mergeBases, gh: github };
 }
 
-function verified({ number, base, head, oids, gh }) {
+// gh presents GitHub Apps as app/name and REST uses name[bot].
+// Only matching, positively identified non-Dependabot authors qualify for FL-1.
+function otherAuthor(author, user) {
+  if (typeof author?.login !== 'string' || typeof user?.login !== 'string') return false;
+  const name = author.login.replace(/^app\//i, '').replace(/\[bot\]$/i, '');
+  if (!/^[\w-]+$/.test(name) || /^dependabot$/i.test(name)) return false;
+  if (author.is_bot === true) return user.type === 'Bot' && user.login === name + '[bot]';
+  return author.is_bot === false && user.type === 'User' && author.login === name && user.login === name;
+}
+
+// A newer main is equivalent only if it yields the same unambiguous diff.
+function uiBase(recorded, base, head, mergeBases) {
+  if (recorded.ref !== 'main' || !sha(recorded.sha)) return false;
+  if (mergeBases !== undefined && !sha(mergeBases)) return false;
+  if (recorded.sha === base) return true;
+  if (text(run(['rev-parse', '--is-shallow-repository'])).trim() !== 'false') return false;
+  run(['merge-base', '--is-ancestor', recorded.sha, base]);
+  const common = ref => text(run(['merge-base', '--all', ref, head])).trim();
+  const current = mergeBases ?? common(base);
+  return sha(current) && current === common(recorded.sha);
+}
+
+function provenance({ number, base, head, oids, eventPR, mergeBases, gh }) {
   if (!Number.isSafeInteger(number) || number < 1 || !sha(base) || !sha(head) ||
-      !Array.isArray(oids) || !oids.length || !oids.every(sha) || !oids.includes(head)) return false;
+      !Array.isArray(oids) || !oids.length || !oids.every(sha) || !oids.includes(head)) throw new Error('invalid context');
   const view = gh('pr', 'view', String(number), '--repo', 'github.com/' + repository,
     '--json', 'author,commits,number,url,headRefOid');
   if (view.number !== number || view.url !== `https://github.com/${repository}/pull/${number}` ||
-      view.headRefOid !== head || view.author.is_bot !== true || view.author.login !== 'app/dependabot') return false;
+      view.headRefOid !== head || !view.author.login) throw new Error('invalid PR');
 
   const api = path => gh('api', '--hostname', 'github.com', 'repos/' + repository + '/' + path);
   const pr = api('pulls/' + number);
   if (pr.number !== number || pr.base.repo.full_name !== repository || pr.head.repo.full_name !== repository ||
-      pr.base.sha !== base || pr.head.sha !== head || !dependabot(pr.user)) return false;
+      pr.head.sha !== head) return;
+  if (otherAuthor(view.author, pr.user)) {
+    if (eventPR && (eventPR.head.repo.full_name !== repository || !uiBase(eventPR.base, base, head, mergeBases))) return;
+    return uiBase(pr.base, base, head, mergeBases) ? 'other' : undefined;
+  }
+  if (pr.base.sha !== base || (eventPR && eventPR.base.sha !== base)) return;
+  if (view.author.is_bot !== true || view.author.login !== 'app/dependabot' || !dependabot(pr.user)) return;
+  if (verifiedCommits(view, pr, oids, head, api)) return 'dependabot';
+}
 
+function verifiedCommits(view, pr, oids, head, api) {
   // gh can truncate commits. Require the REST count and the exact local range.
   const remaining = new Set(oids);
   if (remaining.size !== oids.length || pr.commits !== oids.length || !Array.isArray(view.commits) ||
@@ -394,10 +430,109 @@ function verified({ number, base, head, oids, gh }) {
   return remaining.size === 0;
 }
 
+// FL-1. Path vetoes apply even to binary test fixtures and old names.
+const sensitivePath = /consent|privac|datenschutz|legal|impressum|imprint|terms|nutzungsbedingungen|paywall|premium|purchase|revenuecat|subscription|billing|refund|cookie|analytics|telemetry|posthog|firebase|resend|e-?mail|retention|oauth|xcprivacy/i;
+const goldenPath = path => /^app\/test\/.+\.png$/.test(path);
+const signature = Buffer.from('89504e470d0a1a0a', 'hex');
+
+// Flutter goldens use non-interlaced 8-bit RGBA. Accept only this chunk
+// sequence, with optional significant bits and sRGB intent, and no palette.
+function validGolden(bytes) {
+  if (!Buffer.isBuffer(bytes) || !bytes.subarray(0, 8).equals(signature)) return false;
+  let offset = 8;
+  function next(type) {
+    return bytes.toString('latin1', offset + 4, offset + 8) === type;
+  }
+  function chunk(type) {
+    if (!next(type)) throw new Error('unexpected PNG chunk');
+    const start = offset + 8;
+    const end = start + bytes.readUInt32BE(offset);
+    if (end + 4 > bytes.length || crc32(bytes.subarray(offset + 4, end)) !== bytes.readUInt32BE(end)) {
+      throw new Error('invalid PNG chunk');
+    }
+    offset = end + 4;
+    return bytes.subarray(start, end);
+  }
+
+  try {
+    const header = chunk('IHDR');
+    if (header.length !== 13 || !header.subarray(8).equals(Buffer.from([8, 6, 0, 0, 0]))) return false;
+    const width = header.readUInt32BE(0);
+    const height = header.readUInt32BE(4);
+    if (!width || !height || width * height > 16_777_216) return false;
+    if (next('sBIT') && !chunk('sBIT').equals(Buffer.from([8, 8, 8, 8]))) return false;
+    if (next('sRGB')) {
+      const intent = chunk('sRGB');
+      if (intent.length !== 1 || intent[0] > 3) return false;
+    }
+    const parts = [];
+    do { parts.push(chunk('IDAT')); } while (next('IDAT'));
+    if (chunk('IEND').length || offset !== bytes.length) return false;
+
+    const compressed = Buffer.concat(parts);
+    const stride = 1 + width * 4;
+    const expected = stride * height;
+    const { buffer, engine } = inflateSync(compressed, { info: true, maxOutputLength: expected });
+    if (engine.bytesWritten !== compressed.length || buffer.length !== expected) return false;
+    for (let i = 0; i < expected; i += stride) {
+      if (buffer[i] > 4) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function goldenChange({ status, paths, patch, undecidable, oldPng, newPng }) {
+  if (undecidable !== 'cannot inspect file: binary file' || !/^diff --git .+\n/.test(patch)) return false;
+  const move = /^[RC](?:100|0\d\d)$/.test(status);
+  if (paths.length !== (move ? 2 : 1)) return false;
+  let body = patch.slice(patch.indexOf('\n') + 1);
+  if (move) {
+    const kind = status[0] === 'R' ? 'rename' : 'copy';
+    const header = 'similarity index ' + Number(status.slice(1)) + '%\n' +
+      kind + ' from ' + paths[0] + '\n' + kind + ' to ' + paths[1] + '\n';
+    if (!body.startsWith(header)) return false;
+    body = body.slice(header.length);
+  } else if (status === 'A' || status === 'D') {
+    const mode = status === 'A' ? 'new file' : 'deleted file';
+    if (!body.startsWith(mode + ' mode 100644\n')) return false;
+    body = body.slice(body.indexOf('\n') + 1);
+  } else if (status !== 'M') return false;
+  if (status !== 'A' && !validGolden(oldPng)) return false;
+  if (status !== 'D' && !validGolden(newPng)) return false;
+  if (move && status.endsWith('100')) return body === '' && oldPng.equals(newPng);
+  return /^index [a-f0-9]+\.\.[a-f0-9]+(?: 100644)?\nBinary files .+ and .+ differ\n$/.test(body);
+}
+
+function inspectUI(changes) {
+  if (!Array.isArray(changes) || !changes.length) {
+    return { decision: 'ask_legal', reasons: [{ path: null, trigger: 'no changes to inspect' }], reminders };
+  }
+  for (const { paths } of changes) {
+    if (!Array.isArray(paths)) throw new Error('missing paths');
+    for (const path of paths) {
+      if (typeof path !== 'string' || /[\0\r\n\\]|(?:^|\/)\.{0,2}(?:\/|$)/.test(path)) throw new Error('invalid path');
+      if (matchesLegalPath(path) || sensitivePath.test(path)) {
+        return { decision: 'ask_legal', reasons: [{ path, trigger: 'protected Legal path' }], reminders };
+      }
+    }
+  }
+  for (const change of changes) {
+    if (change.uiError || !change.paths.every(goldenPath) || !goldenChange(change)) {
+      const path = change.paths.at(-1);
+      return { decision: 'ask_legal', reasons: [{ path, trigger: 'outside verified PNG goldens' }], reminders };
+    }
+  }
+  return { decision: 'no_legal_review_needed', reasons: [{ path: null, trigger: 'ui_only: no legal input' }], reminders };
+}
+
 // Loose snapshots have no provenance. Tests supply a PR context with mocked gh responses.
 export function classify(changes, context) {
   try {
-    if (!context || !verified(context)) throw new Error('unverified');
+    const author = context && provenance(context);
+    if (author === 'other') return inspectUI(changes);
+    if (author !== 'dependabot') throw new Error('unverified');
   } catch {
     return { decision: 'ask_legal', reasons: [{ path: null, trigger: 'unverified Dependabot PR' }], reminders };
   }
@@ -442,6 +577,21 @@ function patchId(patch) {
   if (!patch.length) return null;
   return text(run(['patch-id', '--stable'], patch)).trim().split(/\s+/)[0] || null;
 }
+// Supplement the original evidence without changing Dependabot's errors,
+// hashes or decisions. A pure rename has no mode header in its patch.
+function collectUI(change, base, head, bytes, patch) {
+  const { status, paths } = change;
+  if (/^[RC]/.test(status)) {
+    for (const [ref, name] of [[base, paths[0]], [head, paths[1]]]) {
+      const entry = text(run(['--literal-pathspecs', 'ls-tree', '-z', ref, '--', name]));
+      if (!entry.startsWith('100644 blob ')) throw new Error('unexpected mode');
+    }
+  }
+  if (status !== 'A') change.oldPng = status === 'D' ? bytes : run(['cat-file', 'blob', base + ':' + paths[0]]);
+  if (status !== 'D') change.newPng = bytes;
+  change.patch = text(patch);
+}
+
 function collect(base, head) {
   const mergeBase = text(run(['merge-base', base, head || 'HEAD'])).trim();
   const range = head ? [mergeBase, head] : [mergeBase];
@@ -480,6 +630,10 @@ function collect(base, head) {
         if (change.status.startsWith('D')) bytes = run(['show', `${mergeBase}:${change.paths[0]}`]);
         else if (head) bytes = run(['show', `${head}:${path}`]);
         else bytes = readFileSync(path);
+        if (head && bytes.includes(0) && change.paths.every(goldenPath)) {
+          try { collectUI(change, mergeBase, head, bytes, patch); }
+          catch { change.uiError = true; }
+        }
         if (bytes.includes(0)) throw new Error('binary file');
         text(bytes);
         change.sha256 = createHash('sha256').update(bytes).digest('hex');
@@ -530,7 +684,8 @@ function main(argv) {
     try { context = prContext(base, head, number); } catch { /* Keep hashes for the Legal request. */ }
     const result = { ...classify(data.changes, context), 'merge_base': data.merge_base, 'patch_id': data.patch_id };
     if (hashes || result.decision === 'ask_legal') result.files = data.changes.map(({ paths, status, sha256, patch_id, undecidable }) => ({ paths, status, sha256: sha256 || null, patch_id: patch_id || null, ...(undecidable ? { error: undecidable } : {}) }));
-    console.log(json ? JSON.stringify(result, null, 2) : `${result.decision}\n${result.reasons.map(r => `${r.path}: ${r.trigger}`).join('\n')}\n${result.reminders.map(r => `Reminder: ${r}`).join('\n')}${result.files ? `\n${JSON.stringify(result.files, null, 2)}\nwhole patch-id: ${result.patch_id || 'unavailable'}` : ''}`);
+    const reasons = result.reasons.map(r => result.decision === 'no_legal_review_needed' ? r.trigger : `${r.path}: ${r.trigger}`);
+    console.log(json ? JSON.stringify(result, null, 2) : `${result.decision}\n${reasons.join('\n')}\n${result.reminders.map(r => `Reminder: ${r}`).join('\n')}${result.files ? `\n${JSON.stringify(result.files, null, 2)}\nwhole patch-id: ${result.patch_id || 'unavailable'}` : ''}`);
     return result.decision === 'ask_legal' ? 2 : 0;
   } catch (error) {
     const result = { decision: 'ask_legal', reasons: [{ trigger: error.message }] };

@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { crc32, deflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { writeFileSync, mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { chmodSync, mkdirSync, symlinkSync, writeFileSync, mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { classify as classifyPR } from './legal-check.mjs';
@@ -18,7 +19,7 @@ function fixture(number = 973, base = 'a'.repeat(40), head = 'c'.repeat(40), oid
     author: { login: 'app/dependabot', is_bot: true },
     commits: oids.map(oid => ({ oid, authors: [bot()] })),
   };
-  const pr = { number, user: bot(), base: { repo, sha: base }, head: { repo, sha: head }, commits: oids.length };
+  const pr = { number, user: bot(), base: { repo, ref: 'main', sha: base }, head: { repo, sha: head }, commits: oids.length };
   const commits = oids.map(sha => ({
     sha, author: bot(), committer: { login: 'web-flow', type: 'User' },
     commit: { committer: { name: 'GitHub', email: 'noreply@github.com' }, verification: { verified: true, reason: 'valid' } },
@@ -1218,4 +1219,538 @@ test('comparison diagnostics and issue list limits still require review', () => 
   const limit = '-' + query + '\n+' + query.replace('500', '250');
   assert.equal(check(['scripts/release/report.sh'], limit), legal);
   assert.equal(check(['scripts/release/report.sh'], limit + '\n+title="Buy now"'), legal);
+});
+
+function humanPR() {
+  const context = fixture();
+  context.view.author = { login: 'human', is_bot: false };
+  context.pr.user = { login: 'human', type: 'User' };
+  return context;
+}
+
+const screen = 'app/lib/list/list_screen.dart';
+const widgetTest = 'app/test/list/layout_test.dart';
+const recipe = '.cursor/skills/verify-snacklist/features/quick-add.md';
+const writers = '.cursor/skills/verify-snacklist/features/FEATURES-FOR-WRITERS.md';
+const layoutEdit = change([screen], [
+  " import 'package:app/l10n/app_localizations.dart';",
+  ' final text = l10n.title;',
+  ' final open = sheet.open;',
+  ' Container(',
+  '-  color: colors.paper,',
+  '+  color: open',
+  '+    ? colors.paper',
+  '+    : colors.paper.withValues(alpha: 0),',
+  ' );',
+].join('\n'));
+const testEdit = edit(widgetTest, "test('old row');", "test('new row');");
+const docEdit = edit(recipe, 'Tap the row.', 'Scroll to the last row.');
+function chunk(type, data = []) {
+  const bytes = Buffer.alloc(12 + data.length);
+  bytes.writeUInt32BE(data.length);
+  bytes.write(type, 4);
+  bytes.set(data, 8);
+  bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4);
+  return bytes;
+}
+const signature = Buffer.from('89504e470d0a1a0a', 'hex');
+const header = (depth = 8, color = 6, compression = 0, filter = 0, interlace = 0) =>
+  chunk('IHDR', [0, 0, 0, 1, 0, 0, 0, 1, depth, color, compression, filter, interlace]);
+const image = (...chunks) => Buffer.concat([signature, ...chunks, chunk('IEND')]);
+const pixels = (...data) => chunk('IDAT', deflateSync(Buffer.from(data)));
+const png = red => image(header(), pixels(0, red, 0, 0, 255));
+const golden = {
+  oldPng: png(1), newPng: png(2),
+  status: 'M', paths: ['app/test/design/goldens/list.png'],
+  undecidable: 'cannot inspect file: binary file',
+  patch: 'diff --git a/x b/x\nindex abc..def 100644\nBinary files a/x and b/x differ\n',
+};
+const uiReasons = [{ path: null, trigger: 'ui_only: no legal input' }];
+
+test('FL-1 keeps failed Dependabot provenance and uncertain authors out of the UI skip', () => {
+  for (const mutate of [
+    f => { f.commits[0].commit.verification.verified = false; },
+    f => { f.commits[0].author = humanPR().pr.user; },
+    f => { f.view.commits[0].authors = [humanPR().pr.user]; },
+    f => { f.pr.commits++; },
+    f => { f.pr.user = humanPR().pr.user; },
+    f => { f.view.author = humanPR().view.author; },
+    f => { f.view.author.is_bot = false; },
+  ]) {
+    const context = fixture();
+    mutate(context);
+    assertUnverified(context);
+  }
+  for (const mutate of [
+    f => { f.view.author = null; },
+    f => { f.pr.user = null; },
+    f => { f.pr.user.login = ''; },
+    f => { f.pr.head.sha = f.base; },
+    f => { f.pr.user.login = 'someone-else'; },
+    f => { delete f.view.author.is_bot; },
+    f => { delete f.pr.user.type; },
+    f => {
+      f.view.author = { login: 'dependabot', is_bot: true };
+      f.pr.user = { login: 'dependabot[bot]', type: 'Bot' };
+    },
+    f => { f.gh = () => f.view; },
+  ]) {
+    const context = humanPR();
+    mutate(context);
+    assertUnverified(context);
+  }
+
+  function assertUnverified(context) {
+    const result = classifyPR([golden], context);
+    assert.equal(result.decision, legal);
+    assert.deepEqual(result.reasons, [{ path: null, trigger: 'unverified Dependabot PR' }]);
+  }
+});
+
+test('FL-1 admits a UI change when both sources identify a human or another bot', () => {
+  for (const login of ['human', 'petertrost-bot', 'app/example']) {
+    const context = humanPR();
+    const bot = login.startsWith('app/');
+    context.view.author = { login, is_bot: bot };
+    context.pr.user = bot ? { login: 'example[bot]', type: 'Bot' } : { login, type: 'User' };
+    const result = classifyPR([golden], context);
+    assert.equal(result.decision, safe, login);
+    assert.deepEqual(result.reasons, uiReasons);
+  }
+});
+
+test('FL-1 admits decoded PNG goldens with an audit reason and leaves Dependabot unchanged', () => {
+  const result = classifyPR([golden], humanPR());
+  assert.equal(result.decision, safe);
+  assert.deepEqual(result.reasons, uiReasons);
+  assert.equal(classifyPR([golden]).decision, legal);
+  assert.deepEqual(classify([testEdit]).reasons,
+    [{ path: widgetTest, trigger: 'outside the dependency and action ref exceptions' }]);
+  assert.deepEqual(classify([golden]).reasons, [{ path: golden.paths[0], trigger: golden.undecidable }]);
+});
+
+function blocked(item) {
+  assert.equal(classifyPR([golden, item], humanPR()).decision, legal, JSON.stringify(item));
+}
+
+const radius = n => 'final box = BoxDecoration(borderRadius: BorderRadius.circular(' + n + '));\n';
+const radiusEdit = edit(screen, radius(4), radius(8));
+
+test('FL-1 rejects all radius edits, including a branch revealing imported copy', () => {
+  blocked(radiusEdit);
+  blocked(edit(widgetTest, radius(4), radius(8)));
+  const caption = n => "import 'note.dart';\nWidget caption() {\n" + radius(n) +
+    'if (box.borderRadius == BorderRadius.circular(8)) return notice();\nreturn const SizedBox.shrink();\n}';
+  blocked(edit('app/lib/caption.dart', caption(4), caption(8)));
+});
+
+test('FL-1 requires a complete RGBA PNG with exact scanlines on both sides', () => {
+  const data = pixels(0, 1, 2, 3, 4);
+  const stream = data.subarray(8, -4);
+  const first = chunk('IDAT', stream.subarray(0, 3));
+  const last = chunk('IDAT', stream.subarray(3));
+  const metadata = chunk('sRGB', [0]);
+  const valid = image(header(), chunk('sBIT', [8, 8, 8, 8]), metadata, first, last);
+  assert.deepEqual(classifyPR([{ ...golden, newPng: valid }], humanPR()).reasons, uiReasons);
+  const corrupt = Buffer.from(data);
+  corrupt[8] ^= 1;
+  for (const invalid of [
+    image(header(1), data), image(header(), pixels(0, 1, 2, 3, 4, 5, 6, 7, 8)),
+    image(header(), pixels(0, 1, 2, 3)), image(header(), pixels(5, 1, 2, 3, 4)),
+    image(header(8, 3), data), image(header(8, 6, 1), data), image(header(8, 6, 0, 1), data),
+    image(header(8, 6, 0, 0, 1), data), image(header(), chunk('PLTE', [0, 0, 0]), data),
+    image(header(), header(), data), image(metadata, header(), data), image(header()),
+    image(header(), first, metadata, last), image(header(), corrupt), image(header(), first),
+    image(header(), data, data), image(header(), data, chunk('IEND')), valid.subarray(1),
+  ]) {
+    blocked({ ...golden, oldPng: invalid });
+    blocked({ ...golden, newPng: invalid });
+  }
+});
+
+test('FL-1 rejects malformed snapshots and non-layout numeric tokens', () => {
+  blocked(edit(widgetTest, 'const x = 1;', 'const x = (1;'));
+  const invalid = 'const x = (1;\n';
+  blocked(edit(widgetTest, invalid + radius(4), invalid + radius(8)));
+  blocked(edit(screen, radius(4) + 'const x = 1;', radius(8) + 'const x = 2;'));
+  blocked(edit(screen, '// ' + radius(4), '// ' + radius(8)));
+  const payload = n => 'void main() { submit(BoxDecoration(borderRadius: BorderRadius.circular(' + n + '))); }';
+  blocked(edit(widgetTest, payload(4), payload(8)));
+});
+
+test('FL-1 excludes imported notices, theme getters and lazy side effects', () => {
+  blocked(change(['app/lib/caption.dart'], [
+    " import 'note.dart';", ' Widget caption() {', '   final info = notice();',
+    '   return SizedBox(', '-    height: 0,', '+    height: 80,', '     child: info,', '   );', ' }',
+  ].join('\n')));
+  blocked(change([screen], [
+    " Color get accent { analytics.track('render'); return Colors.red; }",
+    ' final box = Container(', '-  color: theme.paper,', '+  color: theme.accent,', ' );',
+  ].join('\n')));
+  blocked(change([screen], [
+    " late final bool ready = analytics.track('shown') == true;",
+    ' final box = Container(', '-  width: 10,', '+  width: ready ? 10 : 20,', ' );',
+  ].join('\n')));
+  for (const prop of ['width', 'height', 'opacity', 'alpha', 'left', 'top', 'spacing']) {
+    blocked(edit(screen, 'final box = Container(' + prop + ': 0);', 'final box = Container(' + prop + ': 1);'));
+  }
+  for (const item of [testEdit, docEdit, layoutEdit]) blocked(item);
+});
+
+test('FL-1 blocks dependency, configuration and executable files and invalid PNG evidence', () => {
+  blocked(change(['app/test/harness/pubspec.yaml'], ' dependencies:\n+  mixpanel_flutter: ^2.3.0'));
+  for (const name of ['pubspec.lock', 'package.json', '.dart_tool/package_config.json', 'tool.sh', 'blob.bin']) {
+    blocked(edit('app/test/harness/' + name, 'old', 'new'));
+    for (const status of ['C100', 'R100']) {
+      const kind = status === 'C100' ? 'copy' : 'rename';
+      const paths = ['app/test/harness/' + name, golden.paths[0]];
+      for (const pair of [paths, [...paths].reverse()]) {
+        blocked({ ...golden, paths: pair, status, newPng: golden.oldPng, patch:
+          'diff --git a/x b/x\nsimilarity index 100%\n' + kind + ' from ' + pair[0] + '\n' + kind + ' to ' + pair[1] + '\n' });
+      }
+    }
+  }
+  for (const invalid of [undefined, Buffer.from([0, 1, 2]), golden.newPng.subarray(0, -1),
+    Buffer.concat([golden.newPng, Buffer.from('extra')])]) {
+    blocked({ ...golden, oldPng: invalid });
+    blocked({ ...golden, newPng: invalid });
+  }
+  blocked({ ...golden, patch: golden.patch.replace('100644', '100755') });
+  blocked({ ...radiusEdit, patch: radiusEdit.patch.replace('---', 'index abc..def 100755\n---') });
+});
+
+test('FL-1 binds both human and other bot PRs to the requested base and repository', () => {
+  for (const bot of [false, true]) {
+    for (const mutate of [
+      pr => { pr.head.repo = { full_name: 'fork/snacklist' }; },
+      pr => { pr.base.sha = pr.head.sha; },
+      pr => { pr.base.ref = 'release'; },
+    ]) {
+      const context = humanPR();
+      if (bot) {
+        context.view.author = { login: 'app/example', is_bot: true };
+        context.pr.user = { login: 'example[bot]', type: 'Bot' };
+      }
+      mutate(context.pr);
+      const result = classifyPR([golden], context);
+      assert.equal(result.decision, legal);
+      assert.deepEqual(result.reasons, [{ path: null, trigger: 'unverified Dependabot PR' }]);
+    }
+  }
+});
+
+test('FL-1 blocks indirect visibility and selection of sensitive copy', () => {
+  for (const [key, widget, before, after] of [
+    ['privacyNotice', 'Opacity', 'opacity: 0,', 'opacity: 1,'],
+    ['premiumTerms', 'Visibility', 'visible: false,', 'visible: true,'],
+    ['consent', 'Offstage', 'offstage: true,', 'offstage: false,'],
+    ['deletion', 'Container', 'child: Column(children: [if (hide) notice]),', 'child: Column(children: [if (show) notice]),'],
+    ['permission', 'Container', 'child: show ? notice : b,', 'child: show ? b : notice,'],
+    ['paywall', 'Container', 'color: colors.paper,', 'color: open ? colors.paper : colors.clear,'],
+    ['einwilligung', 'Container', 'color: colors.paper,', 'color: open && ready ? a : b,'],
+    ['datenschutz', 'Container', 'color: colors.paper,', 'color: open || ready ? a : b,'],
+  ]) blocked(change([screen], [
+    ' final notice = Text(l10n.' + key + ');', ' return ' + widget + '(',
+    '-  ' + before, '+  ' + after, ...(before.startsWith('child:') ? [] : ['   child: notice,']), ' );',
+  ].join('\n')));
+});
+
+test('FL-1 checks enclosing Dart calls, argument data and empty expressions', () => {
+  for (const [prefix, after, suffix] of [
+    ['await repository.upload(', 'user.phone,', ');'],
+    ['await repository.upload(', 'otherSample,', ');'],
+    ['submit(Padding(', 'padding: 8,', '));'],
+    ['submit(values: [', 'otherSample,', ']);'],
+    ['submit(\n   // previous sample;', 'otherSample,', ');'],
+    ['submit(values: {', 'key: otherSample,', '});'],
+    ['Padding(', 'padding: user.phone,', ');'],
+    ['Padding(', 'padding: user.address,', ');'],
+    ['Padding(value: user.phone,', 'padding: 8,', ');'],
+  ]) blocked(change([screen], ' ' + prefix + '\n-  sample,\n+  ' + after + '\n ' + suffix));
+  const nested = change([screen], ' return Padding(\n   child: Container(\n-    padding: 8,\n+    padding: 12,\n   ),\n );');
+  blocked(nested);
+  blocked(edit(screen, 'const x = 1;', 'const x = ;'));
+  blocked(edit(screen, 'padding: 1,', 'padding: ,'));
+});
+
+test('FL-1 blocks price and platform availability wording in tests and docs', () => {
+  for (const path of [widgetTest, recipe]) {
+    for (const text of ['at least 18', 'Facebook', 'Stripe', 'CAD', 'JPY', 'NZD', 'for nothing', 'umsonst', 'gratis',
+      '5 dollars', 'per month', '18 or older', 'Microsoft', 'no cost',
+      'kostenlos', 'dollar', 'euro', 'pound', 'ab 18', 'pro Monat', 'Only 4.99 GBP', '4,99', '5GBP', 'CHF5', 'CHF 5', '12 USD', '9 EUR', '£ 5', '5 £',
+      '€ 2', '2 €', '$ 3', '3 $', 'Available on iOS', 'available', 'availability', 'iOS', 'Android',
+      'App Store', 'Google Play', 'Play Store', 'erhältlich', 'verfügbar', 'demnächst']) {
+      const value = "return Text('" + text + "');";
+      blocked(edit(path, "return Text('OK');", value));
+      blocked(edit(path, value, "return Text('OK');"));
+    }
+  }
+});
+
+test('FL-1 requires a layout argument boundary and complete Dart expressions', () => {
+  blocked(change([screen], ' final box = Container(\n   height: 10\n+  width: 9,\n );'));
+  blocked(change([screen], ' final box = Container(\n   height: 10\n \n+  width: 9,\n );'));
+  const valid = change([screen], ' final box = Container(\n   height: 10,\n+  width: 9,\n );');
+  blocked(valid);
+  for (const line of ['const x = ;', 'const x = ,', 'const x = 1 + ;', 'f(1 * , 2);', 'f(1 && , 2);']) {
+    blocked(edit(widgetTest, 'const x = 1;', line));
+  }
+});
+
+test('FL-1 rejects ternaries even with declared conditions', () => {
+  const withCondition = declaration => change([screen], [
+    ' ' + declaration, ' return Container(', '-  color: colors.paper,',
+    '+  color: upload ? colors.paper : colors.ink,', ' );',
+  ].join('\n'));
+  for (const declaration of [
+    '', 'bool get upload { api.post<void>(route, payload); return true; }',
+    'bool upload() => true;', '// bool upload = true;', "final text = 'bool upload = true;';",
+    'bool upload = true; bool get upload => true;', 'final upload = () => true;',
+  ]) blocked(withCondition(declaration));
+  for (const declaration of [
+    'bool upload = false;', 'final upload = state.ready;', 'final bool upload;',
+    'Widget build({required bool upload}) {\n   final colors = palette;',
+    'Example({required this.upload});',
+  ]) {
+    blocked(withCondition(declaration));
+  }
+});
+
+test('FL-1 rejects even plain comment changes in sensitive Dart tests', () => {
+  const notice = ' final notice = Text(l10n.privacyNotice);\n';
+  blocked(change([widgetTest], ' final plain = Text(l10n.title);\n' + notice + '-return plain;\n+return notice;'));
+  blocked(change([widgetTest], notice + ' return SizedBox(\n-  height: 0,\n+  height: 80,\n   child: notice,\n );'));
+  blocked(change([widgetTest], notice + '-old;\n+updated;'));
+  const comments = change([widgetTest], notice + '-// old comment\n+// new comment');
+  blocked(comments);
+});
+
+test('FL-1 screens personal fields, recipients and hosts across eligible text files', () => {
+  blocked(edit('app/test/fixture.json', '{"phone":"123"}', '{"phone":"456"}'));
+  blocked(edit(widgetTest, 'final recipients = [oldTeam];', 'final recipients = [newTeam];'));
+  blocked(edit(widgetTest, "Uri.parse('//a.example.org')", "Uri.parse('//ingest.stripe.com')"));
+  for (const path of [widgetTest, 'app/test/goldens/metadata.json', recipe]) {
+    for (const text of ['phone', 'email', 'address', 'birthDate', 'first_name', 'displayName', '"name": "Ada"',
+      'recipient', 'example.shop', 'https://example.net', 'http://example.org', '//host', 'ingest.example.io', 'example.dev']) {
+      blocked(edit(path, 'row', text));
+      blocked(edit(path, text, 'row'));
+    }
+  }
+  blocked(edit(screen, '// old', '// send to example.org'));
+});
+
+test('FL-1 rejects new expressions and changes of property or widget', () => {
+  for (const [before, after] of [
+    ['return api.post<void>(route, sample);', 'return api.post<void>(route, payload);'],
+    ['const x = 1;', 'const x = 1 + ;'],
+    ['const x = 1;', 'const x = ;'],
+    ['const x = 1;', 'const x = 2;'],
+    ['return false;', 'return true;'],
+    ['value = 1;', 'value = 2;'],
+    ['color: colors.paper,', 'color: api.post<void>(route, payload),'],
+    ['color: colors.paper,', 'color: open ? colors.paper : other,'],
+    ['color: colors.paper,', 'color: colors.paper.withValues(alpha: value),'],
+    ['padding: 4,', 'padding: EdgeInsets.all(foo()),'],
+    ['padding: 4,', 'padding: 1 + ,'],
+    ['opacity: 1,', 'opacity: enabled,'],
+    ['? colors.paper', '? colors.border'],
+  ]) {
+    blocked(edit(screen, before, after));
+    blocked(edit(screen, after, before));
+  }
+  for (const line of ['color: colors.paper.withOpacity(.5),', 'color: theme.colorScheme.primary,',
+    'color: open ? colors.paper : colors.ink.withValues(alpha: 0),', 'elevation: 3,',
+    'padding: const EdgeInsets.all(8),', 'margin: EdgeInsets.symmetric(horizontal: 6, vertical: 2),',
+    'padding: EdgeInsets.only(left: 4),', 'padding: EdgeInsets.fromLTRB(2, 4, 2, 4),',
+    'const SizedBox(width: 4, height: 6),', 'Padding(padding: EdgeInsets.all(4)),',
+    'borderRadius: BorderRadius.circular(12),', 'color: Color(0xff00ff00),']) {
+    const item = change([screen], ' final open = sheet.open;\n Container(\n-padding: 8,\n+' + line + '\n );');
+    blocked(item);
+  }
+  const wrapped = change([screen], ' final open = sheet.open;\n Container(\n-color: colors.paper,\n+color: open\n+  ? colors.paper\n+  : colors.paper.withValues(alpha: 0),\n );');
+  blocked(wrapped);
+});
+
+test('FL-1 inspects sensitive rendering and enclosing calls in Dart tests', () => {
+  blocked(change([widgetTest], [
+    ' final banner = Opacity(', '-  opacity: 0,', '+  opacity: 1,',
+    '   child: Text(l10n.privacyNotice),', ' );',
+  ].join('\n')));
+  for (const line of ['visible: showBanner,', 'offstage: hide,', 'if (ok) banner,', 'child: ok ? banner : other,']) {
+    blocked(change([widgetTest], ' final banner = Text(l10n.consentNotice);\n-old,\n+' + line));
+  }
+  for (const call of ['repository.upload', 'api.post<void>', 'http.get', 'prefs.setString',
+    'permissions.request', 'analytics.capture']) {
+    blocked(change([widgetTest], ' await ' + call + '(\n-  sample,\n+  payload,\n );'));
+  }
+  for (const call of ['repository.upload', 'expect']) {
+    blocked(change([widgetTest], ' await ' + call + '(\n-  sample,\n+  user.phone,\n );'));
+  }
+  const rows = change([widgetTest], ' void main() {\n+  expect(find.byType(Row), findsOneWidget);\n }');
+  const groceries = change([widgetTest], " final items = [\n   'Kaffee',\n+  'Glühbirnen',\n ];");
+  blocked(rows);
+  blocked(groceries);
+});
+
+test('FL-1 checks both sides of Dart edits and multiline context', () => {
+  for (const line of [
+    "Text('label')", 'Text("label")', "r'raw'", '"""hello"""', "'$name'", "// don't",
+    'l10n.title', 'AppLocalizations.of(context)', 'analytics.track(event)', 'sendEvent()',
+    'http.get(uri)', 'client.get(uri)', 'prefs.setInt(key, value)', 'Dio().get(uri)', 'SharedPreferences.getInstance()', 'shared_preferences',
+    'Permission.camera.request()', 'permission_handler', 'Geolocator.getPosition()', 'microphone.start()',
+    'supabase.from(table)', 'deviceCache.clear()', 'secureStorage.read()', 'MethodChannel(name)',
+    'launchUrl(uri)', 'log(user)', 'logger.info(data)', 'posthog.capture()', 'Sentry.report()',
+    'Firebase.initializeApp()', 'import foo', 'export foo', 'part of foo',
+  ]) {
+    blocked(edit(screen, 'color: colors.paper,', line));
+    blocked(edit(screen, line, 'color: colors.paper,'));
+  }
+  blocked(edit(screen, 'padding: 4,', 'padding: fetchValue(),'));
+  for (const [prefix, suffix] of [
+    ["final s = '${", "}';"],
+    ["final s = r'''", "''';"], ['final s = """', '""";'],
+    ["import 'widgets.dart'", '  hide Other;'], ['final label = l10n', '  ;'],
+    ['analytics.track(', ');'],
+  ]) blocked(change([screen], ' ' + prefix + '\n-padding: 8,\n+padding: 12,\n ' + suffix));
+});
+
+test('FL-1 gives protected and out-of-scope paths priority, including moves', () => {
+  for (const path of [writers, 'app/lib/settings/view.dart', 'app/test/analytics/view.dart',
+    'app/test/Consent_form.png', 'app/test/e-mail_test.dart', 'app/test/l10n/x.dart',
+    'app/lib/list/strings.arb', 'app/lib/list/data.json', 'app/lib/list/generated_localizations.dart',
+    'docs/README.md', recipe + '.js', 'app/test/../other.dart']) {
+    blocked(edit(path, 'padding: 1,', 'padding: 2,'));
+    blocked({ ...golden, paths: [path] });
+    for (const status of ['R100', 'C100']) {
+      for (const paths of [[path, widgetTest], [widgetTest, path]]) {
+        const kind = status === 'R100' ? 'rename' : 'copy';
+        blocked({ paths, status, before: 'row', after: 'row', patch: 'diff --git a/x b/x\nsimilarity index 100%\n' +
+          kind + ' from ' + paths[0] + '\n' + kind + ' to ' + paths[1] + '\n' });
+      }
+    }
+  }
+  const realShape = [layoutEdit, docEdit, testEdit, golden, edit(writers, 'old', 'new')];
+  assert.deepEqual(classifyPR(realShape, humanPR()).reasons, [{ path: writers, trigger: 'protected Legal path' }]);
+});
+
+test('FL-1 blocks section 4 content even in tests and recipes', () => {
+  for (const path of [widgetTest, recipe]) {
+    for (const line of ['privacy', 'data sharing', 'age', 'accounts', 'deletion', 'prices', 'free',
+      'trials', 'subscriptions', 'refunds', 'brands', 'store availability', 'Datenschutz', 'Einwilligung',
+      'Konto löschen', 'kostenlos', 'Preis', 'Rückerstattung', 'ChatGPT', 'l10n.permissionTitle',
+      'consentDefault', '::: once', '::: until', 'once=1', 'until=2', 'releases/flags.json',
+      'accessKey', 'RLS', 'OAuth scopes', 'featureFlag', 'external host', 'AI services', 'log(user)']) {
+      blocked(edit(path, 'row', line));
+      blocked(edit(path, line, 'row'));
+    }
+    for (const line of ['// ignore: rule -- test fixture', '// ignore_for_file: rule -- test fixture', '// ast-grep-ignore', '/* eslint-disable */']) {
+      blocked(edit(path, 'row', line));
+    }
+  }
+});
+
+test('FL-1 fails closed on uncertain patches and missing or mismatched context', () => {
+  for (const item of [
+    { ...testEdit, patch: undefined }, { ...testEdit, patch: 'broken' },
+    { ...testEdit, patch: testEdit.patch.slice(0, -6) }, { ...testEdit, before: undefined },
+    { ...testEdit, after: testEdit.after + '\nextra' }, { ...testEdit, status: 'untracked' },
+    { ...testEdit, patch: testEdit.patch.replace('---', 'old mode 100644\nnew mode 100755\n---') },
+    { ...testEdit, undecidable: 'cannot inspect file' }, { ...golden, patch: '' },
+    { ...golden, undecidable: golden.undecidable + ' and more' },
+    { ...golden, patch: golden.patch.replace('100644', '120000') },
+    { ...golden, patch: golden.patch.replace('100644', '160000') },
+  ]) blocked(item);
+  assert.equal(classifyPR([], humanPR()).decision, legal);
+  const mismatch = humanPR();
+  mismatch.view.headRefOid = mismatch.base;
+  for (const context of [undefined, {}, mismatch, { ...humanPR(), gh() { throw new Error('offline'); } }]) {
+    assert.equal(classifyPR([golden], context).decision, legal);
+  }
+});
+
+test('FL-1 CLI checks Git additions, deletions, copies, moves and modes', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'legal-ui-'));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  const commit = () => {
+    git('add', '-A');
+    git('-c', 'user.name=Tester', '-c', 'user.email=test@example.com', 'commit', '-qm', 'fixture');
+    return git('rev-parse', 'HEAD');
+  };
+  try {
+    git('init', '-q');
+    mkdirSync(join(dir, 'app/test'), { recursive: true });
+    const write = (name, data) => writeFileSync(join(dir, 'app/test', name), data);
+    write('old.png', png(1));
+    write('move.png', png(2));
+    write('source.png', png(3));
+    const base = commit();
+    git('rm', 'app/test/old.png');
+    git('mv', 'app/test/move.png', 'app/test/moved.png');
+    write('copy.png', png(3));
+    write('new.png', png(4));
+    const head = commit();
+    let recorded;
+    let eventBase;
+    const eventPath = join(dir, '.git/event.json');
+    const run = (from, to, ...args) => {
+      const { view, pr } = fixture(42, recorded ?? from, to);
+      view.author = humanPR().view.author;
+      pr.user = humanPR().pr.user;
+      if (eventBase) writeFileSync(eventPath, JSON.stringify({
+        number: 42, repository: pr.base.repo, pull_request: { ...pr, base: { ...pr.base, sha: eventBase } },
+      }));
+      writeFileSync(join(dir, '.git/gh'), `#!/bin/sh
+case "$1" in
+  pr) echo '${JSON.stringify(view)}' ;;
+  api) echo '${JSON.stringify(pr)}' ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o700 });
+      return spawnSync(process.execPath, [join(process.cwd(), 'scripts/release/legal-check.mjs'),
+        '--base', from, '--head', to, ...args], { cwd: dir, encoding: 'utf8', env: {
+        ...process.env, PATH: join(dir, '.git') + ':' + process.env.PATH,
+        GITHUB_ACTIONS: '', GITHUB_REPOSITORY: pr.base.repo.full_name,
+        GITHUB_EVENT_NAME: eventBase ? 'pull_request' : '', GITHUB_EVENT_PATH: eventBase ? eventPath : '',
+      } });
+    };
+    const result = run(base, head, '--pr', '42', '--json');
+    assert.equal(result.status, 0, result.stdout);
+    assert.deepEqual(JSON.parse(result.stdout).reasons, uiReasons);
+    assert.match(run(base, head, '--pr', '42').stdout, /^ui_only: no legal input$/m);
+    assert.equal(run(base, head).status, 2);
+    chmodSync(join(dir, 'app/test/new.png'), 0o755);
+    write('new.png', png(5));
+    const mode = commit();
+    assert.equal(run(head, mode, '--pr', '42').status, 2);
+    symlinkSync('source.png', join(dir, 'app/test/link.png'));
+    assert.equal(run(mode, commit(), '--pr', '42').status, 2);
+    // Main advances independently while both GitHub sources still report base.
+    const tree = git('rev-parse', base + '^{tree}');
+    const branch = (...parents) => git('-c', 'user.name=Tester', '-c', 'user.email=test@example.com',
+      'commit-tree', tree, ...parents.flatMap(parent => ['-p', parent]), '-m', 'main');
+    const newer = branch(base);
+    const advanced = branch(head);
+    recorded = base;
+    assert.equal(run(newer, head, '--pr', '42').status, 0);
+    eventBase = base;
+    assert.equal(run(newer, head).status, 0);
+    eventBase = head;
+    assert.equal(run(newer, head).status, 2);
+    eventBase = undefined;
+    recorded = newer;
+    assert.equal(run(base, head, '--pr', '42').status, 2);
+    recorded = 'e'.repeat(40);
+    assert.equal(run(newer, head, '--pr', '42').status, 2);
+    recorded = base;
+    const next = branch(head, base);
+    assert.equal(run(advanced, next, '--pr', '42').status, 2);
+    // Two independent merges share two best ancestors.
+    const left = branch(newer, head);
+    const right = git('-c', 'user.name=Tester', '-c', 'user.email=test@example.com',
+      'commit-tree', git('rev-parse', head + '^{tree}'), '-p', head, '-p', newer, '-m', 'cross');
+    assert.equal(git('merge-base', '--all', left, right).split('\n').length, 2);
+    assert.equal(run(left, right, '--pr', '42').status, 2);
+    recorded = left;
+    assert.equal(run(left, right, '--pr', '42').status, 2);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
