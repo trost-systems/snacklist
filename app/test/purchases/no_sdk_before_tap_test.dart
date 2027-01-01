@@ -125,6 +125,7 @@ void main() {
     expect(native.calls.first.arguments, containsPair('appUserId', 'peter'));
   });
 
+  late FakeEntitlementsSource subscribedRows;
   Future<AppLocalizations> subscribed(
     WidgetTester tester, {
     bool monthly = false,
@@ -141,7 +142,7 @@ void main() {
     await tester.pumpAndSettle();
     final now = DateTime.now();
     native.expiration = now.add(Duration(days: monthly ? 30 : 200));
-    more.purchases.rows
+    subscribedRows = more.purchases.rows
       ..userRows['peter'] = [
         if (monthly) monthlyRow(from: now) else yearlyRow(from: now),
       ]
@@ -193,6 +194,40 @@ void main() {
     ]);
     expect(find.text(l10n.premiumStatusEnds(end)), findsOneWidget);
     expect(key('premium-manage'), findsOneWidget);
+  });
+
+  testWidgets('server renewal wins while CustomerInfo still says cancelled', (
+    tester,
+  ) async {
+    final l10n = await subscribed(tester);
+    final end = native.expiration!;
+    final rows = subscribedRows;
+    final row = rows.userRows['peter']!.single;
+    native.willRenew = false;
+    await native.notifyCustomerInfo();
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.premiumStatusEnds(end)), findsOneWidget);
+
+    row['auto_renew'] = false;
+    rows.change();
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.premiumStatusEnds(end)), findsOneWidget);
+
+    row['auto_renew'] = true;
+    rows.change();
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.premiumStatusRenews(end)), findsOneWidget);
+    resume(tester);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.premiumStatusRenews(end)), findsOneWidget);
+
+    native.willRenew = true;
+    await native.notifyCustomerInfo();
+    await tester.pumpAndSettle();
+    native.willRenew = false;
+    await native.notifyCustomerInfo();
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.premiumStatusEnds(end)), findsOneWidget);
   });
 
   testWidgets('CustomerInfo listener updates the active monthly plan', (

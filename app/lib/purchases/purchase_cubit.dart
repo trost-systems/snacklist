@@ -100,6 +100,9 @@ class PurchaseCubit(
   RevenueCatUserId? _user;
   Timer? _unlockTimeout;
   RenewalWatch? _watch;
+  // Once Supabase has recorded a cancellation, its next renewal wins
+  // until CustomerInfo catches up and can report a new cancellation.
+  SubscriptionPeriod? _confirmedCancellation;
   AppLifecycleListener? _lifecycle;
 
   void _watchRenewals(RevenueCatUserId user) {
@@ -108,6 +111,10 @@ class PurchaseCubit(
       return;
     }
     _watch = store.watchCancellations(user, (cancellations) {
+      if (!cancellations.contains(_confirmedCancellation)) {
+        _confirmedCancellation = null;
+      }
+      _confirmCancellation(cancellations);
       emit(
         PurchaseState(
           noSale: state.noSale,
@@ -126,22 +133,38 @@ class PurchaseCubit(
     _lifecycle = null;
     _watch?.dispose();
     _watch = null;
+    _confirmedCancellation = null;
   }
 
-  /// Only the buyer's matching paid period can override a lagging renewal
-  /// flag. Supabase still decides access, expiry and what can be bought.
-  bool get subscriptionEnding => switch (_entitlements.ownPremium) {
+  SubscriptionPeriod? get _ownPeriod => switch (_entitlements.ownPremium) {
     ActivePremium(
       source: PremiumSource.yearly,
       :final monthly,
       expiresAt: final end?,
     ) =>
-      state.cancellations.contains((
+      (
         plan: monthly ? PremiumPlan.monthly : PremiumPlan.yearly,
         endSeconds: end.millisecondsSinceEpoch ~/ 1000,
-      )),
-    _ => false,
+      ),
+    _ => null,
   };
+
+  void _confirmCancellation(Set<SubscriptionPeriod> cancellations) {
+    if (_entitlements.ownPremium case ActivePremium(renews: false)) {
+      final period = _ownPeriod;
+      if (cancellations.contains(period)) {
+        _confirmedCancellation = period;
+      }
+    }
+  }
+
+  /// Only the buyer's matching paid period can override a lagging renewal
+  /// flag. Supabase still decides access, expiry and what can be bought.
+  bool get subscriptionEnding {
+    final period = _ownPeriod;
+    return period != _confirmedCancellation &&
+        state.cancellations.contains(period);
+  }
 
   /// The plan bought or restored last: the unlock it waits for.
   PremiumPlan _plan = PremiumPlan.yearly;
@@ -221,6 +244,7 @@ class PurchaseCubit(
   }
 
   void _onEntitlements() {
+    _confirmCancellation(state.cancellations);
     if ((state.flow is FlowUnlocking ||
             state.flow is FlowUnlockDelayed ||
             state.flow is FlowAwaitingApproval) &&
