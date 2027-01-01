@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const cli = fileURLToPath(new URL('./pm-check.mjs', import.meta.url));
+
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), 'pm-check-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  function commit(files) {
+    for (const [path, content] of Object.entries(files)) {
+      const file = join(cwd, path);
+      mkdirSync(dirname(file), { recursive: true });
+      if (content === null) rmSync(file);
+      else writeFileSync(file, content);
+    }
+    git('add', '-A');
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'change', '--allow-empty');
+    return git('rev-parse', 'HEAD');
+  }
+  function check(pm, base = 'HEAD^', head = 'HEAD') {
+    const result = spawnSync(process.execPath, [cli, '--base', base, '--head', head, '--pr', '42', '--json'],
+      { cwd, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.mode, 'report_only');
+    assert.equal(report.pm, pm);
+    assert.deepEqual(report.files, report.reasons.map(r => r.path).filter(Boolean));
+    return report;
+  }
+  return { git, commit, check };
+}
+
+const groups = {
+  internal: ['.github/workflows/ci.yml', 'scripts/release/legal-check.mjs', 'scripts/build.sh',
+    'docs/CI.md', 'ops/tool', 'app/test/settings/settings_test.dart', 'app/test/fixtures/data.json'],
+  product: ['app/lib/list.dart', 'app/l10n/en.arb', 'app/lib/l10n/app.dart', 'site/content/index.md',
+    'site/public/text', 'app/web/index.html', 'app/fastlane/metadata/en/title.txt',
+    'releases/changelog/v.json', '.cursor/skills/verify-snacklist/features/FEATURES-FOR-WRITERS.md'],
+  public_or_legal: ['docs/ANALYTICS.md', 'docs/PRIVACY_DATA_MAP.md', 'docs/consent/a', 'docs/legal/b',
+    'docs/store/c', 'docs/CHANGELOG.md', 'scripts/release/changelog.mjs', 'scripts/release/record.mjs',
+    'scripts/write-public-text.sh', 'scripts/store-screenshots.sh', 'scripts/hold-flip-draft.sh',
+    'scripts/waitlist/invite.ts', 'scripts/iap/product.ts', 'scripts/iap/apple_product.ts',
+    'scripts/iap/google_product.ts'],
+  sensitive_golden: ['app/test/terms.png', 'app/test/design/goldens/consent.txt', 'app/test/onboarding/screen_golden_test.dart'],
+  unknown: ['site/scripts/build.js', 'supabase/config.toml', 'app/fastlane/Fastfile', 'releases/releases.json',
+    'marketing/post.md', 'app/library/file', 'README.md'],
+};
+
+for (const [rule, paths] of Object.entries(groups)) {
+  test(rule, t => {
+    const { commit, check } = fixture(t);
+    commit({});
+    commit(Object.fromEntries(paths.map(path => [path, path])));
+    const pm = rule === 'internal' ? 'pm_not_required' : rule === 'product' ? 'pm_required' : 'pm_uncertain';
+    assert.deepEqual(check(pm).reasons, paths.slice().sort().map(path => ({ path, rule })));
+  });
+}
+
+test('mixed changes and binary ambiguity', t => {
+  const { commit, check } = fixture(t);
+  commit({});
+  commit({ 'docs/a': 'a', 'other': 'b' });
+  check('pm_uncertain');
+  commit({ 'docs/a': 'changed', 'app/lib/a': 'c' });
+  check('pm_required');
+  commit({ 'ops/blob': 'a\0b' });
+  assert.equal(check('pm_uncertain').reasons[0].rule, 'binary');
+  check('pm_required', 'HEAD~3');
+});
+
+test('both rename and copy paths, deletion and unusual filenames', t => {
+  const { commit, check } = fixture(t);
+  const old = 'app/lib/old\tname\n.dart';
+  commit({ [old]: 'text', 'app/web/source': 'copy me' });
+  commit({ [old]: null, 'docs/new': 'text' });
+  assert.deepEqual(check('pm_required').files, [old, 'docs/new']);
+  commit({ 'ops/copy': 'copy me' });
+  assert.deepEqual(check('pm_required').files, ['app/web/source', 'ops/copy']);
+  commit({ 'app/web/source': null });
+  assert.deepEqual(check('pm_required').files, ['app/web/source']);
+});
+
+test('only head changes since the merge base count', t => {
+  const { git, commit, check } = fixture(t);
+  const fork = commit({ 'docs/a': 'old' });
+  const base = commit({ 'app/lib/b': 'base only' });
+  git('checkout', '-q', '--detach', fork);
+  const head = commit({ 'docs/a': 'new' });
+  assert.deepEqual(check('pm_not_required', base, head).files, ['docs/a']);
+});
+
+test('missing refs, unrelated histories and empty diffs still report successfully', t => {
+  const { git, commit, check } = fixture(t);
+  const base = commit({});
+  assert.equal(check('pm_uncertain', base).reasons[0].rule, 'empty_diff');
+  assert.equal(check('pm_uncertain', 'missing').reasons[0].rule, 'diff_error');
+  check('pm_uncertain', base, 'missing');
+  git('checkout', '-q', '--orphan', 'other');
+  commit({ 'docs/new': 'unrelated' });
+  check('pm_uncertain', base);
+});
+
+test('bad usage exits nonzero', () => {
+  for (const args of [[], ['--base', 'main', '--head', 'HEAD', '--pr', 'bad', '--json']]) {
+    assert.equal(spawnSync(process.execPath, [cli, ...args]).status, 1);
+  }
+});
