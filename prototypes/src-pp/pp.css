@@ -430,3 +430,7 @@ input:checked + span {
   text-decoration: line-through;
   color: var(--mk-detail);
 }
+html[lang="en"] main [lang="de"],
+html[lang="de"] main [lang="en"] {
+  display: none;
+}

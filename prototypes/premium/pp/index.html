@@ -9,11 +9,17 @@
   <link rel="stylesheet" href="/src-ha/market.css" />
   <link rel="stylesheet" href="/src-pp/pp.css" />
   <main>
-    <header>
+    <header lang="en">
       <a href="/">‹ All rounds</a> &nbsp; / &nbsp; Round PP
       <h1>Life with Premium</h1>
       How should Snacklist celebrate a purchase, manage an existing
       subscription, and invite free accounts to upgrade?
+    </header>
+    <header lang="de">
+      <a href="/">‹ Alle Runden</a> &nbsp; / &nbsp; Runde PP
+      <h1>Mit Premium unterwegs</h1>
+      Wie soll Snacklist den Kauf feiern, die Aboverwaltung gestalten und
+      kostenlosen Konten Premium anbieten?
     </header>
     <div id="controls"></div>
     <div class="layout">
@@ -21,9 +27,16 @@
       <aside>
         <div id="intro"></div>
         <div class="box">
-          <h3>Compare at 390 × 844</h3>
+          <h3 lang="de">Vergleich bei 390 × 844</h3>
+          <h3 lang="en">Compare at 390 × 844</h3>
           <div id="results"></div>
-          <small
+          <small lang="de"
+            >Höhe in Pixeln bei 100 % / 310 % inklusive Innenabstand, ohne
+            Systemleiste und Tabs. Im Handy scrollen. Gezählt werden die
+            Schritte vom aktiven Abo zur Verwaltung ohne Apples weitere
+            Schritte. Datum und Jahrespreis vor dem Scrollen bei 100 %. Prüfung
+            auf abgeschnittenen Inhalt in allen fünf Ansichten bei 310 %.</small
+          ><small lang="en"
             >Heights in px at 100% / 310%, including padding, excluding chrome.
             Scroll inside the phone. Taps from renewing to the management
             surface, excluding Apple’s steps. Date and yearly price measured
@@ -31,7 +44,43 @@
             310%.</small
           >
         </div>
-        <div class="box">
+        <div lang="de" class="box">
+          <h3>Empfehlung · PP1 Premium-Pass</h3>
+          Das Maskottchen macht den Kauf besonders. Auf derselben Karte findest
+          du später die Verlängerung und die Kündigung.
+          <p>
+            <b>Zweite Wahl · PP2</b> zeigt besonders deutlich, wann der Zugang
+            endet. Die Zeitleiste erfordert mehr Lesezeit.
+          </p>
+        </div>
+        <div lang="de" class="box">
+          <h3>Offene Fragen</h3>
+          <p>
+            PP-Q1 · Wohin nach dem Kauf? Zurück zur Liste. Die Verwaltung ist
+            vom Kaufabschluss aus mit einem Tipp erreichbar.
+          </p>
+          <p>
+            PP-Q2 · Wann Lifetime anbieten? Erst nach bestätigter Kündigung und
+            vor Ablauf.
+          </p>
+          <p>
+            PP-Q3 · Umfrage vor der Weiterleitung zu Apple? Zunächst keine,
+            damit die Kündigung einfach bleibt.
+          </p>
+          <p>
+            PP-Q4 · Preis der Verlängerung unbekannt? Die letzte bestätigte
+            Zahlung als solche kennzeichnen und für den nächsten Preis auf Apple
+            verweisen.
+          </p>
+          <a href="legal-questions.md">Rechtsfragen (Englisch) ↗</a>
+        </div>
+        <small lang="de"
+          >iPhone-Simulation · Keine Transaktionen oder Kontodaten. Europreise
+          inklusive MwSt. „Heute“ zeigt die aktuelle App mit einem statischen
+          Beispiel. Wähle „Gekündigt“, um den bestätigten Status nach der
+          Rückkehr aus dem Store zu sehen.</small
+        >
+        <div lang="en" class="box">
           <h3>Pick PP1 · Premium pass</h3>
           The mascot makes the purchase feel special. The same familiar pass
           puts renewal and cancellation together when you return.
@@ -40,7 +89,7 @@
             clear. The timeline takes more reading.
           </p>
         </div>
-        <div class="box">
+        <div lang="en" class="box">
           <h3>Open questions</h3>
           <p>
             PP-Q1 · Where next after purchase? Default to the list, with
@@ -60,7 +109,7 @@
           </p>
           <a href="legal-questions.md">Legal questions ↗</a>
         </div>
-        <small
+        <small lang="en"
           >iPhone simulation · No transactions or account data. Euro prices
           include VAT. Today reconstructs production with a static demo. Choose
           Cancelled to simulate verified store status after returning.</small
