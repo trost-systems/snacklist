@@ -2046,11 +2046,47 @@ test('DR1 refuses unverified alternate manifests with or without a sibling lock'
   }
 });
 
-test('DR1 ignores only the widgetbook own version', () => {
+test('DR1 retains native trees and build configuration alongside an eligible ws patch', () => {
+  for (const path of [
+    'gradle/verification-metadata.xml', 'tools/gradle/unknown.bin',
+    'buildSrc/src/main/kotlin/Libs.kt', 'other/buildSrc/nested/custom.txt',
+    '.swiftpm/configuration/mirrors.json', 'sdk/.swiftpm/future/file',
+    'app/android/unknown', 'app/ios/new/unknown', 'app/macos/unknown',
+    'project/catalogs/custom.toml', 'Config.xcconfig', 'PodfileCustom', 'CartfileBeta',
+    'tools/gradlew', 'tools/build.mjs', 'tools/CMakeLists.txt', 'tools/vite.config.ts',
+  ]) {
+    const report = dr1Report([drLock(), edit(path, 'old', 'new')]);
+    assert.equal(report.verdict, 'ask', path);
+    assert.ok(report.protectedPaths.includes(path), path);
+    assert.ok(report.protectedPaths.includes('site/package-lock.json'), path);
+  }
+});
+
+test('native directory rules take precedence over verified npm filenames', () => {
+  for (const dir of ['site/gradle', 'marketing/buildSrc', 'app/ios', 'app/android', 'app/macos', 'lib/.swiftpm']) {
+    const changes = drPair(dir);
+    const report = dr1Report(changes);
+    assert.equal(report.verdict, 'ask', dir);
+    assert.deepEqual(report.protectedPaths, changes.flatMap(change => change.paths));
+  }
+});
+
+test('ordinary site and marketing content stays protected without changing DR1', () => {
+  const paths = ['site/content/guide.md', 'site/config.json', 'marketing/social/copy.json', 'marketing/videos/poster.png'];
+  const content = paths.map(path => edit(path, 'old', 'new'));
+  assert.equal(dr1Report(content).verdict, 'not_applicable');
+  const report = dr1Report([...content, drLock()]);
+  assert.equal(report.verdict, 'skip');
+  assert.deepEqual(report.protectedPaths, paths);
+});
+
+test('DR1 requires review for Pub locks even for the widgetbook own version', () => {
   const path = 'app/widgetbook/pubspec.lock';
   const before = readFileSync(path, 'utf8');
   const after = before.replace(/(family_groceries:[\s\S]*?version: )"[^"]+"/, '$1"9.9.9+123"');
-  assert.equal(dr1Report([edit(path, before, after)]).verdict, 'skip');
+  const ownVersion = edit(path, before, after);
+  assert.equal(dr1Report([ownVersion]).verdict, 'ask');
+  assert.equal(dr1Report([drLock(), ownVersion]).verdict, 'ask');
   const manifest = 'app/widgetbook/pubspec.yaml';
   const yaml = readFileSync(manifest, 'utf8');
   const override = edit(manifest, yaml, yaml + '\ndependency_overrides:\n  http: ^1.0.0\n');

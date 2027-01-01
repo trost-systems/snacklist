@@ -9,7 +9,7 @@ import { crc32, inflateSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
-import { dependencyManifest, dependencyPath, dr1ProtectedPaths, matchesLegalPath } from './legal-paths.mjs';
+import { dependencyPath, dr1ProtectedPaths, dr1VerifiablePath, matchesLegalPath } from './legal-paths.mjs';
 
 // A. A name pattern cannot identify every section 4.6 SDK. Only admit known
 // non-SDK registry identities. Unknown names, scopes, aliases and case variants
@@ -784,22 +784,6 @@ function dr1Deno(change, manifest, dir, base) {
   requireDiff(count && isDeepStrictEqual(a, b) && same(old, next), 'unverified Deno change or missing licence');
 }
 
-function widgetVersion({ before, after }) {
-  const yaml = createRequire(import.meta.url)('../../site/node_modules/js-yaml');
-  const normalize = source => {
-    const lock = yaml.safeLoad(source, { onWarning(error) { throw error; } });
-    const pkg = lock.packages.family_groceries;
-    requireDiff(pkg.source === 'path' && pkg.description.path === '..' && pkg.description.relative === true &&
-      typeof pkg.version === 'string' && semver().valid(pkg.version), 'unexpected widgetbook package');
-    const prefix = '  family_groceries:\n    dependency: "direct main"\n    description:\n' +
-      '      path: ".."\n      relative: true\n    source: path\n    version: ';
-    const entry = '\n' + prefix + '"' + pkg.version + '"\n';
-    requireDiff(source.includes(entry), 'unexpected widgetbook entry');
-    return source.replace(entry, '\n' + prefix + '\n');
-  };
-  return normalize(before) === normalize(after);
-}
-
 const lockFor = new Map([['package.json', 'package-lock.json'], ['pubspec.yaml', 'pubspec.lock'],
   ['pubspec_overrides.yaml', 'pubspec.lock'], ['deno.jsonc', 'deno.lock'],
   ['deno.json', 'deno.lock'], ['Gemfile', 'Gemfile.lock']]);
@@ -833,19 +817,17 @@ export function dr1Report(changes, base) {
       const name = file.split('/').at(-1);
       const dir = file.slice(0, -name.length);
       try {
-        if (lockFor.has(name)) {
-          requireDiff(files.has(dir + lockFor.get(name)), 'manifest changed without its lockfile');
-          // Only these sibling lock validators also inspect both manifest snapshots.
-          // The widgetbook own-version exception covers no manifest edits.
-          requireDiff(name === 'package.json' || name === 'deno.json', 'unverified dependency manifest');
-        } else if (name === 'package-lock.json') {
+        const lock = lockFor.get(name);
+        if (lock) requireDiff(files.has(dir + lock), 'manifest changed without its lockfile');
+        requireDiff(dr1VerifiablePath(file), 'native or unsupported dependency file requires Legal');
+        // Validate manifests with their sibling lock, independent of diff order.
+        if (lock) continue;
+        if (name === 'package-lock.json') {
           dr1Npm(change, files.get(dir + 'package.json'));
         } else if (name === 'deno.lock') {
           dr1Deno(change, files.get(dir + 'deno.json'), dir, base);
-        } else if (file === 'app/widgetbook/pubspec.lock' && widgetVersion(change)) {
-          continue;
         } else {
-          throw new Error(dependencyManifest(file) ? 'no verified offline licence record' : 'native or unsupported dependency file requires Legal');
+          throw new Error('missing dependency validator');
         }
       } catch (error) {
         reasons.push({ path, trigger: error instanceof SyntaxError ? 'cannot parse dependency file' : error.message });
