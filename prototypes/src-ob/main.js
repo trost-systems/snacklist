@@ -28,6 +28,7 @@ function reset() {
     answers: {},
     plan: 0,
     paid: null,
+    billed: winner() && params.get("billed") === "1",
     signed: false,
     dismiss: false,
     phase: 0,
@@ -118,6 +119,7 @@ function render(keep = false) {
     theme: root.dataset.theme,
     text: big ? 150 : 100,
     step,
+    ...(s.billed ? { billed: "1" } : {}),
   });
   history.replaceState(null, "", url);
   main.innerHTML = `<header class="ak-hero"><p class="ak-kicker"><a href="../../">← ${t("Prototype rounds", "Prototyprunden")}</a> / Snacklist · OB1–OB5 + OB-W</p>
@@ -193,7 +195,6 @@ main.onclick = (e) => {
   render();
 };
 main.oninput = (e) => {
-  if (e.target.matches("#remember")) s.remember = e.target.checked;
   if (e.target.matches("textarea")) s.raw = e.target.value;
 };
 main.onsubmit = (e) => {

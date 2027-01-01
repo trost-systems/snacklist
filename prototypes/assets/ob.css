@@ -902,23 +902,28 @@ progress {
   max-width: 100%;
 }
 .remember {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: 0.91em;
+  font-size: 0.9em;
 }
-.remember input {
-  flex: none;
-  width: 1.2em;
-  height: 1.2em;
-  accent-color: var(--mk-success);
+.remember > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.remember button {
+  justify-content: center;
+  text-align: center;
+  font-size: 1em;
+}
+.year-total {
+  display: block;
+  font-size: 1.35em;
 }
 .recovery {
   font-size: 0.92em;
 }
-.recovery strong,
 .recovery button {
-  display: block;
+  width: 100%;
 }
 .store-group h4 {
   margin-bottom: 8px;
@@ -927,26 +932,21 @@ progress {
   width: 100%;
 }
 .store-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  padding-block: 4px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--mk-divider);
 }
 .store-item .row {
-  flex: 1 1 12em;
+  width: 100%;
   border: none;
   padding-inline: 0;
 }
-.store-pill {
-  max-width: 100%;
-  margin-left: auto;
+.store-item .store-options {
+  margin-top: 6px;
+}
+.store-item .choice {
   min-height: 44px;
   border-radius: 24px;
   padding: 6px 12px;
-  background: var(--mk-highlight);
-  font-weight: 650;
 }
 [data-obw] form {
   flex-wrap: wrap;
@@ -960,13 +960,6 @@ progress {
   padding-inline: 6px;
   flex: 3 1 8em;
   min-height: 44px;
-}
-.recovery ul {
-  padding-left: 1.1em;
-  margin: 12px 0 6px;
-}
-.recovery li + li {
-  margin-top: 12px;
 }
 .scroll:has(.recovery) {
   gap: calc(14px * var(--ts));

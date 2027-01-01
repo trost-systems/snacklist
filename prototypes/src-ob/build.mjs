@@ -51,11 +51,25 @@ for (const file of files)
     "../../app/assets/market/" + file + ".png",
     "../synced/" + file + ".png",
   );
+const store = JSON.parse(read("../../app/ios/Snacklist.storekit"));
+if (store.settings._storefront !== "DEU") throw Error("Expected German store");
+const products = [
+  ...store.products,
+  ...store.subscriptionGroups.flatMap((g) => g.subscriptions),
+];
+const prices = ["yearly", "monthly", "lifetime"].map((plan) => {
+  const product = products.find(
+    (p) => p.productID === "com.snacklist.app." + plan,
+  );
+  if (!/^\d+\.\d{2}$/.test(product?.displayPrice))
+    throw Error("Missing price for " + plan);
+  return Number(product.displayPrice.replace(".", ""));
+});
 const strings = {};
 for (const lang of ["en", "de"]) {
   const arb = JSON.parse(read("../../app/l10n/app_" + lang + ".arb"));
   strings[lang] = Object.fromEntries(
-    "flatFirst listMain marketNameStores marketLocalDraft marketLocalInfo marketStartEmpty joinWithCode addFieldHint onboardingNext done"
+    "flatFirst listMain marketNameStores marketLocalDraft marketLocalInfo marketStartEmpty joinWithCode addFieldHint onboardingNext done premiumBuyYearly premiumBuyMonthly premiumBuyLifetime premiumBuyAnyway premiumRenewal premiumMonthlyRenewal premiumLifetimeWhileYearlySubscriber premiumBillingTitle cancel"
       .split(" ")
       .map((k) => [k, arb[k]]),
   );
@@ -74,6 +88,7 @@ write(
   "../assets/ob.js",
   [
     "const copy=" + JSON.stringify(strings) + ";",
+    "const cents=" + JSON.stringify(prices) + ";",
     source("phone.js"),
     source("winner.js"),
     source("notes.js"),

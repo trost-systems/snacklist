@@ -143,7 +143,7 @@ function handle(act, v) {
         v === "yes"
           ? {
               ...s.answers,
-              meal: s.meal,
+              starterMeal: s.meal,
               stores: [...s.stores],
               pantry: [...s.home],
             }
@@ -337,100 +337,77 @@ function grouped() {
     })
     .join("");
 }
+function euro(amount) {
+  return (amount / 100).toFixed(2).replace(".", ",") + " €";
+}
 function plans() {
-  return t(
-    [
-      "Yearly · $24.99/year",
-      "Monthly · $3.99/month",
-      "Lifetime · $149.99 once",
-    ],
-    [
-      "Jährlich · 24,99 EUR/Jahr",
-      "Monatlich · 3,99 EUR/Monat",
-      "Lifetime · einmalig 149,99 EUR",
-    ],
+  const names = t(
+    ["Yearly", "Monthly", "Lifetime"],
+    ["Jährlich", "Monatlich", "Lifetime"],
   );
+  return names.map((label, i) => label + " · " + euro(cents[i]));
 }
 const restore = () =>
   btn("restore", t("Restore purchases", "Käufe wiederherstellen"), "", "link");
 const free = () =>
   btn("go", t("Continue free", "Weiter kostenlos nutzen"), "list", "secondary");
 function paywall() {
-  const usd = winner() ? " USD" : "";
-  const once = winner() ? "$49.99 USD" : "$149.99";
-  const details = t(
-    [
-      `Works out to about $2.08${usd}/month, billed yearly`,
-      "No trial",
-      "One payment, no subscription",
-    ],
-    [
-      "Rechnerisch rund 2,08 EUR pro Monat, abgerechnet jährlich",
-      "Ohne Probezeit",
-      "Einmalzahlung ohne Abo",
-    ],
+  const c = copy[t("en", "de")];
+  const monthly = euro(cents[1]);
+  const equivalent = euro(Math.round(cents[0] / 12));
+  const detail = t(
+    `About ${equivalent} per month, billed yearly.`,
+    `Rechnerisch rund ${equivalent} pro Monat, abgerechnet jährlich.`,
   );
-  const legal =
+  const legal = [
+    c.premiumRenewal,
+    c.premiumMonthlyRenewal.replace("{price}", monthly),
     t(
-      [
-        `$24.99${usd} today. Renews automatically at $24.99${usd} each year.`,
-        `$3.99${usd} today. Renews automatically at $3.99${usd} each month.`,
-        `Pay ${once} once today. No renewal.`,
-      ],
-      [
-        "Heute 24,99 EUR. Verlängert sich automatisch für 24,99 EUR pro Jahr.",
-        "Heute 3,99 EUR. Verlängert sich automatisch für 3,99 EUR pro Monat.",
-        "Heute einmalig 149,99 EUR. Keine Verlängerung.",
-      ],
-    )[s.plan] +
-    (s.plan === 2
-      ? ""
-      : t(
-          " Cancel in App Store subscriptions at least 24 hours before renewal.",
-          " Mindestens 24 Stunden vor Verlängerung im App Store unter „Abos“ kündigen.",
-        ));
-  const buy = t(
-    [
-      `Subscribe yearly · $24.99${usd}`,
-      `Subscribe monthly · $3.99${usd}`,
-      winner() ? `Buy once · ${once}` : "Buy Lifetime · $149.99",
-    ],
-    [
-      "Zahlungspflichtig abonnieren · 24,99 EUR/Jahr",
-      "Zahlungspflichtig abonnieren · 3,99 EUR/Monat",
-      "Zahlungspflichtig kaufen · 149,99 EUR",
-    ],
-  )[s.plan];
-  if (winner()) return winnerOffer(details, legal, buy);
+      "One-time payment. Does not renew.",
+      "Einmalzahlung. Keine Verlängerung.",
+    ),
+  ][s.plan];
+  const buy = [c.premiumBuyYearly, c.premiumBuyMonthly, c.premiumBuyLifetime][
+    s.plan
+  ].replace("{price}", euro(cents[s.plan]));
+  if (winner() && s.confirming) return lifetimeWarning(c);
   return (
     h("Snacklist Premium") +
+    p(connect()) +
     p(
       t(
-        "Connect your own assistant. AI service sold separately.",
-        "Verbinde deinen eigenen Assistenten. KI-Dienst separat erhältlich.",
+        "Lists, sharing, Siri and Alexa are free.",
+        "Listen, Teilen, Siri und Alexa sind kostenlos.",
       ),
     ) +
+    (winner() ? free() : "") +
+    "<small>" +
+    t("German store prices", "Preise im deutschen Store") +
+    "</small>" +
     plans()
       .map((x, i) =>
         select(
           "plan",
-          `<span>${x}<small>${details[i]}</small></span>`,
+          i
+            ? x
+            : `<span><strong class="year-total">${x}</strong><small>${detail}</small></span>`,
           i,
           i === s.plan,
         ),
       )
       .join("") +
-    "<small>" +
+    "<small class='limits'>" +
     t(
-      "No account required to subscribe. Sign in anytime later to sync across devices.",
-      "Für das Abo brauchst du kein Konto. Melde dich später an, um deine Geräte zu synchronisieren. Alle Preise inkl. MwSt.",
+      "Up to 1,000 requests per account per day across assistants and API keys. Each assistant call counts. Resets at 00:00 UTC. Each API key allows 20 requests in a burst, refilling at 60 per minute. Create up to 50 items per request.",
+      "Bis zu 1.000 Anfragen pro Konto und Tag für Assistenten und API-Schlüssel zusammen. Jeder Assistentenaufruf zählt. Neustart um 00:00 UTC. Pro API-Schlüssel 20 Anfragen direkt hintereinander, danach kommen 60 pro Minute hinzu. Pro Anfrage bis zu 50 Artikel anlegen.",
     ) +
-    '</small><small aria-live="polite">' +
+    "</small>" +
+    reassurance() +
+    '<small aria-live="polite" class="renewal">' +
     legal +
     "</small>" +
     primary(buy, "buy") +
-    free() +
-    restore()
+    free()
   );
 }
 function screen(c) {

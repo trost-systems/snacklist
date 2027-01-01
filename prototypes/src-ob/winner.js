@@ -8,14 +8,24 @@ function handleWinner(act, v) {
       next();
       break;
     case "move": {
-      const item = s.items[+v];
-      const stops = s.stops ?? s.stores;
-      const index = stops.indexOf(itemStore(item, stops));
-      (s.moves ??= new Map()).set(item, stops[(index + 1) % stops.length]);
+      const [item, store] = v.split(":").map(Number);
+      (s.moves ??= new Map()).set(s.items[item], s.stops[store]);
       render(true);
       main.querySelector(`[data-act="move"][data-value="${v}"]`).focus();
       break;
     }
+    case "remember":
+      saveSetup(v === "yes");
+      render(true);
+      break;
+    case "clear":
+      saveSetup(false);
+      render(true);
+      break;
+    case "cancel":
+      s.confirming = false;
+      render();
+      break;
     case "shop":
       if (v) toggle(s.stores, v);
       render(true);
@@ -25,11 +35,18 @@ function handleWinner(act, v) {
       render(true);
       break;
     case "buy":
+      if (s.plan === 2 && s.billed && !s.confirming) {
+        s.confirming = true;
+        render();
+        break;
+      }
+      s.confirming = false;
+    // Fall through to discard setup answers when leaving onboarding.
     case "restore":
     case "go":
       if (act === "go" && v !== "list") return false;
       if (step !== "list") s.edit = false;
-      if (step === "preview") saveSetup();
+      s.remember = null;
       s.household = null;
       s.home = [];
       s.stops ??= [...s.stores];
@@ -48,9 +65,7 @@ function handleWinner(act, v) {
       s.previewEdited = false;
       return false;
     case "next":
-      if (step === "preview") {
-        saveSetup();
-      } else return false;
+      if (step !== "preview") return false;
       next();
       break;
     case "manage":
@@ -62,17 +77,45 @@ function handleWinner(act, v) {
       render(true);
       break;
     case "back":
-      if (historySteps.at(-1) === "labor") historySteps.pop();
+      if (s.confirming) {
+        s.confirming = false;
+        render();
+        break;
+      }
+      if (historySteps.at(-1) === "labor") {
+        historySteps.pop();
+        s.remember = null;
+      }
       return false;
     default:
       return false;
   }
   return true;
 }
-function saveSetup() {
-  s.preferences = s.remember
-    ? { stores: [...s.stores], household: s.household }
-    : null;
+const preferenceKey = "snacklist.obw.preferences";
+function hasPreferences() {
+  try {
+    return !!localStorage.getItem(preferenceKey);
+  } catch {
+    return false;
+  }
+}
+function saveSetup(save) {
+  try {
+    if (save) {
+      const answers = { stores: [...s.stores], household: s.household };
+      if (s.meal != null)
+        answers.starterMeal = ["tomatoPasta", "avocadoToast"][s.meal];
+      localStorage.setItem(preferenceKey, JSON.stringify(answers));
+    } else localStorage.removeItem(preferenceKey);
+    s.remember = save;
+    s.notice = "";
+  } catch {
+    s.notice = t(
+      "Could not change saved preferences on this device.",
+      "Gespeicherte Einstellungen auf diesem Gerät konnten nicht geändert werden.",
+    );
+  }
 }
 // Rebuild from the selected ingredients and stops, then open the editor automatically.
 function runSetup() {
@@ -81,9 +124,8 @@ function runSetup() {
       s.items = recipe().filter((x) => !s.home.includes(x));
     if (s.phase === 1) {
       s.stops = [...s.stores];
-      s.assignments = new Map(
-        s.items.map((item) => [item, defaultStore(item, s.stops)]),
-      );
+      s.assignments = new Map();
+      assignStores(s.stops);
     }
     if (++s.phase === 3) {
       return next();
@@ -117,43 +159,55 @@ function setupProgress() {
       .join("")
   );
 }
-function itemStore(item, stops) {
-  const moved = s.moves?.get(item);
-  if (stops.includes(moved)) return moved;
-  return s.assignments?.get(item) ?? defaultStore(item, stops);
-}
-function defaultStore(item, stops) {
+function assignStores(stops) {
+  if (!stops.length) return;
   const drugstore = /^(dm|rossmann|müller|boots|walgreens|cvs)\b/i;
   const household =
-    /\b(paste|toothpaste|zahnpasta|soap|seife|shampoo|detergent|waschmittel|toilet paper|toilettenpapier|dish soap|spülmittel)\b/i;
-  const grocery = stops.find((store) => !drugstore.test(store)) ?? stops[0];
-  return household.test(item)
-    ? (stops.find((store) => drugstore.test(store)) ?? stops[1] ?? grocery)
-    : grocery;
+    /\b(toothpaste|zahnpasta|soap|seife|shampoo|detergent|waschmittel|toilet paper|toilettenpapier|dish soap|spülmittel|cleaner|reiniger)\b/i;
+  const groceries = stops.filter((x) => !drugstore.test(x));
+  const pharmacies = stops.filter((x) => drugstore.test(x));
+  const assigned = (s.assignments ??= new Map());
+  const counts = new Map(stops.map((x) => [x, 0]));
+  const count = (store) => counts.set(store, counts.get(store) + 1);
+  for (const item of s.items) {
+    const moved = s.moves?.get(item);
+    if (counts.has(moved)) assigned.set(item, moved);
+    if (counts.has(assigned.get(item))) count(assigned.get(item));
+  }
+  for (const item of s.items) {
+    if (counts.has(assigned.get(item))) continue;
+    const preferred =
+      item === "paste" || household.test(item) ? pharmacies : groceries;
+    const store = (preferred.length ? preferred : stops).reduce((a, b) =>
+      counts.get(a) <= counts.get(b) ? a : b,
+    );
+    assigned.set(item, store);
+    count(store);
+  }
 }
 function groupedRows(edit) {
-  const stops = s.stops ?? s.stores;
+  const stops = (s.stops ??= [...s.stores]);
   if (!stops.length) return rows(edit);
+  assignStores(stops);
   return stops
-    .map((store, index) => {
-      const items = s.items.filter((item) => itemStore(item, stops) === store);
-      const nextStore = stops[(index + 1) % stops.length];
-      const content = items
+    .map((store) => {
+      const content = s.items
+        .filter((item) => s.assignments.get(item) === store)
         .map((item) => {
           const row = rows(edit, [item]);
           if (stops.length === 1) return row;
-          const label = t(
-            `Move ${name(item)} to ${esc(nextStore)}`,
-            `${name(item)} zu ${esc(nextStore)} verschieben`,
-          );
-          const pill = btn(
-            "move",
-            esc(store) + " ↻",
-            s.items.indexOf(item),
-            "store-pill",
-            `aria-label="${label}" title="${label}"`,
-          );
-          return `<div class="store-item">${row}${pill}</div>`;
+          const label = t("Move to store", "Zu einem Laden verschieben");
+          const chips = stops
+            .map((x, i) =>
+              select(
+                "move",
+                esc(x),
+                s.items.indexOf(item) + ":" + i,
+                x === store,
+              ),
+            )
+            .join("");
+          return `<div class="store-item">${row}<div role="group" aria-label="${name(item)} · ${label}"><small>${label}</small><div class="store-options">${chips}</div></div></div>`;
         })
         .join("");
       return `<section class="store-group"><h4>${esc(store)}</h4>${content || p(t("No items yet", "Noch keine Artikel"))}</section>`;
@@ -169,68 +223,27 @@ const sharing = () =>
   );
 const connect = () =>
   t(
-    "Connect ChatGPT or Claude directly to your list",
-    "ChatGPT oder Claude direkt mit deiner Liste verbinden",
+    "Use a compatible AI assistant or the Snacklist API to access your list where available. External AI is separate and optional. To connect an assistant, sign in and approve access. Check that your assistant’s plan supports list updates.",
+    "Wo verfügbar, kannst du über einen kompatiblen KI-Assistenten oder die Snacklist-API auf deine Liste zugreifen. Externe KI ist separat und freiwillig. Um einen Assistenten zu verbinden, melde dich an und erlaube den Zugriff. Prüfe, ob dein KI-Tarif Listenänderungen unterstützt.",
   );
 function reassurance() {
-  const purchase = t(
-    "<b>Purchase:</b> linked to your Apple / Google account — tap Restore purchases on a new phone anytime.",
-    "<b>Kauf:</b> mit deinem Apple-/Google-Konto verknüpft — auf einem neuen Handy jederzeit über „Käufe wiederherstellen“ abrufbar.",
+  const note = t(
+    "No account needed. Without sign-in, your list stays only on this device. Restore purchases with your Apple or Google account, or sign in later to back up the list.",
+    "Kein Konto nötig. Ohne Anmeldung bleibt deine Liste nur auf diesem Gerät. Käufe wiederherstellen geht mit deinem Apple- oder Google-Konto. Melde dich später an, um die Liste zu sichern. Alle Preise inkl. MwSt.",
   );
-  const list = s.signed
-    ? t(
-        "<b>List:</b> signed in for backup and sync.",
-        "<b>Liste:</b> für Sicherung und Synchronisierung angemeldet.",
-      )
-    : t(
-        "<b>List:</b> stays on this phone until you sign in to back it up.",
-        "<b>Liste:</b> bleibt auf diesem Handy, bis du dich zum Sichern anmeldest.",
-      );
-  return `<section class="summary recovery"><strong>${t("No account needed to buy.", "Kein Konto zum Kaufen nötig.")}</strong><ul><li>${purchase}</li><li>${list}</li></ul>${restore()}</section>`;
+  return `<section class="recovery">${p(note)}${restore()}</section>`;
 }
-const planNames = () =>
-  t(
-    ["$24.99 USD / year", "$3.99 USD / month", "$49.99 USD one-time"],
-    [...plans().slice(0, 2), "Einmalig zahlen (dauerhaft) · 149,99 EUR"],
+function lifetimeWarning(c) {
+  const warning = c.premiumLifetimeWhileYearlySubscriber.replace(
+    /\[([^\]]+)\]/,
+    (_, label) => btn("manage", label, "", "link"),
   );
-function winnerOffer(details, legal, buy) {
   return (
-    h(connect()) +
-    `<section class="summary"><strong>${t("“Add pasta & tomatoes to my Snacklist”", "„Setz Pasta & Tomaten auf meine Snacklist“")}</strong> → ${t("appears straight on your list.", "landet direkt auf deiner Liste.")}</section>` +
-    p(
-      t(
-        "Lists, stores, sharing, Siri & Alexa stay free — no ads.",
-        "Listen, Läden, Teilen, Siri & Alexa bleiben dauerhaft kostenlos — ohne Werbung.",
-      ),
-    ) +
-    p(
-      t(
-        "Your list stays private on Snacklist; an external AI assistant only sees it if you choose to connect one.",
-        "Deine Liste bleibt privat bei Snacklist; ein externer KI-Assistent hat nur Zugriff, wenn du ihn selbst verbindest.",
-      ),
-    ) +
-    "<h4>Snacklist Premium</h4><small>" +
-    t(
-      "AI service sold separately. Shown in USD; your App Store shows your local currency.",
-      "KI-Dienst separat erhältlich. Preise inkl. MwSt.",
-    ) +
-    "</small>" +
-    planNames()
-      .map((x, i) =>
-        select(
-          "plan",
-          `<span>${x}<small>${details[i]}</small></span>`,
-          i,
-          i === s.plan,
-        ),
-      )
-      .join("") +
-    reassurance() +
-    '<small aria-live="polite">' +
-    legal +
-    "</small>" +
-    primary(buy, "buy") +
-    free()
+    h(c.premiumBillingTitle) +
+    p(warning) +
+    managementHelp() +
+    btn("cancel", c.cancel) +
+    primary(c.premiumBuyAnyway, "buy")
   );
 }
 const signBackup = () =>
@@ -245,8 +258,9 @@ function subscription() {
     "<h4>" +
     t("Premium active", "Premium aktiv") +
     "</h4>" +
-    p(planNames()[s.paid]);
-  if (s.paid === 2) return result + p(t("No renewal.", "Keine Verlängerung."));
+    p(plans()[s.paid]);
+  if (s.paid === 2 && !s.billed)
+    return result + p(t("No renewal.", "Keine Verlängerung."));
   const date = new Date();
   const day = date.getDate();
   date.setDate(1);
@@ -255,10 +269,19 @@ function subscription() {
   date.setDate(Math.min(day, end.getDate()));
   return (
     result +
-    p(
-      t("Renews on ", "Verlängert sich am ") +
-        date.toLocaleDateString(de ? "de-DE" : "en-US", { dateStyle: "long" }),
-    ) +
+    (s.paid === 2
+      ? p(
+          t(
+            "Your previous subscription keeps billing until you cancel it.",
+            "Dein bisheriges Abo wird bis zur Kündigung weiter abgerechnet.",
+          ),
+        )
+      : p(
+          t("Renews on ", "Verlängert sich am ") +
+            date.toLocaleDateString(de ? "de-DE" : "en-US", {
+              dateStyle: "long",
+            }),
+        )) +
     btn(
       "manage",
       t(
@@ -266,15 +289,18 @@ function subscription() {
         "Im App Store / bei Google Play verwalten oder kündigen",
       ),
     ) +
-    (s.manage
-      ? p(
-          t(
-            "Demo only. Open Subscriptions in your store profile and choose Snacklist to change or cancel your plan.",
-            "Nur Demo. Öffne in deinem Store-Profil die Abos und wähle Snacklist zum Ändern oder Kündigen.",
-          ),
-        )
-      : "")
+    managementHelp()
   );
+}
+function managementHelp() {
+  return s.manage
+    ? p(
+        t(
+          "Demo only. Open Subscriptions in your store profile and choose Snacklist to change or cancel your plan.",
+          "Nur Demo. Öffne in deinem Store-Profil die Abos und wähle Snacklist zum Ändern oder Kündigen.",
+        ),
+      )
+    : "";
 }
 function winnerScreen(c) {
   const add = field("add", c.addFieldHint, t("+ Add", "+ Hinzufügen"));
@@ -367,13 +393,8 @@ function winnerScreen(c) {
         h(t("Your list", "Deine Liste")) +
         groupedRows(true) +
         add +
-        `<label class="remember"><input id="remember" type="checkbox" ${s.remember ? "checked" : ""}>${t("Save store & household setup on this device for future suggestions (optional)", "Laden- & Haushaltsauswahl auf diesem Gerät für spätere Vorschläge merken (freiwillig)")}</label>` +
-        p(
-          t(
-            "Declining keeps your full list.",
-            "Ohne Speichern bleibt deine Liste komplett erhalten.",
-          ),
-        ) +
+        `<section class="remember">${p(t("Save your stores, who shops and any starter meal on this device for better suggestions next time? Optional. Clear them in More anytime without changing your list.", "Läden, wer einkauft und ggf. das gewählte Gericht für bessere Vorschläge beim nächsten Mal auf diesem Gerät speichern? Freiwillig. Unter Mehr kannst du die Einstellungen jederzeit löschen. Deine Liste bleibt erhalten."))}
+        <div>${select("remember", t("Save", "Speichern"), "yes", s.remember === true)}${select("remember", t("Don’t save", "Nicht speichern"), "no", s.remember === false)}</div></section>` +
         primary(
           t("See optional Premium plans", "Optionale Premium-Angebote ansehen"),
         ) +
@@ -385,12 +406,8 @@ function winnerScreen(c) {
       return (
         img("pickle", "art") +
         h(t("Snacklist Premium is active!", "Snacklist Premium ist aktiv!")) +
-        p(
-          t(
-            "You can now connect ChatGPT or Claude to update your list.",
-            "Du kannst jetzt ChatGPT oder Claude verbinden und so deine Liste ändern.",
-          ),
-        ) +
+        p(plans()[s.paid]) +
+        p(connect()) +
         p(
           t(
             "On a new phone, use Restore purchases with the same Apple / Google account.",
@@ -426,15 +443,25 @@ function winnerScreen(c) {
       return (
         h(t("More", "Mehr")) +
         subscription() +
-        reassurance() +
+        restore() +
         (s.signed
           ? p(t("Signed in", "Angemeldet"))
           : btn("sign", signBackup(), "more")) +
-        p(
-          s.preferences
-            ? t("Setup saved · demo", "Auswahl gespeichert · Demo")
-            : t("Setup not saved", "Auswahl nicht gespeichert"),
-        ) +
+        (hasPreferences()
+          ? p(
+              t(
+                "Setup saved on this device",
+                "Auswahl auf diesem Gerät gespeichert",
+              ),
+            ) +
+            btn(
+              "clear",
+              t(
+                "Clear saved preferences",
+                "Gespeicherte Einstellungen löschen",
+              ),
+            )
+          : p(t("Setup not saved", "Auswahl nicht gespeichert"))) +
         btn("restart", t("Restart demo", "Demo neu starten"))
       );
   }

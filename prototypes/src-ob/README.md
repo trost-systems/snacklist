@@ -15,10 +15,13 @@ confirmation screen. Renewal dates are examples based on the demo date.
 For the original dinner comparison try
 /onboarding/ob/?o=ob2&lang=de&theme=light&text=150&step=pay
 or use the jump controls. Jumps reset the demo. Sample join code is 246810.
-Answers, access and list changes exist only in the page session. No analytics,
-real sharing, authentication, payment or storage APIs are involved.
+Only OB-W’s explicit Save writes preferences to this browser’s local storage.
+Clear saved preferences in More removes them. All other state is in memory.
+No analytics, real sharing, authentication or payments are involved.
 Restore simulates an existing yearly purchase when none was made.
-OB-W tests a $49.99 USD one-time purchase in English. German prices and the other variants retain round PP pricing. The purchase flow assumes the App Store.
+Prices use the German storefront in app/ios/Snacklist.storekit for both languages.
+Use ?o=obw&step=pay&billed=1 to simulate a still-billed subscription and
+select Lifetime to exercise the second confirmation.
 
 verify.mjs measures screen and tap counts for the free walkthrough via
 plan selection. It chooses the first row for single-choice questions, one
