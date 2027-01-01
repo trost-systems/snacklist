@@ -1,7 +1,7 @@
-# OB-W copy and pricing record
+# Onboarding copy and pricing record
 
 ARB means the same key in `app/l10n/app_en.arb` and `app/l10n/app_de.arb`.
-The inventory covers 07004db6, a34ce01e, d44dc427, v4 (c38e6bf3) through v6. Retired rows are historical only. Values in braces stand for
+The inventory covers 07004db6, a34ce01e, d44dc427, v4 (c38e6bf3) through OB-R2 and OB-R2B. Retired rows are historical only. Values in braces stand for
 sample data, counts or store prices. Append future changes and retain old
 wording in the retired section. A factual reference does not clear a translation.
 
@@ -29,6 +29,68 @@ the yearly total by twelve and rounds to the nearest cent.
 - In v6, opt-in on the store screen saves only store names. The v5
   preference fields and personalized chat are absent from v6.
   There is no analytics consent or consent version change.
+
+## Round 8 · OB-R2 and OB-R2B · 2027-01-01
+
+Both versions replace the active v6 flow. Older entries below document frozen versions.
+Reused wording retains its prior review status. Reuse does not imply approval.
+
+### New phone copy
+
+| English | Deutsch | Status |
+| --- | --- | --- |
+| Decide later | Später entscheiden | needs Legal check |
+| You need an account to sync a live list and manage access. | Für die Synchronisierung einer Live-Liste und die Zugriffsverwaltung brauchst du ein Konto. | needs Legal check |
+| e.g. 6 eggs, milk, bread | z. B. 6 Eier, Milch, Brot | needs Legal check |
+| With Premium, a compatible AI assistant can add items to this list from chat. | Mit Premium kann ein kompatibler KI-Assistent Artikel aus dem Chat zu dieser Liste hinzufügen. | needs Legal check |
+| Premium also includes API access. | Premium enthält auch API-Zugriff. | needs Legal check |
+| Close | Schließen | needs Legal check |
+| May we use your answers to improve onboarding? | Dürfen wir deine Antworten nutzen, um den Einstieg zu verbessern? | needs Legal check |
+| This demo sends and saves nothing. | Diese Demo sendet und speichert nichts. | needs Legal check |
+| Accept | Zustimmen | needs Legal check |
+| Decline | Ablehnen | needs Legal check |
+
+### Reused verbatim in the new sequence
+
+| English | Deutsch | Source |
+| --- | --- | --- |
+| Who shops with you? | Wie kauft ihr ein? | OB3 |
+| We take turns / Shop together / Just me | Wir wechseln uns ab / Wir gehen zusammen / Nur ich | OB3 |
+| Pass the list along? | Liste weitergeben? | OB3 |
+| Share as text | Als Text teilen | v6 |
+| Join with a code | Mit Code beitreten | joinWithCode |
+| Sign in for a live shared list | Für eine gemeinsame Live-Liste anmelden | OB3 |
+| Use the sample code 246810. | Nutze den Beispielcode 246810. | Join |
+| Join / Shared list | Beitreten / Gemeinsame Liste | Join |
+| From WhatsApp or Notes | Aus WhatsApp oder Notizen | OB5 |
+| Example data only. Separate items with commas or new lines. | Nur Beispieldaten. Trenne Artikel mit Kommas oder Zeilenumbrüchen. | OB5 |
+| Use example | Beispiel einsetzen | OB5 |
+| Continue | Weiter | onboardingNext |
+| Share preview | Vorschau zum Teilen | OB3 |
+| Demo only. Nothing sent. | Nur eine Demo. Es wurde nichts gesendet. | OB3 |
+| No items yet | Noch keine Artikel | v6 |
+| {n} to buy | {n} auf der Liste | OB summary |
+| External AI is separate and optional. To connect an assistant, sign in and approve access. Check that your assistant’s plan supports list updates. | Externe KI ist separat und freiwillig. Um einen Assistenten zu verbinden, melde dich an und erlaube den Zugriff. Prüfe, ob dein KI-Tarif Listenänderungen unterstützt. | OB paywall |
+| Lists, sharing, Siri and Alexa are free. | Listen, Teilen, Siri und Alexa sind kostenlos. | v6 |
+
+Terms §6 limits the offer to assistant and API access. The v6 recovery notes, MP-05 renewals, four ARB purchase actions, restore and expanded limits are unchanged. Sign-in for a live list does not promise a Premium transfer.
+
+### Comparison panel only
+
+| English | Deutsch | Status |
+| --- | --- | --- |
+| Everyone sees Premium after list setup. Close, purchase or restore leads to optional consent, then the list. | Nach dem Listenaufbau sehen alle Premium. Nach Schließen, Kauf oder Wiederherstellung folgt die freiwillige Einwilligung, dann die Liste. | needs Legal check |
+| Only “We take turns” or “Shop together” triggers the offer. “Just me” goes straight to the list. No other signals. | Nur „Wir wechseln uns ab“ oder „Wir gehen zusammen“ führt zum Angebot. „Nur ich“ führt direkt zur Liste. Keine weiteren Signale. | needs Legal check |
+| Future research only — import from other list apps or parse free text with a fast, inexpensive model. This demo just splits pasted items and removes duplicates. | Später untersuchen — Import aus anderen Listen-Apps oder Freitextanalyse mit einem schnellen, günstigen Modell. Die Demo trennt nur eingefügte Artikel und entfernt Duplikate. | needs Legal check |
+| Proposed only, pending review. With consent, send answer events to PostHog EU project 319492 under the anonymous ID. At sign-up, identify links them to the user ID. Without consent, store nothing. This replaces the device-only assumption. The demo neither saves nor sends answers. | Vorschlag zur Prüfung. Mit Einwilligung gehen Antworten als Ereignisse unter der anonymen ID an PostHog EU, Projekt 319492. Bei Registrierung verknüpft identify sie mit der Nutzer-ID. Ohne Zustimmung nichts speichern. Das ersetzt die bisherige rein lokale Speicherung. Die Demo speichert und sendet keine Antworten. | needs Legal check |
+
+### New Legal questions · proposed data flow only
+
+1. May affirmative consent replace the OBL device-only assumption with answer events on the anonymous ID in PostHog EU project 319492? Which answer categories, notice, purpose, retention and deletion rules are permitted? Can we exclude raw text, list contents and invite codes entirely?
+2. Does linking prior events to the user ID via PostHog identify at sign-up require separate consent? How should we handle a user who signed in to join before the prompt, withdrawal, and identity reset on shared devices?
+3. Is the post-offer sequence appropriate, with no storage or events on decline, abandonment or R2B bypass? Is the temporary household answer acceptable for deciding whether to show the offer before consent?
+
+The prototype uses only transient state. Both choices discard the answers. The editable mock list remains in memory. There is no analytics SDK, event queue, identify call or network submission.
 
 ## Round 7 · OB-W v6
 

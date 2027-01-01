@@ -74,11 +74,6 @@ try {
         (v === undefined ? "" : '[data-value="' + v + '"]'),
     );
   const click = (a, v) => button(a, v).first().click();
-  const jump = (k) => click("jump", k);
-  const saved = () =>
-    page.evaluate(() =>
-      JSON.parse(localStorage.getItem("snacklist.obw.storePreferences")),
-    );
   const prices = ["24,99 €", "3,99 €", "149,99 €"];
   const markets = {
     DE: [...prices, "2,08 €"],
@@ -135,483 +130,112 @@ try {
       );
     checked++;
   }
-  async function verifyWinner(lang) {
-    const press = async (a, v) =>
-      button(a, v)
-        .first()
-        .evaluate((b) => b.click());
-    const enter = async (value) => {
-      await phone.locator("form input").fill(value);
-      await phone.locator("form input").press("Enter");
-    };
-    const german = lang === "de";
-    const prices = german ? markets.DE : markets.US;
-    const c = await arb(lang);
-    const note = german
-      ? "Kein Konto nötig. Ohne Anmeldung bleibt deine Liste nur auf diesem Gerät. Käufe wiederherstellen geht mit deinem Apple- oder Google-Konto. Melde dich später an, um die Liste zu sichern. Alle Preise inkl. MwSt."
-      : "No account needed. Without sign-in, your list stays only on this device. Restore purchases with your Apple or Google account, or sign in later to back up the list.";
-    const renewal = german
-      ? [
-          "Verlängert sich jedes Jahr automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Jahres aktiv.",
-          "3,99 € pro Monat. Verlängert sich jeden Monat automatisch, bis du kündigst. Du kannst jederzeit im Store kündigen; Premium bleibt dann bis zum Ende des bezahlten Monats aktiv.",
-          "Einmalzahlung. Keine Verlängerung.",
-        ]
-      : [
-          "Renews automatically every year until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid year.",
-          "$3.99 per month. Renews automatically every month until you cancel. You can cancel at any time in your app store; Premium then stays active until the end of the paid month.",
-          "One-time payment. Does not renew.",
-        ];
-    for (const dinner of [true, false]) {
-      await press("option", 6);
-      assert.equal(new URL(page.url()).searchParams.get("o"), "obw");
-      if (dinner) {
-        await press("meal", 0);
-        await press("subtract", "oil");
-        await press("subtract", "salt");
-        assert.equal(await phone.locator("s").count(), 2);
-      } else {
-        await press("groceries");
-        await press("toggle", "milk");
-        await press("toggle", "paste");
-        await enter("Kiwi");
-      }
-      await layout();
-      await press("next");
-      assert.equal(step(), "list");
-      assert.equal(await button("check").count(), dinner ? 2 : 3);
-      assert.equal(await button("jump", "labor").count(), 0);
-      assert.equal(await button("jump", "preview").count(), 0);
-      assert.equal(await saved(), null);
-      await press("check", 0);
-      assert.equal(
-        await button("check", 0).getAttribute("aria-pressed"),
-        "true",
-      );
-      await press("go", "setup");
-      assert.deepEqual(
-        await button("shop").allTextContents(),
-        german ? presets.DE : presets.US,
-      );
-      await press("shop", "Aldi");
-      await enter("Market & Co");
-      if (!dinner) {
-        if (german) await press("shop", "Rossmann");
-        else await enter("Rossmann");
-      }
-      const optIn = phone.locator("#remember-stores");
-      assert.equal(await optIn.isChecked(), false);
-      if (dinner) await optIn.check();
-      assert.equal(await saved(), null);
-      await layout();
-      await press("applyStores");
-      assert.equal(step(), "list");
-      assert.equal(
-        await button("check", 0).getAttribute("aria-pressed"),
-        "true",
-      );
-      await press("check", 0);
-      assert.deepEqual(
-        await saved(),
-        dinner ? { stores: ["Aldi", "Market & Co"] } : null,
-      );
-      const groups = phone.locator(".store-group");
-      assert.deepEqual(
-        await groups.locator("h4").allTextContents(),
-        dinner ? ["Aldi", "Market & Co"] : ["Aldi", "Market & Co", "Rossmann"],
-      );
-      assert.equal(await groups.nth(1).locator(".row").count(), 0);
-      assert.match(
-        await groups.nth(1).innerText(),
-        /Move to store|Zu einem Laden verschieben/,
-      );
-      assert.equal(await button("chooseStore").count(), dinner ? 2 : 3);
-      assert.match(
-        await groups.first().innerText(),
-        /Move to store|Zu einem Laden verschieben/,
-      );
-      if (!dinner) {
-        assert.match(await groups.first().innerText(), /Milk|Milch/);
-        assert.match(await groups.last().innerText(), /Toothpaste|Zahnpasta/);
-        assert.equal(await button("move").count(), 0);
-        await click("chooseStore", 0);
-        assert.match(
-          await button("chooseStore", 0).innerText(),
-          /Choose a store for Milk|Laden wählen für Milch/,
-        );
-        await layout();
-        await click("move", "0:1");
-        assert.match(await groups.nth(1).innerText(), /Milk|Milch/);
-      }
-      await press("edit");
-      assert.equal(await button("remove").count(), dinner ? 2 : 3);
-      if (dinner)
-        assert.deepEqual(
-          await button("remove").allTextContents(),
-          german ? ["Nudeln×", "Tomaten×"] : ["Pasta×", "Tomatoes×"],
-        );
-      await press("edit");
-      await enter("Rice");
-      await layout();
-      await press("go", "pay");
-      assert.equal(step(), "pay");
-      assert.equal(
-        await button("plan", 0).getAttribute("aria-pressed"),
-        "true",
-      );
-      assert.doesNotMatch(
-        await phone.innerText(),
-        /Kiwi|Rice|Example chat|Beispielchat/,
-      );
-      assert.equal(await phone.locator(".recovery button").count(), 1);
-      assert.equal(await phone.locator(".recovery p").innerHTML(), note);
-      assert.match(
-        await phone.innerText(),
-        /Sign in to Snacklist|Melde dich bei Snacklist an/,
-      );
-      assert.match(await phone.innerText(), /Claude/);
-      assert.match(
-        await phone.locator(".limits").innerText(),
-        /1[.,]000.*00:00 UTC.*20.*60.*50/s,
-      );
-      assert.ok((await button("plan", 0).innerText()).includes(prices[3]));
-      for (const i of [2, 1, 0]) {
-        await press("plan", i);
-        assert.ok((await button("plan", i).innerText()).includes(prices[i]));
-        assert.equal(
-          await button("buy").innerText(),
-          [c.premiumBuyYearly, c.premiumBuyMonthly, c.premiumBuyLifetime][
-            i
-          ].replace("{price}", prices[i]),
-        );
-        assert.equal(
-          await phone.locator(".renewal:has(+ [data-act=buy])").textContent(),
-          renewal[i],
-        );
-      }
-      await layout();
-      if (!dinner) {
-        await press("go", "list");
-        assert.match(await phone.innerText(), /Kiwi/);
-        assert.match(await phone.innerText(), /Sign in to invite|Zum Einladen/);
-        assert.match(await groups.nth(1).innerText(), /Milk|Milch/);
-        assert.equal(await button("move").count(), 0);
-        await click("chooseStore", 0);
-        assert.match(
-          await button("chooseStore", 0).innerText(),
-          /Choose a store for Milk|Laden wählen für Milch/,
-        );
-        await layout();
-        await click("move", "0:2");
-        assert.match(await groups.last().innerText(), /Milk|Milch/);
-        await layout();
-        await press("go", "more");
-        assert.equal(await phone.locator(".upgrade button").count(), 1);
-        assert.equal(await button("restore").count(), 1);
-        assert.match(
-          await phone.innerText(),
-          /No store preferences saved|Keine Ladenauswahl gespeichert/,
-        );
-        await layout();
-        await press("go", "pay");
-        await press("plan", 1);
-      }
-      await press("buy");
-      assert.equal(step(), "success");
-      assert.ok((await phone.innerText()).includes(prices[dinner ? 0 : 1]));
-      await layout();
-      await press("go", "list");
-      assert.match(await phone.innerText(), /Rice/);
-      await layout();
-      await press("go", "more");
-      assert.equal(await button("manage").count(), 1);
-      assert.match(await phone.innerText(), /Renews on|Verlängert sich am/);
-      assert.doesNotMatch(await phone.innerText(), /149|Lifetime|Upgrade/);
-      assert.ok((await phone.innerText()).includes(prices[dinner ? 0 : 1]));
-      if (dinner) {
-        await press("clear");
-        assert.equal(await saved(), null);
-        await press("go", "list");
-        assert.equal(await button("check").count(), 3);
-        assert.match(await phone.innerText(), /Rice/);
-        await press("go", "more");
-      }
-      await press("manage");
-      await layout();
-      await press("restore");
-      assert.equal(await button("manage").count(), 1);
-    }
-    await press("option", 6);
-    await press("jump", "list");
-    await enter("Rice");
-    await press("shareText");
-    assert.match(await phone.innerText(), /Rice/);
-    assert.equal(await button("invite").count(), 0);
-    await press("sign", "list");
-    assert.equal(await button("check").count(), 3);
-    assert.match(await phone.innerText(), /backed up|gesichert/);
-    await press("invite");
-    assert.match(await phone.locator(".invitation").innerText(), /246810/);
-    await layout();
-    assert.equal(await saved(), null);
-    await press("go", "more");
-    assert.equal(await button("manage").count(), 0);
-    await press("option", 6);
-    await press("meal", 1);
-    assert.match(await phone.innerText(), /Avocado/);
-    await layout();
-    await press("back");
-    await press("go", "join");
-    await enter("246810");
+  const baseUrl =
+    "http://127.0.0.1:" + server.address().port + "/onboarding/ob/";
+  page.on("request", (r) => {
+    if (
+      !r.url().startsWith("http://127.0.0.1:" + server.address().port + "/") ||
+      r.method() !== "GET" ||
+      ["fetch", "xhr", "ping"].includes(r.resourceType())
+    )
+      errors.push(r.url());
+  });
+  const consent = async (choice) => {
+    assert.equal(step(), "consent");
+    assert.equal(await phone.locator("input:checked").count(), 0);
+    assert.equal(await phone.locator("input[type=radio]").count(), 2);
+    await phone.locator("input[value=" + choice + "]").check();
+    await click("consent");
     assert.equal(step(), "list");
-    assert.match(await phone.innerText(), /Shared list|Gemeinsame Liste/);
-    await layout();
-  }
-  for (const lang of ["en", "de"])
-    for (const theme of ["dark", "light"])
-      for (const size of ["100", "150"]) {
-        // Programmatic clicks keep the matrix independent of the outer page scroll.
-        for (const [a, v] of Object.entries({ lang, theme, size }))
-          await button(a, v).evaluate((b) => b.click());
-        for (let i = 0; i < 7; i++) {
-          await button("option", i).evaluate((b) => b.click());
-          for (const k of await button("jump").evaluateAll((bs) =>
-            bs.map((b) => b.dataset.value),
-          )) {
-            await button("jump", k).evaluate((b) => b.click());
-            assert.equal(step(), k);
-            await layout();
-            if (k === "pay") {
-              for (const j of [1, 2, 0]) {
-                await button("plan", j).evaluate((b) => b.click());
-                await layout();
-              }
-            }
-            if (
-              lang === "en" &&
-              theme === "dark" &&
-              size === "100" &&
-              [
-                "today",
-                "staples",
-                "subtract",
-                "handoff",
-                "pack",
-                "review",
-              ].includes(k)
-            ) {
-              if (k === "subtract") await click("subtract", "oil");
-              await shot("ob" + i + "-" + k);
-            }
-            if (
-              i === 2 &&
-              k === "pay" &&
-              lang === "de" &&
-              theme === "light" &&
-              size === "150"
-            )
-              await shot("de-large");
-          }
-        }
-        await verifyWinner(lang);
-        console.log(lang, theme, size, checked);
-      }
-  await page.setViewportSize({ width: 358, height: 844 });
-  for (const lang of ["en", "de"]) {
-    await click("lang", lang);
-    await jump("pay");
-    for (const plan of [0, 1, 2]) {
-      await click("plan", plan);
-      await layout();
-    }
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await click("lang", "en");
-  await click("theme", "dark");
-  await click("size", 100);
-  const paths = [
-    "toggle:milk next sign:invite next go:list",
-    "next toggle:milk next next store:0 answer:0 next consent:no next go:list",
-    "next meal:0 subtract:oil subtract:salt next next store:0 answer:0 consent:no next go:list",
-    "next answer:0 toggle:milk next next consent:no next next go:list",
-    "next stores:0 stores:1 next toggle:milk toggle:bread next next answer:0 answer:0 consent:no next go:list",
-    "next parse next next answer:0 consent:no next go:list",
-    "meal:0 subtract:oil subtract:salt next",
-  ];
-  for (const [i, path] of paths.entries()) {
-    await click("option", i);
-    const screens = new Set([step()]);
-    const actions = path.split(" ");
-    for (const action of actions) {
-      if (step() === "labor") await button("next").waitFor();
-      if (step() === "consent")
-        assert.equal(await phone.locator("[aria-pressed=true]").count(), 0);
-      await click(...action.split(":"));
-      screens.add(step());
-    }
-    assert.equal(step(), "list");
-    const cells = await page
-      .locator("tbody tr")
-      .nth(i)
-      .locator("td")
-      .allTextContents();
-    assert.equal(+cells[1], screens.size);
-    assert.equal(+cells[2], actions.length);
-    console.log(i, screens.size, "screens", actions.length, "taps");
-    if (i === 4 || i === 5) assert.match(await phone.innerText(), /Costco/);
-    if (i === 5) assert.equal(await button("check").count(), 6);
-    if (i === 2) {
-      assert.doesNotMatch(await phone.innerText(), /Salt|Olive oil/);
-      await shot("list");
-    }
-    if (i === 6) {
-      await click("go", "setup");
-      await click("shop", "Aldi");
-      await phone.locator("#remember-stores").check();
-      await click("applyStores");
-      assert.deepEqual(await saved(), { stores: ["Aldi"] });
-      await click("go", "pay");
-      await click("plan", 2);
-      assert.ok((await button("buy").innerText()).includes("$149.99"));
-      await click("buy");
-      await click("sign", "list");
-      await click("go", "more");
-      assert.match(await phone.innerText(), /Store preferences saved/);
-      assert.equal(await button("manage").count(), 0);
-      await click("clear");
-      continue;
-    }
-    if (!i) continue;
-    assert.match(await phone.innerText(), /Sign in to back up/);
-    await phone.locator("input").fill("Rice");
-    await phone.locator("input").press("Enter");
-    await phone.getByText("Rice").click();
-    await click("edit");
-    await phone.getByText("Rice").click();
-    assert.equal(await phone.getByText("Rice").count(), 0);
-    await click("edit");
-    await click("go", "more");
-    assert.match(await phone.innerText(), /Answers not saved/);
-    await jump("consent");
-    await click("consent", "yes");
-    if (i === 3) await click("next");
-    await click("next");
-    assert.equal(step(), "pay");
-    assert.equal(await button("plan", 0).getAttribute("aria-pressed"), "true");
-    for (const plan of [2, 0, 1]) {
-      await click("plan", plan);
-      assert((await button("buy").innerText()).includes(prices[plan]));
-      await layout();
-    }
-    await click("buy");
-    await click("go", "more");
-    assert.match(await phone.innerText(), /Anonymous/);
-    assert.match(await phone.innerText(), /Monthly/);
-    assert.match(await phone.innerText(), /Answers saved/);
-    await click("restore");
-    await click("sign", "more");
-    assert.match(await phone.innerText(), /Signed in/);
-    await jump("join");
-    await phone.locator("input").fill("246810");
-    await phone.locator("input").press("Enter");
-    assert.equal(step(), "list");
-  }
-  for (const lang of ["en", "de"]) {
-    await page.goto(
-      `http://127.0.0.1:${server.address().port}/onboarding/ob/?o=obw&step=pay&billed=1&text=150&lang=${lang}`,
+    assert.equal(
+      await page.evaluate(() => localStorage.length + sessionStorage.length),
+      0,
     );
-    const c = await arb(lang);
+  };
+  for (const lang of ["en", "de"]) {
+    for (const [variant, answer, path, offer] of [
+      ["obw", 2, "later", true],
+      ["obw", 0, "text", true],
+      ["obw", 1, "join", true],
+      ["obr2b", 2, "text", false],
+      ["obr2b", 0, "later", true],
+      ["obr2b", 1, "join", true],
+    ]) {
+      await page.goto(
+        baseUrl +
+          "?o=" +
+          variant +
+          "&lang=" +
+          lang +
+          "&text=150&theme=" +
+          (answer === 0 ? "light" : "dark"),
+      );
+      await layout();
+      await click("answer", answer);
+      await layout();
+      await click("handoff", path);
+      await layout();
+      if (path === "join") {
+        assert.equal(await phone.locator("input").count(), 0);
+        await click("sign", "join");
+        const input = phone.locator("input");
+        await input.fill("123");
+        await input.press("Enter");
+        assert.equal(step(), "join");
+        await input.fill("246810");
+        await layout();
+        await input.press("Enter");
+      } else {
+        const area = phone.locator("textarea");
+        assert.equal(await area.inputValue(), "");
+        assert.equal(
+          await area.getAttribute("placeholder"),
+          lang === "de"
+            ? "z. B. 6 Eier, Milch, Brot"
+            : "e.g. 6 eggs, milk, bread",
+        );
+        if (path === "text") await area.fill("- milk, Milk; 6 eggs\n• Bread");
+        await click("go", "labor");
+      }
+      assert.equal(step(), "labor");
+      await layout();
+      await page.waitForURL(
+        (u) => u.searchParams.get("step") === (offer ? "pay" : "list"),
+        { timeout: 1800 },
+      );
+      if (offer) {
+        if (path === "text")
+          assert.match(await phone.locator(".summary").innerText(), /6 eggs/);
+        await phone.locator(".close").click();
+        await layout();
+        await consent(path === "text" ? "yes" : "no");
+      }
+      assert.equal(
+        await button("check").count(),
+        path === "text" ? 3 : path === "join" ? 2 : 0,
+      );
+      if (path === "text")
+        assert.equal(
+          await button("shareText").getAttribute("aria-expanded"),
+          "true",
+        );
+      assert.equal(await button("sign").count(), path === "join" ? 0 : 1);
+      await layout();
+      await click("go", "more");
+      assert.equal(await button("go", "pay").count(), 1);
+    }
+    await page.goto(baseUrl + "?step=pay&billed=1&lang=" + lang);
     await click("plan", 2);
     await click("buy");
-    assert.equal(step(), "pay");
-    assert.equal(await button("buy").innerText(), c.premiumBuyAnyway);
-    assert.ok(
-      (await phone.textContent()).includes(
-        c.premiumLifetimeWhileYearlySubscriber.replace(/[\[\]]/g, ""),
-      ),
+    assert.equal(
+      await button("buy").innerText(),
+      (await arb(lang)).premiumBuyAnyway,
     );
     await layout();
-    await click("cancel");
     await click("buy");
-    await click("buy");
-    assert.equal(step(), "success");
-    assert.ok(
-      (await phone.innerText()).includes(
-        lang === "de" ? prices[2] : markets.US[2],
-      ),
-    );
     await click("go", "list");
-    await click("go", "more");
-    assert.equal(await button("manage").count(), 1);
-    assert.ok(
-      (await phone.innerText()).includes(
-        lang === "de" ? prices[2] : markets.US[2],
-      ),
-    );
+    await consent("no");
   }
-  await page.goto(
-    "http://127.0.0.1:" + server.address().port + "/onboarding/ob/?o=obw",
-  );
-  await shot("obw-entry");
-  await click("meal", 0);
-  await click("subtract", "salt");
-  await click("next");
-  assert.equal(step(), "list");
-  assert.equal(await button("check").count(), 3);
-  await phone.locator("form input").fill("Rice");
-  await phone.locator("form input").press("Enter");
-  await shot("obw-list");
-  await click("go", "setup");
-  await click("shop", "Kroger");
-  await click("shop", "Target");
-  await click("applyStores");
-  await click("chooseStore", 0);
-  await click("move", "0:1");
-  await click("go", "setup");
-  await click("shop", "Costco");
-  await click("applyStores");
-  await click("chooseStore", 0);
-  assert.equal(
-    await button("move", "0:1").getAttribute("aria-pressed"),
-    "true",
-  );
-  await click("edit");
-  assert.deepEqual((await button("remove").allTextContents()).sort(), [
-    "Olive oil×",
-    "Pasta×",
-    "Rice×",
-    "Tomatoes×",
-  ]);
-  await click("remove", 0);
-  await click("edit");
-  assert.equal(await button("check").count(), 3);
-  await click("go", "setup");
-  await phone.locator("#remember-stores").check();
-  await click("back");
-  assert.equal(await saved(), null);
-  await click("go", "more");
-  assert.match(await phone.innerText(), /No store preferences saved/);
-  await click("go", "pay");
-  await shot("obw-pay");
-  await click("restore");
-  assert.match(await phone.innerText(), /Premium active/);
-  assert.match(await phone.innerText(), /recovers Premium only/);
-  assert.doesNotMatch(await phone.innerText(), /backed up/);
-  await click("go", "list");
-  assert.equal(await button("check").count(), 3);
-  await click("option", 4);
-  await jump("list");
-  await click("go", "add1");
-  await phone.locator("input").fill("Soap");
-  await phone.locator("input").press("Enter");
-  assert.match(await phone.innerText(), /Costco[\s\S]*Soap/);
-  await click("option", 5);
-  await jump("paste");
-  await phone.locator("textarea").fill("- milk, Milk; Eggs\n• Bread");
-  await click("parse");
-  assert.equal(await button("remove").count(), 3);
-  await click("option", 2);
-  await jump("pay");
-  await shot("paywall");
   const press = async (a, v) =>
     button(a, v)
       .first()
@@ -635,7 +259,7 @@ try {
           assert.ok((await button("plan", 0).innerText()).includes(amounts[3]));
           const exampleLabel = /example price|Beispielpreis/i;
           assert.doesNotMatch(await phone.innerText(), exampleLabel);
-          assert.equal(await button("go", "list").count(), 1);
+          assert.equal(await phone.locator(".close").count(), 1);
           assert.equal(
             await phone
               .locator(
@@ -672,6 +296,7 @@ try {
             await checkPrice(phone);
             await layout();
             await press("go", "list");
+            await consent("no");
             await press("go", "more");
             await checkPrice(phone);
             await press("restore");
@@ -705,7 +330,7 @@ try {
   await press("lang", "en");
   assert.ok((await button("buy").innerText()).includes(markets.US[0]));
   await page.setViewportSize({ width: 1280, height: 1100 });
-  await click("option", 6);
+  await click("option", 0);
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: output + "round.png" });
   assert.deepEqual(errors, []);
@@ -730,6 +355,9 @@ try {
     `http://127.0.0.1:${server.address().port}/onboarding/ob-v5/?o=obw&step=pay`,
   );
   assert.equal(await phone.locator(".conversation").count(), 1);
+  await layout();
+  await page.goto(baseUrl.replace("/ob/", "/ob-v6/") + "?o=obw");
+  assert.equal(await button("meal").count(), 2);
   await layout();
   console.log("PASS", checked, "layouts, 0 console or asset errors");
 } finally {

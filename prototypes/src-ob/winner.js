@@ -9,31 +9,16 @@ function handleWinner(act, v) {
     case "go":
       if (v === "setup") {
         s.stores = [...(s.stops ?? [])];
-        s.remember = false;
       }
-      if (v === "pay") s.plan = 0;
+      if (step === "pay") s.confirming = false;
       return false;
     case "applyStores":
-      if (s.remember) {
-        saveSetup(true);
-        if (s.notice) {
-          render(true);
-          break;
-        }
-      }
       s.stops = [...s.stores];
       s.stores = [];
       s.assignments = null;
       s.moving = null;
-      s.remember = false;
+
       handle("back");
-      break;
-    case "groceries":
-      s.moves = null;
-      s.meal = null;
-      s.home = [];
-      s.items = [];
-      next();
       break;
     case "chooseStore":
       s.moving = s.moving === s.items[+v] ? null : s.items[+v];
@@ -54,17 +39,13 @@ function handleWinner(act, v) {
         .focus();
       break;
     }
-    case "clear":
-      saveSetup(false);
-      render(true);
-      break;
     case "cancel":
       s.confirming = false;
       render();
       break;
     case "shop":
       if (v) toggle(s.stores, v);
-      s.remember = false;
+
       render(true);
       break;
     case "buy":
@@ -81,12 +62,6 @@ function handleWinner(act, v) {
       s.moving = null;
       if (act === "remove") s.moves?.delete(s.items[+v]);
       return false;
-    case "next":
-      if (step === "ingredients") {
-        s.meal = null;
-        s.home = [];
-      }
-      return false;
     case "manage":
       s.manage = !s.manage;
       render(true);
@@ -102,7 +77,6 @@ function handleWinner(act, v) {
         break;
       }
       if (step === "setup") {
-        s.remember = false;
         s.stores = [];
       }
       return false;
@@ -110,29 +84,6 @@ function handleWinner(act, v) {
       return false;
   }
   return true;
-}
-const preferenceKey = "snacklist.obw.storePreferences";
-function hasPreferences() {
-  try {
-    return !!localStorage.getItem(preferenceKey);
-  } catch {
-    return false;
-  }
-}
-function saveSetup(save) {
-  try {
-    if (save) {
-      const answers = { stores: [...s.stores] };
-      localStorage.setItem(preferenceKey, JSON.stringify(answers));
-    } else localStorage.removeItem(preferenceKey);
-    s.remember = save;
-    s.notice = "";
-  } catch {
-    s.notice = t(
-      "Could not change saved preferences on this device.",
-      "Gespeicherte Einstellungen auf diesem Gerät konnten nicht geändert werden.",
-    );
-  }
 }
 function assignStores(stops) {
   if (!stops.length) return;
@@ -213,7 +164,7 @@ function sharing() {
     ${invite}
     ${btn("shareText", t("Share as text", "Als Text teilen"), "", "link", `aria-expanded="${!!s.share}"`)}
     ${
-      s.share
+      s.share && s.items.length
         ? p(
             t("Preview only · ", "Nur Vorschau · ") +
               s.items
@@ -225,16 +176,30 @@ function sharing() {
     }
   </section>`;
 }
-const legacyConnect = () =>
-  t(
-    "Use a compatible AI assistant or the Snacklist API to access your list where available. External AI is separate and optional. To connect an assistant, sign in and approve access. Check that your assistant’s plan supports list updates.",
-    "Wo verfügbar, kannst du über einen kompatiblen KI-Assistenten oder die Snacklist-API auf deine Liste zugreifen. Externe KI ist separat und freiwillig. Um einen Assistenten zu verbinden, melde dich an und erlaube den Zugriff. Prüfe, ob dein KI-Tarif Listenänderungen unterstützt.",
-  );
 const connect = () =>
   t(
-    "Sign in to Snacklist to let Claude add missing ingredients from chat. Claude is a separate, optional AI service.",
-    "Melde dich bei Snacklist an, damit Claude fehlende Zutaten aus dem Chat hinzufügen kann. Claude ist ein separater, optionaler KI-Dienst.",
+    "With Premium, a compatible AI assistant can add items to this list from chat. Premium also includes API access.",
+    "Mit Premium kann ein kompatibler KI-Assistent Artikel aus dem Chat zu dieser Liste hinzufügen. Premium enthält auch API-Zugriff.",
+  ) +
+  " " +
+  t(
+    "External AI is separate and optional. To connect an assistant, sign in and approve access. Check that your assistant’s plan supports list updates.",
+    "Externe KI ist separat und freiwillig. Um einen Assistenten zu verbinden, melde dich an und erlaube den Zugriff. Prüfe, ob dein KI-Tarif Listenänderungen unterstützt.",
   );
+function result() {
+  return (
+    '<section class="summary"><strong>' +
+    (s.title
+      ? esc(s.title)
+      : s.items.length
+        ? count()
+        : t("No items yet", "Noch keine Artikel")) +
+    "</strong><div>" +
+    s.items.slice(0, 3).map(name).join(" · ") +
+    (s.items.length > 3 ? " …" : "") +
+    "</div></section>"
+  );
+}
 const recoveryHelp = () =>
   t(
     "Restoring purchases recovers Premium only. Sign in before switching phones to back up your list.",
@@ -246,13 +211,6 @@ function usageLimits() {
     ${p(t("Each API key can send up to 20 requests at once. Capacity refills at 60 requests per minute. One API request can add up to 50 items.", "Jeder API-Schlüssel erlaubt bis zu 20 Anfragen auf einmal. Pro Minute kommen 60 Anfragen nach. Mit einer API-Anfrage kannst du bis zu 50 Artikel hinzufügen."))}
   </section>`;
 }
-const trust = () =>
-  p(
-    t(
-      "Your list stays free. No account needed to try it.",
-      "Deine Liste bleibt kostenlos. Zum Ausprobieren brauchst du kein Konto.",
-    ),
-  );
 // Recorded App Store prices in cents, ordered yearly, monthly, Lifetime.
 // See LEGAL-COPY.md for the App Store Connect verification dates.
 const storePrices = {
@@ -262,7 +220,6 @@ const storePrices = {
   AU: [3999, 699, 22999],
 };
 function price(index, equivalent = false) {
-  if (!winner()) return euro(cents[index]);
   const code = storefront();
   const amount = storePrices[code][index];
   const value = equivalent ? Math.round(amount / 12) : amount;
@@ -370,65 +327,98 @@ function winnerScreen(c) {
     DE: ["Aldi", "REWE", "Edeka", "Lidl", "dm", "Rossmann"],
   }[storefront()];
   switch (step) {
-    case "entry":
+    case "partner":
       return (
-        h(t("Start your list", "Starte deine Liste")) +
-        trust() +
-        `<section class="meal-card"><h4>${t("Plan a dinner", "Ein Gericht planen")}</h4>
- ${btn("meal", img("pasta") + t("Tomato pasta", "Tomatenpasta"), 0)}
- ${btn("meal", img("bread") + t("Avocado toast", "Avocadotoast"), 1)}</section>` +
-        btn(
-          "groceries",
-          img("bag") + t("Start with groceries", "Direkt Artikel wählen"),
+        img("bag", "art") +
+        h(t("Who shops with you?", "Wie kauft ihr ein?")) +
+        t(
+          ["We take turns", "Shop together", "Just me"],
+          ["Wir wechseln uns ab", "Wir gehen zusammen", "Nur ich"],
+        )
+          .map((label, i) => btn("answer", label, i))
+          .join("")
+      );
+    case "handoff":
+      return (
+        img("pickle", "art") +
+        h(t("Pass the list along?", "Liste weitergeben?")) +
+        btn("handoff", t("Share as text", "Als Text teilen"), "text") +
+        btn("handoff", c.joinWithCode, "join") +
+        btn("handoff", t("Decide later", "Später entscheiden"), "later")
+      );
+    case "join":
+      return (
+        h(c.joinWithCode) +
+        p(
+          t(
+            "You need an account to sync a live list and manage access.",
+            "Für die Synchronisierung einer Live-Liste und die Zugriffsverwaltung brauchst du ein Konto.",
+          ),
         ) +
-        btn(
-          "go",
-          t("Join a shared list with a code", "Mit Einladungscode beitreten"),
-          "join",
-          "secondary",
+        (s.signed
+          ? p(
+              t(
+                "Use the sample code 246810.",
+                "Nutze den Beispielcode 246810.",
+              ),
+            ) + field("join", "Code", t("Join", "Beitreten"))
+          : primary(
+              t(
+                "Sign in for a live shared list",
+                "Für eine gemeinsame Live-Liste anmelden",
+              ),
+              "sign",
+              "join",
+            ))
+      );
+    case "paste":
+      return (
+        h(t("From WhatsApp or Notes", "Aus WhatsApp oder Notizen")) +
+        p(
+          t(
+            "Example data only. Separate items with commas or new lines.",
+            "Nur Beispieldaten. Trenne Artikel mit Kommas oder Zeilenumbrüchen.",
+          ),
+        ) +
+        `<textarea autocomplete="off" aria-label="${c.listMain}" placeholder="${t("e.g. 6 eggs, milk, bread", "z. B. 6 Eier, Milch, Brot")}">${esc(s.raw ?? "")}</textarea>` +
+        btn("example", t("Use example", "Beispiel einsetzen")) +
+        primary(c.onboardingNext, "go", "labor")
+      );
+    case "labor":
+      return (
+        img("pickle", "art") +
+        h(
+          s.share
+            ? t("Share preview", "Vorschau zum Teilen")
+            : esc(s.title || c.listMain),
+        ) +
+        result() +
+        (s.share
+          ? p(
+              t(
+                "Demo only. Nothing sent.",
+                "Nur eine Demo. Es wurde nichts gesendet.",
+              ),
+            )
+          : "")
+      );
+    case "consent":
+      return (
+        h(
+          t(
+            "May we use your answers to improve onboarding?",
+            "Dürfen wir deine Antworten nutzen, um den Einstieg zu verbessern?",
+          ),
         ) +
         p(
           t(
-            "Live sharing is free. Sign in to invite or join.",
-            "Live-Teilen ist kostenlos. Zum Einladen oder Beitreten meldest du dich an.",
+            "This demo sends and saves nothing.",
+            "Diese Demo sendet und speichert nichts.",
           ),
-        )
-      );
-    case "ingredients":
-      if (s.meal != null)
-        return (
-          h(t("Already at home?", "Schon zu Hause?")) +
-          p(
-            t(
-              "Select only what you already have. The rest goes on your list.",
-              "Wähle nur aus, was du schon hast. Der Rest kommt auf die Liste.",
-            ),
-          ) +
-          recipe()
-            .map((k) =>
-              select(
-                "subtract",
-                icon(k) +
-                  (s.home.includes(k) ? "<s>" + name(k) + "</s> ✓" : name(k)),
-                k,
-                s.home.includes(k),
-              ),
-            )
-            .join("") +
-          summary() +
-          primary(t("Show my list", "Meine Liste anzeigen"))
-        );
-      return (
-        h(t("What do you need?", "Was brauchst du?")) +
-        chips([...staples, "paste"]) +
-        add +
-        summary() +
-        primary(
-          t("Show my list", "Meine Liste anzeigen"),
-          "next",
-          "",
-          !s.items.length,
-        )
+        ) +
+        `<label class="choice"><input type="radio" name="analytics" value="yes">${t("Accept", "Zustimmen")}</label>
+ <label class="choice"><input type="radio" name="analytics" value="no">${t("Decline", "Ablehnen")}</label>` +
+        primary(c.onboardingNext, "consent", "", true)
       );
     case "setup":
       return (
@@ -449,9 +439,6 @@ function winnerScreen(c) {
           t("Store name", "Ladenname"),
           t("Add store", "Laden hinzufügen"),
         ) +
-        (s.stores.length
-          ? `<label class="remember"><input id="remember-stores" type="checkbox" ${s.remember ? "checked" : ""}><span>${t("Remember these stores on this device for future suggestions. Clear them in More anytime.", "Diese Läden für künftige Vorschläge auf diesem Gerät merken. Unter Mehr jederzeit löschbar.")}</span></label>`
-          : "") +
         primary(c.done, "applyStores")
       );
     case "pay":
@@ -468,8 +455,11 @@ function winnerScreen(c) {
             "Auf einem neuen Gerät kannst du mit demselben Apple-/Google-Konto deine Käufe wiederherstellen.",
           ),
         ) +
-        primary(t("Go to my list", "Zu meiner Liste"), "go", "list") +
-        (s.signed ? "" : btn("sign", signBackup(), "list"))
+        primary(
+          s.finished ? t("Go to my list", "Zu meiner Liste") : c.onboardingNext,
+          "go",
+          "list",
+        )
       );
     case "list":
       return (
@@ -477,18 +467,7 @@ function winnerScreen(c) {
         add +
         `<div class="list-tools">${btn("go", t("Group by store", "Nach Laden gruppieren"), "setup", "link")}${btn("edit", s.edit ? c.done : t("Edit list", "Liste bearbeiten"), "", "link")}</div>` +
         groupedRows(!!s.edit) +
-        sharing() +
-        (s.paid == null
-          ? btn(
-              "go",
-              t(
-                "See optional Premium plans",
-                "Optionale Premium-Angebote ansehen",
-              ),
-              "pay",
-              "link",
-            )
-          : "")
+        sharing()
       );
     case "more":
       return (
@@ -497,20 +476,6 @@ function winnerScreen(c) {
         restore() +
         (!s.signed ? p(recoveryHelp()) : "") +
         (s.signed ? backedUp() : btn("sign", signBackup(), "more")) +
-        (hasPreferences()
-          ? p(
-              t(
-                "Store preferences saved on this device",
-                "Ladenauswahl auf diesem Gerät gespeichert",
-              ),
-            ) +
-            btn(
-              "clear",
-              t("Clear saved stores", "Gespeicherte Ladenauswahl löschen"),
-            )
-          : p(
-              t("No store preferences saved", "Keine Ladenauswahl gespeichert"),
-            )) +
         btn("restart", t("Restart demo", "Demo neu starten"))
       );
   }

@@ -117,7 +117,7 @@ const pr = "https://github.com/trost-systems/snacklist/pull/";
 ROUNDS.unshift(
   {
     href: "./onboarding/ob/",
-    code: "OB1–OB5 + OB-W",
+    code: "OB-R2 + OB-R2B",
     title: "Onboarding & Premium without an account",
     question: "How can each step help build a useful list?",
   },

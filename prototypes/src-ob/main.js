@@ -1,11 +1,8 @@
 const root = document.documentElement,
   main = document.querySelector("main");
 const params = new URLSearchParams(location.search);
-const options = ["today", "ob1", "ob2", "ob3", "ob4", "ob5", "obw"];
-const winner = () => options[o] === "obw";
-let o = options.includes(params.get("o"))
-  ? options.indexOf(params.get("o"))
-  : 6;
+const options = ["obw", "obr2b"];
+let o = params.get("o") === "obr2b" ? 1 : 0;
 let de = params.get("lang") === "de",
   dark = params.get("theme") !== "light",
   big = params.get("text") === "150";
@@ -15,76 +12,67 @@ let pinnedStore = Object.hasOwn(storePrices, params.get("store"))
   ? params.get("store")
   : null;
 const storefront = () => pinnedStore ?? t("US", "DE");
-const flows = [
-  "today account invite pay list",
-  "entry item staples store home labor consent bridge pay list",
-  "entry meal subtract labor store home consent bridge pay list",
-  "entry partner shared labor consent handoff bridge pay list",
-  "entry stores pack labor friction home consent bridge pay list",
-  "entry paste review labor home consent bridge pay list",
-  "entry ingredients list",
-].map((path) => path.split(" "));
+const steps = {
+  partner: ["Who shops?", "Wer kauft ein?"],
+  handoff: ["Handoff", "Übergabe"],
+  join: ["Join", "Beitreten"],
+  paste: ["Paste", "Einfügen"],
+  labor: ["Labor", "Aufbau"],
+  pay: ["Paywall", "Preise"],
+  success: ["Payment success", "Kauf bestätigt"],
+  consent: ["Consent", "Einwilligung"],
+  list: ["List", "Liste"],
+  setup: ["Stores", "Läden"],
+  more: ["More", "Mehr"],
+};
 let s, step, historySteps, timer;
 function reset() {
   s = {
     items: [],
     stores: [],
-    home: [],
-    answers: {},
     plan: 0,
     paid: null,
-    billed: winner() && params.get("billed") === "1",
+    billed: params.get("billed") === "1",
     signed: false,
-    dismiss: false,
-    phase: 0,
   };
   historySteps = [];
-  step = flows[o][0];
+  step = "partner";
 }
-const jumpKeys = () => [
-  ...flows[o],
-  ...(winner() ? ["setup", "pay", "success"] : []),
-  "more",
-  "join",
-];
 function jump(key) {
   reset();
-  const path = flows[o],
-    index = key === "more" ? path.length : path.indexOf(key);
-  if (index > 0) {
-    if (index > 1 || !o) s.items = sample();
-    if (o === 2 && index >= 2) {
-      s.meal = 0;
-      s.home = index > 2 ? ["oil", "salt"] : [];
-      s.items = recipe().filter((x) => !s.home.includes(x));
-    }
-    if (o === 4 && index > 1) s.stores = [0, 1];
-    if ([1, 2].includes(o) && index > path.indexOf("store")) s.stores = [0];
-    if (!o && index > 1) s.signed = true;
-    historySteps = path.slice(0, index);
+  if (!["partner", "handoff", "join", "paste"].includes(key)) {
+    s.partner = 0;
+    s.raw = "Milk, Eggs";
+    s.items = parse(s.raw);
   }
-  if (key === "join") historySteps = [step];
-  if (winner()) {
-    if (["setup", "pay", "success"].includes(key)) {
-      s.items = sample();
-      historySteps = ["list"];
-    }
-    if (key === "success") s.paid = 0;
-  }
-  step = key;
-  render();
+  if (key === "success") s.paid = 0;
+  if (["list", "more", "setup"].includes(key)) finish();
+  if (key === "setup") step = "list";
+  go(key);
+}
+function finish() {
+  delete s.partner;
+  delete s.raw;
+  delete s.handoff;
+  historySteps = [];
+  s.finished = true;
 }
 function go(key) {
   historySteps.push(step);
   step = key;
+  if (key === "pay") s.plan = 0;
   if (key === "labor") {
-    s.phase = 0;
+    s.deadline = performance.now() + 1200;
+    if (s.handoff === "join") {
+      s.items = ["bread", "milk"];
+      s.title = t("Shared list", "Gemeinsame Liste");
+    } else {
+      s.items = parse(s.raw ?? "");
+      s.share = s.handoff === "text";
+    }
   }
   s.notice = "";
   render();
-}
-function next() {
-  go(flows[o][flows[o].indexOf(step) + 1]);
 }
 function pills(label, action, entries, current) {
   return `<div class="ak-pills"><span class="ak-pills-label">${label}</span>${entries.map(([key, name]) => `<button data-act="${action}" data-value="${key}" aria-pressed="${key === current}" class="${key === current ? "on" : ""}">${name}</button>`).join("")}</div>`;
@@ -94,33 +82,7 @@ function render(keep = false) {
   const top = keep ? main.querySelector(".scroll")?.scrollTop : 0;
   root.lang = t("en", "de");
   root.dataset.theme = dark ? "dark" : "light";
-  const names = t(
-    [
-      "Today",
-      "One real item",
-      "Dinner subtraction",
-      "The handoff",
-      "Pack the stops",
-      "Bring your own list",
-    ],
-    [
-      "Heute",
-      "Ein echter Artikel",
-      "Abendessen minus Vorräte",
-      "Die Übergabe",
-      "Einkauf nach Stationen",
-      "Eigene Liste mitbringen",
-    ],
-  );
-  names.push("OB-W v6");
-  const labels = t(
-    "Today|Entry|First item|Staples|Store|Household|Meal|At home|Who shops?|Shared items|Stores|First stop|Friction|Paste|Review|Labor|Consent|Handoff|Premium|Paywall|List prompt|More menu|Join by code|Account|Invite|Items|Stores|Preview|Payment success",
-    "Heute|Start|Erster Artikel|Vorräte|Laden|Haushalt|Gericht|Schon da|Wer kauft ein?|Gemeinsame Artikel|Läden|Erster Laden|Hürden|Einfügen|Prüfen|Aufbau|Einwilligung|Übergabe|Premium|Preise|Listenhinweis|Mehr|Code eingeben|Konto|Einladen|Artikel|Läden|Vorschau|Kauf bestätigt",
-  ).split("|");
-  const keys =
-    "today entry item staples store home meal subtract partner shared stores pack friction paste review labor consent handoff bridge pay list more join account invite ingredients setup preview success".split(
-      " ",
-    );
+  const names = ["OB-R2", "OB-R2B"];
   const url = new URL(location.href);
   url.search = new URLSearchParams({
     o: options[o],
@@ -132,7 +94,7 @@ function render(keep = false) {
     ...(s.billed ? { billed: "1" } : {}),
   });
   history.replaceState(null, "", url);
-  main.innerHTML = `<header class="ak-hero"><p class="ak-kicker"><a href="../../">← ${t("Prototype rounds", "Prototyprunden")}</a> / Snacklist · OB1–OB5 + OB-W</p>
+  main.innerHTML = `<header class="ak-hero"><p class="ak-kicker"><a href="../../">← ${t("Prototype rounds", "Prototyprunden")}</a> / Snacklist · OB-R2 / OB-R2B</p>
  <h1>${t("A first list worth keeping", "Eine erste Liste, die bleibt")}</h1>
  <p class="ak-q">${t("Which choices make the first shop easier, and when should we offer Premium without an account?", "Welche Entscheidungen erleichtern den ersten Einkauf und wann bieten wir Premium ohne Konto an?")}</p></header>
  <section class="ak-controls">${pills(
@@ -162,31 +124,32 @@ function render(keep = false) {
    ],
    big ? "150" : "100",
  )}
- ${
-   winner()
-     ? pills(
-         t("Storefront", "Store-Region"),
-         "storefront",
-         Object.keys(storePrices).map((code) => [code, code]),
-         storefront(),
-       )
-     : ""
- }</section>
- <div class="stage"><aside><div class="options">${names.map((name, i) => `<button data-act="option" data-value="${i}" aria-pressed="${i === o}">${i === 6 ? "" : `<b>${i ? "OB" + i : "●"}</b>`}<strong>${name}</strong>${i === 6 ? "<small>" + t("Recommended", "Empfohlen") + "</small>" : ""}</button>`).join("")}</div>
+ ${pills(
+   t("Storefront", "Store-Region"),
+   "storefront",
+   Object.keys(storePrices).map((code) => [code, code]),
+   storefront(),
+ )}</section>
+ <div class="stage"><aside><div class="options">${names.map((name, i) => `<button data-act="option" data-value="${i}" aria-pressed="${i === o}"><strong>${name}</strong></button>`).join("")}</div>
  <div class="panel">${pills(
    t("Jump to", "Direkt zu"),
    "jump",
-   jumpKeys().map((k) => [k, labels[keys.indexOf(k)]]),
+   Object.entries(steps).map(([k, label]) => [k, t(...label)]),
    step,
  )}
  <p class="muted">${t("Jumping loads a sample. All purchases, sign-ins and sharing are simulated. Use mock data only.", "Sprünge laden Beispieldaten. Käufe, Anmeldung und Teilen sind simuliert. Bitte nur Testdaten verwenden.")}</p></div>
  </aside>${phone()}</div>${notes()}`;
   main.querySelector(".scroll").scrollTop = top || 0;
-  if (step === "labor" && s.phase < tasks().length)
-    timer = setTimeout(() => {
-      s.phase++;
-      render(true);
-    }, 600);
+  if (step === "labor") {
+    timer = setTimeout(
+      () => {
+        const offer = o === 0 || s.partner === 0 || s.partner === 1;
+        if (!offer) finish();
+        go(offer ? "pay" : "list");
+      },
+      Math.max(0, s.deadline - performance.now()),
+    );
+  }
 }
 main.onclick = (e) => {
   const b = e.target.closest("button[data-act]");
@@ -217,8 +180,8 @@ main.onclick = (e) => {
   render();
 };
 main.onchange = (e) => {
-  if (winner() && e.target.id === "remember-stores")
-    s.remember = e.target.checked;
+  if (e.target.name === "analytics")
+    main.querySelector("[data-act=consent]").disabled = false;
 };
 main.oninput = (e) => {
   if (e.target.matches("textarea")) s.raw = e.target.value;
@@ -229,5 +192,5 @@ main.onsubmit = (e) => {
 };
 reset();
 const initial = params.get("step");
-if (jumpKeys().includes(initial)) jump(initial);
+if (Object.hasOwn(steps, initial)) jump(initial);
 else render();

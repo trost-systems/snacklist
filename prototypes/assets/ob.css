@@ -1046,3 +1046,8 @@ progress {
 [data-obw] form[data-action="shop"] {
   margin-block: 4px;
 }
+
+.ak-phone .close {
+  left: auto;
+  right: 10px;
+}
