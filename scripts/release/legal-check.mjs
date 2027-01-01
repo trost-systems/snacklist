@@ -333,7 +333,71 @@ const reminders = [
   'Sections 4.4, 4.5 and 4.10: check manual switches, production SQL/configuration and external publication separately.',
 ];
 
-export function classify(changes) {
+const repository = 'trost-systems/snacklist';
+const sha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
+const dependabot = user => user?.login === 'dependabot[bot]' && user.type === 'Bot';
+
+function github(...args) {
+  const result = spawnSync('gh', args, { timeout: 30000, maxBuffer: 16 * 1024 * 1024 });
+  if (result.error || result.status !== 0) throw new Error('GitHub lookup failed');
+  return JSON.parse(text(result.stdout));
+}
+
+function prContext(base, head, number) {
+  if (!sha(head)) return;
+  const env = process.env;
+  if (env.GITHUB_ACTIONS || env.GITHUB_EVENT_NAME || env.GITHUB_EVENT_PATH) {
+    if (env.GITHUB_EVENT_NAME !== 'pull_request' || env.GITHUB_REPOSITORY !== repository) return;
+    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
+    const pr = event.pull_request;
+    if (event.repository.full_name !== repository || pr.number !== event.number ||
+        pr.base.repo.full_name !== repository || pr.base.sha !== base || pr.head.sha !== head ||
+        (number !== undefined && number !== event.number)) return;
+    number = event.number;
+  }
+  if (!Number.isSafeInteger(number) || number < 1) return;
+  const oids = text(run(['rev-list', base + '..' + head])).trim().split('\n');
+  return { number, base, head, oids, gh: github };
+}
+
+function verified({ number, base, head, oids, gh }) {
+  if (!Number.isSafeInteger(number) || number < 1 || !sha(base) || !sha(head) ||
+      !Array.isArray(oids) || !oids.length || !oids.every(sha) || !oids.includes(head)) return false;
+  const view = gh('pr', 'view', String(number), '--repo', 'github.com/' + repository,
+    '--json', 'author,commits,number,url,headRefOid');
+  if (view.number !== number || view.url !== `https://github.com/${repository}/pull/${number}` ||
+      view.headRefOid !== head || view.author.is_bot !== true || view.author.login !== 'app/dependabot') return false;
+
+  const api = path => gh('api', '--hostname', 'github.com', 'repos/' + repository + '/' + path);
+  const pr = api('pulls/' + number);
+  if (pr.number !== number || pr.base.repo.full_name !== repository || pr.head.repo.full_name !== repository ||
+      pr.base.sha !== base || pr.head.sha !== head || !dependabot(pr.user)) return false;
+
+  // gh can truncate commits. Require the REST count and the exact local range.
+  const remaining = new Set(oids);
+  if (remaining.size !== oids.length || pr.commits !== oids.length || !Array.isArray(view.commits) ||
+      view.commits.length !== pr.commits || view.commits.at(-1).oid !== head) return false;
+  for (const { oid, authors } of view.commits) {
+    if (!remaining.delete(oid) || !Array.isArray(authors) || authors.length !== 1 ||
+        authors[0].login !== 'dependabot[bot]') return false;
+    const detail = api('commits/' + oid);
+    const { verification, committer } = detail.commit;
+    // GitHub signs Dependabot updates with its own web-flow committer.
+    const webFlow = detail.committer.login === 'web-flow' && detail.committer.type === 'User' &&
+      committer.name === 'GitHub' && committer.email === 'noreply@github.com';
+    if (detail.sha !== oid || !dependabot(detail.author) || verification.verified !== true ||
+        verification.reason !== 'valid' || !(dependabot(detail.committer) || webFlow)) return false;
+  }
+  return remaining.size === 0;
+}
+
+// Loose snapshots have no provenance. Tests supply a PR context with mocked gh responses.
+export function classify(changes, context) {
+  try {
+    if (!context || !verified(context)) throw new Error('unverified');
+  } catch {
+    return { decision: 'ask_legal', reasons: [{ path: null, trigger: 'unverified Dependabot PR' }], reminders };
+  }
   try {
     return inspect(changes);
   } catch {
@@ -438,20 +502,30 @@ function collect(base, head) {
 function main(argv) {
   let base = 'origin/main';
   let head;
+  let number;
   let json = false;
   let hashes = false;
   try {
     for (let i = 0; i < argv.length; i++) {
       if (argv[i] === '--json') json = true;
       else if (argv[i] === '--hash-table') hashes = true;
-      else if (argv[i] === '--base' || argv[i] === '--head') {
+      else if (argv[i] === '--pr') {
+        if (number !== undefined || !/^[1-9]\d*$/.test(argv[++i])) throw new Error('invalid PR number');
+        number = Number(argv[i]);
+      } else if (argv[i] === '--base' || argv[i] === '--head') {
         const flag = argv[i]; const value = argv[++i];
         if (!value || value.startsWith('--')) throw new Error(`missing value for ${flag}`);
         if (flag === '--base') base = value; else head = value;
       } else throw new Error(`unknown argument: ${argv[i]}`);
     }
+    // Freeze both revisions before collecting the diff or checking GitHub.
+    const resolve = ref => text(run(['rev-parse', '--verify', '--end-of-options', ref + '^{commit}'])).trim();
+    base = resolve(base);
+    if (head) head = resolve(head);
     const data = collect(base, head);
-    const result = { ...classify(data.changes), 'merge_base': data.merge_base, 'patch_id': data.patch_id };
+    let context;
+    try { context = prContext(base, head, number); } catch { /* Keep hashes for the Legal request. */ }
+    const result = { ...classify(data.changes, context), 'merge_base': data.merge_base, 'patch_id': data.patch_id };
     if (hashes || result.decision === 'ask_legal') result.files = data.changes.map(({ paths, status, sha256, patch_id, undecidable }) => ({ paths, status, sha256: sha256 || null, patch_id: patch_id || null, ...(undecidable ? { error: undecidable } : {}) }));
     console.log(json ? JSON.stringify(result, null, 2) : `${result.decision}\n${result.reasons.map(r => `${r.path}: ${r.trigger}`).join('\n')}\n${result.reminders.map(r => `Reminder: ${r}`).join('\n')}${result.files ? `\n${JSON.stringify(result.files, null, 2)}\nwhole patch-id: ${result.patch_id || 'unavailable'}` : ''}`);
     return result.decision === 'ask_legal' ? 2 : 0;

@@ -23,8 +23,15 @@ This review policy never transfers a signature or approval to a new SHA.
 
    ```sh
    npm ci --prefix site --ignore-scripts --no-audit --no-fund
-   node scripts/release/legal-check.mjs --base origin/main --head <head-sha> --json --hash-table
+   node scripts/release/legal-check.mjs --pr <pr-number> --base origin/main --head <head-sha> --json --hash-table
    ```
+
+   The external bot supplies the PR number with `--pr`. In GitHub Actions
+   the checker reads the `pull_request` event from `GITHUB_EVENT_PATH` and
+   checks `GITHUB_REPOSITORY`. Any supplied number must match the event.
+   Give `gh` a read-only `GH_TOKEN` with `pull-requests: read` and
+   `contents: read`. Fetch the full history and current base and head.
+   Without PR context or an explicit committed head, always ask Legal.
 
    Check every layer of a stack separately and rerun immediately before merge.
    Never take the classifier or path inventory from the PR under review.
@@ -57,7 +64,21 @@ committed exact head for an approval or carry-over check.
 
 ## When a diff can pass without Legal
 
-Start with `ask_legal`. Every change in every file must fit one of the
+Start with `ask_legal`. Both A and B require a verified Dependabot-only
+PR in `trost-systems/snacklist`. The checker matches the PR number,
+repository, base and head against GitHub and checks the complete local
+commit range against the PR commit list and REST count. Missing API data,
+empty or truncated lists and any disagreement send the PR to Legal.
+
+The PR author must be `app/dependabot` with `is_bot: true` in `gh pr view`
+and `dependabot[bot]` of type `Bot` in REST. Every commit must have that
+Dependabot author and GitHub verification with `verified: true` and reason
+`valid`. The committer must also be Dependabot or GitHub's signing account.
+GitHub signs Dependabot commits as REST committer `web-flow` (type `User`)
+with Git committer `GitHub <noreply@github.com>`. Any other committer
+or additional commit from a person or another bot sends the PR to Legal.
+
+Every change in every file must fit one of the
 two exceptions below. The checker compares the complete files at the
 merge base and the proposed head. A single unexplained edit sends the
 whole PR to Legal.
@@ -67,7 +88,8 @@ whole PR to Legal.
 Both entries must record the same nonempty licence, stable three-part
 versions, canonical npm tarball URLs for those versions and different
 valid integrity digests. For example, #1021 updated `ws` from 8.23.3 to
-8.23.4 with MIT recorded on both sides. Major changes, downgrades,
+8.23.4 with MIT recorded on both sides. Its PR and commit author was
+`petertrost-bot`, so it now requires Legal. Major changes, downgrades,
 aliases and section 4.6 SDKs always require review.
 
 The checker validates both snapshots of the lock and its sibling

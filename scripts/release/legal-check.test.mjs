@@ -4,11 +4,74 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { writeFileSync, mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import process from 'node:process';
-import { classify } from './legal-check.mjs';
+import { classify as classifyPR } from './legal-check.mjs';
 import { legalPaths } from './legal-paths.mjs';
+
+function fixture(number = 973, base = 'a'.repeat(40), head = 'c'.repeat(40), oids = ['b'.repeat(40), head]) {
+  const bot = () => ({ login: 'dependabot[bot]', type: 'Bot' });
+  const repo = { full_name: 'trost-systems/snacklist' };
+  const view = {
+    number, url: `https://github.com/${repo.full_name}/pull/${number}`, headRefOid: head,
+    author: { login: 'app/dependabot', is_bot: true },
+    commits: oids.map(oid => ({ oid, authors: [bot()] })),
+  };
+  const pr = { number, user: bot(), base: { repo, sha: base }, head: { repo, sha: head }, commits: oids.length };
+  const commits = oids.map(sha => ({
+    sha, author: bot(), committer: { login: 'web-flow', type: 'User' },
+    commit: { committer: { name: 'GitHub', email: 'noreply@github.com' }, verification: { verified: true, reason: 'valid' } },
+  }));
+  function gh(...args) {
+    if (args[0] === 'pr' && args[2] === String(number) && args[4] === 'github.com/trost-systems/snacklist') return view;
+    const path = args.at(-1);
+    if (path === 'repos/trost-systems/snacklist/pulls/' + number) return pr;
+    return commits.find(c => path === 'repos/trost-systems/snacklist/commits/' + c.sha);
+  }
+  return { number, base, head, oids, gh, view, pr, commits };
+}
+
+// Exercise every existing content check behind a passing provenance check.
+const classify = changes => classifyPR(changes, fixture());
+
+function checkProvenance(item) {
+  assert.equal(classifyPR([item]).decision, legal);
+  assert.equal(classify([item]).decision, safe);
+  const direct = fixture();
+  direct.commits[0].committer = direct.commits[0].author;
+  assert.equal(classifyPR([item], direct).decision, safe);
+  for (const mutate of [
+    f => { f.view.author.login = 'app/dependabot-copy'; },
+    f => { f.view.author.is_bot = false; },
+    f => { f.pr.user.login = 'petertrost-bot'; },
+    f => { f.pr.user.type = 'User'; },
+    f => { f.view.commits[0].authors[0].login = 'human'; },
+    f => { f.commits[0].author.login = 'another[bot]'; },
+    f => { f.commits[1].author.type = 'User'; },
+    f => { f.commits[1].committer.login = 'human'; },
+    f => { f.commits[0].commit.committer.name = 'Github'; },
+    f => { f.commits[0].commit.committer.email = 'fake@example.org'; },
+    f => { f.commits[0].commit.verification.verified = false; },
+    f => { f.commits[1].commit.verification.reason = 'invalid'; },
+    f => { f.gh = () => { throw new Error('offline'); }; },
+    f => { f.view.number++; },
+    f => { f.pr.base.repo.full_name = 'other/snacklist'; },
+    f => { f.pr.base.sha = f.head; },
+    f => { f.pr.head.sha = f.base; },
+    f => { f.view.headRefOid = f.base; },
+    f => { f.view.commits = []; },
+    f => { f.view.commits.shift(); },
+    f => { f.pr.commits++; },
+    f => { f.view.commits[0].oid = f.head; },
+    f => { f.view.commits[0].oid = f.base; },
+    f => { f.commits[0].sha = f.base; },
+  ]) {
+    const context = fixture();
+    mutate(context);
+    assert.equal(classifyPR([item], context).decision, legal, String(mutate));
+  }
+}
 
 const change = (paths, content = '+ordinary change') => {
   const lines = content.split('\n');
@@ -199,6 +262,73 @@ function lock(version, name = 'ws', license = 'MIT', parent = '') {
       resolved: 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + version + '.tgz' },
   } });
 }
+
+test('Rule A requires a verified Dependabot-only PR', () => checkProvenance(socialBump()));
+
+const gitText = (...args) => execFileSync('git', args, { encoding: 'utf8' });
+const available = ref => spawnSync('git', ['cat-file', '-e', ref + '^{commit}']).status === 0;
+const wsHead = '155485b8dc2752d3e57c5aa788e57a8d5608f808';
+test('#1021 needs Legal under petertrost-bot, but its exact diff passes for Dependabot',
+  { skip: !available(wsHead + '^') }, () => {
+    const base = gitText('rev-parse', wsHead + '^').trim();
+    const path = 'marketing/social/package-lock.json';
+    const item = edit(path, gitText('show', base + ':' + path), gitText('show', wsHead + ':' + path));
+    item.unchangedManifest = gitText('show', base + ':marketing/social/package.json');
+    item.patch = gitText('diff', base, wsHead, '--', path);
+    const context = fixture(1021, base, wsHead, [wsHead]);
+    assert.equal(classifyPR([item], context).decision, safe);
+    context.view.author = { login: 'petertrost-bot', is_bot: false };
+    context.pr.user = context.commits[0].author = { login: 'petertrost-bot', type: 'User' };
+    context.view.commits[0].authors = [context.pr.user];
+    assert.equal(classifyPR([item], context).decision, legal);
+  });
+
+test('CLI binds the GitHub event and API to the exact #1021 range', { skip: !available(wsHead + '^') }, () => {
+  const base = gitText('rev-parse', wsHead + '^').trim();
+  const { view, pr, commits } = fixture(1021, base, wsHead, [wsHead]);
+  const dir = mkdtempSync(join(tmpdir(), 'legal-pr-'));
+  try {
+    const event = join(dir, 'event.json');
+    writeFileSync(event, JSON.stringify({ number: 1021, repository: pr.base.repo, pull_request: pr }));
+    writeFileSync(join(dir, 'gh'), `#!/bin/sh
+case "$1 $2 $3" in
+  'pr view 1021') echo '${JSON.stringify(view)}' ;;
+  'api --hostname github.com')
+    case "$4" in
+      repos/trost-systems/snacklist/pulls/1021) echo '${JSON.stringify(pr)}' ;;
+      repos/trost-systems/snacklist/commits/${wsHead}) echo '${JSON.stringify(commits[0])}' ;;
+      *) exit 1 ;;
+    esac ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o700 });
+    const run = (extra, eventName = 'pull_request') => {
+      const result = spawnSync(process.execPath, ['scripts/release/legal-check.mjs', '--json',
+        '--base', base, '--head', wsHead, ...extra], { encoding: 'utf8', env: {
+        ...process.env, PATH: dir + ':' + process.env.PATH, GITHUB_ACTIONS: 'true',
+        GITHUB_REPOSITORY: pr.base.repo.full_name, GITHUB_EVENT_NAME: eventName, GITHUB_EVENT_PATH: event,
+      } });
+      return JSON.parse(result.stdout).decision;
+    };
+    assert.equal(run([]), safe);
+    assert.equal(run(['--pr', '973']), legal);
+    assert.equal(run(['--pr', '1021'], 'push'), legal);
+    pr.head.sha = base;
+    writeFileSync(event, JSON.stringify({ number: 1021, repository: pr.base.repo, pull_request: pr }));
+    assert.equal(run([]), legal);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+const gateBase = '0835c76924904a4410b9e8adb26418cfc7fbb0f4';
+const gateHead = '4ac94e77730a0df6338430e561fa6e072b486b99';
+test('#1023 requires Legal even with verified Dependabot provenance',
+  { skip: !available(gateHead) || !available(gateBase) }, () => {
+    const base = gateBase;
+    const changes = gitText('diff', '--name-only', base, gateHead).trim().split('\n').map(path =>
+      edit(path, gitText('show', base + ':' + path), gitText('show', gateHead + ':' + path)));
+    const oids = gitText('rev-list', '--reverse', base + '..' + gateHead).trim().split('\n');
+    assert.equal(classifyPR(changes, fixture(1023, base, gateHead, oids)).decision, legal);
+  });
 
 // Keep a real parent declaration and independent sibling, like #1021.
 function socialBump(mutate = () => {}) {
@@ -533,6 +663,7 @@ test('only structurally verified same-action steps with proven forward SHA ances
     assert.equal(decision(ciPath, before, after), legal);
     git('update-ref', 'refs/legal-actions/actions/checkout', b);
     assert.equal(decision(ciPath, before, after), safe);
+    checkProvenance(edit(ciPath, before, after));
     const check = source => decision(ciPath, source, source.replace(a, b));
     // i: keys collide case-insensitively at every depth.
     for (const source of [before + '\n        Uses: actions/checkout@main',
