@@ -279,13 +279,21 @@ void main() {
     for (final (label, version) in [
       ('no version', null),
       ('an older version', '2026-10-30'),
-      ('an unknown version', '2027-01-01'),
+      ('the pre-layered version', '2026-12-12'),
+      ('an unknown version', '2099-01-01'),
     ]) {
       test('a yes with $label is asked again and sends only the shared flag '
           'request', () async {
         final older = storedYes(version);
         final own = FlagsServer();
-        final a = await loadedAnalytics(older, server: own);
+        final a = Analytics(testClient(own), older, releaseConfig);
+        expect(a.hasCurrentConsent, isFalse);
+        a.track('item_ticked');
+        final startup = a.load();
+        expect(a.hasCurrentConsent, isFalse);
+        a.track('item_ticked');
+        await startup;
+        expect(a.hasCurrentConsent, isFalse);
         a
           ..setUser(customer)
           ..track('item_ticked')

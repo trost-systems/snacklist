@@ -21,6 +21,10 @@ Uri privacyPolicyUrl(String languageCode) => Uri.parse(
       : '$guidesBaseUrl/en/privacy',
 );
 
+/// Section 9 explains the data covered by the analytics question.
+Uri analyticsPrivacyUrl(String languageCode) =>
+    privacyPolicyUrl(languageCode).replace(fragment: 'analytics');
+
 /// The terms of use on snacklist.app (`site/content/legal/`), German or
 /// English. Every terms link in the app goes here, on every platform.
 Uri termsUrl(String languageCode) => Uri.parse(

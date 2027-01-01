@@ -159,7 +159,7 @@ void main() {
       const Locale('de'),
       'Darf Snacklist Nutzungsdaten erfassen?',
       'Datenschutzerklärung',
-      'https://snacklist.app/datenschutz',
+      'https://snacklist.app/datenschutz#analytics',
       'Erlauben',
       'Nicht erlauben',
     ),
@@ -167,7 +167,7 @@ void main() {
       const Locale('en'),
       'May Snacklist collect usage data?',
       'privacy policy',
-      'https://snacklist.app/en/privacy',
+      'https://snacklist.app/en/privacy#analytics',
       'Allow',
       "Don't allow",
     ),
@@ -291,6 +291,7 @@ void main() {
   for (final (label, version) in [
     ('no version (an older build)', null),
     ('the 2026-10-30 text', '2026-10-30'),
+    ('the 2026-12-12 text', '2026-12-12'),
   ]) {
     testWidgets('a yes under $label is asked again, only shared flags before', (
       tester,
@@ -345,6 +346,25 @@ void main() {
     await analytics.flush();
     expect(sink.methods, containsAll(['setup', 'getAllFeatureFlags']));
     expect(sink.names, ['household_created']);
+  });
+
+  testWidgets('a refusal under 2026-12-12 stays off without a new prompt', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      const NeedsHousehold('u'),
+      stored: {
+        'analytics.consent': false,
+        'analytics.consent_text_version': '2026-12-12',
+      },
+    );
+    expect(consent, findsNothing);
+    expect(welcome, findsOneWidget);
+    expect(await cache.consent(), isFalse);
+    expect(await cache.installId(), isNull);
+    await analytics.flush();
+    expect(sink.calls, isEmpty);
   });
 
   testWidgets('a decided install is not asked again', (tester) async {

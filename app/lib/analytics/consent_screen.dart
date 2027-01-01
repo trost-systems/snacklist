@@ -130,7 +130,7 @@ class const ConsentQuestion({super.key, final ValueChanged<bool>? onAnswer})
                   baseline: TextBaseline.alphabetic,
                   child: LegalLink(
                     key: const ValueKey('analytics-consent-privacy'),
-                    url: privacyPolicyUrl(
+                    url: analyticsPrivacyUrl(
                       Localizations.localeOf(context).languageCode,
                     ),
                     builder: (context, open) => InlineLink(

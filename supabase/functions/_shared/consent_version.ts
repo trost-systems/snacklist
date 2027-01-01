@@ -3,14 +3,27 @@
 // docs/consent/<version>.md. A server event (Alexa add, purchase, voice, integration lock) goes
 // out only while the user's newest answer is a yes to this version (Legal Review 2026-11-01,
 // addendum 12:35; migration 20261101123500_consent_text_version.sql).
-export const CONSENT_TEXT_VERSION = '2026-12-12';
+// Bump both versions, archive both languages and ask again before any new purpose
+// (including advertising), recipient category, materially different data category
+// or new device storage or access, even for the same purpose (§25 TDDDG).
+// Send nothing under that consent until a new yes. Keep refusals.
+// Ask again for a new controller or joint controller relying on consent, processor
+// use for its own purposes, materially longer retention, removal of a protective
+// promise or a third-country transfer without adequacy or appropriate safeguards.
+// If unclear, ask again.
+//
+// Update both policies and the §9 changelog before collection. This alone suffices
+// for another event within the same purpose, data and recipient categories with
+// no advertising or new device storage or access. A same-category processor doing
+// the same job may change this way if retention is not materially longer and any
+// new third-country transfer has adequacy or safeguards (such as SCCs).
+// Tell users about material changes.
+//
+// Keep a version for spelling, grammar or style only if Legal confirms unchanged
+// meaning and the archive preserves both wordings in both languages with exact
+// effective times. The changelog and Git history must identify the wording and
+// policy live at each decision. Otherwise bump. See docs/consent/README.md.
+export const CONSENT_TEXT_VERSION = '2027-01-01';
 
-/**
- * The versions a yes counts under for the server's own events: only the current one. The policy
- * promises to send nothing after a notice that names new data until the user answers again
- * (§9), so a yes under 2026-11-10 or Hummlist's 2026-11-01 no longer counts (job 178, Legal N-125),
- * nor one under 2026-11-11, which did not name the Siri events (Legal N-146), nor one under
- * 2026-11-14, which did not name connected apps, MCP or API keys (Legal N-251),
- * nor one under 2026-11-18, which did not name the account id used after sign-in.
- */
+// Only the current yes authorizes server events.
 export const CURRENT_CONSENT_TEXT_VERSIONS: readonly string[] = [CONSENT_TEXT_VERSION];

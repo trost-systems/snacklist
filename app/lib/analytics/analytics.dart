@@ -544,12 +544,18 @@ class Analytics(
       _syncConsent(answered: true, installId: _installId);
       _installId = null;
       _firstOpenFor = null;
-      await _store.saveConsent(granted: false, textVersion: consentTextVersion);
-      await _store.forgetInstallId();
-      // Not behind the SDK's stop, which waits for a start in progress: the
-      // SDK's own flags no longer land once the consent is not yes.
-      await _loadSharedFlags();
-      await _serially(_stop);
+      try {
+        await _store.saveConsent(
+          granted: false,
+          textVersion: consentTextVersion,
+        );
+      } finally {
+        await _store.forgetInstallId();
+        // Not behind the SDK's stop, which waits for a start in progress: the
+        // SDK's own flags no longer land once the consent is not yes.
+        await _loadSharedFlags();
+        await _serially(_stop);
+      }
       return;
     }
     // A yes signed out (the guided start) starts the SDK even after a test

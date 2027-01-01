@@ -138,12 +138,12 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   examples of the usage data (items, households, setup, which tips are shown), since the app sends
   household and setup events and tip ids: the policy promises a new ask when the notice covers new
   data (job 178, Legal N-125). Version 2026-11-14 also names Siri among the
-  examples, since the voice function sends `siri_add` and `siri_read` (Legal N-146). The current
-  text, version 2026-11-18, also names connected apps, MCP and API keys, since the API sends
+  examples, since the voice function sends `siri_add` and `siri_read` (Legal N-146).
+  Version 2026-11-18 also names connected apps, MCP and API keys, since the API sends
   `api_key_used` (Legal N-251, N-147b).
 - **Consent text version** (Legal Review 2026-11-01, addendum 12:35; EDPB Guidelines 05/2020
   Rn. 108, 110): every decision is stored with the version of the text it was given under,
-  `consentTextVersion` in `app/lib/analytics/consent_version.dart` (now `2026-11-18`). On the
+  `consentTextVersion` in `app/lib/analytics/consent_version.dart` (now `2027-01-01`). On the
   device it is `analytics.consent_text_version` next to `analytics.consent`; on the server
   `analytics_consents.consent_text_version` (`record_analytics_consent(p_install, p_consent,
   p_internal, p_answered, p_text_version)`). Each version's exact DE and EN text is kept in
@@ -156,12 +156,9 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   starts the SDK, with a new install id. A no stays a no whatever its version. The server does
   the same for its events (`analyticsSubject` in `supabase/functions/alexa/store.ts`): only a
   newest answer that is a yes to a current version counts (`CURRENT_CONSENT_TEXT_VERSIONS` in
-  `supabase/functions/_shared/consent_version.ts`: only 2026-11-18, since the policy promises to
-  send nothing after a notice that names new data until the user answers again; job 178, Legal
-  N-125, N-146 for Siri and N-251 for API keys), so a yes an older build recorded
-  (the four-argument `record_analytics_consent`, kept for those builds, stores no version) sends
-  nothing. Changing the text means a new version: a new file in `docs/consent/`, the new date in
-  both constants, and everyone is asked again.
+  `supabase/functions/_shared/consent_version.ts`: only 2027-01-01). The layered notice links to
+  §9 and covers the optional survey and Google Play Install Referrer. Neither source
+  is authorized by 2026-12-12. See the [change rules](consent/README.md).
 - **`first_open`** is sent at the moment of consent on the first sign-in of an install, once per
   install id, not at process start. Install-week cohorts therefore start at the first consented
   open. Someone who said no and later switches it on under More sends `first_open` then, and so
@@ -213,7 +210,7 @@ property and `$lib: hummlist-app`; no query reads them.
 | `add_match_outcome` | job 324 (AM2): a tap on a match row or the + row next to them, or Enter (the + row; with only ticked matches, the first ticked one) did something | `outcome`: `merge` (the typed Menge folded into the open item), `tick` (the open item ticked off), `readd` (a ticked one back on the list), `separate` (the typed item added as a separate item next to the open one); never the text or the items |
 | `purchase_completed`, `purchase_refunded` | server only, after store verification (see Purchases) | `product_id` (`com.snacklist.app.yearly`, `com.snacklist.app.monthly`, `com.snacklist.app.lifetime`; from Hummlist builds `com.hummlist.app.yearly`, `com.hummlist.app.lifetime`), `premium_source` (`yearly`, `monthly`, `lifetime`; job 49, absent on earlier events, which are all Lifetime), `price`, `currency`, `app_store` (`apple`, `google`), `country`, `net_amount` when known, `transaction_ref` |
 | `purchase_restored` | server only | `product_id`, `app_store` |
-| `trial_started`, `initial_purchase`, `purchase_renewed`, `purchase_cancelled`, `purchase_expired` | server only, the RevenueCat webhook, for an account whose current analytics consent (text version 2026-12-12) is yes. `distinct_id` is `auth.users.id`, the same id the app identifies with. `purchase_completed` and `purchase_refunded` stay on the install id | `product` (`yearly`, `monthly`, `lifetime`), `store` (`apple`, `google`), `price` when RevenueCat sent one |
+| `trial_started`, `initial_purchase`, `purchase_renewed`, `purchase_cancelled`, `purchase_expired` | server only, the RevenueCat webhook, for an account whose current analytics consent (text version 2027-01-01) is yes. `distinct_id` is `auth.users.id`, the same id the app identifies with. `purchase_completed` and `purchase_refunded` stay on the install id | `product` (`yearly`, `monthly`, `lifetime`), `store` (`apple`, `google`), `price` when RevenueCat sent one |
 | `siri_add` | server only (job 51): a Siri add reached the `voice` function, signed in with the app's Siri credential or a Shortcut's PAT; once per request, after authentication, for a user whose newest consent answer is yes (the Alexa lookup) | `result` (`success`, `fail`), `reason` (`added`, `nothing_added`, `no_text`, `too_long`, `nothing_understood`, `server`; `no_household` is allowed but not sent yet; `premium_required` (job 50) is refused since job 184, Siri is free), `language` (`en`, `de`), `source` (`native`: the Siri credential, `shortcut`: a PAT), `count` (items understood, 0 to 30). Never a name or the text |
 | `siri_read` | server only (job 51): "What's on my Snacklist?" (`mode: read`) through the `voice` function, same rules as `siri_add` | `result`, `reason` (`read`, `server`; `no_household` allowed, not sent yet; `premium_required` refused since job 184), `language`, `source`, `count` (open items). Never a name |
 | `integration_blocked` | server only (job 50): a household without Snacklist Premium used MCP or the API (job 73) while the server's `integration_lock` switch is on and was refused; at most once an hour per household and integration (`integration_blocks`), for a caller whose newest consent answer is yes (the Alexa lookup). Off while the switch is off | `integration` (`mcp`, `api`; Alexa stays free since job 72 and Siri since job 184, so `alexa` and `siri` are refused) and the household id. Never what was said, a tool name or its arguments |
@@ -821,7 +818,7 @@ that function, after RevenueCat confirmed the purchase:
 - **Who.** The app sends no install id or price. The function sends an event only for a buyer
   whose newest analytics answer in the app is yes (`analytics_consents`, job 31), under that
   install id, with the household the purchase unlocks. No answer or a no: no event.
-  The server counts only a yes under the current text version (2026-12-12).
+  The server counts only a yes under the current text version (2027-01-01).
 - **Lifecycle.** `trial_started`, `initial_purchase`, `purchase_renewed`,
   `purchase_cancelled` and `purchase_expired` go out from the same webhook, for that
   same current yes. `distinct_id` is `auth.users.id`. Each carries `product`

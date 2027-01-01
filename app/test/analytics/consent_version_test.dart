@@ -30,6 +30,9 @@ void main() {
     test('docs/consent keeps the $locale text word for word', () {
       final text = doc.readAsStringSync();
       final strings = arb(locale);
+      final body = strings['analyticsConsentBody'];
+      final link = strings['analyticsConsentPrivacyLink'];
+      expect(text.split('\n'), contains('> $body $link.'));
       for (final key in [
         'analyticsConsentTitle',
         'analyticsConsentBody',
