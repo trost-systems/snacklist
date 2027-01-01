@@ -34,6 +34,36 @@ class InstallReferrerTest {
     }
 
     @Test
+    fun cancellationAfterClaimReleasesMarkerWithoutReading() {
+        val marker = File(folder.root, "read")
+        val state = AtomicReference(ReadState.PENDING)
+        val cancel = {
+            assertEquals(ReadState.READING, state.getAndSet(ReadState.FINISHED))
+        }
+        assertNull(readOnce(marker, state, cancel) { throw AssertionError("read after cancellation") })
+        assertEquals(ReadState.FINISHED, state.get())
+        assertFalse(marker.exists())
+        assertEquals("retry", readOnce(marker, AtomicReference(ReadState.PENDING)) { "retry" })
+    }
+
+    @Test
+    fun failedDeletionAfterLostClaimAllowsOneRetry() {
+        val state = AtomicReference(ReadState.PENDING)
+        val marker = object : File(folder.root, "read") {
+            override fun createNewFile(): Boolean {
+                check(super.createNewFile())
+                state.set(ReadState.FINISHED)
+                return true
+            }
+            override fun delete() = false
+        }
+        assertNull(readOnce(marker, state) { throw AssertionError("read after cancellation") })
+        val retry = File(folder.root, "read")
+        assertEquals("retry", readOnce(retry, AtomicReference(ReadState.PENDING)) { "retry" })
+        assertNull(readOnce(retry, AtomicReference(ReadState.PENDING)) { throw AssertionError("duplicate") })
+    }
+
+    @Test
     fun withdrawalDuringReadKeepsMarker() {
         val state = AtomicReference(ReadState.PENDING)
         val marker = File(folder.root, "read")

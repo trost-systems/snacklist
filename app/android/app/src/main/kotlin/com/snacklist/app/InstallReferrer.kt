@@ -29,8 +29,8 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
                     request.start()
                 }
                 "cancel" -> {
-                    pending?.finish(null)
-                    result.success(null)
+                    val request = pending
+                    if (request == null) result.success(null) else request.finish(null, result)
                 }
                 else -> result.notImplemented()
             }
@@ -79,7 +79,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
                 val raw = readOnce(
                     marker,
                     state,
-                    { client?.installReferrer?.installReferrer },
+                    read = { client?.installReferrer?.installReferrer },
                 )
                 main.post { finish(raw) }
             }
@@ -90,18 +90,23 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
         }
 
         // All completion paths run on main. Late callbacks never reply twice.
-        fun finish(raw: String?) {
+        fun finish(raw: String?, cancel: MethodChannel.Result? = null) {
             val previous = state.getAndSet(ReadState.FINISHED)
             if (previous == ReadState.FINISHED) return
             main.removeCallbacks(timeout)
             pending = null
-            if (previous == ReadState.READING) {
-                // Queue behind the Binder call without blocking main on withdrawal or timeout.
-                worker.execute { main.post { disconnect() } }
-            } else {
+            fun complete() {
                 disconnect()
+                result.success(raw)
+                cancel?.success(null)
             }
-            result.success(raw)
+            if (previous == ReadState.READING) {
+                // Serialize completion with the final check and Binder call. A withdrawal
+                // signals FINISHED immediately, but cannot return ahead of a claimed read.
+                worker.execute { main.post { complete() } }
+            } else {
+                complete()
+            }
         }
 
         private fun disconnect() {
@@ -114,16 +119,33 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
 internal enum class ReadState { PENDING, READING, FINISHED }
 
 // Claim only after setup succeeds. A Binder failure still counts as a read.
-internal fun readOnce(marker: File, state: AtomicReference<ReadState>, read: () -> String?): String? =
+internal fun readOnce(
+    marker: File,
+    state: AtomicReference<ReadState>,
+    afterClaim: () -> Unit = {},
+    read: () -> String?,
+): String? =
     try {
         if (state.get() != ReadState.PENDING || !marker.createNewFile()) {
             null
-        } else if (!state.compareAndSet(ReadState.PENDING, ReadState.READING)) {
-            marker.delete()
-            null
         } else {
-            read()
+            val claimed = state.compareAndSet(ReadState.PENDING, ReadState.READING)
+            if (claimed) afterClaim()
+            if (claimed && state.get() == ReadState.READING) {
+                read()
+            } else {
+                releaseMarker(marker)
+                null
+            }
         }
     } catch (_: Exception) {
         null
     }
+
+private fun releaseMarker(marker: File) {
+    // Only the serial worker touches this empty reservation. Move it out of the
+    // way if unlink fails so the next eligible request can reserve the read.
+    if (!marker.delete()) {
+        marker.renameTo(File(marker.parentFile, "${marker.name}.cancelled"))
+    }
+}
