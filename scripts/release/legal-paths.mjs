@@ -161,10 +161,22 @@ export const matchesLegalPath = path => patterns.some(re => re.test(path));
 // Report only. N1/N2 relax just these two folder globs. A second match
 // (for example scripts/release/** or **/*.lproj/**) still protects the file.
 const manifests = new Set(['package.json', 'package-lock.json', 'pubspec.yaml', 'pubspec.lock',
-  'deno.json', 'deno.lock', 'Gemfile', 'Gemfile.lock']);
+  'pubspec_overrides.yaml', 'deno.json', 'deno.jsonc', 'deno.lock', 'Gemfile', 'Gemfile.lock']);
 export const dependencyManifest = path => manifests.has(path.split('/').at(-1));
-export const dependencyPath = path => dependencyManifest(path) ||
-  /(?:^|\/)(?:Package\.resolved|build\.gradle(?:\.kts)?|settings\.gradle[^/]*|libs\.versions\.toml|AndroidManifest\.xml|Info\.plist|[^/]*\.entitlements)$/.test(path);
+// Only explicitly supported formats can qualify for a skip. Recognize
+// alternate package managers and dependency-like files even without a parser.
+const dependencyNames = [
+  /^Package\.(?:resolved|swift)$/,
+  /^(?:.*\.gradle(?:\.kts)?|settings\.gradle.*|gradle(?:-wrapper)?\.properties|.*\.versions\.toml)$/,
+  /^(?:AndroidManifest\.xml|Info\.plist|.*\.entitlements)$/,
+  /(?:^|[._-])(?:lock(?:file)?|shrinkwrap|deps|dependencies|dependency|versions)(?:[._-]|$)/i,
+  /^(?:package|pubspec|deno|gemfile|podfile|cartfile|pipfile|requirements|constraints|composer|cargo|pyproject|pnpm|yarn|bun|import[_-]?map)(?:[._-]|$)/i,
+  /^(?:go\.(?:mod|sum)|pom\.xml|.*\.(?:podspec|csproj|gemspec)|\.npmrc|\.yarnrc.*|setup\.(?:cfg|py))$/i,
+];
+export function dependencyPath(path) {
+  const name = path.split('/').at(-1);
+  return dependencyManifest(path) || dependencyNames.some(pattern => pattern.test(name));
+}
 
 const otherPatterns = legalPaths.filter(path => !['site/**', 'marketing/**'].includes(path)).map(compile);
 export function dr1ProtectedPaths(paths, verdict) {

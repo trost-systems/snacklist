@@ -1873,7 +1873,13 @@ test('DR1 catches new and changed npm scripts and direct additions/removals', ()
 
 test('DR1 checks sensitive SDKs, health variants and existing plain clients', () => {
   for (const name of ['health', 'healthkit', 'google_fit', 'health_connect', 'react-native-health',
-    'fitbit', 'posthog-js', 'firebase', 'supabase', 'sentry', 'auth', 'stripe', 'revenuecat',
+    'purchases_flutter', 'RevenueCat', 'billing', 'StoreKit', 'in_app_purchase', 'payments',
+    'analytics', 'measurement', 'GoogleAppMeasurement', '@opentelemetry/api', 'crash_reporting',
+    'postgres', 'postgrest', 'realtime_client', 'functions_client', 'storage_client', 'passkeys',
+    'google_sign_in', 'messaging', 'speech_to_text', 'location', 'ai', 'attribution', 'installreferrer',
+    'install_referrer', 'referrer', 'deviceinfo', 'ads', 'admob', 'advertising_id', 'app_links',
+    'applinks', 'mcp_client', 'email', 'permission_handler', 'in_app_review', 'share_plus',
+    'home_widget', 'sensors_plus', 'feedback', 'fitbit', 'posthog-js', 'firebase', 'supabase', 'sentry', 'auth', 'stripe', 'revenuecat',
     'push', 'camera', 'geolocator', 'openai', 'device_info_plus', 'telemetry', 'microphone']) {
     assert.equal(dr1Report([drLock(name)]).verdict, 'ask', name);
   }
@@ -1923,13 +1929,24 @@ test('DR1 groups a newly pinned optional binary only with its upgrading parent',
   assert.equal(report().verdict, 'ask');
   after.packages['node_modules/typescript'].optionalDependencies = { [name]: '7.1.3' };
   assert.equal(report().verdict, 'skip');
+  const removal = () => dr1Report([edit('package-lock.json', JSON.stringify(after), lock('7.1.4', 'typescript'))]);
+  assert.equal(removal().verdict, 'skip');
+  for (const field of ['hasInstallScript', 'dependencies', 'optionalDependencies', 'peerDependencies',
+    'bundleDependencies', 'bundledDependencies', 'scripts', 'bin', 'dev', 'unknown']) {
+    after.packages[key][field] = field === 'hasInstallScript' ? true : { extra: '1.0.0' };
+    assert.equal(report().verdict, 'ask', field);
+    assert.equal(removal().verdict, 'ask', field);
+    delete after.packages[key][field];
+  }
   after.packages[key].optional = false;
   assert.equal(report().verdict, 'ask');
 });
 
 test('DR1 always sends Swift, Gradle and native configurations to Legal', () => {
   for (const file of ['Package.resolved', 'build.gradle', 'build.gradle.kts', 'settings.gradle',
-    'settings.gradle.kts', 'libs.versions.toml', 'AndroidManifest.xml', 'Info.plist', 'App.entitlements']) {
+    'settings.gradle.kts', 'Package.swift', 'gradle.lockfile', 'gradle.properties', 'custom.gradle',
+    'deps.gradle.kts', 'gradle-wrapper.properties', 'yarn.lock', 'pnpm-lock.yaml', 'Podfile',
+    'unknown.lockfile', 'dependencies.toml', 'libs.versions.toml', 'AndroidManifest.xml', 'Info.plist', 'App.entitlements']) {
     const result = dr1Report([drLock(), edit('native/' + file, 'old', 'new')]);
     assert.equal(result.verdict, 'ask', file);
     assert.ok(result.protectedPaths.includes('native/' + file));
@@ -1952,6 +1969,52 @@ test('DR1 fails closed offline for Pub, gems, JSR and Deno npm without recorded 
   for (const license of [undefined, 'MIT']) {
     assert.equal(dr1Report([edit('deno.lock', deno('1.2.3', license), deno('1.2.4', license))]).verdict,
       license ? 'skip' : 'ask');
+  }
+});
+
+test('DR1 validates both Deno graphs before comparing upgraded pins', () => {
+  function snapshot(version) {
+    const pin = 'npm:ws@' + version;
+    const { integrity } = JSON.parse(lock(version)).packages['node_modules/ws'];
+    return {
+      config: { imports: { socket: pin } },
+      graph: { version: '5', specifiers: { [pin]: version }, workspace: { dependencies: [pin] },
+        npm: { ['ws@' + version]: { integrity, license: 'MIT' } } },
+    };
+  }
+  function report(mutate, unchanged = false) {
+    const a = snapshot('1.2.3');
+    const b = snapshot('1.2.4');
+    for (const { graph, config } of [a, b]) mutate(graph, config);
+    const item = edit('deno.lock', JSON.stringify(a.graph), JSON.stringify(b.graph));
+    if (unchanged) return dr1Report([{ ...item, unchangedManifest: JSON.stringify(a.config) }]);
+    return dr1Report([item, edit('deno.json', JSON.stringify(a.config), JSON.stringify(b.config))]);
+  }
+  assert.equal(report(() => {}).verdict, 'skip');
+  assert.equal(report(() => {}, true).verdict, 'ask');
+  for (const mutate of [
+    graph => { graph.specifiers['npm:ws@^1'] = '1.2.3'; },
+    graph => { graph.workspace.dependencies.push('npm:ws@1.2.3'); },
+    (_, config) => { config.imports.stale = 'npm:ws@1.2.3'; },
+    graph => { graph.specifiers['npm:absent@1.0.0'] = '1.0.0'; },
+    graph => { Object.values(graph.npm)[0].dependencies = ['missing']; },
+  ]) assert.equal(report(mutate).verdict, 'ask', String(mutate));
+
+  const stale = snapshot('1.2.3').graph;
+  const updated = snapshot('1.2.4').graph;
+  updated.specifiers = stale.specifiers;
+  updated.workspace = stale.workspace;
+  assert.equal(dr1Report([edit('deno.lock', JSON.stringify(stale), JSON.stringify(updated))]).verdict, 'ask');
+});
+
+test('DR1 refuses unverified alternate manifests with or without a sibling lock', () => {
+  for (const [file, sibling] of [['deno.jsonc', 'deno.lock'], ['pubspec_overrides.yaml', 'pubspec.lock']]) {
+    const change = edit(file, '{}', '{ "imports": {} }');
+    const result = dr1Report([change, drLock()]);
+    assert.equal(result.verdict, 'ask');
+    assert.match(result.reasons[0].trigger, /without its lockfile/);
+    const paired = dr1Report([change, edit(sibling, '{}', '{"version":"5"}')]);
+    assert.ok(paired.reasons.some(reason => reason.path === file));
   }
 });
 
