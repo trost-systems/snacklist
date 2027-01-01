@@ -220,7 +220,6 @@ class FakeInvites() implements InviteRepository {
         inviter: 'Peter',
         members: 2,
         openItems: 5,
-        premium: false,
       ),
       null => const PublicInviteUnavailable(),
     };

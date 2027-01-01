@@ -29,15 +29,19 @@ Weitere Angaben stehen im [Impressum](https://snacklist.app/impressum).
 
 ## 2. Was Snacklist ist und was es kostet
 
-Mit Snacklist führst du mit den Mitgliedern deines Haushalts eine gemeinsame Einkaufsliste. Snacklist ist kostenlos und ohne Werbung. Kostenlos sind die App, gemeinsame Listen in Haushalten, der Alexa-Skill und Siri. Der Export deiner Daten ist für alle kostenlos und hat kein Limit. Kostenpflichtig ist nur Snacklist Premium (Abschnitt 6).
+Mit Snacklist kannst du Einkaufslisten für dich allein führen oder einzelne Listen mit anderen teilen. Eine neue Liste ist zunächst privat. Snacklist ist kostenlos und ohne Werbung. Kostenlos sind die App, das Teilen von Listen, der Alexa-Skill und Siri. Der Export deiner Daten ist für alle kostenlos und hat kein Limit. Kostenpflichtig ist nur Snacklist Premium (Abschnitt 6).
 
 ## 3. Wer Snacklist nutzen darf
 
 Snacklist ist für Personen ab 16 Jahren. Bist du jünger als 16, nutze Snacklist bitte nicht. Bist du jünger als 18, kaufe Premium nur mit Zustimmung deiner Eltern oder Erziehungsberechtigten.
 
-## 4. Für den ganzen Haushalt
+## 4. Listen mit anderen teilen
 
-Was du in die Liste eines Haushalts einträgst, sehen alle, die gerade Mitglied dieses Haushalts sind. Das gilt auch für Einträge per Siri, Alexa, KI-Assistent oder API.
+Du entscheidest für jede neue Liste, ob du sie mit anderen teilen möchtest. Die Mitglieder einer Liste können ihre Einträge sehen und ändern. Das gilt auch für Einträge per Siri, Alexa, KI-Assistent oder API. Wer einer Liste beitritt, kann auch die bisherigen Einkäufe und gemeinsamen Vorschläge dieser Liste sehen, soweit sie in der App verfügbar sind. Der Beitritt gibt keinen Zugriff auf andere Listen.
+
+Hauptadmin und Admins können weitere Personen einladen und Beitritte über einen Link, Code oder QR-Code von einer Bestätigung abhängig machen. Gib eine Einladung nur an die gewünschte Person weiter. Wer einen gültigen Link oder Code erhält, kann ihn weitergeben.
+
+Du kannst eine Liste jederzeit verlassen. Bleiben andere Mitglieder, behalten sie die Liste. Verlässt du die Liste als letztes Mitglied, wird sie mit ihrem Verlauf gelöscht.
 
 ## 5. Siri, Alexa und KI-Assistenten
 
@@ -45,13 +49,13 @@ Siri, Alexa und KI-Assistenten (zum Beispiel ChatGPT und Claude) sind Angebote a
 
 Der Alexa-Skill ist kostenlos und gehört nicht zu Snacklist Premium. Für den Skill brauchst du ein Amazon-Konto, ein Gerät mit Alexa und ein Snacklist-Konto.
 
-Gibst du einem KI-Assistenten oder einer anderen Anwendung Zugriff auf dein Konto, kann sie die Einträge deiner Liste lesen und ändern. Deine API-Schlüssel sind persönlich. Gib sie nicht weiter. Glaubst du, dass jemand deinen Schlüssel kennt, lösche ihn in der App oder schreib uns.
+Gibst du einem KI-Assistenten oder einer anderen Anwendung Zugriff, kann der Dienst die Einträge der freigegebenen Listen im Umfang deiner Berechtigung lesen und gegebenenfalls ändern. Dazu gehören auch Einträge anderer Mitglieder dieser Listen. Prüfe deshalb, welche Listen und Rechte du freigibst. Deine API-Schlüssel sind persönlich. Gib sie nicht weiter. Glaubst du, dass jemand deinen Schlüssel kennt, lösche ihn in der App oder schreib uns.
 
 ## 6. Snacklist Premium
 
 Snacklist Premium gibt dir Zugang über KI-Assistenten (MCP-Connector) und über die API. Mehr enthält Premium nicht.
 
-Premium gilt für dein Nutzerkonto, nicht für einen Haushalt. Andere Mitglieder deines Haushalts brauchen ihr eigenes Premium, wenn sie MCP oder die API nutzen wollen. Du kaufst Premium in der App, während du in deinem Snacklist-Konto angemeldet bist. Es gilt dann für dieses Konto.
+Premium gehört zu deinem Nutzerkonto und gilt für alle deine Listen. Wenn du eine Liste teilst, erhalten die anderen Mitglieder dadurch kein Premium. Sie brauchen ihr eigenes Premium, wenn sie MCP oder die API nutzen wollen. Du kaufst Premium in der App, während du in deinem Snacklist-Konto angemeldet bist. Es gilt dann für dieses Konto.
 
 Es gibt zwei Möglichkeiten:
 

@@ -32,7 +32,11 @@ Snacklist gibt es für das iPhone im App Store und für Android in Google Play. 
 
 ### Wie lade ich jemanden ein?
 
-Tippe oben links auf den Listennamen. Öffne das Menü neben der Liste, die du teilen möchtest. Tippe auf **Einladen** und dann auf **Link und Code erstellen**. Teile den Link oder den Code. Die Einladung gilt nur für diese Liste.
+Als Hauptadmin oder Admin kannst du andere zu einer Liste einladen. Tippe oben links auf den Listennamen. Öffne das Menü neben der Liste, die du teilen möchtest, und tippe auf **Einladen**.
+
+Mit **Link und Code erstellen** erstellst du eine Einladung für eine Person. Ist schon eine Einladung offen, tippe auf **Neue Einladung**. Teile den Link oder den Code oder zeige den QR-Code. Die Einladung gilt 7 Tage und für einen Beitritt.
+
+Teilst du mit der Person schon eine andere Liste, kannst du sie auch direkt über ihren Namen einladen, wenn er in der Auswahl eindeutig ist. Sie kann die Einladung unter „Listen“ annehmen oder ablehnen. Die Einladung gilt nur für die ausgewählte Liste.
 
 ### Wie trete ich mit einem Code einer Liste bei?
 
@@ -40,7 +44,7 @@ Tippe oben links auf den Listennamen. Öffne das Menü neben der Liste, die du t
 
 ### Wie exportiere ich meine Daten?
 
-Tippe auf **Mehr**, dann auf **Konto** und auf **Meine Daten exportieren**. Du bekommst alles, was über dich gespeichert ist, als JSON-Datei.
+Tippe auf **Mehr**, dann auf **Konto** und auf **Meine Daten exportieren**. Du bekommst eine JSON-Datei mit deinen Kontodaten, deinen Listenmitgliedschaften, deinen eigenen gespeicherten Einträgen und Änderungen und weiteren Angaben zu deinem Konto. Welche Daten enthalten sind, steht in der [Datenschutzerklärung, Abschnitt 8](/datenschutz).
 
 ### Wie lösche ich mein Konto?
 
@@ -95,7 +99,7 @@ Ja, über einen Kurzbefehl, den du einmal selbst in der Kurzbefehle-App anlegst.
 :::
 
 ::: once native-siri
-Ja. Auf dem iPhone geht das ab iOS 17 direkt mit der Snacklist-App, ohne eigenen Kurzbefehl, sobald du angemeldet bist und eine Liste hast. Beim ersten Mal fragt iOS „Möchtest du „Snacklist“ mit Siri benutzen?“. Tippe auf Erlauben. Sag zum Beispiel „Snacklist, füge etwas hinzu“, oder lass dir die Liste mit „Snacklist, was steht drauf“ vorlesen. Das klappt auf Deutsch und Englisch. Apple wandelt deine Sprache in Text um; wir bekommen nur den Text, keine Aufnahme. Mehr dazu steht in der [Datenschutzerklärung, Abschnitt 7](/datenschutz). Den älteren Weg über einen eigenen Kurzbefehl kannst du weiter nutzen, du brauchst ihn aber nicht mehr.
+Ja. Auf dem iPhone geht das ab iOS 17 direkt mit der Snacklist-App, ohne eigenen Kurzbefehl. Melde dich an und wähle eine Standardliste, falls du noch keine hast. Beim ersten Mal fragt iOS „Möchtest du „Snacklist“ mit Siri benutzen?“. Tippe auf Erlauben. Sag zum Beispiel „Snacklist, füge etwas hinzu“, oder lass dir die Liste mit „Snacklist, was steht drauf“ vorlesen. Das klappt auf Deutsch und Englisch. Apple wandelt deine Sprache in Text um. Wir bekommen nur den Text, keine Aufnahme. Mehr dazu steht in der [Datenschutzerklärung, Abschnitt 7](/datenschutz). Den älteren Weg über einen eigenen Kurzbefehl kannst du weiter nutzen, du brauchst ihn aber nicht mehr.
 :::
 
 ### Kann ich Sachen per Alexa auf die Liste setzen?

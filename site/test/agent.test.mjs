@@ -146,7 +146,7 @@ test('jsonld: support pages carry their FAQ, guides a TechArticle, landing pages
   assert.deepEqual(faq.mainEntity.find((q) => q.name === 'How do I invite someone?'), {
     '@type': 'Question',
     name: 'How do I invite someone?',
-    acceptedAnswer: { '@type': 'Answer', text: "Tap the list name at the top left. Open the menu beside the list you want to share. Tap Invite, then Create link and code. Share the link or the code. The invitation is for that list only." },
+    acceptedAnswer: { '@type': 'Answer', text: "As the owner or an admin, you can invite people to a list. Tap the list name at the top left. Open the menu beside the list you want to share and tap Invite. Tap Create link and code to create an invitation for one person. If there is already an open invitation, tap New invite. Share the link or code, or show the QR code. The invitation is valid for 7 days and one join. If you already share another list with the person, you can also invite them directly by name when their name is unambiguous in the selection. They can accept or decline in Lists. The invitation is for the selected list only." },
   });
   assert.deepEqual(faq.mainEntity.map((q) => q.name), base.page('/en/support').querySelectorAll('main h3').map((h) => h.text));
   assert.deepEqual(ld('/de/anleitungen/alexa').map((d) => [d['@type'], d.dateModified, d.inLanguage]), [['TechArticle', '2026-12-26', 'de']]);

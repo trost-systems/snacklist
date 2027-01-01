@@ -32,7 +32,11 @@ Snacklist is in the App Store for iPhone and on Google Play for Android. Search 
 
 ### How do I invite someone?
 
-Tap the list name at the top left. Open the menu beside the list you want to share. Tap **Invite**, then **Create link and code**. Share the link or the code. The invitation is for that list only.
+As the owner or an admin, you can invite people to a list. Tap the list name at the top left. Open the menu beside the list you want to share and tap **Invite**.
+
+Tap **Create link and code** to create an invitation for one person. If there is already an open invitation, tap **New invite**. Share the link or code, or show the QR code. The invitation is valid for 7 days and one join.
+
+If you already share another list with the person, you can also invite them directly by name when their name is unambiguous in the selection. They can accept or decline in Lists. The invitation is for the selected list only.
 
 ### How do I join a list with a code?
 
@@ -40,7 +44,7 @@ Open the invite link. If you have a code, tap the list name at the top left, the
 
 ### How do I export my data?
 
-Tap **More**, then **Account** and **Export my data**. You get everything stored about you as a JSON file.
+Tap **More**, then **Account** and **Export my data**. You get a JSON file with your account details, list memberships, your own stored items and changes and other information about your account. Section 8 of the [privacy policy](/en/privacy) explains what is included.
 
 ### How do I delete my account?
 
@@ -95,7 +99,7 @@ Yes, with a Shortcut you set up once yourself in the Shortcuts app. Right now th
 :::
 
 ::: once native-siri
-Yes. On iPhone with iOS 17 or later you can do it directly with the Snacklist app, with no shortcut of your own, as soon as you're signed in and have a list. The first time, iOS asks whether you want to use Snacklist with Siri. Tap Allow. Say for example "Snacklist add", or "Snacklist what's on the list" to hear your list. It works in English and German. Apple turns your speech into text; we only receive the text, not a recording. Section 7 of the [privacy policy](/en/privacy) has the details. You can still use the older way with your own shortcut, but you no longer need it.
+Yes. On iPhone with iOS 17 or later you can do it directly with the Snacklist app, with no shortcut of your own. Sign in and choose a default list if you don't have one yet. The first time, iOS asks whether you want to use Snacklist with Siri. Tap Allow. Say for example "Snacklist add", or "Snacklist what's on the list" to hear your list. It works in English and German. Apple turns your speech into text. We only receive the text, not a recording. Section 7 of the [privacy policy](/en/privacy) has the details. You can still use the older way with your own shortcut, but you no longer need it.
 :::
 
 ### Can I add items with Alexa?
