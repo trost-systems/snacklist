@@ -73,6 +73,22 @@ Run `node scripts/release/pm-check.mjs --base origin/main --head HEAD --json`
 with an optional `--pr N`. The CLI reports the rule for each file changed
 since the merge base and one overall `pm` verdict for the PR.
 
+For L11 the operator appends each one-line report to
+`$HOME/.local/state/snacklist/pm-check.jsonl` outside the checkout.
+Create the directory once with `mkdir -p "$HOME/.local/state/snacklist"`.
+For each PR run
+
+```sh
+node scripts/release/pm-check.mjs --pr "$PR" --base origin/main --head "$HEAD_SHA" --json |
+  tee -a "$HOME/.local/state/snacklist/pm-check.jsonl"
+```
+
+Verify the saved `record` contains the PR number (`pr`), resolved commit
+actually checked (`head`), `verdict` and `complete: true`. Missing `--pr`
+gives `pr: null`. A missing number or a failed diff leaves an incomplete
+record. Rerun with the exact PR and head. The checker only prints JSON.
+It writes no files and performs no merge, push, label change or gating.
+
 - Any product path makes the verdict `pm_required`, even alongside uncertain
   files. This includes #1035 and P3 `fixed` lines because paths cannot
   verify before/after goldens.
@@ -106,8 +122,8 @@ or Actions summaries are `pm_uncertain`. For example, #1010 is internal CI
 work under P2, but its workflow invokes an Actions summary writer.
 
 **`pm_uncertain` means ask PM.** No PM result grants approval or decides
-Legal review. A `pm_not_required` result counts toward a Legal “PM check”
-condition only once PM approves that use and only when the PR number,
-head SHA and verdict are recorded for each PR.
+Legal review. Continue to obtain the required PM check. Recording
+`pm_not_required` does not satisfy it. Any change to that rule needs
+a new Legal ask.
 
 Run the tests with `node --test scripts/release/pm-check.test.mjs`.

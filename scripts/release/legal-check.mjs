@@ -9,6 +9,7 @@ import { crc32, inflateSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
+import { exactCategory } from './legal-exact.mjs';
 import { dependencyPath, dr1ProtectedPaths, dr1VerifiablePath, matchesLegalPath } from './legal-paths.mjs';
 
 // A. A name pattern cannot identify every section 4.6 SDK. Only admit known
@@ -401,7 +402,7 @@ function provenance({ number, base, head, oids, eventPR, mergeBases, gh }) {
       pr.head.sha !== head) return;
   if (otherAuthor(view.author, pr.user)) {
     if (eventPR && (eventPR.head.repo.full_name !== repository || !uiBase(eventPR.base, base, head, mergeBases))) return;
-    return uiBase(pr.base, base, head, mergeBases) ? 'other' : undefined;
+    return uiBase(pr.base, base, head, mergeBases) ? { pr } : undefined;
   }
   if (pr.base.sha !== base || (eventPR && eventPR.base.sha !== base)) return;
   if (view.author.is_bot !== true || view.author.login !== 'app/dependabot' || !dependabot(pr.user)) return;
@@ -891,7 +892,16 @@ export function dr1Report(changes, base) {
 export function classify(changes, context) {
   try {
     const author = context && provenance(context);
-    if (author === 'other') return inspectUI(changes);
+    if (author?.pr) {
+      try {
+        const category = exactCategory(changes, context, author.pr, { run, text, completePatch });
+        if (category === undefined) return inspectUI(changes);
+        if (category) return { decision: 'no_legal_review_needed', reasons: [{ path: null, trigger: category }], reminders };
+      } catch {
+        // Missing evidence, parser or generator failure. Never retry under another exception.
+      }
+      return { decision: 'ask_legal', reasons: [{ path: null, trigger: 'unverified exact-list conditions' }], reminders };
+    }
     if (author !== 'dependabot') throw new Error('unverified');
   } catch {
     return { decision: 'ask_legal', reasons: [{ path: null, trigger: 'unverified Dependabot PR' }], reminders };

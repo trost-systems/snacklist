@@ -123,9 +123,8 @@ function git(...args) {
   return new TextDecoder('utf-8', { fatal: true }).decode(data);
 }
 
-function changes(base, head) {
+function changes(base, tip) {
   const resolve = ref => git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}').trim();
-  const tip = resolve(head);
   const start = git('merge-base', '--all', resolve(base), tip).trim();
   if (!start || start.includes('\n')) throw Error('ambiguous merge base');
   const diff = git('diff', '--raw', '--no-abbrev', '--numstat', '-z', '--no-relative', '--no-ext-diff', '--no-textconv',
@@ -157,10 +156,12 @@ function changes(base, head) {
   return { files, blobs, start, tip };
 }
 
-function report({ base, head }) {
+function report({ base, head, pr }) {
   let reasons;
+  let sha = null;
   try {
-    const { files, blobs, start, tip } = changes(base, head);
+    sha = git('rev-parse', '--verify', '--end-of-options', head + '^{commit}').trim();
+    const { files, blobs, start, tip } = changes(base, sha);
     reasons = Array.from(files, ([path, binary]) => ({ path, rule: ruleFor(path, binary, blobs.get(path), start, tip) }));
     if (!reasons.length) reasons.push({ path: null, rule: 'empty_diff' });
   } catch {
@@ -169,9 +170,9 @@ function report({ base, head }) {
   const pm = reasons.some(r => r.rule === 'product') ? 'pm_required'
     : reasons.every(r => r.rule === 'internal') ? 'pm_not_required' : 'pm_uncertain';
   // No PM verdict decides Legal review. pm_uncertain means ask PM.
-  // pm_not_required counts toward a Legal "PM check" condition only after
-  // PM approves and the PR number, head SHA and verdict are recorded per PR.
-  return { mode: 'report_only', pm, reasons, files: reasons.map(r => r.path).filter(Boolean) };
+  const record = { pr: pr ? Number(pr) : null, head: sha, verdict: pm,
+    complete: Boolean(pr && sha && !reasons.some(r => r.rule === 'diff_error')) };
+  return { record, mode: 'report_only', pm, reasons, files: reasons.map(r => r.path).filter(Boolean) };
 }
 
 let options;
@@ -179,7 +180,7 @@ try {
   const ref = { type: 'string' };
   const { values } = parseArgs({ options: { base: ref, head: ref, pr: ref, json: { type: 'boolean' } } });
   if (!values.base || !values.head || !values.json ||
-      (values.pr !== undefined && !/^[1-9]\d*$/.test(values.pr))) throw Error('invalid arguments');
+      (values.pr !== undefined && (!/^[1-9]\d*$/.test(values.pr) || !Number.isSafeInteger(Number(values.pr))))) throw Error('invalid arguments');
   options = values;
 } catch {
   console.error('Usage: node scripts/release/pm-check.mjs --base <ref> --head <sha> [--pr N] --json');

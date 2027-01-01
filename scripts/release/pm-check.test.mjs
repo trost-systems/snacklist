@@ -32,10 +32,14 @@ function fixture(t) {
     const report = JSON.parse(result.stdout);
     assert.equal(report.mode, 'report_only');
     assert.equal(report.pm, pm);
+    assert.deepEqual(report.record, {
+      pr: 42, head: head === 'missing' ? null : git('rev-parse', head), verdict: pm,
+      complete: report.reasons[0].rule !== 'diff_error',
+    });
     assert.deepEqual(report.files, report.reasons.map(r => r.path).filter(Boolean));
     return report;
   }
-  return { git, commit, check };
+  return { git, commit, check, cwd };
 }
 
 const groups = {
@@ -349,4 +353,12 @@ test('bad usage exits nonzero', () => {
   for (const args of [[], ['--base', 'main', '--head', 'HEAD', '--pr', 'bad', '--json']]) {
     assert.equal(spawnSync(process.execPath, [cli, ...args]).status, 1);
   }
+});
+
+test('without --pr the record keeps the checked SHA but is incomplete', t => {
+  const { commit, cwd } = fixture(t);
+  const base = commit({});
+  const head = commit({ 'docs/CI.md': 'internal' });
+  const result = execFileSync(process.execPath, [cli, '--base', base, '--head', head, '--json'], { cwd });
+  assert.deepEqual(JSON.parse(result).record, { pr: null, head, verdict: 'pm_not_required', complete: false });
 });
