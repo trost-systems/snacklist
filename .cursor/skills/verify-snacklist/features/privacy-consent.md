@@ -14,6 +14,8 @@ Builds that carry an analytics key (the web app, TestFlight and Play builds) ask
 
 **Usage data in More.** Start with usage data off. Open „Mehr → Nutzungsdaten“ / “More → Usage data” and tap the switch. The separate question uses the chosen palette. Check the privacy link and scroll to both equally prominent options, which stack at larger text. Tap „Nicht erlauben“ / “Don't allow”. The switch stays off, the test store has no analytics ID and the test collector has no events. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter widgets with a simulated collector.
 
+**Android install attribution.** The consent screen, version bump and policy §9 ship separately with `bot/layered-consent`. On a clean Play install from a predefined post, sign in and allow usage data. Check for one `install_attribution` with that post’s four campaign tags. Restart and toggle consent off and on. There should be no second read. Repeat with a refusal and check that Play is never queried. Last verified on 1 January 2027 with Flutter tests on local changes to `7ca3a3cb` using simulated Play and PostHog channels.
+
 ## Sub-features
 
 - `guided-start-step` signed out, „Los geht's“ opens the question as step 1 of the guided start (`/start/usage`; its title bar shows only the counter „Schritt 1 von 7“, no title „Nutzungsdaten“), the same words and buttons as below (`ConsentQuestion`), with the guided start's X instead of the logout icon. The answer is stored on the device at once and moves on to „Mit wem kaufst du ein?“; the server learns it at the sign-in, and after a yes `first_open` goes at the sign-in too. The notice covers sending a survey choice or skip before sign-in. An install that already answered skips the step.

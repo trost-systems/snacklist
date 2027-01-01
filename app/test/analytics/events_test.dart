@@ -3,9 +3,26 @@ import 'package:family_groceries/tips/hints.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('web rejects Android install attribution', () {
+    expect(sentEventNames, isNot(contains('install_attribution')));
+  });
+
+  test('web strips arbitrary UTM properties from ordinary events', () {
+    expect(sentEventNames, contains('app_opened'));
+    final properties = {
+      'platform': 'web',
+      'utm_source': 'private@example.org',
+      'utm_medium': 'private medium',
+      'utm_campaign': 'private campaign',
+      'utm_content': 'private content',
+    }..removeWhere((key, _) => !webEventKeys.contains(key));
+    expect(properties, {'platform': 'web'});
+  });
+
   test('the catalog is the spec list, nothing more', () {
     expect(eventCatalog.keys.toSet(), {
       'first_open',
+      'install_attribution',
       'app_opened',
       'household_created',
       'household_joined',
@@ -52,6 +69,15 @@ void main() {
   const allowed = <(String, Map<String, Object>)>[
     ('heard_about_answered', {'source': 'skipped'}),
     ('first_open', {}),
+    (
+      'install_attribution',
+      {
+        'utm_medium': 'organic',
+        'utm_content': 'w1-founder-x-1',
+        'utm_campaign': 'founder',
+        'utm_source': 'x',
+      },
+    ),
     ('app_opened', {}),
     ('household_joined', {}),
     ('list_shared', {}),
@@ -250,6 +276,16 @@ void main() {
     ('item_claimed', {'item': 'Kuchen'}, 'the item name'),
     ('review_prompt_requested', {'shown': true}, 'whether it showed'),
     ('review_prompt_requested', {'items_added': 25}, 'a usage count'),
+    (
+      'install_attribution',
+      {
+        'utm_medium': 'organic',
+        'utm_content': 'w1-founder-x-1',
+        'utm_campaign': 'brand',
+        'utm_source': 'x',
+      },
+      'wrong campaign for slot',
+    ),
     ('first_open', {'email': 'peter@example.com'}, 'an e-mail'),
     ('feedback_submitted', {'message': 'Der Haken hängt'}, 'the note'),
     ('feedback_submitted', {'category': 'Bug'}, 'a label as category'),

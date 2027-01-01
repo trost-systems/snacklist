@@ -131,6 +131,8 @@ The app is called Snacklist. It used to be called Hummlist. The app, its Siri ph
 
 **Internal Market first list preview.** Both answers on a new device let the shopper go on to the first list. Only choosing Allow enables usage data. The question and privacy link stay available at larger text sizes. Last verified on 20 December 2026 at local commit `3040b025`.
 
+**Android.** If you agree to usage data and sign in, Snacklist checks once whether you installed it from one of our posts on Google Play. It sends only that post’s four campaign details with the usual analytics ID. It discards the rest of the referrer. Last verified on 1 January 2027 with Flutter tests on local changes to `7ca3a3cb` using simulated Play and PostHog channels.
+
 > **Web consent.** The web app sends allowed events individually. When you turn usage data off, the app has no batch waiting to send later.
 >
 > **Last verified.** 19 December 2026, code version 75bcb783, browser consent and opt-out test.

@@ -79,8 +79,11 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   scrubbed type and message. On the web posthog-js' own `before_send` then drops every
   property outside `webEventKeys` (`events.dart`), its URL, referrer, user agent, session and
   device ids among them.
-- **One file talks to the SDK.** `app/lib/analytics/posthog_client.dart`; the ast-grep rule
+- **Dart SDK access.** `app/lib/analytics/posthog_client.dart`; the ast-grep rule
   `posthog-flutter-only-in-posthog-client` fails any other import.
+  For Android install attribution, Dart checks the tags and context. `InstallReferrer.kt`
+  checks the engine’s grant and calls the same PostHog SDK in one main-looper turn.
+  Its native `beforeSend` hook keeps only the checked properties.
 
 | Part | Where |
 | --- | --- |
@@ -118,8 +121,9 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   again. More → Nutzungsdaten switches it; on asks the consent question first in a sheet and only „Erlauben“ says yes (Legal N-298, job 317). Off stops the SDK at once and deletes the install id,
   ours and the SDK's: after `close()` the app deletes the native SDK's files (ids, queue, flags;
   DECISIONS Job 44, item 3), and a start with a stored no deletes them again. Nothing captured
-  before a yes is ever sent later; an event handed to the SDK just before the off is sent if
-  `close()` gets it out at once, else deleted. Nothing captured after the off is taken. At
+  before a yes is ever sent later. The pinned native SDKs flush already queued events on
+  `close()`, including Android install attribution handed over before withdrawal. They offer
+  no supported way to drop the queue first. Nothing captured after the off is taken. At
   sign-out the SDK keeps running: what it holds is sent, nothing new is taken.
   On web, `close()` removes the flag listener but leaves posthog-js running. The browser sends permitted
   events individually (`request_batching: false`) so a pending batch
@@ -185,6 +189,7 @@ property and `$lib: hummlist-app`; no query reads them.
 
 | Event | When | Properties |
 | --- | --- | --- |
+| `install_attribution` | Android only, after identify and a current yes. The layered-consent change ships the notice, version bump and policy §9 first. Cancel on withdrawal or session change and recheck before capture. An empty file in Android’s `noBackupFilesDir` reserves the Binder call once per install. Honor the pre-#363 preference on upgrade. | `utm_medium` must be `organic`, `utm_content` a post in `site/public/store-links.js` (regenerate with `node site/scripts/generate-post-slots.mjs`), `utm_campaign` and `utm_source` its second and third parts. Each must occur once. |
 | `first_open` | the first yes on an install, after identify, and after tester groups when the install is not already internal | none |
 | `app_opened` | each time the app is shown, including that session; a second one within 5 seconds is not sent | none |
 | `household_created` | the server created the household; once, also when a retry finds the household a lost answer made (job 22) | `store_count` (0 to 50: how many stores were picked or typed in onboarding, job 58; never their names); `default_stores` from builds before job 58 (true: dm, Lidl and Edeka; false: Skip); `context` (job 169b: `onboarding`, or `switcher` for the switcher's "Neuer Haushalt"; missing from builds before it). A retry with the same request id answers the same household, which is counted once |

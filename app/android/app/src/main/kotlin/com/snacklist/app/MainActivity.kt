@@ -23,8 +23,17 @@ import java.io.File
 import java.util.Locale
 
 class MainActivity : FlutterActivity() {
+    private var referrer: InstallReferrer? = null
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        referrer?.close()
+        referrer = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        referrer = InstallReferrer(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "familygroceries/speech")
             .setMethodCallHandler { call, result ->
                 val locales = call.argument<List<String>>("locales")

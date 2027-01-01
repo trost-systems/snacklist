@@ -195,6 +195,12 @@ class MemoryAnalyticsStore() implements AnalyticsStore {
   /// The consent text version [decided] was given under.
   String? textVersion;
   String? firstOpen;
+  var referrerRead = false;
+
+  @override
+  Future<bool> legacyReferrerRead() async => await legacyCheck ?? referrerRead;
+
+  Future<bool>? legacyCheck;
 
   /// The mark builds before job 337 kept; [forgetInternalInstallMark]
   /// clears it.

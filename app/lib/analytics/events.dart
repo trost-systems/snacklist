@@ -9,6 +9,7 @@
 /// docs/ANALYTICS.md.
 library;
 
+import 'package:family_groceries/analytics/post_slots.dart';
 import 'package:family_groceries/core/screen_names.dart';
 import 'package:family_groceries/session/session_cubit.dart'
     show HouseholdOrigin;
@@ -199,6 +200,12 @@ const retailerCountries = {
 /// so is a property not listed for it.
 final eventCatalog = <String, Map<String, PropertyRule>>{
   'first_open': const {},
+  'install_attribution': {
+    'utm_content': const OneOf(postSlots),
+    'utm_medium': const OneOf({'organic'}),
+    'utm_campaign': OneOf({for (final slot in postSlots) slot.split('-')[1]}),
+    'utm_source': OneOf({for (final slot in postSlots) slot.split('-')[2]}),
+  },
   // Each time the app is shown, including the session of first_open.
   // A second one within a few seconds is not sent.
   'app_opened': const {},
@@ -393,6 +400,18 @@ void checkEvent(String event, Map<String, Object> properties) {
       throw RefusedEvent('$event.$key has a value its rule refuses');
     }
   }
+  if (event == 'install_attribution') {
+    // The individual rules above also need to agree on the same post.
+    final content = properties['utm_content'];
+    if (properties.length != allowed.length || content is! String) {
+      throw const RefusedEvent('incomplete install attribution');
+    }
+    final parts = content.split('-');
+    if (properties['utm_campaign'] != parts[1] ||
+        properties['utm_source'] != parts[2]) {
+      throw const RefusedEvent('inconsistent install attribution');
+    }
+  }
 }
 
 bool _passes(PropertyRule rule, Object value) => switch (rule) {
@@ -435,8 +454,17 @@ const contextKeys = {
 /// What an error report carries besides [contextKeys].
 const exceptionKeys = {r'$exception_list', r'$exception_level'};
 
-/// Every event name the app sends: the catalog and error reports.
-final sentEventNames = {...eventCatalog.keys, r'$exception'};
+// Only Android sends install attribution. Its UTM keys must never be
+// available to posthog-js, even on unrelated events.
+final _webEvents = eventCatalog.entries.where(
+  (entry) => entry.key != 'install_attribution',
+);
+
+/// Event names allowed through the web filter, including error reports.
+final sentEventNames = {
+  for (final entry in _webEvents) entry.key,
+  r'$exception',
+};
 
 /// What posthog-js may add on the web (job 44): the browser's kind and
 /// version, the screen, the time zone and language, its own name and
@@ -465,5 +493,5 @@ final webEventKeys = {
   ...contextKeys,
   ...exceptionKeys,
   ...webSdkKeys,
-  for (final properties in eventCatalog.values) ...properties.keys,
+  for (final entry in _webEvents) ...entry.value.keys,
 };

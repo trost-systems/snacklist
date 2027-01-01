@@ -456,6 +456,10 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   );
 
   @override
+  Future<bool> legacyReferrerRead() async =>
+      await _prefs.getBool('invite.referrer_read') ?? false;
+
+  @override
   Future<String?> firstOpenSentFor() => _readString(_firstOpenKey);
 
   @override

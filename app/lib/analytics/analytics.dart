@@ -4,6 +4,7 @@ import 'package:family_groceries/analytics/consent_version.dart';
 import 'package:family_groceries/analytics/events.dart';
 import 'package:family_groceries/analytics/exceptions.dart';
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/analytics/install_attribution.dart';
 import 'package:family_groceries/analytics/install_signals.dart';
 import 'package:family_groceries/analytics/internal.dart';
 import 'package:family_groceries/analytics/posthog_client.dart';
@@ -37,6 +38,9 @@ class const AnalyticsState({
 /// install id and the `first_open` mark exist only while the consent is yes
 /// (TDDDG §25).
 abstract interface class AnalyticsStore() {
+  /// Builds before #363 already read Play on some installations.
+  Future<bool> legacyReferrerRead();
+
   Future<String?> installId();
 
   Future<void> saveInstallId(String id);
@@ -168,8 +172,9 @@ class _QueuedStep(final Future<void> Function() step) {
 /// The SDK is set up only after a yes on this install and stopped by a no.
 /// Without a current yes the one request is for the flags every install
 /// without consent shares ([PostHogClient.sharedFlags], Legal §18 FL1').
-/// Events and errors also need someone signed in. Every Dart-side event
-/// passes [checkEvent] and [checkContext] twice: here, and in the SDK's
+/// Events and errors also need someone signed in. Android attribution
+/// passes [checkEvent] and [checkContext] before native SDK capture. Other
+/// events pass the checks twice, here and in the SDK's
 /// `beforeSend` ([_admit]), which also scrubs error reports.
 ///
 /// The sole sign-in exception is [trackReferral] on an internal install.
@@ -387,6 +392,7 @@ class Analytics(
   /// already internal from the build or the device. Stays in force for
   /// every later sign-in in this process.
   void holdFirstOpenForGroups() {
+    _cancelReferrer();
     _waitForGroups = true;
     _groupsReady = false;
   }
@@ -477,6 +483,7 @@ class Analytics(
     final consent = outdated ? null : decided;
     _textVersion = consent == null ? null : version;
     if (outdated) {
+      _cancelReferrer(withdraw: true);
       await _store.forgetConsent();
     }
     if (consent == true) {
@@ -526,6 +533,11 @@ class Analytics(
   /// does not.
   void setUser(AnalyticsUser? user) {
     final wanted = _sdkWanted;
+    if (user == null ||
+        user.userId != _user?.userId ||
+        (user.userId == null && user.email != _user?.email)) {
+      _cancelReferrer();
+    }
     _user = user;
     _restored = null;
     if (user == null) {
@@ -583,6 +595,7 @@ class Analytics(
     _textVersion = consentTextVersion;
     emit(_with(consent: granted));
     if (!granted) {
+      _cancelReferrer(withdraw: true);
       // A no does not read the device, and drops marks a yes had read.
       _clearInstallSignals();
       // The server learns the no under the id it had (job 31) before it goes.
@@ -603,6 +616,9 @@ class Analytics(
         await _serially(_stop);
       }
       return;
+    }
+    if (_config.platform == 'android') {
+      unawaited(setReferrerConsent(granted: true));
     }
     // A yes signed out (the guided start) starts the SDK even after a test
     // account; one while a test account is signed in does not.
@@ -639,8 +655,64 @@ class Analytics(
     if (!_groupsReady && !internalNow) {
       return;
     }
+    final generation = _referrerGeneration;
     await _identify();
     await _emitFirstOpen();
+    if (_config.platform == 'android' &&
+        generation == _referrerGeneration &&
+        !_checkingReferrer &&
+        !_closing) {
+      _checkingReferrer = true;
+      unawaited(_attributeInstall(generation));
+    }
+  }
+
+  var _referrerGeneration = 0;
+  var _checkingReferrer = false;
+  var _closing = false;
+
+  void _cancelReferrer({bool withdraw = false}) {
+    _referrerGeneration++;
+    if (withdraw && _config.platform == 'android') {
+      _checkingReferrer = false;
+      unawaited(setReferrerConsent(granted: false));
+    } else if (_checkingReferrer) {
+      _checkingReferrer = false;
+      unawaited(cancelInstallAttribution());
+    }
+  }
+
+  Future<void> _attributeInstall(int generation) async {
+    final id = _installId;
+    final userId = _user?.userId;
+    bool eligible() =>
+        generation == _referrerGeneration &&
+        _live &&
+        hasCurrentConsent &&
+        _installId == id &&
+        _user?.userId == userId &&
+        !_holdEvents;
+    try {
+      // Only native claims the installation, just before the Binder call.
+      if (!eligible() || await _store.legacyReferrerRead() || !eligible()) {
+        return;
+      }
+      final tags = await readInstallAttribution();
+      if (tags != null && eligible()) {
+        final context = _context();
+        checkContext(context);
+        await captureInstallAttribution(
+          distinctId: userId ?? id!,
+          properties: {...tags, ...context},
+        );
+      }
+    } on Object {
+      // Fail closed on storage errors. Never report referrer details.
+    } finally {
+      if (generation == _referrerGeneration) {
+        _checkingReferrer = false;
+      }
+    }
   }
 
   /// The account id becomes the distinct id, with only the two yes/no
@@ -907,7 +979,8 @@ class Analytics(
   /// Hands [event] to PostHog if analytics is live; refuses (and drops)
   /// anything [checkEvent] does not allow.
   void track(String event, [Map<String, Object> properties = const {}]) {
-    if (!_willSend) {
+    // Only the native reader can authorize attribution across engines.
+    if (!_willSend || event == 'install_attribution') {
       return;
     }
     _trackEvent(event, properties);
@@ -1248,6 +1321,8 @@ class Analytics(
 
   @override
   Future<void> close() async {
+    _closing = true;
+    _cancelReferrer();
     _posthog?.cancelFlagUpdates();
     await _markerChanges?.cancel();
     await flags.close();
