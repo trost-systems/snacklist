@@ -124,40 +124,42 @@ export function RowComparison() {
       {["Before", "After"].map((stage) => {
         const after = stage === "After";
         return (
-          <section className="confirmation cp" key={stage}>
-            <h2>{stage}</h2>
-            <div className="cp-bar">
-              <button disabled data-open="picker">
-                Groceries <Icon path="M6 9l6 6 6-6" />
-              </button>
-              <button disabled>{copy.en.listEdit}</button>
-            </div>
-            <div className="scroll">
-              <div className="cp-heading">
-                <button disabled>
-                  Market <i />
-                  <b>
-                    {groceries.length} <small>items</small>
-                  </b>
-                  <Icon path="M6 9l6 6 6-6" />
+          <section key={stage}>
+            <h2 className="cp">{stage}</h2>
+            <div className="confirmation cp">
+              <div className="cp-bar">
+                <button disabled data-open="picker">
+                  Groceries <Icon path="M6 9l6 6 6-6" />
                 </button>
+                <button disabled>{copy.en.listEdit}</button>
               </div>
-              {groceries.map(({ art, name, quantity, brand, properties }) => {
-                const detail = [after && quantity, brand, properties]
-                  .filter(Boolean)
-                  .join(" · ");
-                return (
-                  <div className="cp-row" key={art}>
-                    <input type="checkbox" disabled aria-label={name} />
-                    <img alt="" src={`/synced/${art}.png`} />
-                    <span>
-                      {!after && <strong>{quantity} </strong>}
-                      {name}
-                      {detail && <small>{detail}</small>}
-                    </span>
-                  </div>
-                );
-              })}
+              <div className="scroll">
+                <div className="cp-heading">
+                  <button disabled>
+                    Market <i />
+                    <b>
+                      {groceries.length} <small>items</small>
+                    </b>
+                    <Icon path="M6 9l6 6 6-6" />
+                  </button>
+                </div>
+                {groceries.map(({ art, name, quantity, brand, properties }) => {
+                  const detail = [after && quantity, brand, properties]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <div className="cp-row" key={art}>
+                      <input type="checkbox" disabled aria-label={name} />
+                      <img alt="" src={`/synced/${art}.png`} />
+                      <span>
+                        {!after && <strong>{quantity} </strong>}
+                        {name}
+                        {detail && <small>{detail}</small>}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </section>
         );

@@ -76,14 +76,27 @@
 .sl2 {
   --ts: 1;
   display: grid;
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(min(100%, 340px), var(--phone-width))
-  );
+  grid-template-columns: repeat(2, minmax(0, var(--phone-width)));
   justify-content: center;
   align-items: start;
-  gap: var(--m);
-  padding: var(--m);
+  gap: var(--hl-space-1);
+  padding: var(--s) var(--hl-space-1);
+}
+.sl2 section {
+  container-type: inline-size;
+  overflow: clip;
+}
+.sl2 .confirmation {
+  width: var(--phone-width);
+  transform-origin: top left;
+  /* Convert the column-to-phone width ratio to a unitless scale. */
+  transform: scale(tan(atan2(100cqw, var(--phone-width))));
+}
+@container (max-width: 280px) {
+  .sl2 .confirmation {
+    --ts: 1.5;
+    --row-height: 70px;
+  }
 }
 .sl2 h2 {
   margin: 0 0 var(--s);
@@ -100,7 +113,7 @@
   border-radius: 0 0 var(--mk-round) var(--mk-tight);
 }
 .sl2 .cp-row {
-  min-height: var(--hl-space-7);
+  min-height: var(--row-height, var(--hl-space-7));
   padding-block: 6px;
   gap: 10px;
 }
