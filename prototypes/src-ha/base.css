@@ -137,8 +137,9 @@
   color: var(--mk-detail);
 }
 
+:root { --phone-width: 390px; }
 .ak-phone {
-  width: 390px;
+  width: var(--phone-width);
   height: 844px;
   border-radius: 36px;
   border: 2px solid var(--mk-on-cover);

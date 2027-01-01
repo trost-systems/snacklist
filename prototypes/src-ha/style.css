@@ -51,7 +51,7 @@ a {
 }
 .stage {
   display: grid;
-  grid-template-columns: 1fr 390px;
+  grid-template-columns: 1fr var(--phone-width);
   gap: var(--hl-space-6);
   align-items: start;
 }

@@ -54,6 +54,9 @@ for (const [, name, family, size, weight, line] of type.matchAll(
     family +
     ");}";
 }
+const navigation = read("../../app/lib/design/market_navigation.dart", "utf8");
+const [, tabWidth] = navigation.match(/desired = math.max<double>\(\s+(\d+),/);
+css += "\n.cp{--cp-tab-width:" + tabWidth + "px;}";
 write("market.css", css);
 for (const name of [
   "last-drop",
@@ -74,7 +77,7 @@ const strings = {};
 for (const lang of ["en", "de"]) {
   const arb = JSON.parse(read("../../app/l10n/app_" + lang + ".arb"));
   strings[lang] = Object.fromEntries(
-    "startGo startLogIn marketLastDrop marketRemember analyticsConsentTitle analyticsConsentBody analyticsConsentPrivacyLink analyticsAccept analyticsDecline onboardingProgress flatFirst marketNameStores listMain marketLocalDraft marketLocalInfo marketStarterOil marketStarterMilk marketStarterSalt marketStarterPaste needListTitle addFieldHint marketStartEmpty joinWithCode onboardingSkip onboardingNext flatNameTitle nameBody listNameLabel storesStepTitle onboardingStoresHint accountStepTitle marketAccountSave signUp signInWithGoogle hintInviteTitle later onboardingExitTitle onboardingExitBody onboardingExitStay onboardingExitDiscard done tabList tabMore listEdit account settingsTitle language settingsPush marketPersonalSettings"
+    "startGo startLogIn marketLastDrop marketRemember analyticsConsentTitle analyticsConsentBody analyticsConsentPrivacyLink analyticsAccept analyticsDecline onboardingProgress flatFirst marketNameStores listMain marketLocalDraft marketLocalInfo marketStarterOil marketStarterMilk marketStarterSalt marketStarterPaste needListTitle addFieldHint marketStartEmpty joinWithCode onboardingSkip onboardingNext flatNameTitle nameBody listNameLabel storesStepTitle onboardingStoresHint accountStepTitle marketAccountSave signUp signInWithGoogle hintInviteTitle later onboardingExitTitle onboardingExitBody onboardingExitStay onboardingExitDiscard done tabList tabMore listEdit account settingsTitle language settingsPush marketPersonalSettings noStore listsTitle flatListInfo listRenameTitle switcherInvite storesTitle"
       .split(" ")
       .map((k) => [k, arb[k]]),
   );

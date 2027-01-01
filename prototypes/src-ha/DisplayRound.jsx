@@ -20,13 +20,13 @@ export function DisplayRound() {
     cp1: t("More → Settings", "Mehr → Einstellungen"),
     cp2: t("Page menu ⋯", "Seitenmenü ⋯"),
     cp3: t("Display in the header", "Anzeige im Kopfbereich"),
-    cp4: t("Collapse a list for a tip", "Liste für Tipp einklappen"),
-    cp5: t("List options ⋯", "Listenoptionen ⋯"),
+    cp4: t("Fold a store for a tip", "Laden für Tipp einklappen"),
+    cp5: t("List name → ⋯", "Listenname → ⋯"),
   };
   const samples = {
-    none: t("No lists", "Keine"),
-    one: t("One list", "Eine"),
-    many: t("Many", "Viele"),
+    none: t("Empty", "Leer"),
+    one: t("One section", "Ein Abschnitt"),
+    many: t("Many sections", "Viele Abschnitte"),
     long: t("Long names", "Lange Namen"),
   };
   const sample = pick("sample", ["many", ...Object.keys(samples)]),
@@ -67,8 +67,8 @@ export function DisplayRound() {
         </h1>
         <p className="ak-q">
           {t(
-            "Today adapts the current single-list screen to show all lists together. Try a placement, then reopen to test the next cold start.",
-            "Heute zeigt die aktuelle Listenansicht mit allen Listen zusammen. Wähle eine Variante und öffne die App erneut.",
+            "Choose a placement, then reopen to see how the store sections start. Tap the list name to switch shopping lists.",
+            "Wähle eine Variante und öffne die App erneut. Über den Listennamen wechselst du die Einkaufsliste.",
           )}
         </p>
       </header>
@@ -138,7 +138,7 @@ export function DisplayRound() {
             <button
               data-reset
               onClick={() => {
-                localStorage.removeItem("display-" + o);
+                localStorage.removeItem("cp-stores-" + o);
                 restart(session + 1);
               }}
             >
@@ -168,73 +168,110 @@ export function DisplayRound() {
   );
 }
 
+function Icon({ path }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  );
+}
+
 function Device({ o, t, c, scale, sample }) {
-  const names = [
-    t("Groceries", "Einkauf"),
-    t("Saturday brunch", "Samstagsbrunch"),
-    t("Drugstore", "Drogerie"),
-    t("Office kitchen", "Büroküche"),
-    t("Camping", "Camping"),
-    t("Farmers’ market", "Wochenmarkt"),
-    t("Bakery", "Bäckerei"),
-  ];
-  if (sample === "long")
-    names.splice(
-      0,
-      2,
-      t(
-        "Groceries for the whole family at the lake house",
-        "Wocheneinkauf für die ganze Familie am Ferienhaus",
-      ),
-      t(
-        "Saturday brunch with friends from the neighborhood",
-        "Samstagsfrühstück mit Freunden aus der Nachbarschaft",
-      ),
-    );
-  names.length = { none: 0, one: 1 }[sample] ?? names.length;
-  const items = [
-    [
-      ["milk", t("Whole milk", "Vollmilch"), "1 l"],
-      ["bread", t("Rye bread", "Roggenbrot")],
-      ["eggs", t("Eggs", "Eier"), "6"],
-      ["oil", t("Olive oil", "Olivenöl")],
-      ["paste", t("Tomato paste", "Tomatenmark")],
-    ],
-    [
-      ["banana", t("Bananas", "Bananen"), "4"],
-      ["", t("Greek yogurt", "Griechischer Joghurt")],
-      ["", t("Blueberries", "Heidelbeeren")],
-      ["", t("Orange juice", "Orangensaft")],
-      ["", t("Coffee", "Kaffee")],
-    ],
-    [
-      ["", t("Shampoo", "Shampoo")],
-      ["", t("Dish soap", "Spülmittel")],
-    ],
-    [["milk", t("Oat milk", "Hafermilch")]],
-    [
-      ["salt", t("Salt", "Salz")],
-      ["", t("Matches", "Streichhölzer")],
-    ],
-    [["", t("Carrots", "Karotten")]],
-    [["bread", t("Rolls", "Brötchen"), "8"]],
-  ];
-  const key = "display-" + o;
+  const key = "cp-stores-" + o;
   const [prefs, save] = useState(
     () =>
-      JSON.parse(localStorage.getItem(key)) || { all: false, overrides: {} },
+      JSON.parse(localStorage.getItem(key)) || {
+        all: false,
+        overrides: {},
+        saved: {},
+        selected: 0,
+      },
   );
   function update(patch) {
     const next = { ...prefs, ...patch };
     localStorage.setItem(key, JSON.stringify(next));
     save(next);
   }
-  const [fold, setFold] = useState(() =>
-    names.map((_, i) => prefs.overrides[i] ?? prefs.all),
+  const lists = [t("Groceries", "Einkauf"), t("Office", "Büro")];
+  const id = prefs.selected;
+  const [index, select] = useState(id);
+  const stores = [
+    [
+      sample === "long"
+        ? t(
+            "REWE at the central railway station",
+            "REWE am Hauptbahnhof Südseite",
+          )
+        : "REWE",
+      [
+        ["milk", t("Whole milk", "Vollmilch"), "1 l"],
+        ["bread", t("Rye bread", "Roggenbrot")],
+        ["eggs", t("Eggs", "Eier"), "6"],
+        ["oil", t("Olive oil", "Olivenöl")],
+        ["paste", t("Tomato paste", "Tomatenmark")],
+      ],
+    ],
+    [
+      sample === "long"
+        ? t("EDEKA by the old covered market", "EDEKA an der alten Markthalle")
+        : "EDEKA",
+      [
+        ["banana", t("Bananas", "Bananen"), "4"],
+        ["", t("Greek yogurt", "Griechischer Joghurt")],
+        ["", t("Blueberries", "Heidelbeeren")],
+        ["", t("Orange juice", "Orangensaft")],
+        ["", t("Coffee", "Kaffee")],
+      ],
+    ],
+    [t("Bakery", "Bäckerei"), [["bread", t("Rolls", "Brötchen"), "8"]]],
+    [
+      t("Drugstore", "Drogerie"),
+      [
+        ["", t("Shampoo", "Shampoo")],
+        ["", t("Dish soap", "Spülmittel")],
+      ],
+    ],
+    [
+      c.noStore,
+      [
+        ["salt", t("Salt", "Salz")],
+        ["", t("Matches", "Streichhölzer")],
+      ],
+    ],
+  ];
+  const office = [
+    [
+      "EDEKA",
+      [
+        ["milk", t("Oat milk", "Hafermilch")],
+        ["", t("Coffee beans", "Kaffeebohnen")],
+      ],
+    ],
+    [c.noStore, [["", t("Paper towels", "Küchenrolle")]]],
+  ];
+  const sections = [stores, office].map((rows) =>
+    rows.slice(0, { none: 0, one: 1 }[sample] ?? rows.length),
   );
+  const names = sections[id].map(([name]) => name);
+  const items = sections[id].map(([, rows]) => rows);
+  // Snapshot startup policy for both lists. A change only applies on next open.
+  const [startup] = useState(() =>
+    lists.map((_, i) => prefs.overrides[i] ?? prefs.all),
+  );
+  const [sessionFolds, setSessionFolds] = useState(() =>
+    sections.map((rows, i) =>
+      rows.map((_, j) => startup[i] || !!prefs.saved[i]?.[j]),
+    ),
+  );
+  const fold = sessionFolds[id];
+  function setFold(next, patch = {}) {
+    setSessionFolds(sessionFolds.map((rows, i) => (i === id ? next : rows)));
+    if (!startup[id])
+      patch.saved = { ...prefs.saved, [id]: { ...prefs.saved[id], ...next } };
+    update(patch);
+  }
   const [screen, go] = useState("list"),
-    [tip, show] = useState(null),
-    [index, select] = useState(0);
+    [tip, show] = useState(null);
   const settings = screen === "settings",
     more = screen === "more";
   const scroll = useRef(null);
@@ -242,7 +279,6 @@ function Device({ o, t, c, scale, sample }) {
     scroll.current.scrollTop = 0;
   }, [screen]);
   const display = t("Display", "Anzeige"),
-    all = t("All lists", "Alle Listen"),
     close = t("Close", "Schließen");
   const toggle = (id, label, on, act) => (
     <button
@@ -265,8 +301,8 @@ function Device({ o, t, c, scale, sample }) {
   const hint = (
     <p>
       {t(
-        "All lists on this device. Takes effect next time you open the app.",
-        "Alle Listen auf diesem Gerät. Gilt ab dem nächsten App-Start.",
+        "Fold every store section in each shopping list on this device at launch.",
+        "Beim App-Start alle Ladenabschnitte jeder Einkaufsliste auf diesem Gerät einklappen.",
       )}
     </p>
   );
@@ -283,11 +319,12 @@ function Device({ o, t, c, scale, sample }) {
     </button>
   );
   function collapse(i) {
-    setFold(fold.map((v, j) => (j === i ? !v : v)));
-    if (o === "cp4" && !fold[i] && !prefs.seen) {
-      show(i);
-      update({ seen: true });
-    }
+    const offer = o === "cp4" && !fold[i] && !prefs.seen;
+    if (offer) show(i);
+    setFold(
+      fold.map((v, j) => (j === i ? !v : v)),
+      offer ? { seen: true } : {},
+    );
   }
   const options = (i) => {
     select(i);
@@ -298,10 +335,8 @@ function Device({ o, t, c, scale, sample }) {
     inline = screen === "inline";
   const overlay =
     menu || screen === "options" || screen === "edit" || screen === "picker";
-  const current = prefs.overrides[index];
-  const switchOverride = (value) =>
-    update({ overrides: { ...prefs.overrides, [index]: value } });
-  const dots = t("List options", "Listenoptionen");
+  const current = !!prefs.overrides[index];
+  const back = <Icon path="M20 12H4M12 4l-8 8 8 8" />;
   return (
     <div
       className="ak-phone cp"
@@ -321,15 +356,25 @@ function Device({ o, t, c, scale, sample }) {
                   aria-label={t("Back", "Zurück")}
                   onClick={() => go("more")}
                 >
-                  ←
+                  {back}
                 </button>
               )}
               {settings ? c.settingsTitle : c.tabMore}
             </>
           ) : (
             <>
-              <button onClick={() => go("picker")}>{all} ⌄</button>
-              <button onClick={() => go("edit")}>{c.listEdit}</button>
+              <button data-open="picker" onClick={() => go("picker")}>
+                {lists[id]} <Icon path="M6 9l6 6 6-6" />
+              </button>
+              <button onClick={() => go("edit")}>
+                {scale > 1 ? (
+                  <span aria-label={c.listEdit} role="img">
+                    <Icon path="M3 7h18M3 17h18M8 4v6M16 14v6" />
+                  </span>
+                ) : (
+                  c.listEdit
+                )}
+              </button>
               {o === "cp2" && (
                 <button
                   data-open="menu"
@@ -365,9 +410,7 @@ function Device({ o, t, c, scale, sample }) {
             </>
           ) : settings ? (
             <>
-              {(o === "cp1" ||
-                o === "cp4" ||
-                (!names.length && o === "cp5")) && (
+              {(o === "cp1" || o === "cp4") && (
                 <>
                   <h4>{display}</h4>
                   {control}
@@ -381,17 +424,12 @@ function Device({ o, t, c, scale, sample }) {
               {inline && <div className="cp-tip">{control}</div>}
               {!names.length && (
                 <>
-                  <h4>{t("No lists yet", "Noch keine Listen")}</h4>
-                  <p>
-                    {t(
-                      "Create a shopping list to get started.",
-                      "Erstelle deine erste Einkaufsliste.",
-                    )}
-                  </p>
+                  <h4>{t("Your list is empty", "Deine Liste ist leer")}</h4>
+                  <p>{c.addFieldHint}</p>
                 </>
               )}
               {names.map((name, i) => (
-                <section key={i}>
+                <section key={id + "-" + i}>
                   <div className="cp-heading">
                     <button
                       data-fold={i}
@@ -400,18 +438,20 @@ function Device({ o, t, c, scale, sample }) {
                     >
                       {name}
                       <i />
-                      <b>{items[i].length}</b>
-                      <span aria-hidden="true">{fold[i] ? "⌄" : "⌃"}</span>
+                      <b>
+                        {items[i].length}
+                        {scale === 1 && (
+                          <small>
+                            {" "}
+                            {t(
+                              items[i].length === 1 ? "item" : "items",
+                              "Artikel",
+                            )}
+                          </small>
+                        )}
+                      </b>
+                      <Icon path={fold[i] ? "M9 6l6 6-6 6" : "M6 9l6 6 6-6"} />
                     </button>
-                    {o === "cp5" && (
-                      <button
-                        data-open={"options" + i}
-                        aria-label={dots + " · " + name}
-                        onClick={() => options(i)}
-                      >
-                        ⋯
-                      </button>
-                    )}
                   </div>
                   {tip === i && (
                     <div className="cp-tip">
@@ -470,16 +510,34 @@ function Device({ o, t, c, scale, sample }) {
             className="scroll"
             role="dialog"
             aria-modal="true"
-            aria-label={menu ? display : dots}
+            aria-label={
+              menu
+                ? display
+                : screen === "options"
+                  ? lists[index]
+                  : screen === "edit"
+                    ? c.storesTitle
+                    : c.listsTitle
+            }
           >
-            <button
-              autoFocus
-              className="cp-close"
-              aria-label={close}
-              onClick={dismiss}
-            >
-              ×
-            </button>
+            <div className="cp-actions">
+              {screen === "options" && (
+                <button
+                  aria-label={t("Back", "Zurück")}
+                  onClick={() => go("picker")}
+                >
+                  {back}
+                </button>
+              )}
+              <button
+                autoFocus
+                className="cp-close"
+                aria-label={close}
+                onClick={dismiss}
+              >
+                <Icon path="M5 5l14 14M19 5L5 19" />
+              </button>
+            </div>
             {menu ? (
               <>
                 <h4>{display}</h4>
@@ -498,59 +556,64 @@ function Device({ o, t, c, scale, sample }) {
               </>
             ) : screen === "options" ? (
               <>
-                <h4>{names[index]}</h4>
-                {toggle(
-                  "one",
-                  t(
-                    "Start this list collapsed",
-                    "Diese Liste eingeklappt starten",
-                  ),
-                  current ?? prefs.all,
-                  () => switchOverride(!(current ?? prefs.all)),
-                )}
-                {current === undefined ? (
-                  <p>
-                    {t(
-                      "Follows the device default",
-                      "Folgt dem Gerätestandard",
+                <h4>{lists[index]}</h4>
+                <div className="cp-entry">{c.listRenameTitle}</div>
+                <div className="cp-entry">{c.switcherInvite}</div>
+                {o === "cp5" && (
+                  <>
+                    {toggle(
+                      "one",
+                      t(
+                        "Start with store sections collapsed",
+                        "Ladenabschnitte beim Start eingeklappt",
+                      ),
+                      current,
+                      () =>
+                        update({
+                          overrides: { ...prefs.overrides, [index]: !current },
+                        }),
                     )}
-                  </p>
-                ) : (
-                  <button
-                    className="cp-done"
-                    onClick={() => switchOverride(undefined)}
-                  >
-                    {t("Use device default", "Gerätestandard verwenden")}
-                  </button>
+                    <p>
+                      {t(
+                        "Only for “" +
+                          lists[index] +
+                          "” on this device, starting next launch.",
+                        "Nur für „" +
+                          lists[index] +
+                          "“ auf diesem Gerät ab dem nächsten Start.",
+                      )}
+                    </p>
+                  </>
                 )}
-                <h4>{t("Device default", "Gerätestandard")}</h4>
-                {globalControl}
-                <p>
-                  {t(
-                    "Applies on next open except where a list has its own setting.",
-                    "Gilt beim nächsten Start außer für Listen mit eigener Einstellung.",
-                  )}
-                </p>
+              </>
+            ) : screen === "edit" ? (
+              <>
+                <h4>{c.storesTitle}</h4>
+                {names.map((name) => (
+                  <div key={name} className="cp-entry">
+                    {name}
+                  </div>
+                ))}
               </>
             ) : (
               <>
-                <h4>{screen === "edit" ? c.listEdit : all}</h4>
-                {names.map((name, i) => (
-                  <React.Fragment key={i}>
-                    {entry("jump" + i, name, () => {
-                      if (screen === "edit" && o === "cp5") options(i);
-                      else {
-                        dismiss();
-                        requestAnimationFrame(() =>
-                          scroll.current
-                            .querySelectorAll("section")
-                            [i].scrollIntoView({ block: "start" }),
-                        );
-                      }
+                <h4>{c.listsTitle}</h4>
+                {lists.map((name, i) => (
+                  <div className="cp-picker" key={i}>
+                    {entry("list" + i, (id === i ? "✓ " : "") + name, () => {
+                      update({ selected: i });
+                      show(null);
+                      dismiss();
                     })}
-                  </React.Fragment>
+                    <button
+                      data-open={"options" + i}
+                      aria-label={c.flatListInfo.replace("{name}", name)}
+                      onClick={() => options(i)}
+                    >
+                      ⋯
+                    </button>
+                  </div>
                 ))}
-                {!names.length && t("No lists yet", "Noch keine Listen")}
               </>
             )}
           </div>

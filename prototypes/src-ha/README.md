@@ -21,12 +21,15 @@ The Chromium script writes to /tmp/verify-cp or VERIFY_OUT. It checks the
 table from findings.json, counts actual clicks, and exercises reopening,
 manual folding, CP4 dismissal, CP5 exceptions, the overview and redirects.
 
-The shared Market shell follows main 7ca3a3cb. Today adapts list_screen.dart,
-list_view/dividers.dart, item_row.dart and the List/More shell to the proposed
-combined list view. Production groups a selected list by store. CP uses
-the same folding pattern per list. Editing groceries and account actions
-are outside this round. Reopen remounts the phone and reads browser-local
-preferences per option. Reset clears just that option, including its tip.
+Today follows the selected list and its store dividers on main 4dd1e5a9.
+Tap the list name for the flat switcher from household/switcher_sheet.dart.
+For CP5 choose ⋯ beside Groceries, enable the switch and reopen. Switch
+to Office to compare the unaffected sections. CP1–CP4 instead apply to
+both lists. Following PR 1033, the enabled mode tracks manual expansions
+for this session. With it off, normal saved folds return on next launch.
+Preferences, saved folds and the selected list are browser-local per
+option. Reset clears them and the tip. Account and grocery editing are
+outside this round.
 
 The six older hosted pages are static builds of PR 939 at 441a9cc4.
 To regenerate only those bundles run `git fetch origin refs/pull/939/head`

@@ -8,19 +8,20 @@
     "310% overflow"
   ],
   "rows": [
-    ["Today", "—", "—", "Manual folding only", 9, 0],
+    ["Today", "—", "—", "Tap a store to fold it", 9, 0],
     ["CP1", 2, 3, "More → Settings → Display", 9, 0],
-    ["CP2", 1, 2, "Visible ⋯, purpose hidden", 9, 0],
-    ["CP3", 1, 2, "Labeled Display action", 8, 0],
-    ["CP4", 1, 2, "First manual fold, then Settings", 9, 0],
-    ["CP5", 1, 2, "List ⋯ suggests local scope", 9, 0]
+    ["CP2", 1, 2, "Page ⋯ hides the setting", 9, 0],
+    ["CP3", 1, 2, "Visible Display action", 8, 0],
+    ["CP4", 1, 2, "First store fold, then Settings", 9, 0],
+    ["CP5", 2, 3, "List name → ⋯ beside that list", 9, 0]
   ],
-  "method": "390 × 844, Many. Reach and Enable are cumulative taps from List at 100%. CP4 uses its first tip and CP5 the global switch. At 100%, rows count fully visible groceries before interaction. Overflow counts clipped elements at 310% across EN/DE and both themes. Vertical scrolling is allowed.",
-  "recommendation": "Recommend CP1 because Display gives device preferences like row density and startup state a predictable home without taking list space. Runner-up CP2 saves a tap, but the ellipsis hides its purpose.",
+  "method": "390 × 844, Many sections. Reach and Enable count cumulative taps from List at 100%. CP4 uses the first tip. CP5 affects only the chosen shopping list. Rows count fully visible groceries before interaction. Overflow counts clipped elements at 310% in EN and DE across both themes. Vertical scrolling is allowed.",
+  "recommendation": "Recommend CP1 because Display groups device preferences like startup folding and row density without losing a grocery row. Runner-up CP2 saves a tap, but the page menu gives little clue that the setting applies to every shopping list.",
   "questions": [
-    "CP-Q1 Which lists inherit the preference? Default to all lists on this device, including new ones.",
-    "CP-Q2 When should it apply? Default to cold opens only. Keep manual changes through tab switches and resumes.",
-    "CP-Q3 Should individual lists override the default? Default to no overrides unless CP5 wins.",
-    "CP-Q4 How often should the tip appear? Default to once per device after the first manual collapse, with Settings available afterward."
+    "CP-Q1 What should start collapsed? Default to every store section, including No store, and leave Recently used unchanged.",
+    "CP-Q2 Which lists should it affect? Default to every shopping list on this device. Offer a per-list override only if CP5 wins.",
+    "CP-Q3 When should it apply? Default to cold opens only. Preserve manual changes across list switches, tab changes and resumes.",
+    "CP-Q4 What happens when it is off? Default to restoring each list’s saved store folds on the next launch.",
+    "CP-Q5 When should CP4 appear? Default to once per device after the first manual store collapse, with Settings available afterward."
   ]
 }

@@ -12,3 +12,4 @@ html[data-theme=dark]{--mk-cover:#b3e976;--mk-on-cover:#29151c;--mk-paper:#11292
 .cp{--type-body:400 calc(16px * var(--ts))/1.5 var(--mk-font-sans);}
 .cp{--type-detail:500 calc(14px * var(--ts))/1.3 var(--mk-font-sans);}
 .cp{--type-hint:500 calc(13px * var(--ts))/1.3 var(--mk-font-sans);}
+.cp{--cp-tab-width:278px;}

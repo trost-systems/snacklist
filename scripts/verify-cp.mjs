@@ -97,7 +97,7 @@ try {
     cp2: ["menu"],
     cp3: ["inline"],
     cp4: ["fold"],
-    cp5: ["options0"],
+    cp5: ["picker", "options0"],
   };
   const reach = async (o) => {
     for (const id of paths[o]) await (id === "fold" ? fold(0) : open(id));
@@ -115,14 +115,14 @@ try {
       .evaluateAll((nodes) =>
         nodes.map((n) => n.getAttribute("aria-expanded") === "true"),
       );
-  const all = phone.locator('[data-switch="all"]');
+  const control = phone.getByRole("switch");
   const reopen = () => click("[data-reopen]");
   const reset = () => click("[data-reset]");
   const settings = async () => {
     await open("more");
     await open("settings");
   };
-  const states = (v, n = 7) => Array(n).fill(v);
+  const states = (v, n = 5) => Array(n).fill(v);
   for (const [i, o] of Object.keys(paths).entries()) {
     const expected = data.rows[i];
     for (const lang of ["en", "de"])
@@ -131,6 +131,23 @@ try {
           const label = [o, lang, theme, size].join("-");
           await load(o, lang, theme, size);
           await reset();
+          assert.equal(
+            await phone
+              .locator("[data-open=picker]")
+              .innerText()
+              .then((s) => s.trim()),
+            lang === "en" ? "Groceries" : "Einkauf",
+          );
+          assert.deepEqual(
+            await phone
+              .locator("[data-fold]")
+              .evaluateAll((nodes) =>
+                nodes.map((n) => n.firstChild.textContent),
+              ),
+            lang === "en"
+              ? ["REWE", "EDEKA", "Bakery", "Drugstore", "No store"]
+              : ["REWE", "EDEKA", "Bäckerei", "Drogerie", "Ohne Laden"],
+          );
           assert.deepEqual(await expanded(), states(true));
           const rows = await check(label);
           if (size === 100) assert.equal(rows, expected[4], label);
@@ -139,7 +156,7 @@ try {
           if (o === "today") {
             await fold(0);
             await reopen();
-            assert.deepEqual(await expanded(), states(true));
+            assert.deepEqual(await expanded(), [false, ...states(true, 4)]);
             continue;
           }
           await phone.evaluate((el) => {
@@ -148,11 +165,11 @@ try {
           });
           await reach(o);
           await check(label + " control");
-          assert.equal(await all.getAttribute("aria-checked"), "false");
+          assert.equal(await control.getAttribute("aria-checked"), "false");
           assert.equal(await page.evaluate(() => window.taps), expected[1]);
           if (size === 100) {
             assert.ok(
-              await all.evaluate((el) => {
+              await control.evaluate((el) => {
                 const r = el.getBoundingClientRect(),
                   v = el.closest(".scroll").getBoundingClientRect();
                 return r.top >= v.top && r.bottom <= v.bottom;
@@ -160,72 +177,106 @@ try {
               label,
             );
           }
-          await all.click();
+          await control.click();
           assert.equal(await page.evaluate(() => window.taps), expected[2]);
-          assert.equal(await all.getAttribute("aria-checked"), "true");
+          assert.equal(await control.getAttribute("aria-checked"), "true");
           await check(label + " enabled");
           await snap(label + "-enabled");
           await reopen();
           assert.deepEqual(await expanded(), states(false), label);
           await check(label + " reopened");
           await fold(0);
-          assert.deepEqual(await expanded(), [true, ...states(false, 6)]);
+          assert.deepEqual(await expanded(), [true, ...states(false, 4)]);
           await fold(0);
           assert.deepEqual(await expanded(), states(false));
           if (o === "cp4") {
-            assert.equal(await all.count(), 0);
+            assert.equal(await control.count(), 0);
             await settings();
           } else await reach(o);
-          await all.click();
+          await control.click();
           await reopen();
-          assert.deepEqual(await expanded(), states(true));
+          assert.deepEqual(
+            await expanded(),
+            o === "cp4" ? [false, ...states(true, 4)] : states(true),
+          );
         }
     console.log(expected.join(" | "));
     for (const sample of ["none", "one", "long"])
       for (const lang of ["de", "en"]) {
         await load(o, lang, "dark", 310, sample);
         await reset();
-        const count = { none: 0, one: 1, long: 7 }[sample];
+        const count = { none: 0, one: 1, long: 5 }[sample];
         assert.deepEqual(await expanded(), states(true, count));
         await check(o + sample);
         if (o === "today") continue;
-        if (!count && ["cp4", "cp5"].includes(o)) await settings();
+        if (!count && o === "cp4") await settings();
         else await reach(o);
         await check(o + sample + " switch");
-        await all.click();
+        await control.click();
         await reopen();
         assert.deepEqual(await expanded(), states(false, count));
         await check(o + sample + " reopened");
       }
   }
-  await load("cp5");
+  const switchList = async (i) => {
+    await open("picker");
+    await open("list" + i);
+  };
+  for (const o of ["cp1", "cp5"]) {
+    await load(o);
+    await reset();
+    await reach(o);
+    await control.click();
+    await reopen();
+    assert.deepEqual(await expanded(), states(false));
+    await fold(1);
+    await open("picker");
+    await check(o + " picker");
+    if (o === "cp5") await snap("cp5-picker");
+    await open("list1");
+    assert.deepEqual(await expanded(), states(o === "cp5", 2));
+    await switchList(0);
+    assert.deepEqual(await expanded(), [false, true, false, false, false]);
+    await reopen();
+    assert.deepEqual(await expanded(), states(false));
+    if (o === "cp5") await snap("cp5-groceries");
+    await switchList(1);
+    await page.reload();
+    await phone.waitFor();
+    assert.deepEqual(await expanded(), states(o === "cp5", 2));
+    if (o === "cp5") {
+      await snap("cp5-office");
+      await open("picker");
+      await open("options1");
+      assert.equal(await control.getAttribute("aria-checked"), "false");
+    }
+  }
+  await load("cp1");
   await reset();
-  const one = phone.locator('[data-switch="one"]');
-  await reach("cp5");
-  await one.click();
+  await fold(1);
+  await settings();
+  await control.click();
+  await click(".cp-bar button:has(svg)");
+  await open("settings");
   await reopen();
-  assert.deepEqual(await expanded(), [false, ...states(true, 6)]);
-  await reach("cp5");
-  await all.click();
-  await one.click();
+  await fold(0);
+  await settings();
+  await control.click();
   await reopen();
-  assert.deepEqual(await expanded(), [true, ...states(false, 6)]);
-  await snap("cp5-exception");
-  await reach("cp5");
-  await click(".cp-done");
-  await page.reload();
-  await phone.waitFor();
-  assert.deepEqual(await expanded(), states(false));
+  assert.deepEqual(await expanded(), [true, false, true, true, true]);
   await load("cp4");
   await reset();
   await fold(0);
   await click(".cp-done");
   await reopen();
+  assert.deepEqual(await expanded(), [false, ...states(true, 4)]);
   await fold(0);
-  assert.equal(await all.count(), 0);
+  assert.deepEqual(await expanded(), states(true));
+  await fold(0);
+  assert.equal(await control.count(), 0);
   await open("more");
   await click("nav button:first-child");
-  assert.deepEqual(await expanded(), [false, ...states(true, 6)]);
+  assert.deepEqual(await expanded(), [false, ...states(true, 4)]);
   await page.goto(url);
   const links = await page
     .locator(".overview-list a")

@@ -48,7 +48,13 @@
     "settingsTitle": "Settings",
     "language": "Language",
     "settingsPush": "Notifications & Reminders",
-    "marketPersonalSettings": "List colour, appearance and language"
+    "marketPersonalSettings": "List colour, appearance and language",
+    "noStore": "No store",
+    "listsTitle": "Lists",
+    "flatListInfo": "Manage {name}",
+    "listRenameTitle": "Rename list",
+    "switcherInvite": "Invite",
+    "storesTitle": "Stores"
   },
   "de": {
     "startGo": "Los geht's",
@@ -99,6 +105,12 @@
     "settingsTitle": "Einstellungen",
     "language": "Sprache",
     "settingsPush": "Benachrichtigungen & Erinnerungen",
-    "marketPersonalSettings": "Listenfarbe, Darstellung und Sprache"
+    "marketPersonalSettings": "Listenfarbe, Darstellung und Sprache",
+    "noStore": "Ohne Laden",
+    "listsTitle": "Listen",
+    "flatListInfo": "{name} verwalten",
+    "listRenameTitle": "Liste umbenennen",
+    "switcherInvite": "Einladen",
+    "storesTitle": "Läden"
   }
 }
