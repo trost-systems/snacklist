@@ -138,7 +138,7 @@ class RevenueCatRepository(
   @override
   RenewalWatch watchCancellations(
     RevenueCatUserId user,
-    void Function(Set<SubscriptionPeriod>) changed,
+    void Function(Set<SubscriptionPeriod>, DateTime requested) changed,
   ) {
     var disposed = false;
     DateTime? latest;
@@ -159,7 +159,7 @@ class RevenueCatRepository(
               for (final plan in PremiumPlan.values)
                 if (plan.subscription && plan.owns(item.productIdentifier))
                   (plan: plan, endSeconds: end.millisecondsSinceEpoch ~/ 1000),
-      });
+      }, requested);
     }
 
     Purchases.addCustomerInfoUpdateListener(receive);

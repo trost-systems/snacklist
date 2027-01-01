@@ -46,6 +46,7 @@ class FakeRevenueCat() {
   /// no Lifetime), by the id the SDK reports: Play adds the base plan.
   var products = <String>{lifetimeProductId, yearlyProductId, monthlyProductId};
 
+  var requestDate = '2026-10-31T12:00:00Z';
   var willRenew = true;
   DateTime? expiration;
 
@@ -69,7 +70,7 @@ class FakeRevenueCat() {
     'firstSeen': '2026-10-31T12:00:00Z',
     'originalAppUserId': appUserId,
     'allExpirationDates': <String, Object?>{},
-    'requestDate': '2026-10-31T12:00:00Z',
+    'requestDate': requestDate,
   };
 
   Map<String, Object?> get _entitlements => {

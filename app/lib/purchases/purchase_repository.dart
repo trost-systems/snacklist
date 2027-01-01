@@ -109,7 +109,7 @@ typedef RenewalWatch = ({
 abstract interface class RenewalSource() implements PurchaseRepository {
   RenewalWatch watchCancellations(
     RevenueCatUserId user,
-    void Function(Set<SubscriptionPeriod>) changed,
+    void Function(Set<SubscriptionPeriod>, DateTime requested) changed,
   );
 }
 

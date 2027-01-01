@@ -230,6 +230,43 @@ void main() {
     expect(find.text(l10n.premiumStatusEnds(end)), findsOneWidget);
   });
 
+  testWidgets('a fresh cancellation wins even if the SDK missed renewal', (
+    tester,
+  ) async {
+    final l10n = await subscribed(tester);
+    final end = native.expiration!;
+    final row = subscribedRows.userRows['peter']!.single;
+    native.willRenew = false;
+    resume(tester);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.premiumStatusEnds(end)), findsOneWidget);
+
+    row['auto_renew'] = false;
+    subscribedRows.change();
+    await tester.pumpAndSettle();
+    row['auto_renew'] = true;
+    subscribedRows.change();
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.premiumStatusRenews(end)), findsOneWidget);
+
+    // A later fetch from before renewal is still stale.
+    native.requestDate = DateTime.now()
+        .toUtc()
+        .subtract(const Duration(minutes: 1))
+        .toIso8601String();
+    resume(tester);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.premiumStatusRenews(end)), findsOneWidget);
+
+    native.requestDate = DateTime.now()
+        .toUtc()
+        .add(const Duration(minutes: 1))
+        .toIso8601String();
+    resume(tester);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.premiumStatusEnds(end)), findsOneWidget);
+  });
+
   testWidgets('CustomerInfo listener updates the active monthly plan', (
     tester,
   ) async {

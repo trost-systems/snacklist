@@ -100,9 +100,10 @@ class PurchaseCubit(
   RevenueCatUserId? _user;
   Timer? _unlockTimeout;
   RenewalWatch? _watch;
-  // Once Supabase has recorded a cancellation, its next renewal wins
-  // until CustomerInfo catches up and can report a new cancellation.
   SubscriptionPeriod? _confirmedCancellation;
+  // The ledger exposes no update timestamp. Keep the first observation of
+  // renewed billing so repeated ledger reads don't hide a later cancellation.
+  DateTime? _renewalObservedAt;
   AppLifecycleListener? _lifecycle;
 
   void _watchRenewals(RevenueCatUserId user) {
@@ -110,8 +111,11 @@ class PurchaseCubit(
     if (_watch != null || store is! RenewalSource) {
       return;
     }
-    _watch = store.watchCancellations(user, (cancellations) {
-      if (!cancellations.contains(_confirmedCancellation)) {
+    _watch = store.watchCancellations(user, (cancellations, requested) {
+      final renewed = _renewalObservedAt;
+      if (!cancellations.contains(_confirmedCancellation) ||
+          (renewed != null && requested.isAfter(renewed))) {
+        _renewalObservedAt = null;
         _confirmedCancellation = null;
       }
       _confirmCancellation(cancellations);
@@ -133,6 +137,7 @@ class PurchaseCubit(
     _lifecycle = null;
     _watch?.dispose();
     _watch = null;
+    _renewalObservedAt = null;
     _confirmedCancellation = null;
   }
 
@@ -154,7 +159,11 @@ class PurchaseCubit(
       final period = _ownPeriod;
       if (cancellations.contains(period)) {
         _confirmedCancellation = period;
+        _renewalObservedAt = null;
       }
+    } else if (_confirmedCancellation != null &&
+        _ownPeriod == _confirmedCancellation) {
+      _renewalObservedAt ??= _entitlements.clock;
     }
   }
 
