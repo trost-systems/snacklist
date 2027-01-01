@@ -157,3 +157,18 @@ function compile(pattern) {
 
 const patterns = legalPaths.map(compile);
 export const matchesLegalPath = path => patterns.some(re => re.test(path));
+
+// Report only. N1/N2 relax just these two folder globs. A second match
+// (for example scripts/release/** or **/*.lproj/**) still protects the file.
+const manifests = new Set(['package.json', 'package-lock.json', 'pubspec.yaml', 'pubspec.lock',
+  'deno.json', 'deno.lock', 'Gemfile', 'Gemfile.lock']);
+export const dependencyManifest = path => manifests.has(path.split('/').at(-1));
+export const dependencyPath = path => dependencyManifest(path) ||
+  /(?:^|\/)(?:Package\.resolved|build\.gradle(?:\.kts)?|settings\.gradle[^/]*|libs\.versions\.toml|AndroidManifest\.xml|Info\.plist|[^/]*\.entitlements)$/.test(path);
+
+const otherPatterns = legalPaths.filter(path => !['site/**', 'marketing/**'].includes(path)).map(compile);
+export function dr1ProtectedPaths(paths, verdict) {
+  return paths.filter(path => verdict === 'skip' && dependencyManifest(path)
+    ? otherPatterns.some(re => re.test(path))
+    : matchesLegalPath(path) || dependencyPath(path));
+}
