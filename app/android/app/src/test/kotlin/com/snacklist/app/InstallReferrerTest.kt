@@ -1,17 +1,16 @@
 package com.snacklist.app
 
+import com.android.installreferrer.api.InstallReferrerClient
+import com.android.installreferrer.api.InstallReferrerStateListener
+import com.posthog.PostHogEvent
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
-import java.io.IOException
 import java.io.File
 import java.io.PrintStream
 import java.util.concurrent.FutureTask
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,7 +25,7 @@ class InstallReferrerTest {
     private fun directGate() = ReadGate { it.run() }
 
     private fun notifyEngine(engine: ReferrerConsent.Engine, method: String) {
-        val handler = ReferrerHandler(engine, { error("read") }, { _, _ -> error("send") })
+        val handler = ReferrerHandler(engine, { error("read") }, { error("capture") })
         val caller = Thread.currentThread()
         var replied = false
         handler.onMethodCall(MethodCall(method, null), object : MethodChannel.Result {
@@ -41,60 +40,62 @@ class InstallReferrerTest {
     }
 
     @Test
-    fun cancellationStopsCallsCreatedBeforeOrAfterRevocation() {
-        val http = OkHttpClient()
-        for (method in listOf("cancel", "withdraw")) {
-            for (late in listOf(false, true)) {
-                val consent = ReferrerConsent()
-                val reader = consent.Engine {}
-                val idle = consent.Engine {}
-                assertTrue(reader.begin())
-                reader.finish(delivered = true)
-                val body = checkNotNull(reader.prepare(byteArrayOf(1)) { it.run() })
-                val request = Request.Builder().url("https://example.org").post(body).build()
-                val call = http.newCall(request)
-                if (!late) assertTrue(body.attach(call))
-                notifyEngine(if (method == "cancel") reader else idle, method)
-                notifyEngine(reader, "grant")
-                if (late) assertFalse(body.attach(call))
-                assertTrue(call.isCanceled())
-            }
-        }
+    fun nativeHookKeepsOnlyCheckedProperties() {
+        val checked = mapOf("utm_source" to "x", "install_id" to "id")
+        val event = PostHogEvent("install_attribution", "user", mutableMapOf(
+            "install_attribution" to checked,
+            "\$screen_name" to "private",
+        ))
+        assertEquals(checked, attributionProperties(event)?.properties)
+        assertNull(attributionProperties(event.copy(properties = null)))
+        val ordinary = event.copy(event = "first_open")
+        assertEquals(ordinary, attributionProperties(ordinary))
     }
 
     @Test
-    fun queuedBodyCannotWriteAfterLocalCancelOrIdleWithdrawalAndRegrant() {
+    fun cancellationClosesPlayOnceEvenIfUnbindingFails() {
+        val gate = directGate()
+        var closes = 0
+        gate.client = object : InstallReferrerClient() {
+            override fun isReady() = false
+            override fun startConnection(listener: InstallReferrerStateListener) = Unit
+            override fun getInstallReferrer() = error("unexpected read")
+            override fun endConnection() {
+                closes++
+                error("already disconnected")
+            }
+        }
+        val reader = ReferrerConsent().Engine { gate.finish() }
+        assertTrue(reader.begin())
+        notifyEngine(reader, "cancel")
+        gate.finish()
+        assertNull(gate.client)
+        assertEquals(1, closes)
+    }
+
+    @Test
+    fun captureIsSynchronousOnceAndCannotOutliveCancelOrWithdrawal() {
         for (method in listOf("cancel", "withdraw", "unrelated cancel")) {
             val consent = ReferrerConsent()
             val reader = consent.Engine {}
             val idle = consent.Engine {}
-            val main = LinkedBlockingQueue<Runnable>()
             assertTrue(reader.begin())
             reader.finish(delivered = true)
-            val body = checkNotNull(reader.prepare("private".toByteArray()) { main.add(it) })
-            assertTrue(body.isOneShot())
-            val sink = Buffer()
-            val write = FutureTask {
-                try {
-                    body.writeTo(sink)
-                    true
-                } catch (_: IOException) {
-                    false
-                }
-            }
-            Thread(write).apply { isDaemon = true }.start()
-            val flush = checkNotNull(main.poll(5, TimeUnit.SECONDS))
             when (method) {
                 "cancel" -> notifyEngine(reader, "cancel")
                 "withdraw" -> notifyEngine(idle, "withdraw")
                 else -> notifyEngine(idle, "cancel")
             }
             notifyEngine(reader, "grant")
-            flush.run()
-            val allowed = method == "unrelated cancel"
-            assertEquals(allowed, write.get(5, TimeUnit.SECONDS))
-            assertEquals(if (allowed) "private" else "", sink.readUtf8())
-            assertFalse(reader.canSend)
+            val caller = Thread.currentThread()
+            var captures = 0
+            repeat(2) {
+                reader.capture {
+                    assertEquals(caller, Thread.currentThread())
+                    captures++
+                }
+            }
+            assertEquals(if (method == "unrelated cancel") 1 else 0, captures)
         }
     }
 
@@ -122,22 +123,6 @@ class InstallReferrerTest {
         assertFalse(reader.begin())
         assertTrue(idle.begin())
         assertEquals("retry", readOnce(marker, directGate()) { "retry" })
-    }
-
-    @Test
-    fun withdrawalInvalidatesDeliveredValueEvenAfterAnotherYes() {
-        val consent = ReferrerConsent()
-        val reader = consent.Engine { error("already delivered") }
-        val other = consent.Engine {}
-        assertTrue(reader.begin())
-        assertTrue(other.begin())
-        other.finish(delivered = false) // Local close leaves the reader alone.
-        reader.finish(delivered = true)
-        assertTrue(reader.canSend)
-        other.withdraw()
-        assertFalse(reader.canSend)
-        other.grant()
-        assertFalse(reader.canSend)
     }
 
     @Test

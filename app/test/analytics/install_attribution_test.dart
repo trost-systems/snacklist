@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:flutter/foundation.dart';
@@ -20,8 +19,7 @@ void main() {
   late int reads;
   late int cancels;
   late bool claimed;
-  late List<MethodCall> sends;
-  Completer<void>? sending;
+  late List<MethodCall> captures;
 
   setUp(() {
     native = NativePostHog()..install();
@@ -29,23 +27,18 @@ void main() {
     reads = 0;
     cancels = 0;
     claimed = false;
-    sends = [];
-    sending = null;
+    captures = [];
     reply = () async => '$valid&gclid=$secret&invite=private';
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('familygroceries/install_referrer'),
           (call) async {
-            if (call.method == 'send') {
-              sends.add(call);
-              await sending?.future;
+            if (call.method == 'capture') {
+              captures.add(call);
               return null;
             }
             if (call.method == 'grant') {
               return null;
-            }
-            if (call.method == 'current') {
-              return true;
             }
             if (call.method == 'cancel' || call.method == 'withdraw') {
               cancels++;
@@ -115,16 +108,10 @@ void main() {
     final analytics = await start();
     await allow(analytics);
     expect(native.names, ['first_open']);
-    final request = sends.single.arguments as Map;
-    expect(request['endpoint'], 'https://posthog.invalid/batch/');
-    final json = utf8.decode(request['body'] as Uint8List);
-    expect(json, isNot(contains(secret)));
-    final payload = jsonDecode(json) as Map;
-    expect(payload['api_key'], 'phc_unit_test');
-    final event = (payload['batch'] as List).single as Map;
-    expect(event['event'], 'install_attribution');
-    expect(event['distinct_id'], store.id);
-    final properties = event['properties']! as Map;
+    final request = captures.single.arguments as Map;
+    expect(request.toString(), isNot(contains(secret)));
+    expect(request['distinctId'], store.id);
+    final properties = request['properties']! as Map;
     expect(properties['install_id'], store.id);
     expect(properties['utm_source'], 'x');
     expect(properties['utm_medium'], 'organic');
@@ -142,7 +129,7 @@ void main() {
     await analytics.close();
     await start();
     expect(reads, 1);
-    expect(sends, hasLength(1));
+    expect(captures, hasLength(1));
     expect(native.names, isNot(contains('install_attribution')));
   });
 
@@ -159,7 +146,7 @@ void main() {
       reply = () async => bad;
       await allow(await start());
       expect(reads, 1);
-      expect(sends, isEmpty);
+      expect(captures, isEmpty);
       expect(native.names, ['first_open']);
     });
   }
@@ -218,15 +205,12 @@ void main() {
       messenger.setMockMethodCallHandler(
         const MethodChannel('familygroceries/install_referrer'),
         (call) async {
-          if (call.method == 'send') {
-            sends.add(call);
+          if (call.method == 'capture') {
+            captures.add(call);
             return null;
           }
           if (call.method == 'grant') {
             return null;
-          }
-          if (call.method == 'current') {
-            return true;
           }
           if (call.method == 'cancel' || call.method == 'withdraw') {
             cancels++;
@@ -250,11 +234,11 @@ void main() {
       connected.complete();
       await pumpEventQueue();
       expect(reads, 0);
-      expect(sends, isEmpty);
+      expect(captures, isEmpty);
       expect(native.names, ['first_open']);
       await allow(analytics);
       expect(reads, 1);
-      expect(sends, hasLength(1));
+      expect(captures, hasLength(1));
     },
   );
 
@@ -269,14 +253,14 @@ void main() {
           const MethodChannel('familygroceries/install_referrer'),
           (call) async {
             switch (call.method) {
-              case 'send':
-                sends.add(call);
-              case 'read':
-                return valid;
-              case 'current':
+              case 'capture':
                 parsed.complete();
                 await resume.future;
-                return !withdrawn;
+                if (!withdrawn) {
+                  captures.add(call);
+                }
+              case 'read':
+                return valid;
               case 'withdraw':
                 withdrawn = true;
             }
@@ -290,37 +274,29 @@ void main() {
     expect(reader.hasCurrentConsent, isTrue);
     resume.complete();
     await pumpEventQueue();
-    expect(sends, isEmpty);
+    expect(captures, isEmpty);
     expect(native.calls.toString(), isNot(contains('install_attribution')));
   });
 
-  test('sign-out cancels a prepared attribution before delivery', () async {
-    final pending = Completer<void>();
-    sending = pending;
-    final analytics = await start();
-    await allow(analytics);
-    expect(sends, hasLength(1));
-    expect(native.names, ['first_open']);
-    analytics.setUser(null);
-    await pumpEventQueue();
-    expect(cancels, 1);
-    pending.complete();
-    await pumpEventQueue();
-    expect(native.names, ['first_open']);
-  });
-
-  test('withdrawal during the read discards the result', () async {
-    final pending = Completer<String>();
-    reply = () => pending.future;
-    final analytics = await start();
-    await allow(analytics);
-    expect(reads, 1);
-    await analytics.decide(granted: false);
-    expect(cancels, 1);
-    pending.complete(valid);
-    await pumpEventQueue();
-    expect(native.names, ['first_open']);
-  });
+  for (final change in ['sign-out', 'withdrawal']) {
+    test('$change during the read discards the result', () async {
+      final pending = Completer<String>();
+      reply = () => pending.future;
+      final analytics = await start();
+      await allow(analytics);
+      expect(reads, 1);
+      if (change == 'withdrawal') {
+        await analytics.decide(granted: false);
+      } else {
+        analytics.setUser(null);
+      }
+      expect(cancels, 1);
+      pending.complete(valid);
+      await pumpEventQueue();
+      expect(captures, isEmpty);
+      expect(native.names, ['first_open']);
+    });
+  }
 
   test(
     'a channel error containing the referrer is never reported or retried',
@@ -340,7 +316,7 @@ void main() {
       expect(reads, 1);
       expect(logs.join(), isNot(contains(secret)));
       expect(native.calls.toString(), isNot(contains(secret)));
-      expect(sends, isEmpty);
+      expect(captures, isEmpty);
       expect(native.names, ['first_open']);
     },
   );

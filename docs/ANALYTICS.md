@@ -79,8 +79,11 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   scrubbed type and message. On the web posthog-js' own `before_send` then drops every
   property outside `webEventKeys` (`events.dart`), its URL, referrer, user agent, session and
   device ids among them.
-- **One file talks to the SDK.** `app/lib/analytics/posthog_client.dart`; the ast-grep rule
+- **Dart SDK access.** `app/lib/analytics/posthog_client.dart`; the ast-grep rule
   `posthog-flutter-only-in-posthog-client` fails any other import.
+  For Android install attribution, Dart checks the tags and context. `InstallReferrer.kt`
+  checks the engine’s grant and calls the same PostHog SDK in one main-looper turn.
+  Its native `beforeSend` hook keeps only the checked properties.
 
 | Part | Where |
 | --- | --- |
@@ -117,8 +120,9 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   again. More → Nutzungsdaten switches it; on asks the consent question first in a sheet and only „Erlauben“ says yes (Legal N-298, job 317). Off stops the SDK at once and deletes the install id,
   ours and the SDK's: after `close()` the app deletes the native SDK's files (ids, queue, flags;
   DECISIONS Job 44, item 3), and a start with a stored no deletes them again. Nothing captured
-  before a yes is ever sent later; an event handed to the SDK just before the off is sent if
-  `close()` gets it out at once, else deleted. Nothing captured after the off is taken. At
+  before a yes is ever sent later. The pinned native SDKs flush already queued events on
+  `close()`, including Android install attribution handed over before withdrawal. They offer
+  no supported way to drop the queue first. Nothing captured after the off is taken. At
   sign-out the SDK keeps running: what it holds is sent, nothing new is taken.
   On web, `close()` removes the flag listener but leaves posthog-js running. The browser sends permitted
   events individually (`request_batching: false`) so a pending batch

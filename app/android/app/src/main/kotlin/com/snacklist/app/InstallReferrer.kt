@@ -5,21 +5,17 @@ import android.os.Handler
 import android.os.Looper
 import com.android.installreferrer.api.InstallReferrerClient
 import com.android.installreferrer.api.InstallReferrerStateListener
+import com.posthog.PostHog
+import com.posthog.PostHogEvent
+import com.posthog.flutter.PosthogFlutterPlugin
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
-import okhttp3.Call
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.RequestBody
-import okio.BufferedSink
 
 // Serialize claims across engines, including a cancellation racing file creation.
 private val worker = Executors.newSingleThreadExecutor()
@@ -35,19 +31,17 @@ internal class ReferrerConsent {
 
     inner class Engine(private val stopRead: () -> Unit) {
         private var token = generation
-        private var body: AttributionBody? = null
 
-        val canSend get() = delivery === this && body == null
-
-        fun prepare(bytes: ByteArray, main: Executor): AttributionBody? {
-            if (!canSend) return null
-            return AttributionBody(bytes, main).also { body = it }
+        // The channel runs on main. Consume the grant and enter the SDK
+        // synchronously, so no engine can withdraw between those steps.
+        fun capture(deliver: () -> Unit) {
+            if (delivery !== this) return
+            delivery = null
+            deliver()
         }
 
         fun cancel() {
             if (delivery === this) delivery = null
-            body?.cancel()
-            body = null
             if (this in pending) stopRead()
         }
 
@@ -70,74 +64,24 @@ internal class ReferrerConsent {
     }
 }
 
-// PostHog SDK capture can persist an event after beforeSend returns. Use a
-// one-shot streaming body instead. Connect and wait for the response off main.
-// Only the small, write-timeout-bounded flush shares a turn with the last
-// consent check. The network thread never waits for main while main waits for it.
-internal class AttributionBody(payload: ByteArray, private val main: Executor) : RequestBody() {
-    private var bytes: ByteArray? = payload
-    private val size = payload.size.toLong()
+private const val EVENT = "install_attribution"
 
-    private var call: Call? = null
-    private var cancelled = false
-
-    // Call creation runs off main and may finish after withdrawal.
-    @Synchronized
-    fun attach(next: Call): Boolean {
-        if (cancelled) {
-            next.cancel()
-            return false
-        }
-        call = next
-        return true
-    }
-
-    @Synchronized
-    fun cancel() {
-        cancelled = true
-        bytes = null
-        call?.cancel()
-        call = null
-    }
-
-    @Synchronized
-    fun complete() {
-        bytes = null
-        call = null
-    }
-
-    override fun contentType() = "application/json".toMediaType()
-    override fun contentLength() = size
-    override fun isOneShot() = true
-
-    override fun writeTo(sink: BufferedSink) {
-        val allowed = CompletableFuture<ByteArray?>()
-        val flushed = CompletableFuture<Unit>()
-        main.execute {
-            val value = bytes
-            bytes = null
-            allowed.complete(value)
-            if (value != null) flushed.join()
-        }
-        val value = allowed.join() ?: throw IOException("Attribution cancelled")
-        try {
-            sink.write(value).flush()
-        } finally {
-            flushed.complete(Unit)
-        }
-    }
+// Native capture skips Dart beforeSend. Keep only the map Dart checked,
+// dropping SDK additions such as the current screen.
+internal fun attributionProperties(event: PostHogEvent): PostHogEvent? {
+    if (event.event != EVENT) return event
+    val checked = event.properties?.get(EVENT) as? Map<*, *> ?: return null
+    return event.copy(properties = checked.entries.associateTo(mutableMapOf()) {
+        it.key as String to checkNotNull(it.value)
+    })
 }
 
 internal class InstallReferrer(private val context: Context, messenger: BinaryMessenger) {
     private companion object {
         private val consent = ReferrerConsent()
-        private val http by lazy {
-            OkHttpClient.Builder()
-                .followRedirects(false)
-                .retryOnConnectionFailure(false)
-                .writeTimeout(500, TimeUnit.MILLISECONDS)
-                .callTimeout(10, TimeUnit.SECONDS)
-                .build()
+
+        init {
+            PosthogFlutterPlugin.addBeforeSend(::attributionProperties)
         }
     }
 
@@ -150,7 +94,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
     private val onMain = Executor { check(main.post(it)) }
 
     init {
-        channel.setMethodCallHandler(ReferrerHandler(engine, ::read, ::send))
+        channel.setMethodCallHandler(ReferrerHandler(engine, ::read, ::capture))
     }
 
     private fun read(result: MethodChannel.Result) {
@@ -164,24 +108,12 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
         request.start()
     }
 
-    private fun send(call: MethodCall, result: MethodChannel.Result) {
-        val body = engine.prepare(call.argument<ByteArray>("body")!!, onMain)
-        if (body == null) {
-            result.success(null)
-            return
-        }
-        val endpoint = call.argument<String>("endpoint")!!
-        CompletableFuture.runAsync {
-            runCatching {
-                val request = okhttp3.Request.Builder().url(endpoint).post(body).build()
-                val post = http.newCall(request)
-                if (body.attach(post)) post.execute().close()
-            }
-            main.post {
-                body.complete()
-                result.success(null)
-            }
-        }
+    private fun capture(call: MethodCall) {
+        PostHog.capture(
+            EVENT,
+            distinctId = call.argument<String>("distinctId")!!,
+            properties = mapOf(EVENT to call.argument<Map<String, Any>>("properties")!!),
+        )
     }
 
     fun close() {
@@ -192,7 +124,6 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
     private inner class Request(private val result: MethodChannel.Result) : InstallReferrerStateListener {
         private val gate = ReadGate(onMain)
         private lateinit var marker: File
-        private var client: InstallReferrerClient? = null
         private val timeout = Runnable { finish(null) }
 
         fun start() {
@@ -205,8 +136,8 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
                 main.post {
                     if (gate.state.get() == ReadState.PENDING && needed) {
                         try {
-                            client = InstallReferrerClient.newBuilder(context).build()
-                            client?.startConnection(this)
+                            gate.client = InstallReferrerClient.newBuilder(context).build()
+                            gate.client?.startConnection(this)
                         } catch (_: Exception) {
                             finish(null)
                         }
@@ -226,7 +157,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
                 val raw = readOnce(
                     marker,
                     gate,
-                    read = { client?.installReferrer?.installReferrer },
+                    read = { gate.client?.installReferrer?.installReferrer },
                 )
                 main.post { finish(raw) }
             }
@@ -243,13 +174,7 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
             engine.finish(delivered = raw != null)
             main.removeCallbacks(timeout)
             pending = null
-            disconnect()
             result.success(raw)
-        }
-
-        private fun disconnect() {
-            runCatching { client?.endConnection() }
-            client = null
         }
     }
 }
@@ -259,16 +184,15 @@ internal class InstallReferrer(private val context: Context, messenger: BinaryMe
 internal class ReferrerHandler(
     private val engine: ReferrerConsent.Engine,
     private val read: (MethodChannel.Result) -> Unit,
-    private val send: (MethodCall, MethodChannel.Result) -> Unit,
+    private val capture: (MethodCall) -> Unit,
 ) : MethodChannel.MethodCallHandler {
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "grant" -> engine.grant()
             "withdraw" -> engine.withdraw()
             "cancel" -> engine.cancel()
-            "current" -> return result.success(engine.canSend)
             "read" -> return read(result)
-            "send" -> return send(call, result)
+            "capture" -> engine.capture { capture(call) }
             else -> return result.notImplemented()
         }
         result.success(null)
@@ -280,8 +204,13 @@ internal enum class ReadState { PENDING, CLAIMED, READING, FINISHED }
 internal class ReadGate(val main: Executor) {
     val state = AtomicReference(ReadState.PENDING)
 
+    var client: InstallReferrerClient? = null
+
     fun finish() {
         state.set(ReadState.FINISHED)
+        val connected = client
+        client = null
+        runCatching { connected?.endConnection() }
     }
 }
 

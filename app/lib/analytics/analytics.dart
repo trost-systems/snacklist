@@ -159,7 +159,7 @@ class _QueuedStep(final Future<void> Function() step) {
 /// Without a current yes the one request is for the flags every install
 /// without consent shares ([PostHogClient.sharedFlags], Legal §18 FL1').
 /// Events and errors also need someone signed in. Android attribution
-/// passes [checkEvent] and [checkContext] before a one-shot request. Other
+/// passes [checkEvent] and [checkContext] before native SDK capture. Other
 /// events pass the checks twice, here and in the SDK's
 /// `beforeSend` ([_admit]), which also scrubs error reports.
 class Analytics(
@@ -655,10 +655,7 @@ class Analytics(
       if (tags != null && eligible()) {
         final context = _context();
         checkContext(context);
-        final posthog = _posthog!;
-        await sendInstallAttribution(
-          endpoint: Uri.parse(posthog.host).resolve('/batch/'),
-          projectKey: posthog.projectKey,
+        await captureInstallAttribution(
           distinctId: userId ?? id!,
           properties: {...tags, ...context},
         );
@@ -919,7 +916,7 @@ class Analytics(
   /// Hands [event] to PostHog if analytics is live; refuses (and drops)
   /// anything [checkEvent] does not allow.
   void track(String event, [Map<String, Object> properties = const {}]) {
-    // Attribution must never enter the SDK's persistent queue.
+    // Only the native reader can authorize attribution across engines.
     if (!_willSend || event == 'install_attribution') {
       return;
     }
