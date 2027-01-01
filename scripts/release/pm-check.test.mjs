@@ -39,7 +39,8 @@ function fixture(t) {
 }
 
 const groups = {
-  internal: ['.github/workflows/ci.yml', 'scripts/release/legal-check.mjs', 'scripts/build.sh',
+  internal: ['.github/workflows/ci.yml', 'scripts/release/legal-check.mjs',
+    'scripts/ci/mac/trust.mjs', 'scripts/gates/lint.sh', 'scripts/checks/check.ts', 'docs/MAC_CI.md',
     'docs/CI.md', 'docs/PM_CHECK.md', 'ops/tool', 'app/test/settings/settings_test.dart', 'app/test/fixtures/data.json'],
   product: ['app/lib/list.dart', 'app/l10n/en.arb', 'app/lib/l10n/app.dart', 'site/content/index.md',
     'docs/connectors/claude-listing.md', 'docs/connectors/chatgpt-app.md', 'docs/screenshots/215/CAPTIONS.md',
@@ -80,6 +81,19 @@ for (const [rule, paths] of Object.entries(groups)) {
   });
 }
 
+test('unlisted scripts and docs each default to uncertain', t => {
+  const { commit, check } = fixture(t);
+  commit({});
+  for (const path of [
+    'scripts/web-fonts.sh', 'scripts/store-brands.ts', 'scripts/build.sh', 'scripts/new/tool.mjs',
+    'scripts/ci-extra/run.sh', 'docs/onboarding/PLAN.md', 'docs/households/W2.md', 'docs/households/W3.md',
+    'docs/new/CI.md', 'docs/new/data.json', 'docs/new.txt',
+  ]) {
+    commit({ [path]: path });
+    assert.deepEqual(check('pm_uncertain').files, [path]);
+  }
+});
+
 test('the Claude directory listing alone needs PM input', t => {
   const { commit, check } = fixture(t);
   const path = 'docs/connectors/claude-listing.md';
@@ -91,9 +105,9 @@ test('the Claude directory listing alone needs PM input', t => {
 test('mixed changes and binary ambiguity', t => {
   const { commit, check } = fixture(t);
   commit({});
-  commit({ 'docs/a': 'a', 'other': 'b' });
+  commit({ 'docs/CI.md': 'a', 'scripts/build.sh': 'b' });
   check('pm_uncertain');
-  commit({ 'docs/a': 'changed', 'app/lib/a': 'c' });
+  commit({ 'docs/CI.md': 'changed', 'app/lib/a': 'c' });
   check('pm_required');
   commit({ 'ops/blob': 'a\0b' });
   assert.equal(check('pm_uncertain').reasons[0].rule, 'binary');
@@ -114,11 +128,11 @@ test('both rename and copy paths, deletion and unusual filenames', t => {
 
 test('only head changes since the merge base count', t => {
   const { git, commit, check } = fixture(t);
-  const fork = commit({ 'docs/a': 'old' });
+  const fork = commit({ 'docs/CI.md': 'old' });
   const base = commit({ 'app/lib/b': 'base only' });
   git('checkout', '-q', '--detach', fork);
-  const head = commit({ 'docs/a': 'new' });
-  assert.deepEqual(check('pm_not_required', base, head).files, ['docs/a']);
+  const head = commit({ 'docs/CI.md': 'new' });
+  assert.deepEqual(check('pm_not_required', base, head).files, ['docs/CI.md']);
 });
 
 test('missing refs, unrelated histories and empty diffs still report successfully', t => {

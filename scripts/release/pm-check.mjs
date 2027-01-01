@@ -7,7 +7,11 @@ const product = [
   'app/lib/', 'app/l10n/', 'site/content/', 'site/public/', 'app/web/',
   'app/fastlane/metadata/', 'releases/changelog/', '.cursor/skills/verify-snacklist/features/',
 ];
-const internal = ['.github/workflows/', 'scripts/', 'docs/', 'ops/', 'app/test/'];
+// New script areas and nested docs need review unless explicitly exempted.
+const internalPrefixes = [
+  '.github/workflows/', 'scripts/ci/', 'scripts/gates/', 'scripts/release/',
+  'scripts/checks/', 'ops/', 'app/test/',
+];
 // Keep public text generators out of the internal tooling exemption.
 const exceptions = new Set([
   'scripts/release/changelog.mjs', 'scripts/release/record.mjs',
@@ -41,7 +45,8 @@ function ruleFor(path, binary) {
   if (/^app\/test\/(?:.*\/)?[^/]*(?:screenshot|listing|store|preview|market_|recording_art)[^/]*\.dart$/i.test(path)) {
     return 'screenshotSource';
   }
-  return internal.some(prefix => path.startsWith(prefix)) ? 'internal' : 'unknown';
+  if (internalDocs.has(path) || internalPrefixes.some(prefix => path.startsWith(prefix))) return 'internal';
+  return 'unknown';
 }
 
 function git(...args) {
