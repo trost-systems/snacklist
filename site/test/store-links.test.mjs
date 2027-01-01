@@ -8,14 +8,14 @@ const tags = 'utm_source=linkedin&utm_medium=organic&utm_campaign=founder&utm_co
 
 test('both download blocks pass only campaign fields to the stores', () => {
   const site = buildSite();
-  const search = '?' + tags + '&pt=123&email=private';
+  const search = '?' + tags + '&pt=123&mt=1&email=private';
   for (const locale of ['de', 'en']) {
     const page = site.page('/' + locale);
     const badges = page.querySelectorAll('a.store-badge');
     const links = () => badges.map((a) => a.getAttribute('href'));
     assert.deepEqual(links(), [appStore, googlePlay, appStore, googlePlay]);
     tagStoreBadges(page, search);
-    const apple = appStore + '?ct=linkedin-founder-Day_1-a';
+    const apple = appStore + '?pt=128982820&ct=linkedin-founder-Day_1-a&mt=8';
     const play = googlePlay + '&referrer=' + encodeURIComponent(tags);
     assert.deepEqual(links(), [apple, play, apple, play]);
   }
@@ -23,7 +23,7 @@ test('both download blocks pass only campaign fields to the stores', () => {
 
 test('only the Apple token is limited to 40 characters', () => {
   const search = tags.replace('Day_1-a', 'a'.repeat(32));
-  assert.equal(campaignLink(appStore, search), appStore + '?ct=linkedin-founder-' + 'a'.repeat(23));
+  assert.equal(campaignLink(appStore, search), appStore + '?pt=128982820&ct=linkedin-founder-' + 'a'.repeat(23) + '&mt=8');
   assert.equal(campaignLink(googlePlay, search), googlePlay + '&referrer=' + encodeURIComponent(search));
 });
 

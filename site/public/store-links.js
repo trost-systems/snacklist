@@ -5,6 +5,8 @@ export const STORE_URLS = {
   googlePlay: 'https://play.google.com/store/apps/details?id=com.snacklist.app',
 };
 
+export const APP_STORE_CAMPAIGN = { pt: '128982820', mt: '8' };
+
 // Only pass complete campaign tags. Never copy the incoming query into a store URL.
 export function campaignLink(href, search) {
   if (!search || (href !== STORE_URLS.appStore && href !== STORE_URLS.googlePlay)) return href;
@@ -22,7 +24,9 @@ export function campaignLink(href, search) {
 
   const url = new URL(href);
   if (href === STORE_URLS.appStore) {
+    url.searchParams.set('pt', APP_STORE_CAMPAIGN.pt);
     url.searchParams.set('ct', `${source}-${campaign}-${content}`.slice(0, 40));
+    url.searchParams.set('mt', APP_STORE_CAMPAIGN.mt);
   } else {
     const tags = new URLSearchParams({ utm_source: source, utm_medium: medium, utm_campaign: campaign, utm_content: content });
     url.searchParams.set('referrer', tags.toString());

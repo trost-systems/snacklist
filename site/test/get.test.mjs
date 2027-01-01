@@ -44,7 +44,7 @@ test('the preview serves /get through the vercel.json rewrite', async () => {
 test('/get tags mobile store redirects only', () => {
   const url = 'https://snacklist.app/get?utm_source=x&utm_medium=organic&utm_campaign=brand&utm_content=p1';
   const location = (ua) => getApp(new Request(url, { headers: { 'user-agent': ua } })).headers.get('location');
-  assert.equal(location(IPHONE), LISTED.appStore + '?ct=x-brand-p1');
+  assert.equal(location(IPHONE), LISTED.appStore + '?pt=128982820&ct=x-brand-p1&mt=8');
   assert.equal(location(ANDROID), LISTED.googlePlay + '&referrer=' + encodeURIComponent(new URL(url).search.slice(1)));
   assert.equal(location(DESKTOP), '/de');
 });

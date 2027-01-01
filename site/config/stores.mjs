@@ -1,4 +1,4 @@
-export { STORE_URLS } from '../public/store-links.js';
+export { APP_STORE_CAMPAIGN, STORE_URLS } from '../public/store-links.js';
 
 export const GET_URL = 'https://snacklist.app/get';
 // One QR code on the launch download card. vercel.json redirects this path by user agent
