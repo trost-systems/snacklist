@@ -487,13 +487,13 @@ select pg_temp.anon('203.0.113.7');
 create temp table shown as select public.preview_invite_public(lower((select code from p_open))) as doc;
 select is((select doc from shown), jsonb_build_object(
   'status', 'ok', 'household', 'Familie Brandt', 'inviter', 'Olga', 'members', 4,
-  'open_items', 2, 'premium', false, 'invite_kind', 'person'),
-  'a link holder sees household, the inviter''s first name, counts and premium, not the household''s kind (N-151; code in any case)');
+  'open_items', 2, 'invite_kind', 'person'),
+  'a link holder sees household, the inviter''s first name, counts and invite kind, not the household''s kind (N-151; code in any case)');
 select is(public.preview_invite_public((select code from g4)) ->> 'invite_kind', 'group',
   'and whether it is a group link');
 select is(public.preview_invite_public('ZZZZ-ZZZZ'), jsonb_build_object(
   'status', 'invalid', 'household', null, 'inviter', null, 'members', null,
-  'open_items', null, 'premium', null, 'invite_kind', null),
+  'open_items', null, 'invite_kind', null),
   'an unknown code: invalid, every other field null');
 select is(public.preview_invite_public((select code from g1)) ->> 'status', 'invalid', 'revoked: invalid');
 select is(public.preview_invite_public((select code from g2)) ->> 'status', 'invalid', 'expired: invalid');
@@ -502,7 +502,7 @@ select is(public.preview_invite_public((select code from person)) ->> 'status', 
 select is(public.preview_invite_public('ARCH2222') ->> 'status', 'invalid', 'an archived household: invalid');
 select is(public.preview_invite_public((select code from g3)), jsonb_build_object(
   'status', 'full', 'household', null, 'inviter', null, 'members', null,
-  'open_items', null, 'premium', null, 'invite_kind', null),
+  'open_items', null, 'invite_kind', null),
   'a group link at 50: full, nothing else');
 select pg_temp.logout();
 select is((select preview_count from public.invites where id = (select id from p_open)), 1,
@@ -513,8 +513,8 @@ select is((select preview_count from public.invites where id = (select id from g
 insert into public.entitlements (household_id, kind, source, premium_source)
 values (pg_temp.hid('Familie Brandt'), 'premium', 'promotional', 'promotional');
 select pg_temp.anon('203.0.113.8');
-select is(public.preview_invite_public((select code from p_open)) ->> 'premium', 'true',
-  'premium shows when the household has it');
+select ok(not (public.preview_invite_public((select code from p_open)) ? 'premium'),
+  'even an unlocked list omits the premium key from the public preview');
 select pg_temp.logout();
 update public.profiles set display_name = '' where id = :olga;
 select pg_temp.anon('203.0.113.8');

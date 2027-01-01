@@ -41,7 +41,6 @@ void main() {
       'inviter': null,
       'members': null,
       'open_items': null,
-      'premium': null,
       'invite_kind': null,
     };
 
@@ -52,7 +51,6 @@ void main() {
         'inviter': 'Peter',
         'members': 3,
         'open_items': 12,
-        'premium': true,
         'invite_kind': 'person',
       });
       final answer = await repo.previewPublic('ABCD2345');
@@ -61,14 +59,8 @@ void main() {
       expect(answer, isA<PublicInviteOpen>());
       final open = answer as PublicInviteOpen;
       expect(
-        (
-          open.household,
-          open.inviter,
-          open.members,
-          open.openItems,
-          open.premium,
-        ),
-        ('Familie Trost', 'Peter', 3, 12, true),
+        (open.household, open.inviter, open.members, open.openItems),
+        ('Familie Trost', 'Peter', 3, 12),
       );
     });
 
@@ -80,7 +72,6 @@ void main() {
           'inviter': inviter,
           'members': 1,
           'open_items': 0,
-          'premium': false,
         }).previewPublic('ABCD2345');
         expect((answer as PublicInviteOpen).inviter, isNull);
       }
@@ -128,7 +119,6 @@ void main() {
       inviter: 'Peter',
       members: 1,
       openItems: 12,
-      premium: true,
     );
 
     Future<void> pumpCard(
@@ -188,21 +178,12 @@ void main() {
         ['Peter lädt dich zu „Familie Trost“ ein', '1 Mitglied'],
       ),
       (
-        'no Premium',
-        const InvitePreviewFields(premium: false),
-        [
-          'Peter lädt dich zu „Familie Trost“ ein',
-          '1 Mitglied · 12 offene Einträge',
-        ],
-      ),
-      (
         'nothing',
         const InvitePreviewFields(
           inviter: false,
           household: false,
           members: false,
           openItems: false,
-          premium: false,
         ),
         ['Du bist zu dieser Liste eingeladen'],
       ),
@@ -217,7 +198,7 @@ void main() {
       });
     }
 
-    testWidgets('a household without Premium or a named inviter, in '
+    testWidgets('a household without a named inviter, in '
         'English', (tester) async {
       await pumpCard(
         tester,
@@ -227,7 +208,6 @@ void main() {
           inviter: null,
           members: 2,
           openItems: 1,
-          premium: false,
         ),
         locale: const Locale('en'),
       );

@@ -81,7 +81,6 @@ final class const PublicInviteOpen({
   required final String? inviter,
   required final int members,
   required final int openItems,
-  required final bool premium,
 }) extends PublicInvite;
 
 /// Made up, expired, revoked, used or full: one answer for all, so a
@@ -115,7 +114,6 @@ PublicInvite parsePublicInvite(Object? body) {
           },
           members: memberCount,
           openItems: itemCount,
-          premium: row['premium'] == true,
         );
       }
     case {'status': 'invalid' || 'full'}:

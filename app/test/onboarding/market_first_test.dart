@@ -199,7 +199,6 @@ void main() {
       inviter: 'Sam',
       members: 3,
       openItems: 2,
-      premium: false,
     );
     await tapFirst(tester, 'start-go');
     await tapFirst(tester, 'first-add-Olive oil');
