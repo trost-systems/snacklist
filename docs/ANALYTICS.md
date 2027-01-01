@@ -862,3 +862,21 @@ that function, after RevenueCat confirmed the purchase:
   release web build raising the internal test error) and `analytics/proofs/edge_exception.ts`
   (AC12). Steps in `.cursor/skills/verify-family-groceries/features/analytics.md`; evidence in
   `docs/screenshots/19/`.
+
+## Static marketing site
+
+The site builds its own event allowlist in `site/config/analytics-client.js`. It shares the
+app's vendored posthog-js and sends to the same EU project. Both events carry the page origin
+and path, an anonymous ID generated for this page load, an event UUID and a timestamp.
+
+| Event | When | Additional properties |
+| --- | --- | --- |
+| `$pageview` | A rendered content page loads | `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` only as a complete match for a slot in `site/public/store-links.js` |
+| `store_click` | A visitor activates a store link | `store` (apple or google) and `slot` (validated content ID or null) |
+
+The site requires both build variables `POSTHOG_PROJECT_API_KEY` (public project token)
+and `POSTHOG_HOST=https://eu.i.posthog.com`. Otherwise it omits the client.
+The static CSP in `site/vercel.json` allows connections to the EU host in either build.
+The client respects Do Not Track, uses memory only and disables person profiles.
+It sends approved events via keepalive fetch without credentials or a referrer.
+Run the site tests after SDK upgrades to verify the payload and storage isolation.

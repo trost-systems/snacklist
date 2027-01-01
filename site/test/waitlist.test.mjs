@@ -265,7 +265,7 @@ test('llms.txt tells assistants how a sign-up works (Legal L-1) while the waitli
 });
 
 test('the site\'s CSP lets the form post to this origin and nothing else changed (form-action \'self\')', async () => {
-  const csp = "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+  const csp = "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; connect-src 'self' https://eu.i.posthog.com";
   const vercel = JSON.parse(readFileSync(join(SITE_DIR, 'vercel.json'), 'utf8'));
   const all = vercel.headers.find((rule) => rule.source === '/(.*)').headers.find((h) => h.key === 'Content-Security-Policy');
   assert.equal(all.value, csp);

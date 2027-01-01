@@ -219,7 +219,7 @@ test('main: no previous deployment builds even for unrelated changes', async () 
 });
 
 for (const file of [
-  'site/index.md', 'releases/releases.json', 'app/pubspec.yaml', 'releases/flags.json',
+  'site/index.md', 'releases/releases.json', 'app/pubspec.yaml', 'app/web/posthog/array.js', 'releases/flags.json',
   'releases/changelog/1.2.3.json', 'docs/store/BRAND_LIVE.md', 'docs/api/openapi.yaml',
 ]) {
   test(`main: ${file} alone builds without asking GitHub`, async () => {

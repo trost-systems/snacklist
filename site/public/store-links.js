@@ -19,6 +19,20 @@ export const POST_SLOTS = [
 // Only pass complete campaign tags. Never copy the incoming query into a store URL.
 export function campaignLink(href, search) {
   if (!search || (href !== STORE_URLS.appStore && href !== STORE_URLS.googlePlay)) return href;
+  const tags = campaignTags(search);
+  if (!tags) return href;
+  const url = new URL(href);
+  if (href === STORE_URLS.appStore) {
+    url.searchParams.set('pt', APP_STORE_CAMPAIGN.pt);
+    url.searchParams.set('ct', tags.utm_content.replaceAll('-', ''));
+    url.searchParams.set('mt', APP_STORE_CAMPAIGN.mt);
+  } else {
+    url.searchParams.set('referrer', new URLSearchParams(tags).toString());
+  }
+  return url.href;
+}
+
+export function campaignTags(search) {
   const query = new URLSearchParams(search);
   const single = (key) => {
     const values = query.getAll(key);
@@ -28,20 +42,11 @@ export function campaignLink(href, search) {
   const medium = single('utm_medium');
   const campaign = single('utm_campaign');
   const content = single('utm_content');
-  if (medium !== 'organic' || !POST_SLOTS.includes(content)) return href;
+  if (medium !== 'organic' || !POST_SLOTS.includes(content)) return null;
   const [, slotCampaign, slotSource] = content.split('-');
-  if (campaign !== slotCampaign || source !== slotSource) return href;
+  if (campaign !== slotCampaign || source !== slotSource) return null;
 
-  const url = new URL(href);
-  if (href === STORE_URLS.appStore) {
-    url.searchParams.set('pt', APP_STORE_CAMPAIGN.pt);
-    url.searchParams.set('ct', content.replaceAll('-', ''));
-    url.searchParams.set('mt', APP_STORE_CAMPAIGN.mt);
-  } else {
-    const tags = new URLSearchParams({ utm_source: source, utm_medium: medium, utm_campaign: campaign, utm_content: content });
-    url.searchParams.set('referrer', tags.toString());
-  }
-  return url.href;
+  return { utm_source: source, utm_medium: medium, utm_campaign: campaign, utm_content: content };
 }
 
 export function tagStoreBadges(page, search) {

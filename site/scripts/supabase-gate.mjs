@@ -26,6 +26,7 @@ const SITE_PATHS = [
   ':(top)site',
   ':(top)releases/releases.json',
   ':(top)app/pubspec.yaml',
+  ':(top)app/web/posthog',
   ':(top)releases/flags.json',
   ':(top)docs/store/BRAND_LIVE.md',
   ':(top)docs/api/openapi.yaml',

@@ -1,3 +1,4 @@
+import { analyticsConfig } from './config/analytics.mjs';
 import process from 'node:process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -946,6 +947,7 @@ export function build({
   stage = readStage(),
   vercel = readVercel(),
 } = {}) {
+  const analytics = analyticsConfig(env);
   const live = liveVersion(repoDir);
   const holds = Object.fromEntries(Object.entries(parseGates(readRepoFile(repoDir, 'releases/flags.json')).holds).map(([key, hold]) => [key, hold.released]));
   holds[STAGE_GATE] = stage === 'launch';
@@ -1015,7 +1017,24 @@ export function build({
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, html);
   };
-  for (const { page, html } of rendered) write(page.route, html);
+  if (analytics) {
+    const vendor = join(REPO_DIR, 'app/web/posthog');
+    const sdk = readFileSync(join(vendor, 'array.js'), 'utf8');
+    const client = readFileSync(join(SITE_DIR, 'config/analytics-client.js'), 'utf8');
+    // Keep the app's pinned SDK and license as the single source of truth.
+    for (const file of ['LICENSE', 'VERSION']) cpSync(join(vendor, file), join(outDir, 'posthog', file));
+    writeFileSync(join(outDir, 'analytics.js'), `const analytics = ${JSON.stringify(analytics)};
+${client}
+function loadSdk(window, globalThis, document, location) {
+${sdk}
+  return window.posthog;
+}
+`);
+  }
+  for (const { page, html } of rendered) {
+    const tag = '<script type="module" src="/analytics.js"></script>';
+    write(page.route, analytics ? html.replace('</head>', tag + '</head>') : html);
+  }
   writeGuideData({ outDir, pages, guidesByLocale, siteUrl: config.siteUrl });
   write('/', rootPage(config));
   write('/404', notFoundPage(config));
@@ -1032,6 +1051,8 @@ export function build({
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const { routes, warnings, live } = build({ env: {
+      POSTHOG_PROJECT_API_KEY: process.env.POSTHOG_PROJECT_API_KEY,
+      POSTHOG_HOST: process.env.POSTHOG_HOST,
       VERCEL_ENV: process.env.VERCEL_ENV,
       SITE_STAGE: stageOverride(),
       SNACKLIST_PAUSE_UPDATES: process.env.SNACKLIST_PAUSE_UPDATES,
