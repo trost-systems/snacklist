@@ -3,6 +3,7 @@ import process from 'node:process';
 import { parseArgs } from 'node:util';
 
 const product = [
+  'docs/connectors/', 'marketing/', 'supabase/templates/', 'emails/', 'mcp-proxy/public/',
   'app/lib/', 'app/l10n/', 'site/content/', 'site/public/', 'app/web/',
   'app/fastlane/metadata/', 'releases/changelog/', '.cursor/skills/verify-snacklist/features/',
 ];
@@ -12,13 +13,19 @@ const exceptions = new Set([
   'scripts/release/changelog.mjs', 'scripts/release/record.mjs',
   'scripts/hold-flip-draft.sh', 'scripts/store-screenshots.sh', 'scripts/waitlist/invite.ts',
   'scripts/iap/product.ts', 'scripts/iap/apple_product.ts', 'scripts/iap/google_product.ts',
+  'docs/ACCOUNT_DELETION.md', 'docs/ALEXA.md', 'docs/ALEXA_CERTIFICATION.md', 'docs/API.md',
+  'docs/EMAIL.md', 'docs/MCP.md', 'docs/SIRI_SHORTCUT.md', 'docs/STORE_SCREENSHOTS.md',
+  'docs/WAITLIST.md', 'docs/PAYWALL_RELEASE.md', 'docs/PURCHASES.md', 'docs/PUSH.md',
   'docs/ANALYTICS.md', 'docs/PRIVACY_DATA_MAP.md', 'docs/CHANGELOG.md',
 ]);
 
 function ruleFor(path, binary) {
   if (product.some(prefix => path.startsWith(prefix))) return 'product';
+  if (/^docs\/screenshots\/.*\/CAPTIONS\.md$/i.test(path)) return 'product';
+  if (/^app\/ios\/.*\.lproj\//.test(path) || /\.(xcstrings|strings|stringsdict)$/.test(path) ||
+      /^app\/android\/(?:.*\/)?strings[^/]*\.xml$/.test(path)) return 'product';
   if (binary) return 'binary';
-  if (exceptions.has(path) || /^docs\/(consent|legal|store|public)\//.test(path) ||
+  if (exceptions.has(path) || /^docs\/(consent|legal|store|public|api|voice|guides?|emails?|listings?)\//.test(path) ||
       /^scripts\/.*(public[-_]?(text|copy|notes)|(?:write|generate)[-_]?(copy|changelog|release[-_]notes|store[-_]listing))/i.test(path)) {
     return 'publicOrLegal';
   }

@@ -40,18 +40,27 @@ function fixture(t) {
 
 const groups = {
   internal: ['.github/workflows/ci.yml', 'scripts/release/legal-check.mjs', 'scripts/build.sh',
-    'docs/CI.md', 'ops/tool', 'app/test/settings/settings_test.dart', 'app/test/fixtures/data.json'],
+    'docs/CI.md', 'docs/PM_CHECK.md', 'ops/tool', 'app/test/settings/settings_test.dart', 'app/test/fixtures/data.json'],
   product: ['app/lib/list.dart', 'app/l10n/en.arb', 'app/lib/l10n/app.dart', 'site/content/index.md',
+    'docs/connectors/claude-listing.md', 'docs/connectors/chatgpt-app.md', 'docs/screenshots/215/CAPTIONS.md',
+    'marketing/post.md', 'marketing/store-screenshots/captions.yaml', 'marketing/store-listings/title.txt',
+    'supabase/templates/invite.html', 'emails/src/welcome.tsx', 'mcp-proxy/public/index.html',
+    'app/ios/Runner/Base.lproj/Main.storyboard', 'app/ios/HomeWidget/Localizable.xcstrings',
+    'app/ios/Runner/InfoPlist.strings', 'app/ios/Runner/Localizable.stringsdict',
+    'app/android/app/src/main/res/values/strings.xml', 'app/android/app/src/main/res/values-de/strings_widget.xml',
     'site/public/text', 'app/web/index.html', 'app/fastlane/metadata/en/title.txt',
     'releases/changelog/v.json', '.cursor/skills/verify-snacklist/features/FEATURES-FOR-WRITERS.md'],
   publicOrLegal: ['docs/ANALYTICS.md', 'docs/PRIVACY_DATA_MAP.md', 'docs/consent/a', 'docs/legal/b',
+    'docs/store/LISTING.md', 'docs/store/store-captions-assistants.md', 'docs/EMAIL.md',
+    'docs/guides/start.md', 'docs/STORE_SCREENSHOTS.md', 'docs/SIRI_SHORTCUT.md', 'docs/api/openapi.yaml',
+    'docs/voice/SIRI_NATURAL_PHRASES.md', 'docs/ALEXA.md', 'docs/MCP.md', 'docs/WAITLIST.md',
     'docs/store/c', 'docs/CHANGELOG.md', 'scripts/release/changelog.mjs', 'scripts/release/record.mjs',
     'scripts/write-public-text.sh', 'scripts/store-screenshots.sh', 'scripts/hold-flip-draft.sh',
     'scripts/waitlist/invite.ts', 'scripts/iap/product.ts', 'scripts/iap/apple_product.ts',
     'scripts/iap/google_product.ts'],
   sensitiveGolden: ['app/test/terms.png', 'app/test/design/goldens/consent.txt', 'app/test/onboarding/screen_golden_test.dart'],
   unknown: ['site/scripts/build.js', 'supabase/config.toml', 'app/fastlane/Fastfile', 'releases/releases.json',
-    'marketing/post.md', 'app/library/file', 'README.md'],
+    'app/library/file', 'README.md'],
 };
 
 for (const [rule, paths] of Object.entries(groups)) {
@@ -63,6 +72,14 @@ for (const [rule, paths] of Object.entries(groups)) {
     assert.deepEqual(check(pm).reasons, paths.slice().sort().map(path => ({ path, rule })));
   });
 }
+
+test('the Claude directory listing alone needs PM input', t => {
+  const { commit, check } = fixture(t);
+  const path = 'docs/connectors/claude-listing.md';
+  commit({ [path]: 'previous listing' });
+  commit({ [path]: 'updated listing' });
+  assert.deepEqual(check('pm_required').reasons, [{ path, rule: 'product' }]);
+});
 
 test('mixed changes and binary ambiguity', t => {
   const { commit, check } = fixture(t);
