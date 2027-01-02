@@ -179,16 +179,16 @@ void main() {
             ? 'Kostenlos zusammen einkaufen'
             : 'Shop from one list for free',
       );
-      expect(free, findsNothing);
+      expect(free, findsOneWidget);
       read.complete(null);
       await first;
       await tester.pumpAndSettle();
-      expect(free, findsNothing);
+      expect(free, findsOneWidget);
       expect(
         find.text(
           lang == 'de'
-              ? 'Jemanden mit Premium einladen'
-              : 'Invite someone with Premium',
+              ? 'Zum Einladen brauchst du Premium'
+              : 'You need Premium to invite someone',
         ),
         findsNothing,
       );
@@ -201,8 +201,8 @@ void main() {
       expect(
         find.text(
           lang == 'de'
-              ? 'Jemanden mit Premium einladen'
-              : 'Invite someone with Premium',
+              ? 'Zum Einladen brauchst du Premium'
+              : 'You need Premium to invite someone',
         ),
         findsOneWidget,
       );
@@ -214,7 +214,7 @@ void main() {
       }
     });
     testWidgets('SP5 sign-up prompt in $lang', (tester) async {
-      final flags = Flags(forced: const {paidLiveSharingFlag});
+      final flags = Flags()..sharingSwitch(true);
       addTearDown(flags.close);
       await pumpOnboarding(
         tester,
@@ -268,11 +268,11 @@ void main() {
       unawaited(showInviteSheet(context, home, from: InviteContext.settings));
       await tester.pumpAndSettle();
       final create = find.byKey(const ValueKey('invite-new'));
-      expect(create, findsNothing);
+      expect(create, findsOneWidget);
       read.complete(null);
       await first;
       await tester.pumpAndSettle();
-      expect(create, findsNothing);
+      expect(create, findsOneWidget);
       expect(find.text(t.sharePremium), findsNothing);
       flags.sharingSwitch(false);
       await tester.pumpAndSettle();
@@ -299,9 +299,17 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('premium-help')));
       await tester.pumpAndSettle();
       expect(find.text(t.premiumSharingHousehold), findsOneWidget);
-      flags.sharingSwitch(false);
+      final refresh = Completer<bool?>();
+      final pending = flags.refreshSharing(() => refresh.future);
       await tester.pumpAndSettle();
       expect(find.text(t.premiumHousehold), findsOneWidget);
+      expect(find.text(t.premiumAccount), findsOneWidget);
+      refresh.complete(null);
+      await pending;
+      await tester.pumpAndSettle();
+      expect(find.text(t.premiumHousehold), findsOneWidget);
+      expect(find.text(t.premiumAccount), findsOneWidget);
+      flags.sharingSwitch(false);
     });
   }
 

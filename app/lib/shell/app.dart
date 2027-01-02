@@ -274,6 +274,7 @@ class _AppState() extends State<App> {
       widget.session.stream.listen((next) {
         if (next is! SessionLoading && account != sessionAccount(next)) {
           account = sessionAccount(next);
+          unawaited(_refreshSharing());
           _capture.clear();
           _feedback.accountChanged(account);
         }

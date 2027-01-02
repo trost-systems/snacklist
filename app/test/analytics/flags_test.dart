@@ -24,29 +24,33 @@ void main() {
         _ => false,
       },
     );
-    expect(flags.sharingPending, isTrue);
     expect(flags.sharingRequiresPremium, isFalse);
     pending.complete(null);
     await first;
-    expect(flags.sharingPending, isTrue);
     expect(flags.sharingRequiresPremium, isFalse);
     await tester.pump(const Duration(seconds: 2));
     expect(reads, 1);
     await tester.pump(const Duration(seconds: 1));
     expect(reads, 2);
     await tester.pump(const Duration(seconds: 3));
-    expect(flags.sharingPending, isFalse);
     await tester.pump(const Duration(seconds: 6));
     expect(reads, 3);
     flags.replace({});
     expect(flags.sharingRequiresPremium, isFalse);
     await flags.refreshSharing(() async => true);
-    await flags.refreshSharing(() async => null);
     expect(flags.sharingRequiresPremium, isTrue);
+    final stale = Completer<bool?>();
+    final previous = flags.refreshSharing(() => stale.future);
+    expect(flags.sharingRequiresPremium, isFalse);
+    await flags.refreshSharing(() async => null);
+    stale.complete(true);
+    await previous;
+    expect(flags.sharingRequiresPremium, isFalse);
+    flags.sharingSwitch(false);
   });
 
   test('SP5 defaults off and only follows the server switch', () {
-    final flags = Flags();
+    final flags = Flags(forced: const {paidLiveSharingFlag});
     addTearDown(flags.close);
     flags.replace({paidLiveSharingFlag: true});
     expect(flags.isOn(paidLiveSharingFlag), isFalse);

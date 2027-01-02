@@ -291,9 +291,7 @@ Future<void> showPremiumHelp(BuildContext context, {required bool api}) {
           builder: (context) {
             final flags = context.watch<Flags?>();
             return Text(
-              (flags?.sharingPending ?? true)
-                  ? l10n.premiumHeroBody
-                  : (flags?.sharingRequiresPremium ?? false)
+              (flags?.sharingRequiresPremium ?? false)
                   ? l10n.premiumSharingHousehold
                   : l10n.premiumHousehold,
               key: const ValueKey('premium-household'),

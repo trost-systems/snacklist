@@ -3263,7 +3263,7 @@ abstract class AppLocalizations {
   /// No description provided for @firstTogetherPremium.
   ///
   /// In de, this message translates to:
-  /// **'Jemanden mit Premium einladen'**
+  /// **'Zum Einladen brauchst du Premium'**
   String get firstTogetherPremium;
 
   /// No description provided for @firstKeptSharing.
@@ -3287,7 +3287,7 @@ abstract class AppLocalizations {
   /// No description provided for @shareOwnerPremium.
   ///
   /// In de, this message translates to:
-  /// **'Für neue Einladungen braucht der Besitzer der Liste Premium. Alle auf der Liste können sie weiterhin bearbeiten.'**
+  /// **'Für neue Einladungen braucht die Person, die einlädt, Premium. Alle auf der Liste können sie weiterhin bearbeiten.'**
   String get shareOwnerPremium;
 
   /// No description provided for @premiumAccount.

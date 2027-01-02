@@ -249,7 +249,7 @@ class const InvitePanel({
           if (paid)
             _PaidInvites(choices: choices)
           else
-            choices(existingOnly: flags?.sharingPending ?? true),
+            choices(existingOnly: false),
         if (showGroup) ...[
           GroupLinkSection(household: household, origin: origin),
           const InviteJoinsList(),
@@ -258,7 +258,7 @@ class const InvitePanel({
           Padding(
             padding: const EdgeInsets.only(top: HlSpace.s3),
             child: MarketRetryLine(
-              message: householdProblemText(l10n, problem),
+              message: householdProblemText(l10n, problem, paidSharing: paid),
               messageKey: const ValueKey('invites-problem'),
               retryKey: const ValueKey('invites-retry'),
               retry: () => unawaited(context.read<InvitesCubit>().reload()),

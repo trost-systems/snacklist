@@ -18,6 +18,7 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -348,9 +349,7 @@ void main() {
   setUpAll(fakeSupabase);
   const paid = {listDeclutterFlag, paidLiveSharingFlag};
   for (final premium in [false, true]) {
-    testWidgets('SP5 invite from a private list, Premium $premium', (
-      tester,
-    ) async {
+    testWidgets('SP5 post-cutoff account, Premium $premium', (tester) async {
       final app = await _pump(tester, flags: paid, premium: premium);
       await _invite(tester);
       if (premium) {
@@ -410,9 +409,7 @@ void main() {
     await _invite(tester);
     app.invites.next = HouseholdProblem.sharingPremiumRequired;
     await _tap(tester, 'invite-new');
-    expect(_key('sharing-plans'), findsOneWidget);
-    expect(find.textContaining('You need Premium'), findsOneWidget);
-    await _tap(tester, 'market-cancel');
+    expect(find.textContaining('You need Premium'), findsNothing);
     expect(_key('invites-problem'), findsNothing);
     expect(_key('sharing-plans'), findsNothing);
     await _tap(tester, 'invite-new');
@@ -432,6 +429,19 @@ void main() {
     expect(app.invites.revoked, hasLength(1));
     await _tap(tester, 'list-contact-action-lea');
     expect(app.session.answered, [('personal', false)]);
+  });
+
+  testWidgets('SP5 pre-cutoff account can invite without Premium', (
+    tester,
+  ) async {
+    final app = await _pump(tester, flags: paid);
+    await _invite(tester);
+    final flags = tester.element(_key('sharing-plans')).read<Flags>();
+    await flags.refreshSharing(() async => false);
+    await tester.pumpAndSettle();
+    expect(_key('sharing-plans'), findsNothing);
+    await _tap(tester, 'invite-new');
+    expect(app.invites.created, hasLength(1));
   });
 
   testWidgets('SP5 off keeps free invitation creation', (tester) async {

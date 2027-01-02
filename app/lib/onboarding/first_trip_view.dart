@@ -74,9 +74,7 @@ class const FirstTripPrompt({
           MarketMenuRow(
             key: const ValueKey('first-trip-invite'),
             label: t.firstInvite,
-            detail: (flags?.sharingPending ?? false)
-                ? null
-                : (flags?.sharingRequiresPremium ?? false)
+            detail: (flags?.sharingRequiresPremium ?? false)
                 ? t.firstTogetherPremium
                 : t.firstTogether,
             icon: Icons.person_add_alt_1_outlined,
@@ -612,15 +610,14 @@ class const DinnerResult({
           if (!pending && !checking) ...[
             const SizedBox(height: HlSpace.s1),
             _Heading(onPlans == null ? t.firstKept : t.firstChat),
-            if (onPlans != null || !(flags?.sharingPending ?? false))
-              Text(
-                onPlans == null
-                    ? (flags?.sharingRequiresPremium ?? false)
-                          ? t.firstKeptSharing
-                          : t.firstKeptInfo
-                    : t.firstConnect,
-                style: MarketType.body.copyWith(color: c.text),
-              ),
+            Text(
+              onPlans == null
+                  ? (flags?.sharingRequiresPremium ?? false)
+                        ? t.firstKeptSharing
+                        : t.firstKeptInfo
+                  : t.firstConnect,
+              style: MarketType.body.copyWith(color: c.text),
+            ),
             if (onPlans != null)
               MarketMenuRow(
                 key: const ValueKey('first-trip-help'),

@@ -498,7 +498,12 @@ class _SetupStepState() extends State<_SetupStep> {
           const Center(child: CircularProgressIndicator())
         else ...[
           ProblemText(
-            householdProblemText(l10n, problem),
+            householdProblemText(
+              l10n,
+              problem,
+              paidSharing:
+                  context.watch<Flags?>()?.sharingRequiresPremium ?? false,
+            ),
             key: const ValueKey('onboarding-setup-problem'),
           ),
           const SizedBox(height: HlSpace.s4),

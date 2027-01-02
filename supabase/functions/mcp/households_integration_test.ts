@@ -485,11 +485,13 @@ test('list-only MCP: atomic create, add and edit 100, replay, walk order and iso
   const user = crypto.randomUUID();
   const client = crypto.randomUUID();
   const old = await sql<
-    { key: string; enabled: boolean }[]
-  >`select key,enabled from public.app_switches where key in ('mcp_lists','paid_live_sharing')`;
+    { key: string; enabled: boolean; cutoff: string | null }[]
+  >`select key, enabled, sharing_cutoff::text as cutoff from public.app_switches where key in ('mcp_lists','paid_live_sharing')`;
   try {
     await sql`update public.app_switches set enabled=true where key = 'mcp_lists'`;
-    await sql`insert into auth.users(id,email) values (${user},${user + '@example.invalid'})`;
+    await sql`insert into auth.users(id,email,created_at) values (${user},${
+      user + '@example.invalid'
+    },now())`;
     await sql`insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,client_type,token_endpoint_auth_method)
       values (${client},'dynamic','https://example.com/cb','authorization_code','List agent','public','none')`;
     const claims = JSON.stringify({
@@ -536,7 +538,7 @@ test('list-only MCP: atomic create, add and edit 100, replay, walk order and iso
     const input = { name: list, requestId: 'trip-1', store: 'Lidl', items };
     const start = performance.now();
     // SP5: OAuth creation is always private, even with paid sharing enabled.
-    await sql`update public.app_switches set enabled=true where key='paid_live_sharing'`;
+    await sql`update public.app_switches set enabled=true, sharing_cutoff='2000-01-01' where key='paid_live_sharing'`;
     const created = await run('create_list', input);
     const members =
       await sql`select user_id from public.household_members where list_id=${created.id}`;
@@ -667,7 +669,7 @@ test('list-only MCP: atomic create, add and edit 100, replay, walk order and iso
     await sql`delete from public.households where created_by=${user}`;
     await sql`delete from auth.users where id=${user}`;
     for (const row of old) {
-      await sql`update public.app_switches set enabled=${row.enabled} where key=${row.key}`;
+      await sql`update public.app_switches set enabled=${row.enabled}, sharing_cutoff=${row.cutoff} where key=${row.key}`;
     }
     await sql.end();
   }

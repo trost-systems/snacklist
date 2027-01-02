@@ -1,9 +1,17 @@
 -- One operator switch for the app and every writer. Leave off until Legal GO.
+alter table public.app_switches add column sharing_cutoff timestamptz;
 insert into public.app_switches(key, enabled) values ('paid_live_sharing', false);
 
 create function public.paid_live_sharing() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select public.app_switch('paid_live_sharing')
+  -- A missing cutoff leaves sharing free even if enabled by mistake.
+  -- This is the caller's requirement, independent of their entitlement.
+  select exists (
+    select 1 from public.app_switches s
+    join auth.users u on u.id = auth.uid()
+    where s.key = 'paid_live_sharing' and s.enabled
+      and u.created_at >= s.sharing_cutoff
+  )
 $$;
 revoke all on function public.paid_live_sharing() from public;
 grant execute on function public.paid_live_sharing() to anon, authenticated;

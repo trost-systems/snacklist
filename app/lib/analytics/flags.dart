@@ -150,7 +150,7 @@ class Flags({
 
   /// Whether the flag [key] is on for this install; off when unknown.
   bool isOn(String key) =>
-      forced.contains(key) ||
+      (key != paidLiveSharingFlag && forced.contains(key)) ||
       (state[key] ?? false) ||
       key == hideCategoriesFlag;
 
@@ -163,24 +163,21 @@ class Flags({
     }),
   );
 
-  // Only a successful server read can confirm free sharing. Keep the last
-  // answer across resume failures, never trust a stale off value at startup.
+  // Only the current account's successful RPC can turn on paid sharing.
   var _sharingRead = 0;
   Timer? _sharingRetry;
   bool get sharingRequiresPremium => isOn(paidLiveSharingFlag);
-  bool get sharingPending =>
-      !sharingRequiresPremium && !state.containsKey(paidLiveSharingFlag);
 
   Future<void> refreshSharing(Future<bool?> Function() read) async {
-    _sharingRetry?.cancel();
     final request = ++_sharingRead;
+    sharingSwitch(false);
     final enabled = await read();
     if (isClosed || request != _sharingRead) {
       return;
     }
     if (enabled != null) {
       sharingSwitch(enabled);
-    } else if (sharingPending) {
+    } else {
       _sharingRetry = Timer(
         const Duration(seconds: 3),
         () => unawaited(refreshSharing(read)),

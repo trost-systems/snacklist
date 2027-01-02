@@ -76,13 +76,13 @@ async function withMembers(
 ) {
   const sql = admin();
   const users = [crypto.randomUUID(), crypto.randomUUID()] as const;
-  const switches = await sql<{ key: string; enabled: boolean }[]>`
-    select key, enabled from public.app_switches where key in ('integration_lock', 'public_api', 'paid_live_sharing')`;
+  const switches = await sql<{ key: string; enabled: boolean; cutoff: string | null }[]>`
+    select key, enabled, sharing_cutoff::text as cutoff from public.app_switches where key in ('integration_lock', 'public_api', 'paid_live_sharing')`;
   const log = console.log;
   console.log = () => {};
   try {
     const join = async (userId: string): Promise<Member> => {
-      await sql`insert into auth.users (id, email) values (${userId}, ${`${userId}@fg-test.invalid`})`;
+      await sql`insert into auth.users (id, email, created_at) values (${userId}, ${`${userId}@fg-test.invalid`}, now())`;
       const householdId = await asUser(userId, async (tx) => {
         const [row] = await tx<
           { id: string }[]
@@ -98,8 +98,8 @@ async function withMembers(
     await work(sql, members);
   } finally {
     console.log = log;
-    for (const { key, enabled } of switches) {
-      await sql`update public.app_switches set enabled = ${enabled} where key = ${key}`;
+    for (const { key, enabled, cutoff } of switches) {
+      await sql`update public.app_switches set enabled = ${enabled}, sharing_cutoff = ${cutoff} where key = ${key}`;
     }
     for (const userId of users) {
       await sql`delete from public.purchases where bound_user = ${userId}`;
@@ -1419,7 +1419,7 @@ test('SP5: legacy POST /lists inherits access and requires Premium even with int
   withMembers(async (sql, [mine]) => {
     const key = await mint(sql, mine, ['read', 'write']);
     const create = () => api(key.token, 'POST', '/lists', { body: { name: 'Trip' } });
-    await sql`update public.app_switches set enabled=true where key='paid_live_sharing'`;
+    await sql`update public.app_switches set enabled=true, sharing_cutoff='2000-01-01' where key='paid_live_sharing'`;
     assertEquals((await create()).status, 403);
     await sql`insert into public.user_entitlements(user_id,source,premium_source)
       values (${mine.userId},'promotional','promotional')`;

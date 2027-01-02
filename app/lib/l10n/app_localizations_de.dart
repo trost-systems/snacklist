@@ -1957,7 +1957,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Premium gilt für dein Konto auf allen deinen Listen. Eingeladene können der Liste kostenlos beitreten und sie bearbeiten.';
 
   @override
-  String get firstTogetherPremium => 'Jemanden mit Premium einladen';
+  String get firstTogetherPremium => 'Zum Einladen brauchst du Premium';
 
   @override
   String get firstKeptSharing =>
@@ -1972,7 +1972,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get shareOwnerPremium =>
-      'Für neue Einladungen braucht der Besitzer der Liste Premium. Alle auf der Liste können sie weiterhin bearbeiten.';
+      'Für neue Einladungen braucht die Person, die einlädt, Premium. Alle auf der Liste können sie weiterhin bearbeiten.';
 
   @override
   String get premiumAccount =>

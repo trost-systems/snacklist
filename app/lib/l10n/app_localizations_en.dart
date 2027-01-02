@@ -1932,14 +1932,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get premiumSharingAccount =>
-      'Premium is for your account. Create shared lists and invite people with Premium. Joining is free.';
+      'Premium is for your account. With Premium, you can create shared lists and invite people. Joining is free.';
 
   @override
   String get premiumSharingHousehold =>
       'Premium applies to your account across all your lists. Invited members can join and edit the shared list for free.';
 
   @override
-  String get firstTogetherPremium => 'Invite someone with Premium';
+  String get firstTogetherPremium => 'You need Premium to invite someone';
 
   @override
   String get firstKeptSharing =>
@@ -1954,7 +1954,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareOwnerPremium =>
-      'The list owner needs Premium for new invitations. Everyone on the list can still edit it.';
+      'The person who sends a new invitation needs Premium. Everyone on the list can still edit it.';
 
   @override
   String get premiumAccount =>

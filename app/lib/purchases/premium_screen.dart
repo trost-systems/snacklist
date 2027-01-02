@@ -664,9 +664,7 @@ class const _Plans({
           // (N-350). The connection dialog is optional.
           const SizedBox(height: 8),
           Text(
-            (flags?.sharingPending ?? false)
-                ? l10n.premiumHeroBody
-                : (flags?.sharingRequiresPremium ?? false)
+            (flags?.sharingRequiresPremium ?? false)
                 ? l10n.premiumSharingAccount
                 : l10n.premiumAccount,
             key: const ValueKey('premium-account'),

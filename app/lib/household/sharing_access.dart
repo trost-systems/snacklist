@@ -1,3 +1,5 @@
+import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -24,6 +26,11 @@ Future<void> showSharingPremium(BuildContext context) async {
     return;
   }
   final t = AppLocalizations.of(context);
+  if (!(context.read<Flags?>()?.sharingRequiresPremium ?? false)) {
+    Notices.of(context)
+        .showSnackBar(SnackBar(content: Text(t.genericError(t.retry))));
+    return;
+  }
   final colors = marketColors(context);
   final plans = await showDialog<bool>(
     context: context,

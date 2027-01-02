@@ -66,7 +66,7 @@ abstract interface class PremiumServer() {
   /// Premium may be offered at all.
   Future<OfferSwitch> offerSwitch();
 
-  /// Null means unreadable. Only false confirms free sharing.
+  /// True only when the switch and cutoff apply to this account. Null retries.
   Future<bool?> paidLiveSharing();
 
   /// Throws when it cannot be read.

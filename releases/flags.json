@@ -2,7 +2,7 @@
   "flags": {
     "paid-live-sharing": {
       "rollout": "off",
-      "note": "SP5. Keep off until Legal GO. The app reads app_switches.paid_live_sharing directly. Do not configure a separate PostHog rollout."
+      "note": "SP5. Keep off until Legal GO. Set sharing_cutoff to the switch-on timestamp when enabling paid_live_sharing. Without a cutoff all accounts keep free sharing. Do not configure a separate PostHog rollout."
     },
     "independent-lists": {
       "rollout": "full",
