@@ -4,6 +4,92 @@ Use [the current business guide](docs/FOCUS.md) for priorities and tradeoffs.
 See the [spec](docs/SPEC.md) and [decision log](docs/DECISIONS.md) for intent.
 Existing permissions and release rules apply.
 
+## Generated files
+
+Full inspection is always allowed whenever needed, including for Legal,
+privacy, security, visual or debugging review. Read generated files in full
+when review requires it. Review image changes. Avoid unnecessary reads by
+starting with headers or targeted searches when they suffice.
+Never hand-edit outputs. Edit the source and rerun the generator.
+Check `git check-attr linguist-generated -- <path>`. Add exact paths for new
+fully generated files to `.gitattributes` and document regeneration here.
+Keep mixed files and generators visible. Commands start at the repo root.
+
+- `app/lib/l10n/app_localizations*.dart` comes from `app/l10n/app_*.arb`
+  and `app/l10n.yaml`. Run `cd app && flutter gen-l10n`.
+- `app/lib/list/catalog/catalog_index.g.dart` comes from the migrated local
+  DB. Run `supabase/classifier/client_catalog.sh` after the local reset.
+- `node tool/item_icons/build.mjs` uses the icon and classifier TSVs to write
+  `item_icons.g.dart`, `site/public/data/item-icons.v1.json` and `classifier-sweep.tsv`.
+- From `supabase/retailers/retailers.json`, run `deno run --config scripts/deno.json
+  --allow-read --allow-write scripts/retailers.ts` with `--dart` for
+  `retailer_registry.g.dart`, `--coverage` for `coverage.md` or `--migration`
+  for a new data migration. Some retailer SQL has handwritten sections.
+- In `supabase/classifier`, set `target` to the new migration path under
+  `../migrations/`. Run `deno run --allow-read --allow-write generate.ts "$target"`
+  for dictionary TSVs. Substitute `generate_synonyms.ts` for synonyms or
+  `generate_brands.ts` for brands. Never rewrite migrations on main.
+- `node design/tokens/build.mjs` turns `snacklist.tokens.json` into `tokens.g.dart`
+  and both `tokens.css` files. `node design/studio/type/build.mjs --update-flutter`
+  builds `market.g.dart` and `market_type.g.dart` from the palette and type scale.
+  Follow the [kit handoff](design/studio/review/README.md) for the Market
+  foundations CSS, JSON and contrast CSV. Keep the archive's `SHA256SUMS` with it.
+  `node design/widget/build.mjs` exports the Pickle palette to Kotlin and Swift.
+- `node design/studio/products/build.mjs` turns drawings and names into
+  `product_art.g.dart`, `goods-*.webp`, `products.txt` and `sheets.json`.
+  See [product prerequisites](design/studio/products/README.md) for Chromium
+  and cwebp. For Market PNGs run Node from `design/studio/` on
+  `controls/assets.cjs`, `entry/assistant/export.cjs`, `entry/journey/export.cjs`
+  and `entry/last-drop.cjs` with the e2e Playwright install.
+- Follow [platform staging](design/studio/platform/STAGE.md) for `design/app-icon/market/`.
+  `node design/app-icon/build.mjs` uses it, the art module and tokens for native
+  and web icons and splash assets, brand marks, email, Alexa and store icons.
+- After `(cd site && npm ci)`, run Node from `site/scripts/` on
+  `generate-post-slots.mjs` (store links to `post_slots.dart`),
+  `market-assets.mjs` (brand kit to site and MCP CSS and dinner SVG) or
+  `copy-needed.mjs` (landing YAML to `site/COPY_NEEDED.md`).
+  `(cd emails && npm ci && npm run build)` renders React Email into
+  `supabase/templates/*.html` and updates the managed block in Supabase config.
+- The [H archive](docs/design/h-satz-final/README.md) was built from
+  `sandbox-src` at `7f270d1e`. There, `npm ci && npx vite build` writes
+  `sandbox-src/dist/`. Compare it with `h-dist/`. Keep the edited round 2 visible.
+  In `docs/design/prices-trip/sandbox`, `npm ci && npm run build` writes
+  `../dist/` using site assets (archive revision `7f92cdad`).
+  Both icon tables use Flutter's Material
+  font. For prices-trip run `python3 scripts/icons.py` there with fontTools
+  and Flutter at `~/flutter`. Historical store reports and checksums came from
+  `marketing/store-screenshots/compose.mjs` and `marketing/store-assets/collect.sh`.
+- Regenerate ast-grep snapshots from rule tests with `scripts/ast-grep.sh test -U`.
+- For `supabase/tests/suggest_parity.json`, export
+  `SUPABASE_DB_URL` to the migrated local test DB as in `scripts/gates/db.sh`.
+  In `supabase/functions` run `FG_DB_TEST=1 SUGGEST_PARITY_WRITE=1 deno test
+  --allow-env --allow-net --allow-read --allow-write=../tests/suggest_parity.json
+  _shared/suggest_parity_integration_test.ts`.
+- From the repo root run `python3 -I tool/hillclimb/hc-backend-perf/gen-fixture.py`
+  for the YAML and adds JSON, `python3 tool/hillclimb/hc-suggest-cpu/gen_fixture.py`
+  for suggest_fixture TXT or `python3 tool/hillclimb/hc-tests/mutate.py generate`
+  for the current mutants TSV. To reproduce the committed backend fixtures
+  use the dictionary at `97c6218a`. For `mutants.tsv` use app sources at
+  `45a40cbe`. Newer inputs yield different samples.
+- Flutter maintains `app/.metadata` during project migrations. Refresh Linux
+  plugin files with `(cd app && flutter pub get)`. In each package directory,
+  resolve manifests with `flutter pub get`, `npm install`, `deno install`,
+  `bundle install` or Xcode for pubspec, npm, Deno, Gemfile and Swift locks.
+
+For the guide index fixture, build the site and retain the three German
+guides tested by `model_test.dart` in site order. Leave the hand-extended
+Siri fixture alone.
+
+```sh
+(cd site && npm ci && npm run build) && node -e '
+  const index = require("./site/dist/data/guides/de/index.json")
+  const slugs = ["claude", "alexa", "siri-kurzbefehl"]
+  index.guides = index.guides.filter(g => slugs.includes(g.slug))
+  require("node:assert/strict").deepEqual(index.guides.map(g => g.slug), slugs)
+  require("node:fs").writeFileSync("app/test/guides/fixtures/index.json", JSON.stringify(index) + "\n")
+'
+```
+
 ## Conventions
 
 - Prove feature changes with `verify-family-groceries` (`scripts/fg help`).
