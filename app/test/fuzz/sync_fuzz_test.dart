@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../list/item_op_matrix.dart';
 import 'sim.dart';
 
 /// Seeds as `1-1000` or `3,17,40`.
@@ -89,6 +91,22 @@ void main() {
       ].join('\n'),
     );
   });
+
+  for (final seed in [11, 29, 53, 97]) {
+    test('offline outbox seed $seed', () async {
+      final random = Random(seed);
+      final ops = [...itemOps]..shuffle(random);
+      final attempted = [
+        for (final op in ops)
+          await exercise(
+            op,
+            Replay.values[random.nextInt(Replay.values.length)],
+            random: random,
+          ),
+      ];
+      checkCoverage(attempted, 'fuzz');
+    });
+  }
 
   test('seeds 1 to 100 converge and lose no op', () {
     final failed = [
