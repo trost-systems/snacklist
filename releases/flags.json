@@ -1,5 +1,9 @@
 {
   "flags": {
+    "paid-live-sharing": {
+      "rollout": "off",
+      "note": "SP5. Keep off until Legal GO. The app reads app_switches.paid_live_sharing directly. Do not configure a separate PostHog rollout."
+    },
     "independent-lists": {
       "rollout": "full",
       "note": "Lists are permanent. Keep this release record until the pending changelog entry for #883 ships. Current builds do not read this flag."

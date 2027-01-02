@@ -14,6 +14,7 @@ import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/more/more_screen.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/shell/app.dart' show sharingProvider;
 import 'package:family_groceries/shell/router.dart';
 import 'package:family_groceries/shell/shell.dart';
 import 'package:family_groceries/tips/usage_log.dart';
@@ -35,6 +36,7 @@ typedef SwitcherFixture = ({
   FakeRepository home,
   FakeRepository club,
   FakeInvites invites,
+  FakeEntitlementsSource rows,
 });
 
 /// The real shell, list holds and overlays. Both layouts use this router,
@@ -55,6 +57,7 @@ Future<SwitcherFixture> pumpSwitcher(
   double density = 1,
   MarketPreference? preference,
   bool returning = false,
+  bool premium = false,
   TestSession? shopper,
   FakeInvites? inviteServer,
   FakeSharer? sharer,
@@ -162,11 +165,15 @@ Future<SwitcherFixture> pumpSwitcher(
     ],
   );
   addTearDown(router.dispose);
-  final purchases = TestPurchases(session: session);
+  final purchases = TestPurchases(
+    session: session,
+    source: FakeEntitlementsSource(unlockedNow: premium),
+  );
   addTearDown(purchases.close);
   await tester.pumpWidget(
     MultiRepositoryProvider(
       providers: [
+        sharingProvider(),
         RepositoryProvider.value(value: cache),
         if (returning) RepositoryProvider<HintStore>.value(value: cache),
         RepositoryProvider<PremiumServer>.value(value: purchases.premium),
@@ -181,7 +188,11 @@ Future<SwitcherFixture> pumpSwitcher(
           BlocProvider.value(value: Analytics.off(cache)),
           BlocProvider.value(value: purchases.entitlements),
           BlocProvider.value(value: purchases.purchases),
-          BlocProvider(create: (_) => Flags(forced: flags)),
+          BlocProvider(
+            create: (_) =>
+                Flags(forced: flags)
+                  ..sharingSwitch(flags.contains(paidLiveSharingFlag)),
+          ),
         ],
         child: MaterialApp.router(
           debugShowCheckedModeBanner: false,
@@ -203,5 +214,6 @@ Future<SwitcherFixture> pumpSwitcher(
     home: home,
     club: club,
     invites: invites,
+    rows: purchases.rows,
   );
 }

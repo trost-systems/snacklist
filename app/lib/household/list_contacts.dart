@@ -7,7 +7,9 @@ import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
+import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/member_tiles.dart';
+import 'package:family_groceries/household/sharing_access.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -167,6 +169,7 @@ class _ListOffersState() extends State<ListOffers> {
 /// If names collide, use a link instead of guessing who will receive access.
 class const ListContacts({
   required final Household list,
+  final bool existingOnly = false,
 
   /// Build the code option with the same snapshot as the named actions.
   final Widget Function(bool hasContacts)? alternatives,
@@ -229,6 +232,7 @@ class _ListContactsState() extends State<ListContacts> {
       );
       if (yes != true ||
           !mounted ||
+          widget.existingOnly ||
           (!_canInvite(_session.state, list)) ||
           widget.list.listId != list.listId ||
           widget.list.name != list.name ||
@@ -237,12 +241,22 @@ class _ListContactsState() extends State<ListContacts> {
       }
     }
     setState(() => _busy = true);
-    await tellRefusal(
-      context,
-      () => offer == null
-          ? _session.inviteContact(list.listId!, person.user)
-          : _session.answerOffer(offer, accept: false),
-    );
+    await tellRefusal(context, () async {
+      if (offer != null) {
+        await _session.answerOffer(offer, accept: false);
+        return;
+      }
+      try {
+        await _session.inviteContact(list.listId!, person.user);
+      } on HouseholdError catch (error) {
+        if (error.problem != HouseholdProblem.sharingPremiumRequired) {
+          rethrow;
+        }
+        if (mounted) {
+          await showSharingPremium(context);
+        }
+      }
+    });
     if (mounted) {
       setState(() {
         _busy = false;
@@ -269,7 +283,9 @@ class _ListContactsState() extends State<ListContacts> {
         final choices = [
           for (final p in all)
             if (p.offer != null ||
-                (p.name != null && names[p.name?.trim().toLowerCase()] == 1))
+                (!widget.existingOnly &&
+                    p.name != null &&
+                    names[p.name?.trim().toLowerCase()] == 1))
               p,
         ];
         final market = marketColors(context);

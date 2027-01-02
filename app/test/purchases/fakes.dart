@@ -183,6 +183,9 @@ class FakePremiumServer({
   var premiumFails = false;
 
   @override
+  Future<bool?> paidLiveSharing() async => false;
+
+  @override
   Future<OfferSwitch> offerSwitch() async {
     calls.add('offer');
     if (offerFails) {

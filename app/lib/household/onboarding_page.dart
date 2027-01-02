@@ -82,6 +82,7 @@ class const OnboardingPage({
 /// What the user reads for [problem].
 String householdProblemText(AppLocalizations l10n, HouseholdProblem problem) =>
     switch (problem) {
+      HouseholdProblem.sharingPremiumRequired => l10n.sharePremium,
       HouseholdProblem.invalidInvite => l10n.invalidInvite,
       HouseholdProblem.privateListUnavailable => l10n.flatDraftUnavailable,
       HouseholdProblem.tooManyAttempts => l10n.tooManyAttempts,

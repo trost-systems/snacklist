@@ -77,7 +77,7 @@ async function withMembers(
   const sql = admin();
   const users = [crypto.randomUUID(), crypto.randomUUID()] as const;
   const switches = await sql<{ key: string; enabled: boolean }[]>`
-    select key, enabled from public.app_switches where key in ('integration_lock', 'public_api')`;
+    select key, enabled from public.app_switches where key in ('integration_lock', 'public_api', 'paid_live_sharing')`;
   const log = console.log;
   console.log = () => {};
   try {
@@ -1413,6 +1413,20 @@ test("job 365: GET /v1/suggestions?due=true is the app's due set, not the due on
     assertEquals(dueOnly.every((u) => u.due), true);
     assertEquals((await names('?due=true&limit=2')).length, 2);
     assertEquals((await names('?due=false')).length, top.length);
+  }));
+
+test('SP5: legacy POST /lists inherits access and requires Premium even with integration_lock off', () =>
+  withMembers(async (sql, [mine]) => {
+    const key = await mint(sql, mine, ['read', 'write']);
+    const create = () => api(key.token, 'POST', '/lists', { body: { name: 'Trip' } });
+    await sql`update public.app_switches set enabled=true where key='paid_live_sharing'`;
+    assertEquals((await create()).status, 403);
+    await sql`insert into public.user_entitlements(user_id,source,premium_source)
+      values (${mine.userId},'promotional','promotional')`;
+    assertEquals((await create()).status, 201);
+    await sql`delete from public.user_entitlements where user_id=${mine.userId}`;
+    assertEquals((await create()).status, 403);
+    assertEquals((await api(key.token, 'GET', '/lists')).status, 200);
   }));
 
 type List = { id: string; name: string; sortOrder: number; default: boolean };

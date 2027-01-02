@@ -300,6 +300,12 @@ class Entitlements(
   /// Counts the reads started; only the latest one may emit, so an older
   /// read that finishes last never overwrites a newer one.
   var _reads = 0;
+  int? _successfulRead;
+
+  /// Excludes offline fallback rows and reads still in flight. A later
+  /// successful reconnect can restore access while a sheet is open.
+  bool get hasFreshRows =>
+      state is EntitlementsKnown && _successfulRead == _reads;
 
   /// The clock premium is computed with (a test's fake one).
   DateTime get clock => now();
@@ -421,6 +427,9 @@ class Entitlements(
     Unlocks unlocks;
     try {
       unlocks = await _source.unlocks(scope.household, scope.user);
+      if (read == _reads && scope == _scope && !isClosed) {
+        _successfulRead = read;
+      }
     } on Object {
       // The next (re)connect reads again. What is known is this scope's:
       // following another one forgets it.

@@ -421,6 +421,8 @@ class const _AccountStep() extends StatelessWidget {
               OnboardingHeading(l10n.accountStepTitle),
               const SizedBox(height: HlSpace.s3),
               Text(l10n.marketAccountSave),
+              if (context.watch<Flags?>()?.sharingRequiresPremium ?? false)
+                Text(l10n.shareAccount),
             ],
           ),
         ),

@@ -3248,6 +3248,48 @@ abstract class AppLocalizations {
   /// **'Beispiel wiederholen'**
   String get premiumDemoReplay;
 
+  /// No description provided for @premiumSharingAccount.
+  ///
+  /// In de, this message translates to:
+  /// **'Premium gilt für dein Konto. Mit Premium kannst du geteilte Listen erstellen und andere einladen. Beitreten ist kostenlos.'**
+  String get premiumSharingAccount;
+
+  /// No description provided for @premiumSharingHousehold.
+  ///
+  /// In de, this message translates to:
+  /// **'Premium gilt für dein Konto auf allen deinen Listen. Eingeladene können der Liste kostenlos beitreten und sie bearbeiten.'**
+  String get premiumSharingHousehold;
+
+  /// No description provided for @firstTogetherPremium.
+  ///
+  /// In de, this message translates to:
+  /// **'Jemanden mit Premium einladen'**
+  String get firstTogetherPremium;
+
+  /// No description provided for @firstKeptSharing.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Liste ist kostenlos. Du kannst weitere Artikel hinzufügen. Zum Einladen brauchst du Premium.'**
+  String get firstKeptSharing;
+
+  /// No description provided for @shareAccount.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Teilen brauchst du ein Konto'**
+  String get shareAccount;
+
+  /// No description provided for @sharePremium.
+  ///
+  /// In de, this message translates to:
+  /// **'Um eine geteilte Liste zu erstellen oder jemanden einzuladen, brauchst du Premium. Eingeladene können kostenlos beitreten und die Liste bearbeiten.'**
+  String get sharePremium;
+
+  /// No description provided for @shareOwnerPremium.
+  ///
+  /// In de, this message translates to:
+  /// **'Für neue Einladungen braucht der Besitzer der Liste Premium. Alle auf der Liste können sie weiterhin bearbeiten.'**
+  String get shareOwnerPremium;
+
   /// No description provided for @premiumAccount.
   ///
   /// In de, this message translates to:

@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:family_groceries/analytics/posthog_client.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+/// SP5 uses the same server switch for copy and enforcement.
+const paidLiveSharingFlag = 'paid-live-sharing';
 
 /// The flag that offers the public REST API: its keys under Zugänge (job
 /// 73) and its line on the Premium page (job 87).
@@ -150,5 +155,49 @@ class Flags({
       key == hideCategoriesFlag;
 
   /// The values PostHog served; `Analytics` only.
-  void replace(Map<String, bool> values) => emit(Map.unmodifiable(values));
+  void replace(Map<String, bool> values) => emit(
+    Map.unmodifiable({
+      for (final entry in values.entries)
+        if (entry.key != paidLiveSharingFlag) entry.key: entry.value,
+      paidLiveSharingFlag: ?state[paidLiveSharingFlag],
+    }),
+  );
+
+  // Only a successful server read can confirm free sharing. Keep the last
+  // answer across resume failures, never trust a stale off value at startup.
+  var _sharingRead = 0;
+  Timer? _sharingRetry;
+  bool get sharingRequiresPremium => isOn(paidLiveSharingFlag);
+  bool get sharingPending =>
+      !sharingRequiresPremium && !state.containsKey(paidLiveSharingFlag);
+
+  Future<void> refreshSharing(Future<bool?> Function() read) async {
+    _sharingRetry?.cancel();
+    final request = ++_sharingRead;
+    final enabled = await read();
+    if (isClosed || request != _sharingRead) {
+      return;
+    }
+    if (enabled != null) {
+      sharingSwitch(enabled);
+    } else if (sharingPending) {
+      _sharingRetry = Timer(
+        const Duration(seconds: 3),
+        () => unawaited(refreshSharing(read)),
+      );
+    }
+  }
+
+  @override
+  Future<void> close() {
+    _sharingRetry?.cancel();
+    return super.close();
+  }
+
+  void sharingSwitch(bool enabled) {
+    _sharingRetry?.cancel();
+    if (!isClosed && enabled != state[paidLiveSharingFlag]) {
+      emit(Map.unmodifiable({...state, paidLiveSharingFlag: enabled}));
+    }
+  }
 }

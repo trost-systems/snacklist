@@ -1,3 +1,4 @@
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_menu.dart';
@@ -6,6 +7,7 @@ import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/onboarding/first_trip.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 class const FirstTripPrompt({
@@ -18,6 +20,7 @@ class const FirstTripPrompt({
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final flags = context.watch<Flags?>();
     final c = marketColors(context);
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -71,7 +74,11 @@ class const FirstTripPrompt({
           MarketMenuRow(
             key: const ValueKey('first-trip-invite'),
             label: t.firstInvite,
-            detail: t.firstTogether,
+            detail: (flags?.sharingPending ?? false)
+                ? null
+                : (flags?.sharingRequiresPremium ?? false)
+                ? t.firstTogetherPremium
+                : t.firstTogether,
             icon: Icons.person_add_alt_1_outlined,
             onTap: onInvite,
             chevron: true,
@@ -550,6 +557,7 @@ class const DinnerResult({
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final c = marketColors(context);
+    final flags = context.watch<Flags?>();
     return _Page(
       action: onPlans == null ? null : t.firstPlans,
       onAction: onPlans,
@@ -604,10 +612,15 @@ class const DinnerResult({
           if (!pending && !checking) ...[
             const SizedBox(height: HlSpace.s1),
             _Heading(onPlans == null ? t.firstKept : t.firstChat),
-            Text(
-              onPlans == null ? t.firstKeptInfo : t.firstConnect,
-              style: MarketType.body.copyWith(color: c.text),
-            ),
+            if (onPlans != null || !(flags?.sharingPending ?? false))
+              Text(
+                onPlans == null
+                    ? (flags?.sharingRequiresPremium ?? false)
+                          ? t.firstKeptSharing
+                          : t.firstKeptInfo
+                    : t.firstConnect,
+                style: MarketType.body.copyWith(color: c.text),
+              ),
             if (onPlans != null)
               MarketMenuRow(
                 key: const ValueKey('first-trip-help'),

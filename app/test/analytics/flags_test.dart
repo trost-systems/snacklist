@@ -10,6 +10,53 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fakes.dart';
 
 void main() {
+  testWidgets('SP5 retries an unknown switch until confirmed off', (
+    tester,
+  ) async {
+    final flags = Flags();
+    addTearDown(flags.close);
+    final pending = Completer<bool?>();
+    var reads = 0;
+    final first = flags.refreshSharing(
+      () async => switch (++reads) {
+        1 => await pending.future,
+        2 => null,
+        _ => false,
+      },
+    );
+    expect(flags.sharingPending, isTrue);
+    expect(flags.sharingRequiresPremium, isFalse);
+    pending.complete(null);
+    await first;
+    expect(flags.sharingPending, isTrue);
+    expect(flags.sharingRequiresPremium, isFalse);
+    await tester.pump(const Duration(seconds: 2));
+    expect(reads, 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(reads, 2);
+    await tester.pump(const Duration(seconds: 3));
+    expect(flags.sharingPending, isFalse);
+    await tester.pump(const Duration(seconds: 6));
+    expect(reads, 3);
+    flags.replace({});
+    expect(flags.sharingRequiresPremium, isFalse);
+    await flags.refreshSharing(() async => true);
+    await flags.refreshSharing(() async => null);
+    expect(flags.sharingRequiresPremium, isTrue);
+  });
+
+  test('SP5 defaults off and only follows the server switch', () {
+    final flags = Flags();
+    addTearDown(flags.close);
+    flags.replace({paidLiveSharingFlag: true});
+    expect(flags.isOn(paidLiveSharingFlag), isFalse);
+    flags
+      ..sharingSwitch(true)
+      ..replace({});
+    expect(flags.isOn(paidLiveSharingFlag), isTrue);
+    flags.sharingSwitch(false);
+    expect(flags.isOn(paidLiveSharingFlag), isFalse);
+  });
   test(
     'the independent picker hides categories without enabling trip detection',
     () {

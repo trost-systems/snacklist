@@ -25,6 +25,7 @@ import 'package:family_groceries/household/invite_share.dart';
 import 'package:family_groceries/household/join_decision_notices.dart';
 import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/household/removed_notice.dart';
+import 'package:family_groceries/household/sharing_access.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/catalog/catalog_loader.dart';
 import 'package:family_groceries/list/list_link.dart';
@@ -84,6 +85,19 @@ bool bugNoteSent(FeedbackState before, FeedbackState after) =>
     after.status == FeedbackStatus.sent &&
     before.status != FeedbackStatus.sent &&
     after.category == FeedbackCategory.bug;
+
+RepositoryProvider<SharingAccess> sharingProvider() =>
+    RepositoryProvider<SharingAccess>.value(
+      value: (
+        plansPath: premiumPath,
+        refresh: (context) => context.read<Entitlements>().refresh(),
+        watchPremium: (context) {
+          final entitlements = context.watch<Entitlements>();
+          return entitlements.hasFreshRows &&
+              entitlements.ownPremium is ActivePremium;
+        },
+      ),
+    );
 
 class const App({
   required final SessionCubit session,
@@ -243,9 +257,13 @@ class _AppState() extends State<App> {
   late final AppLifecycleListener _lifecycle;
   late final AppLifecycleListener _reviewSessions;
 
+  Future<void> _refreshSharing() =>
+      widget.analytics.flags.refreshSharing(widget.premium.paidLiveSharing);
+
   @override
   void initState() {
     super.initState();
+    unawaited(_refreshSharing());
     _reviewSessions = widget.reviewPrompt.followLifecycle();
     _onboarding.sessionChanged(widget.session.state);
     _sessions = widget.session.stream.listen(_onboarding.sessionChanged);
@@ -274,6 +292,7 @@ class _AppState() extends State<App> {
     _lifecycle = AppLifecycleListener(
       onHide: () => unawaited(widget.analytics.flush()),
       onResume: () {
+        unawaited(_refreshSharing());
         _syncMailLanguage();
         unawaited(widget.entitlements.refresh());
         // Someone may have removed the user from a household meanwhile.
@@ -371,6 +390,7 @@ class _AppState() extends State<App> {
   @override
   Widget build(BuildContext context) => MultiRepositoryProvider(
     providers: [
+      sharingProvider(),
       if (widget.updates case final updates?)
         RepositoryProvider<AppUpdates>.value(value: updates),
       RepositoryProvider.value(value: widget.social),

@@ -1931,6 +1931,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get premiumDemoReplay => 'Replay example';
 
   @override
+  String get premiumSharingAccount =>
+      'Premium is for your account. Create shared lists and invite people with Premium. Joining is free.';
+
+  @override
+  String get premiumSharingHousehold =>
+      'Premium applies to your account across all your lists. Invited members can join and edit the shared list for free.';
+
+  @override
+  String get firstTogetherPremium => 'Invite someone with Premium';
+
+  @override
+  String get firstKeptSharing =>
+      'Your list is free. You can add more items. You need Premium to invite someone.';
+
+  @override
+  String get shareAccount => 'To share, create an account';
+
+  @override
+  String get sharePremium =>
+      'You need Premium to create a shared list or invite someone. Invited members can join and edit for free.';
+
+  @override
+  String get shareOwnerPremium =>
+      'The list owner needs Premium for new invitations. Everyone on the list can still edit it.';
+
+  @override
   String get premiumAccount =>
       'Premium is for your account. Sharing stays free.';
 

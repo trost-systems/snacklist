@@ -157,6 +157,8 @@ The app is called Snacklist. It used to be called Hummlist. The app, its Siri ph
 
 ## Getting started
 
+**Unreleased · paid-live-sharing (off).** With SP5 enabled, check in German and English that sign-up only asks you to create an account. Verify that the first-trip invite row and the saved-list reminder both mention the Premium requirement for inviting others. Saving a private list and joining someone else’s list stay free. Last verified in Flutter tests on 1 January 2027 against `8409f53a3` with SP5 tree `8671632aff62`.
+
 Choose **Get started**, then **New list** or **Join with a code**. On a
 signed-in account without lists the welcome screen offers the same choices.
 Every list starts private. Give it a name of up to 60 characters and choose
@@ -180,6 +182,8 @@ setup waits for the latest one and opens your list. Each item appears once.
 Last verified on 29 December 2026 at local commit `edd81fbf` in Flutter tests and Chromium with a local test account.
 
 ## Sharing a list
+
+**Unreleased · paid-live-sharing (off).** With SP5 enabled, only the person creating a shared list or sending an invitation needs account Premium. Check both private and shared lists. A paid admin can invite even if the owner has no Premium. Opening Invite refreshes the signed-in account’s entitlements on mobile and web. There is no separate owner check or admin permission poll. Check that creation controls stay hidden while the switch is unknown or the refresh is unresolved. A free manager can open plans. If anyone’s Premium ends, existing members keep editing, outstanding invitations still work, and managers can withdraw them. Joining by link, code, QR or contact offer is free. With the switch confirmed off, inviting is free.
 
 Open the list picker, manage one list and choose „Einladen“ / “Invite”. An owner
 or admin can send one person a seven-day invitation as a link, code or QR.
@@ -979,6 +983,8 @@ Since 10 November 2026 the skill is called Snacklist, with the invocation „sna
 **Last verified.** 16 December 2026, before it reached the main code (widget tests): a browser sign-in that has just expired still opens „Zugriff erlauben?“, and one that cannot be refreshed opens the start screen, and signing in again returns. Earlier: 15 December 2026, from the alexa function tests: a launch answer is „Was soll auf die Liste? Sag zum Beispiel: füge Milch und Eier hinzu.“ with the same words as the reprompt (EN "What should go on the list? Say for example: add milk and eggs.", reprompt "Say for example: add milk and eggs.") and carries no Dialog directive. Earlier: 29 November 2026, code version 87c80432, in the web app: the page name „Integrationen & Zugänge“. The same day, code version 1c480ef6, against a local server, in the automatic tests (German and English): linking, adding and reading the list by voice (all passed). Earlier: 28 November 2026, before it reached the main code (widget tests and goldens; not yet driven in the web build): the page name „Integrationen & Zugänge“ where „Amazon Alexa trennen“ sits. Earlier: 28 November 2026, code version 15145842, against a local server, in the automatic tests (German and English): linking, adding and reading the list by voice (all passed). Earlier: 27 November 2026, code version 72516831, against a local server with assistants locked: linking, adding and reading back in German and English, two households, the skill switched off and disabled, forged requests refused. Earlier: 23 November 2026, code version d023441d, on a local server: the request to link the account in German and English, and an old request refused. 19 November 2026, code version af0287cf, the server's answers on a local copy: an unlinked user asked to link (German and English), unsigned and stale requests refused. Earlier: 19 November 2026, code version af0287cf, checked in the code (Alexa itself needs an Echo or the Alexa app; the server's answers were last driven on 18 November 2026, code version 0ca5dcc9). The named lists: code version 95316b50, checked by the team on 13 November 2026 on a test copy on our own computer.
 
 ## Snacklist Premium
+
+**Unreleased · paid-live-sharing (off).** While the first switch read is pending or unavailable, check that plans never promise free sharing. With SP5 enabled, open plans from Invite. Check that the account line describes creating shared lists and inviting people with Premium. The help dialog explains that invited members join and edit for free. Check both languages. Last verified in Flutter tests on 1 January 2027 against `8409f53a3` with SP5 tree `8671632aff62`.
 
 Snacklist Premium covers all of your lists, private and shared. Sharing a list does not give other members your Premium benefits. An earlier unlock for one list stays with that list.
 

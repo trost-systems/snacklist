@@ -84,6 +84,18 @@ const _longList = [
   'Ingwer',
 ];
 
+// The original shell goldens had no Flags provider, so the list header
+// showed categories. Keep that layout while supplying a known sharing state.
+class _ShellFlags(Set<String> flags) extends Flags {
+  this : super(forced: flags) {
+    sharingSwitch(flags.contains(paidLiveSharingFlag));
+  }
+
+  @override
+  bool isOn(String key) =>
+      !(forced.isEmpty && key == hideCategoriesFlag) && super.isOn(key);
+}
+
 /// The shell with List and More as the app builds it, a few items on the
 /// list, in [brightness].
 Future<FakeRepository> pumpShell(
@@ -209,8 +221,7 @@ Future<FakeRepository> pumpShell(
           BlocProvider.value(value: Analytics.off(cache)),
           BlocProvider.value(value: purchases.entitlements),
           BlocProvider.value(value: purchases.purchases),
-          if (flags.isNotEmpty)
-            BlocProvider(create: (_) => Flags(forced: flags)),
+          BlocProvider<Flags>(create: (_) => _ShellFlags(flags)),
         ],
         child: MaterialApp.router(
           debugShowCheckedModeBanner: false,

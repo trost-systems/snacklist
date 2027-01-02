@@ -1,46 +1,36 @@
 // Job 25, 43, 49, 87: PR screenshots of the Snacklist Premium page in its
 // native states (the web build only shows the web state). Renders More's real
-// page with the fake store and the app's theme, in Roboto and the Material
-// icons from the Flutter SDK. Skipped unless SCREENSHOT_DIR is set:
+// page with the fake store and the app's fonts. Capture with SCREENSHOT_DIR:
 //   SCREENSHOT_DIR=/tmp/shots flutter test --update-goldens \
 //     test/purchases/screenshots_test.dart
+import 'dart:async';
 import 'dart:io';
 
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/language.dart';
+import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/household/invite_share.dart';
+import 'package:family_groceries/household/invite_sheet.dart';
+import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:family_groceries/more/more_screen.dart';
+import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/purchases/store_prices.dart';
+import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/fonts.dart';
+import '../household/harness.dart' show pumpOnboarding;
 import '../more/more_harness.dart';
+import '../onboarding/trip_preview.dart';
 import 'fakes.dart';
 
 final _dir = Platform.environment['SCREENSHOT_DIR'];
-
-Future<void> _loadFonts() async {
-  // flutter_tester lives in <sdk>/bin/cache/artifacts/engine/<platform>/.
-  final artifacts = File(Platform.resolvedExecutable).parent.parent.parent;
-  final fonts = Directory('${artifacts.path}/material_fonts');
-  Future<void> family(String name, List<String> files) async {
-    final loader = FontLoader(name);
-    for (final f in files) {
-      final bytes = File('${fonts.path}/$f').readAsBytesSync();
-      loader.addFont(Future.value(ByteData.view(bytes.buffer)));
-    }
-    await loader.load();
-  }
-
-  await family('Roboto', [
-    'Roboto-Regular.ttf',
-    'Roboto-Medium.ttf',
-    'Roboto-Bold.ttf',
-  ]);
-  await family('MaterialIcons', ['MaterialIcons-Regular.otf']);
-}
 
 typedef Scene = ({
   String name,
@@ -173,10 +163,147 @@ void main() {
   setUpAll(() async {
     await fakeSupabase();
     if (_dir != null) {
-      await _loadFonts();
+      await loadAppFonts();
       WidgetsApp.debugAllowBannerOverride = false;
     }
   });
+
+  for (final lang in ['de', 'en']) {
+    testWidgets('SP5 first trip invitation in $lang', (tester) async {
+      final flags = Flags(forced: tripFlags);
+      final read = Completer<bool?>();
+      final first = flags.refreshSharing(() => read.future);
+      await pumpTrip(tester, locale: Locale(lang), switches: flags);
+      final free = find.text(
+        lang == 'de'
+            ? 'Kostenlos zusammen einkaufen'
+            : 'Shop from one list for free',
+      );
+      expect(free, findsNothing);
+      read.complete(null);
+      await first;
+      await tester.pumpAndSettle();
+      expect(free, findsNothing);
+      expect(
+        find.text(
+          lang == 'de'
+              ? 'Jemanden mit Premium einladen'
+              : 'Invite someone with Premium',
+        ),
+        findsNothing,
+      );
+      flags.sharingSwitch(false);
+      await tester.pumpAndSettle();
+      expect(free, findsOneWidget);
+      flags.sharingSwitch(true);
+      await tester.pumpAndSettle();
+      expect(free, findsNothing);
+      expect(
+        find.text(
+          lang == 'de'
+              ? 'Jemanden mit Premium einladen'
+              : 'Invite someone with Premium',
+        ),
+        findsOneWidget,
+      );
+      if (_dir != null) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile(Uri.file('$_dir/sp5-first-trip-$lang.png')),
+        );
+      }
+    });
+    testWidgets('SP5 sign-up prompt in $lang', (tester) async {
+      final flags = Flags(forced: const {paidLiveSharingFlag});
+      addTearDown(flags.close);
+      await pumpOnboarding(
+        tester,
+        location: '/',
+        session: const SignedOut(),
+        theme: appTheme(Brightness.light),
+        locale: Locale(lang),
+        flags: flags,
+        draft: const OnboardingDraft(
+          step: OnboardingStep.account,
+          privateList: true,
+        ),
+      );
+      expect(
+        find.text(
+          lang == 'de'
+              ? 'Zum Teilen brauchst du ein Konto'
+              : 'To share, create an account',
+        ),
+        findsOneWidget,
+      );
+      if (_dir != null) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile(Uri.file('$_dir/sp5-account-$lang.png')),
+        );
+      }
+    });
+    testWidgets('SP5 explanation opens the existing Premium offer in $lang', (
+      tester,
+    ) async {
+      const home = Household(
+        id: 'home',
+        listId: 'weekly',
+        name: 'Camping',
+        role: HouseholdRole.owner,
+      );
+      await pumpMore(
+        tester,
+        language: AppLanguage.byCode(lang),
+        initial: const InHousehold('peter', home, [home]),
+        sharingPending: true,
+        showDebugBanner: false,
+      );
+      await tester.pumpAndSettle();
+      final context = tester.element(find.byType(MoreScreen));
+      final t = AppLocalizations.of(context);
+      final flags = context.read<Flags>();
+      final read = Completer<bool?>();
+      final first = flags.refreshSharing(() => read.future);
+      unawaited(showInviteSheet(context, home, from: InviteContext.settings));
+      await tester.pumpAndSettle();
+      final create = find.byKey(const ValueKey('invite-new'));
+      expect(create, findsNothing);
+      read.complete(null);
+      await first;
+      await tester.pumpAndSettle();
+      expect(create, findsNothing);
+      expect(find.text(t.sharePremium), findsNothing);
+      flags.sharingSwitch(false);
+      await tester.pumpAndSettle();
+      expect(create, findsOneWidget);
+      flags.sharingSwitch(true);
+      await tester.pumpAndSettle();
+      expect(find.text(t.sharePremium), findsOneWidget);
+      expect(find.byKey(const ValueKey('invite-new')), findsNothing);
+      Future<void> shot(String name) async {
+        if (_dir != null) {
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile(Uri.file('$_dir/sp5-$name-$lang.png')),
+          );
+        }
+      }
+
+      await shot('invite');
+      await tester.tap(find.byKey(const ValueKey('sharing-plans')));
+      await tester.pumpAndSettle();
+      expect(find.text(t.premiumSharingAccount), findsOneWidget);
+      expect(find.text(t.premiumAccount), findsNothing);
+      await shot('plans');
+      await tester.tap(find.byKey(const ValueKey('premium-help')));
+      await tester.pumpAndSettle();
+      expect(find.text(t.premiumSharingHousehold), findsOneWidget);
+      flags.sharingSwitch(false);
+      await tester.pumpAndSettle();
+      expect(find.text(t.premiumHousehold), findsOneWidget);
+    });
+  }
 
   for (final scene in _scenes) {
     for (final (lang, language) in [

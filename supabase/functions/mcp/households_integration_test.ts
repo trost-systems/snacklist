@@ -486,7 +486,7 @@ test('list-only MCP: atomic create, add and edit 100, replay, walk order and iso
   const client = crypto.randomUUID();
   const old = await sql<
     { key: string; enabled: boolean }[]
-  >`select key,enabled from public.app_switches where key = 'mcp_lists'`;
+  >`select key,enabled from public.app_switches where key in ('mcp_lists','paid_live_sharing')`;
   try {
     await sql`update public.app_switches set enabled=true where key = 'mcp_lists'`;
     await sql`insert into auth.users(id,email) values (${user},${user + '@example.invalid'})`;
@@ -535,7 +535,12 @@ test('list-only MCP: atomic create, add and edit 100, replay, walk order and iso
     assertEquals(items.length, 100);
     const input = { name: list, requestId: 'trip-1', store: 'Lidl', items };
     const start = performance.now();
+    // SP5: OAuth creation is always private, even with paid sharing enabled.
+    await sql`update public.app_switches set enabled=true where key='paid_live_sharing'`;
     const created = await run('create_list', input);
+    const members =
+      await sql`select user_id from public.household_members where list_id=${created.id}`;
+    assertEquals(members.map((row) => row.user_id), [user]);
     console.log('create + 100 ms', Math.round(performance.now() - start));
     assertEquals(created.added, 100);
     assertEquals(await run('create_list', input), { id: created.id, alreadyCreated: true });

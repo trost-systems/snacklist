@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/core/notices.dart';
@@ -286,7 +287,19 @@ Future<void> showPremiumHelp(BuildContext context, {required bool api}) {
         ),
         const SizedBox(height: 16),
         Text(l10n.premiumWho, style: Theme.of(context).textTheme.titleMedium),
-        Text(l10n.premiumHousehold, key: const ValueKey('premium-household')),
+        Builder(
+          builder: (context) {
+            final flags = context.watch<Flags?>();
+            return Text(
+              (flags?.sharingPending ?? true)
+                  ? l10n.premiumHeroBody
+                  : (flags?.sharingRequiresPremium ?? false)
+                  ? l10n.premiumSharingHousehold
+                  : l10n.premiumHousehold,
+              key: const ValueKey('premium-household'),
+            );
+          },
+        ),
         if (api)
           FocusRingTile(
             child: ExpansionTile(
