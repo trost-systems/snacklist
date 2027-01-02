@@ -12,7 +12,6 @@ scripts/checks/no-hummlist.sh  # 9: the guard greps for the name
 scripts/checks/no-hummlist-test.sh  # 9: the guard's test fixtures
 scripts/checks/hummlist-allow.txt  # 9: this list
 scripts/lint.sh  # 9: runs the guard by its file name
-AGENTS.md  # 9, 1, 4, 10: the guard's lint row; hummlist.com redirect, app.hummlist.com until R1, Vercel project hummlist-mcp
 supabase/deploy/auth_mail_test.ts  # 9: asserts the auth mails never name Hummlist
 supabase/functions/alexa/handler_test.ts  # 9: asserts no reply names Hummlist
 scripts/alexa/diagnose.ts  # 9: flags a request whose skill id is not Snacklist's, naming the retired skill

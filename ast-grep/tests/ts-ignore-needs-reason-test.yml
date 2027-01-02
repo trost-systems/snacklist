@@ -1,0 +1,16 @@
+id: ts-ignore-needs-reason
+valid:
+  - |
+    // Like ast-grep-ignore, this needs a reason.
+  - |
+    // ast-grep-ignore: e2e-text-entry -- this test needs individual keystrokes
+    field.pressSequentially(text)
+  - |
+    typeInto(field, text)
+invalid:
+  - |
+    // ast-grep-ignore: e2e-text-entry
+    field.pressSequentially(text)
+  - |
+    // ast-grep-ignore: e2e-text-entry -- fine
+    field.pressSequentially(text)

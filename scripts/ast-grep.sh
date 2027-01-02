@@ -8,7 +8,7 @@
 #     "Configuration not found" and passes, so a renamed or deleted rule
 #     would silently lose its tests.
 #
-#   scripts/ast-grep.sh [scan arguments]
+#   scripts/ast-grep.sh [scan] [scan arguments]
 #     Every rule over every file git tracks, so build output, dependencies
 #     and scratch files are never read. A bare `ast-grep-ignore` fails
 #     (`no-suppress-all`): a suppression names the rule it silences.
@@ -33,4 +33,5 @@ if [[ "${1:-}" == test ]]; then
   exit "${status}"
 fi
 
+if [[ ${1:-} == scan ]]; then shift; fi
 git ls-files -z | xargs -0 ast-grep scan --error=no-suppress-all "$@"
