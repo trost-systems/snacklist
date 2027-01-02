@@ -123,6 +123,7 @@ const NO_ROW = [
   'oauth_app_devices',
   'oauth_cimd_clients',
   'oauth_cimd_rate',
+  'onboarding_erasure',
   'purchase_rate',
   'purchase_tombstones',
   'purchases',
