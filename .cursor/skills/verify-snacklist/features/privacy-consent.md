@@ -1,5 +1,7 @@
 # Analytics consent
 
+**Internal OB-R2 pilot (off).** After closing Premium, check that Accept and Decline are equally prominent. Decline still opens the list after the optional reminder. Only Accept permits the household and input method codes. Ordinary usage consent is separate. Withdraw from the guest list or More → Usage data. Remote erasure and retention enforcement still require backend work. Last verified in Flutter tests on 2 January 2027 against `f6a12983` with app tree `1ab5b0e5c310`.
+
 **Layered consent.** The question links directly to §9 in the selected language during guided setup, after sign-in and when turning on usage data in More. The 2027-01-01 notice explains the optional fixed-list answer or skip, the one-time Android campaign read after permission and how these relate to purchases and subscriptions. Earlier yes answers require a new decision. Refusals stay off. Last verified on 2027-01-01 at local commit `6adb38a1` with Flutter tests and the site build. Collection by the two new sources is outside this verification.
 
 **Market.** At 200% text, Tab to the privacy link and press Enter. Check the link is the same reading size as its sentence. Verify both choices remain reachable. Return to More → Usage data with analytics off, then dismiss the prompt. Collection must stay off. Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.

@@ -22,6 +22,7 @@ import 'package:family_groceries/feedback/feedback_sheet.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/more/app_update.dart';
 import 'package:family_groceries/more/notifications_page.dart';
+import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/premium_page_cubit.dart';
 import 'package:family_groceries/purchases/premium_screen.dart';
@@ -369,7 +370,9 @@ class _MoreListState() extends State<_MoreList> {
             platform: defaultTargetPlatform,
           ),
           _Item.notifications => notifications,
-          _Item.usageData => context.read<Analytics>().enabled,
+          _Item.usageData =>
+            context.read<Analytics>().enabled ||
+                (context.read<OnboardingCubit?>()?.answers.granted ?? false),
           _ => true,
         };
         return ListView(
@@ -634,7 +637,19 @@ class const _UsageDataPage() extends StatelessWidget {
       top: HlSpace.s3,
       bottom: HlSpace.s3 + MediaQuery.paddingOf(context).bottom,
     ),
-    children: [if (context.read<Analytics>().enabled) const _AnalyticsSwitch()],
+    children: [
+      if (context.read<Analytics>().enabled) const _AnalyticsSwitch(),
+      if (context.read<OnboardingCubit?>()?.answers case final answers?)
+        ListenableBuilder(
+          listenable: answers,
+          builder: (context, _) => answers.granted
+              ? TextButton(
+                  onPressed: answers.withdraw,
+                  child: Text(AppLocalizations.of(context).r2Withdraw),
+                )
+              : const SizedBox.shrink(),
+        ),
+    ],
   );
 }
 

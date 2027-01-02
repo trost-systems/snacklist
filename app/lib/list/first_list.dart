@@ -23,6 +23,18 @@ export 'package:family_groceries/list/new_stores_picker.dart'
 
 typedef FirstListOptions = ({String name, List<NewStore> stores});
 
+/// Shared by the guided setup and the editable guest list.
+Future<FirstListOptions?> editFirstList(
+  BuildContext context,
+  FirstListOptions current,
+) => showMarketForm<FirstListOptions>(
+  context,
+  _Settings(
+    initial: current,
+    linked: context.read<Flags?>()?.isOn(openStoreAppFlag) ?? false,
+  ),
+);
+
 /// A local shopping list, never a sample account. The caller owns the
 /// durable draft and chooses when it can be transferred after sign-in.
 class const FirstList({
@@ -45,13 +57,7 @@ class const FirstList({
   }
 
   Future<void> _settings(BuildContext context, FirstListOptions current) async {
-    final changed = await showMarketForm<FirstListOptions>(
-      context,
-      _Settings(
-        initial: current,
-        linked: context.read<Flags?>()?.isOn(openStoreAppFlag) ?? false,
-      ),
-    );
+    final changed = await editFirstList(context, current);
     if (context.mounted && changed != null) {
       configure?.call(changed);
     }

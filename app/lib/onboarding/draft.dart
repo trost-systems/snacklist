@@ -24,14 +24,65 @@ enum OnboardingStep() {
 /// [id] is the item's id on the server, so moving it there twice (a retry,
 /// a crash in between) adds it once.
 @immutable
-class const DraftItem({required final String id, required final String text}) {
+class const DraftItem({
+  required final String id,
+  required final String text,
+  final bool bought = false,
+  final String? store,
+}) {
   @override
   bool operator ==(Object other) =>
-      other is DraftItem && other.id == id && other.text == text;
+      other is DraftItem &&
+      other.id == id &&
+      other.text == text &&
+      other.bought == bought &&
+      other.store == store;
 
   @override
-  int get hashCode => Object.hash(id, text);
+  int get hashCode => Object.hash(id, text, bought, store);
+  DraftItem change({bool? checked, String? Function()? move}) => DraftItem(
+    id: id,
+    text: text,
+    bought: checked ?? bought,
+    store: move == null ? store : move(),
+  );
 }
+
+enum R2Step() {
+  entry,
+  partner,
+  handoff,
+  text,
+  labor,
+  paywall,
+  consent,
+  reminder,
+  list,
+}
+
+enum AccountPurpose() {
+  share,
+  join,
+  device,
+  buy,
+}
+
+typedef PendingReminder = ({int weekday, int offset, int minute});
+
+PendingReminder? _schedule(Object? value) => switch (value) {
+  {
+    'weekday': final int day,
+    'offset': final int offset,
+    'minute': final int minute,
+  }
+      when day >= 1 &&
+          day <= 7 &&
+          (offset == 0 || offset == -1) &&
+          minute >= 0 &&
+          minute < 1440 =>
+    (weekday: day, offset: offset, minute: minute),
+  _ => null,
+};
 
 /// Everything the guided start has collected, kept on the device until the
 /// household exists (across an app kill), then moved to the server. One per
@@ -76,6 +127,10 @@ class const OnboardingDraft({
 
   /// Set before sign-in. A flag change must not send private items to a group.
   final bool privateList = false,
+  final R2Step? r2,
+  final PendingReminder? reminder,
+  final AccountPurpose? purpose,
+  final bool imported = false,
 }) {
   /// Whether the user is still before the sign-in step.
   bool get beforeSignIn => step.beforeAccount;
@@ -100,6 +155,10 @@ class const OnboardingDraft({
     bool? parked,
     int? heardAboutPosition,
     bool? privateList,
+    R2Step? r2,
+    PendingReminder? Function()? reminder,
+    AccountPurpose? Function()? purpose,
+    bool? imported,
   }) => OnboardingDraft(
     step: step ?? this.step,
     name: name == null ? this.name : name(),
@@ -112,6 +171,10 @@ class const OnboardingDraft({
     parked: parked ?? this.parked,
     heardAboutPosition: heardAboutPosition ?? this.heardAboutPosition,
     privateList: privateList ?? this.privateList,
+    r2: r2 ?? this.r2,
+    reminder: reminder == null ? this.reminder : reminder(),
+    purpose: purpose == null ? this.purpose : purpose(),
+    imported: imported ?? this.imported,
   );
 
   /// HA2 is a single visit. Both route exits and restarts resume past it.
@@ -120,11 +183,28 @@ class const OnboardingDraft({
 
   Map<String, Object?> toJson() => {
     'step': resumeStep.name,
+    if (r2 != null) ...{
+      'r2': r2!.name,
+      'purpose': ?purpose?.name,
+      'imported': imported,
+      if (reminder case final slot?)
+        'reminder': {
+          'weekday': slot.weekday,
+          'offset': slot.offset,
+          'minute': slot.minute,
+        },
+    },
     'heard_about_position': ?heardAboutPosition,
     'name': name,
     'stores': [for (final s in stores) s.toJson()],
     'items': [
-      for (final i in items) {'id': i.id, 'text': i.text},
+      for (final i in items)
+        {
+          'id': i.id,
+          'text': i.text,
+          if (i.bought) 'bought': true,
+          'store': ?i.store,
+        },
     ],
     'user_id': userId,
     'household_id': householdId,
@@ -148,12 +228,26 @@ class const OnboardingDraft({
       if (OnboardingStep.parse(stepName) case final step?) {
         return OnboardingDraft(
           step: step,
+          r2: R2Step.values.where((s) => s.name == json['r2']).firstOrNull,
+          purpose: AccountPurpose.values
+              .where((s) => s.name == json['purpose'])
+              .firstOrNull,
+          imported: json['imported'] == true,
+          reminder: _schedule(json['reminder']),
           name: name,
           stores: [...stores.map(NewStore.fromJson).nonNulls],
           items: [
             for (final item in items)
               if (item case {'id': final String id, 'text': final String text})
-                DraftItem(id: id, text: text),
+                DraftItem(
+                  id: id,
+                  text: text,
+                  bought: item['bought'] == true,
+                  store: switch (item['store']) {
+                    final String s => s,
+                    _ => null,
+                  },
+                ),
           ],
           userId: userId,
           householdId: householdId,
@@ -183,6 +277,10 @@ class const OnboardingDraft({
   bool operator ==(Object other) =>
       other is OnboardingDraft &&
       other.step == step &&
+      other.r2 == r2 &&
+      other.reminder == reminder &&
+      other.purpose == purpose &&
+      other.imported == imported &&
       other.name == name &&
       listEquals(other.stores, stores) &&
       listEquals(other.items, items) &&
@@ -197,6 +295,10 @@ class const OnboardingDraft({
   @override
   int get hashCode => Object.hash(
     step,
+    r2,
+    reminder,
+    purpose,
+    imported,
     name,
     Object.hashAll(stores),
     Object.hashAll(items),

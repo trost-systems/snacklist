@@ -27,6 +27,7 @@ import 'package:family_groceries/session/onboarding_paywall_seen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/social_sign_in.dart';
 import 'package:family_groceries/settings/account_repository.dart';
+import 'package:family_groceries/settings/shopping_reminders.dart';
 import 'package:family_groceries/shell/onboarding_paywall_page.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -356,7 +357,11 @@ class FakeOnboardingBackend() implements OnboardingBackend {
   }
 
   @override
-  Future<void> addItems(String householdId, List<DraftItem> items) async {
+  Future<void> addItems(
+    String householdId,
+    List<DraftItem> items, {
+    String? guestOwner,
+  }) async {
     _answer();
     final added = this.items[householdId] ??= [];
     for (final item in items) {
@@ -747,6 +752,7 @@ Future<Onboarding> pumpOnboarding(
 
   /// The PostHog flags; all off by default.
   Flags? flags,
+  ShoppingReminders? reminders,
 
   /// Account fate and deletion. A fresh fake by default.
   FakeAccountRepository? account,
@@ -897,6 +903,7 @@ Future<Onboarding> pumpOnboarding(
     MultiRepositoryProvider(
       providers: [
         RepositoryProvider<InviteRepository>.value(value: fakeInvites),
+        RepositoryProvider<ShoppingReminders?>.value(value: reminders),
         RepositoryProvider<InviteSharer>.value(value: fakeSharer),
         RepositoryProvider.value(value: pending),
         RepositoryProvider<AccountRepository>.value(

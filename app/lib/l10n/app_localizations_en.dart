@@ -4231,4 +4231,123 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get marketSetupPaused => 'Your list is still on this device.';
+
+  @override
+  String get r2Entry => 'Start a shopping list';
+
+  @override
+  String get r2Hint => 'e.g. 6 eggs, milk, bread';
+
+  @override
+  String get r2Split =>
+      'Type or paste from WhatsApp or Notes. Separate items with commas or new lines, or start empty.';
+
+  @override
+  String get r2Who => 'Who shops with you?';
+
+  @override
+  String get r2Turns => 'We take turns';
+
+  @override
+  String get r2Together => 'Shop together';
+
+  @override
+  String get r2Me => 'Just me';
+
+  @override
+  String get r2Handoff => 'Pass the list along?';
+
+  @override
+  String get r2Live => 'Share a live list';
+
+  @override
+  String get r2Text => 'Share as text';
+
+  @override
+  String get r2Preview => 'Share preview';
+
+  @override
+  String get r2Later => 'Decide later';
+
+  @override
+  String get r2Share => 'To share, create an account';
+
+  @override
+  String get r2Device => 'Use a second device';
+
+  @override
+  String get r2Sync =>
+      'Your list syncs across phones connected to your account.';
+
+  @override
+  String get r2Account => 'Create an account or sign in to continue.';
+
+  @override
+  String get r2Setup => 'Setting up your list…';
+
+  @override
+  String get r2Free => 'Continue free';
+
+  @override
+  String get r2Buy => 'Sign in to buy Premium';
+
+  @override
+  String get r2Assistant =>
+      'Assistant not included. External AI is separate and optional.';
+
+  @override
+  String get r2Title => 'May we use your answers to improve onboarding?';
+
+  @override
+  String get r2Answers =>
+      'We’d use only your answer about who shops in your household and whether you pasted or typed a list. We’d exclude all list contents and invite codes.';
+
+  @override
+  String get r2Policy =>
+      'With your consent, we send these answers to PostHog in the EU under a random ID. The ID is not anonymous. Only if you sign in afterwards, and this consent still applies, do we link the answers to your account. We keep them for 12 months. You can withdraw consent at any time in settings. We then stop sending and delete these answers.';
+
+  @override
+  String get r2Refusal =>
+      'If you decline, we do not send or store these answers.';
+
+  @override
+  String get r2Yes => 'Accept';
+
+  @override
+  String get r2No => 'Decline';
+
+  @override
+  String get r2Withdraw => 'Withdraw onboarding answer consent';
+
+  @override
+  String get r2Day => 'When do you usually do your weekly grocery shopping?';
+
+  @override
+  String get r2Want => 'Want us to remind you?';
+
+  @override
+  String get r2Pick => 'Choose day and time';
+
+  @override
+  String get r2Remind => 'Remind me';
+
+  @override
+  String get r2Save => 'Save choice';
+
+  @override
+  String get r2Pending =>
+      'Choice saved. The reminder starts after you create an account and allow notifications.';
+
+  @override
+  String get r2Guest =>
+      'Reminders require an account and notification permission.';
+
+  @override
+  String get r2Import => 'Add this list to your signed-in account?';
+
+  @override
+  String get r2Discard => 'Discard list';
+
+  @override
+  String get r2Empty => 'No items yet';
 }

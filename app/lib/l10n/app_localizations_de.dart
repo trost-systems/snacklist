@@ -4268,4 +4268,125 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get marketSetupPaused => 'Deine Liste ist noch auf diesem Gerät.';
+
+  @override
+  String get r2Entry => 'Einkaufsliste erstellen';
+
+  @override
+  String get r2Hint => 'z. B. 6 Eier, Milch, Brot';
+
+  @override
+  String get r2Split =>
+      'Tippe deine Liste ein oder füge sie aus WhatsApp oder Notizen ein. Trenne Artikel mit Kommas oder Zeilenumbrüchen. Du kannst auch leer starten.';
+
+  @override
+  String get r2Who => 'Wie kauft ihr ein?';
+
+  @override
+  String get r2Turns => 'Wir wechseln uns ab';
+
+  @override
+  String get r2Together => 'Wir gehen zusammen';
+
+  @override
+  String get r2Me => 'Nur ich';
+
+  @override
+  String get r2Handoff => 'Liste weitergeben?';
+
+  @override
+  String get r2Live => 'Live-Liste teilen';
+
+  @override
+  String get r2Text => 'Als Text teilen';
+
+  @override
+  String get r2Preview => 'Vorschau zum Teilen';
+
+  @override
+  String get r2Later => 'Später entscheiden';
+
+  @override
+  String get r2Share => 'Zum Teilen brauchst du ein Konto';
+
+  @override
+  String get r2Device => 'Auf einem zweiten Gerät nutzen';
+
+  @override
+  String get r2Sync =>
+      'Deine Liste bleibt auf allen verbundenen Handys aktuell.';
+
+  @override
+  String get r2Account =>
+      'Erstelle ein Konto oder melde dich an, um fortzufahren.';
+
+  @override
+  String get r2Setup => 'Deine Liste wird eingerichtet …';
+
+  @override
+  String get r2Free => 'Weiter kostenlos nutzen';
+
+  @override
+  String get r2Buy => 'Zum Premium-Kauf anmelden';
+
+  @override
+  String get r2Assistant =>
+      'KI-Assistent nicht enthalten. Externe KI ist separat und freiwillig.';
+
+  @override
+  String get r2Title =>
+      'Dürfen wir deine Antworten nutzen, um den Einstieg zu verbessern?';
+
+  @override
+  String get r2Answers =>
+      'Wir würden nur auswerten, wer bei euch einkauft und ob du eine Liste eingefügt oder eingetippt hast. Den Inhalt deiner Liste und Einladungscodes würden wir nicht verwenden.';
+
+  @override
+  String get r2Policy =>
+      'Mit deiner Zustimmung senden wir diese Antworten unter einer zufälligen Kennung an PostHog in der EU. Die Kennung ist nicht anonym. Nur wenn du dich danach anmeldest und diese Zustimmung noch gilt, verknüpfen wir die Antworten mit deinem Konto. Wir speichern sie 12 Monate. Du kannst die Zustimmung jederzeit in den Einstellungen widerrufen. Dann senden wir nichts mehr und löschen diese Antworten.';
+
+  @override
+  String get r2Refusal =>
+      'Wenn du ablehnst, senden wir diese Antworten nicht und speichern sie nicht.';
+
+  @override
+  String get r2Yes => 'Zustimmen';
+
+  @override
+  String get r2No => 'Ablehnen';
+
+  @override
+  String get r2Withdraw => 'Zustimmung für Einstiegsantworten widerrufen';
+
+  @override
+  String get r2Day => 'Wann machst du normalerweise deinen Wocheneinkauf?';
+
+  @override
+  String get r2Want => 'Möchtest du eine Erinnerung?';
+
+  @override
+  String get r2Pick => 'Tag und Uhrzeit auswählen';
+
+  @override
+  String get r2Remind => 'Erinnere mich';
+
+  @override
+  String get r2Save => 'Auswahl speichern';
+
+  @override
+  String get r2Pending =>
+      'Auswahl gespeichert. Die Erinnerung startet, wenn du ein Konto erstellst und Mitteilungen erlaubst.';
+
+  @override
+  String get r2Guest =>
+      'Für Erinnerungen brauchst du ein Konto und die Erlaubnis für Mitteilungen.';
+
+  @override
+  String get r2Import => 'Diese Liste zum angemeldeten Konto hinzufügen?';
+
+  @override
+  String get r2Discard => 'Liste verwerfen';
+
+  @override
+  String get r2Empty => 'Noch keine Artikel';
 }

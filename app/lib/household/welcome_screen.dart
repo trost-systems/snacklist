@@ -48,7 +48,11 @@ class const WelcomeScreen({super.key}) extends StatelessWidget {
           label: l10n.listNew,
           hint: l10n.flatCreateHint,
           // The router opens the guided start's first question.
-          onTap: () => context.go(_keepNext(context, newHouseholdPath)),
+          onTap: () {
+            if (!startSignedInR2(context)) {
+              context.go(_keepNext(context, newHouseholdPath));
+            }
+          },
         ),
         const SizedBox(height: 12),
         _Choice(

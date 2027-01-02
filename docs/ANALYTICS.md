@@ -169,9 +169,37 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   open. Someone who said no and later switches it on under More sends `first_open` then, and so
   does someone who switched it off and on again: that is a new install id.
 
+## OB-R2 answer consent (internal only)
+
+| Event | Permitted answers | Authority |
+| --- | --- | --- |
+| `onboarding_answers` | `household` = `turns`, `together`, `just_me` and `list_entry` = `pasted`, `typed`. Missing answers are omitted. | Accept on the separate post-paywall notice `ob-r2-1` |
+
+The ordinary analytics SDK and web allow-list reject this event. An internal
+install with `onboarding-ob-r2` uses an isolated EU capture request with
+a new random ID, geolocation disabled and the internal marker. No replay
+queue. The receipt contains only its version and ID. Pre-consent answers
+exist in memory and disappear at a decision, sign-out or process exit.
+The list draft is functional data. It never stores the household response
+or the entry method.
+
+Only a guest who accepted and then initiated sign-in from this onboarding
+can link once. A live receipt check precedes the isolated PostHog identify
+to `ob-r2:<account UUID>`. Restoring a receipt allows withdrawal but does
+not authorize a new link. Signing in before acceptance produces no link.
+The separate control is on the guest list and under More → Usage data.
+
+**Release blocker.** The client revokes locally on withdrawal or account
+deletion. There is no privileged selective erasure service. Before rollout
+implement and verify removal for both random and linked IDs on withdrawal,
+account deletion and after 12 months. Provide a verified withdrawal endpoint
+for guests as well as account holders and connect the client before clearing
+the receipt. Do not rely on ordinary analytics deletion or person removal to
+erase these events. No production targeting or retention setting changed.
+
 ## Event catalog
 
-Every event carries `install_id` (a random UUID made at the yes; new on a reinstall or after
+Every ordinary event carries `install_id` (a random UUID made at the yes; new on a reinstall or after
 switching off and on), `household_id` (absent before joining), `platform` (`ios`, `android`,
 `web`), `app_version` (`0.1.0+1023`), `is_internal`, `play_test`, `$geoip_disable: true`,
 `$process_person_profile: false`. After sign-in the app calls `identify` with the account id

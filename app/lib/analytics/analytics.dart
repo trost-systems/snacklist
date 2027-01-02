@@ -7,6 +7,7 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/analytics/install_attribution.dart';
 import 'package:family_groceries/analytics/install_signals.dart';
 import 'package:family_groceries/analytics/internal.dart';
+import 'package:family_groceries/analytics/onboarding_answers.dart';
 import 'package:family_groceries/analytics/posthog_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -308,6 +309,19 @@ class Analytics(
 
   /// Whether this build can send at all.
   bool get enabled => _posthog != null;
+
+  OnboardingAnswers onboardingAnswers(AnswerReceiptStore? store) =>
+      OnboardingAnswers(
+        store,
+        send: (event, properties) async {
+          if (!isClosed &&
+              internalNow &&
+              flags.isOn(obR2Flag) &&
+              !_testAccount) {
+            await _posthog?.sendOnboarding(event, properties);
+          }
+        },
+      );
 
   /// Whether this install, the signed-in user and their household are
   /// internal now ([isInternal]); also for feedback (job 21), which is
@@ -980,7 +994,9 @@ class Analytics(
   /// anything [checkEvent] does not allow.
   void track(String event, [Map<String, Object> properties = const {}]) {
     // Only the native reader can authorize attribution across engines.
-    if (!_willSend || event == 'install_attribution') {
+    if (!_willSend ||
+        event == 'install_attribution' ||
+        event == 'onboarding_answers') {
       return;
     }
     _trackEvent(event, properties);
@@ -1204,7 +1220,8 @@ class Analytics(
   /// since [track]; an error report keeps its context and the scrubbed
   /// `$exception_list` only, and comes only from [captureException].
   Map<String, Object>? _admit(String event, Map<String, Object> captured) {
-    if (!_liveFor(event) ||
+    if (event == 'onboarding_answers' ||
+        !_liveFor(event) ||
         (event == 'heard_about_answered' &&
             captured['install_id'] != _installId)) {
       return null;
