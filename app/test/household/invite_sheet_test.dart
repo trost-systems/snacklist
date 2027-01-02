@@ -75,6 +75,26 @@ Future<void> _scrollTo(WidgetTester tester, String key) =>
     scrollTo(tester, _key(key));
 
 void main() {
+  test('create restores a cleared error only on Premium denial', () async {
+    final invites = FakeInvites()..next = HouseholdProblem.offline;
+    final cubit = InvitesCubit(invites, 'home', load: false);
+    addTearDown(cubit.close);
+    await cubit.create();
+    expect(cubit.state.problem, HouseholdProblem.offline);
+
+    invites.next = HouseholdProblem.sharingPremiumRequired;
+    final denied = cubit.create();
+    expect(cubit.state.problem, isNull);
+    await expectLater(denied, throwsA(isA<HouseholdError>()));
+    expect(cubit.state.problem, HouseholdProblem.offline);
+
+    final retry = cubit.create();
+    expect(cubit.state.busy, isTrue);
+    expect(cubit.state.problem, isNull);
+    await retry;
+    expect(cubit.state.problem, isNull);
+  });
+
   testWidgets('the picker warns about the shared list', (tester) async {
     const home = Household(
       id: 'home',

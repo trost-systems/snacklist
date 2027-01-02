@@ -402,6 +402,32 @@ void main() {
     expect(shopper.offered, [('weekend', 'lea')]);
   });
 
+  testWidgets(
+    'SP5 pending and failed reads dismiss an open Premium explanation',
+    (tester) async {
+      final app = await _pump(tester, flags: paid, premium: true);
+      await _invite(tester);
+      final flags = tester.element(_key('invite-new')).read<Flags>();
+      app.invites.next = HouseholdProblem.sharingPremiumRequired;
+      await _tap(tester, 'invite-new');
+      final explanation = find.textContaining('You need Premium');
+      expect(explanation, findsOneWidget);
+
+      final read = Completer<bool?>();
+      final refresh = flags.refreshSharing(() => read.future);
+      await tester.pumpAndSettle();
+      expect(explanation, findsNothing);
+      expect(_key('sharing-plans'), findsNothing);
+      expect(_key('invite-new').hitTestable(), findsOneWidget);
+
+      read.complete(null);
+      await refresh;
+      await tester.pumpAndSettle();
+      expect(explanation, findsNothing);
+      flags.sharingSwitch(false);
+    },
+  );
+
   testWidgets('SP5 code denial is transient even with a known off switch', (
     tester,
   ) async {

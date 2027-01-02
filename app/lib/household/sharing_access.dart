@@ -26,7 +26,8 @@ Future<void> showSharingPremium(BuildContext context) async {
     return;
   }
   final t = AppLocalizations.of(context);
-  if (!(context.read<Flags?>()?.sharingRequiresPremium ?? false)) {
+  final flags = context.read<Flags?>();
+  if (flags == null || !flags.sharingRequiresPremium) {
     Notices.of(context)
         .showSnackBar(SnackBar(content: Text(t.genericError(t.retry))));
     return;
@@ -34,15 +35,29 @@ Future<void> showSharingPremium(BuildContext context) async {
   final colors = marketColors(context);
   final plans = await showDialog<bool>(
     context: context,
-    builder: (_) => MarketConfirm(
-      colors: colors,
-      question: t.sharePremium,
-      confirm: t.firstPlans,
-      confirmKey: const ValueKey('sharing-plans'),
-      cancel: t.cancel,
+    builder: (_) => BlocBuilder<Flags, Map<String, bool>>(
+      bloc: flags,
+      builder: (dialog, _) {
+        if (!flags.sharingRequiresPremium) {
+          final route = ModalRoute.of(dialog);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (route != null && route.isActive) {
+              route.navigator?.removeRoute(route);
+            }
+          });
+          return const SizedBox.shrink();
+        }
+        return MarketConfirm(
+          colors: colors,
+          question: t.sharePremium,
+          confirm: t.firstPlans,
+          confirmKey: const ValueKey('sharing-plans'),
+          cancel: t.cancel,
+        );
+      },
     ),
   );
-  if (plans == true && context.mounted) {
+  if (plans == true && context.mounted && flags.sharingRequiresPremium) {
     openSharingPlans(context);
   }
 }
