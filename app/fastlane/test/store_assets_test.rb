@@ -380,6 +380,7 @@ class StoreAssetsTest < Minitest::Test
       assert_equal [1, 1], live.rows.map { |r| r.sets.first.items.size }
       assert_equal ["00:00:06:21"] * 2, draft.rows.map { |row| row.get_app_preview_sets.first.items.first.preview_frame_time_code }
       log.clear
+      draft.app_version_state = "DEVELOPER_REJECTED"
       assets.verify!
       assets.stage!(live, pause: ->(_) { flunk })
       assert_empty log
