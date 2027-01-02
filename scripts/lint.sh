@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Structural lints for mistakes this project already made (CLAUDE.md, "Lint rules"): the Hummlist
+# Structural lints for mistakes this project already made: the Hummlist
 # name guard, the ast-grep rules and their tests, then the migration and RLS guards. Runs in CI and
 # in verify.sh.
 # Usage: scripts/lint.sh [base-ref]   (default origin/main, fetched when missing)

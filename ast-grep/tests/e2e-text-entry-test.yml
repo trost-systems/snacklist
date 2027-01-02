@@ -1,0 +1,12 @@
+id: e2e-text-entry
+valid:
+  - typeInto(field, 'Äpfel')
+  - page.keyboard.insertText(text)
+  - message.type()
+  - "page.keyboard.type('item-1', { delay: 50 })"
+invalid:
+  - page.keyboard.type('Äpfel')
+  - "page.keyboard.type(text, { delay: 50 })"
+  - field.type('item-1')
+  - field.pressSequentially(text)
+  - page.keyboard.type(`item-${index}`)

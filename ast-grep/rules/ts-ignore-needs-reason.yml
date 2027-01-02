@@ -1,0 +1,9 @@
+id: ts-ignore-needs-reason
+language: TypeScript
+severity: error
+rule:
+  kind: comment
+  regex: 'ast-grep-ignore:'
+  not:
+    regex: 'ast-grep-ignore:\s*[\w-]+(?:\s*,\s*[\w-]+)*\s+--\s+\S+(?:\s+\S+){2,}'
+message: 'An ast-grep-ignore without its reason: write "// ast-grep-ignore: <rule-id> -- <why this case is fine>"'

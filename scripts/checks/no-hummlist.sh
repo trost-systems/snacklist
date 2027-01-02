@@ -37,8 +37,8 @@ if ((code == 0)); then
 no-hummlist: the lines above name Hummlist, but the product is Snacklist (job 174). Rename them:
   Hummlist -> Snacklist, hummlist.com -> snacklist.app, app.hummlist.com -> app.snacklist.app,
   mcp.hummlist.com -> mcp.snacklist.app, <name>@hummlist.com -> <name>@snacklist.app.
-Only if the old name must stay (old builds, redirects, store ids, history; CLAUDE.md's rename
-exceptions) add the file to scripts/checks/hummlist-allow.txt with '  # <exception n>: <reason>'.
+Only if the old name must stay (old builds, redirects, store ids, history; see the allow-list's
+exception numbers) add the file to scripts/checks/hummlist-allow.txt with '  # <exception n>: <reason>'.
 EOF
   exit 1
 fi

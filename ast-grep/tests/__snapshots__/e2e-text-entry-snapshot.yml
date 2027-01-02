@@ -1,0 +1,72 @@
+id: e2e-text-entry
+snapshots:
+  field.pressSequentially(text):
+    labels:
+    - source: field.pressSequentially(text)
+      style: primary
+      start: 0
+      end: 29
+    - source: text
+      style: secondary
+      start: 24
+      end: 28
+    - source: (text)
+      style: secondary
+      start: 23
+      end: 29
+  field.type('item-1'):
+    labels:
+    - source: field.type('item-1')
+      style: primary
+      start: 0
+      end: 20
+    - source: "'item-1'"
+      style: secondary
+      start: 11
+      end: 19
+    - source: ('item-1')
+      style: secondary
+      start: 10
+      end: 20
+  page.keyboard.type('Äpfel'):
+    labels:
+    - source: page.keyboard.type('Äpfel')
+      style: primary
+      start: 0
+      end: 28
+    - source: "'Äpfel'"
+      style: secondary
+      start: 19
+      end: 27
+    - source: ('Äpfel')
+      style: secondary
+      start: 18
+      end: 28
+  "page.keyboard.type(`item-${index}`)":
+    labels:
+    - source: page.keyboard.type(`item-${index}`)
+      style: primary
+      start: 0
+      end: 35
+    - source: "`item-${index}`"
+      style: secondary
+      start: 19
+      end: 34
+    - source: (`item-${index}`)
+      style: secondary
+      start: 18
+      end: 35
+  "page.keyboard.type(text, { delay: 50 })":
+    labels:
+    - source: "page.keyboard.type(text, { delay: 50 })"
+      style: primary
+      start: 0
+      end: 39
+    - source: text
+      style: secondary
+      start: 19
+      end: 23
+    - source: "(text, { delay: 50 })"
+      style: secondary
+      start: 18
+      end: 39

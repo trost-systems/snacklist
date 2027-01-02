@@ -1,0 +1,14 @@
+id: ts-ignore-needs-reason
+snapshots:
+  "// ast-grep-ignore: e2e-text-entry\nfield.pressSequentially(text)\n":
+    labels:
+    - source: "// ast-grep-ignore: e2e-text-entry"
+      style: primary
+      start: 0
+      end: 34
+  "// ast-grep-ignore: e2e-text-entry -- fine\nfield.pressSequentially(text)\n":
+    labels:
+    - source: "// ast-grep-ignore: e2e-text-entry -- fine"
+      style: primary
+      start: 0
+      end: 42

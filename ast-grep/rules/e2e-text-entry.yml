@@ -1,0 +1,24 @@
+id: e2e-text-entry
+language: TypeScript
+severity: error
+files:
+  - e2e/tests/**/*.ts
+rule:
+  has:
+    kind: arguments
+    has:
+      nthChild: 1
+  any:
+    - pattern: $FIELD.type($$$ARGS)
+    - pattern: $FIELD.pressSequentially($$$ARGS)
+  # Focus and timing probes deliberately send individual ASCII keys.
+  not:
+    all:
+      - pattern: $PAGE.keyboard.type($$$OPTIONS)
+      - has:
+          kind: arguments
+          has:
+            kind: string
+            nthChild: 1
+            regex: '^[\x20-\x5b\x5d-\x7e]+$'
+message: 'Use typeInto(field, text) from helpers.ts. Synthetic typing can lose umlauts. For an already focused field use keyboard.insertText(text).'
