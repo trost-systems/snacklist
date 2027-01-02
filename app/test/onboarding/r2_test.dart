@@ -32,17 +32,19 @@ Future<Onboarding> _start(
   OnboardingDraft? draft,
   Session session = const SignedOut(),
   bool enabled = true,
+  bool pushConfigured = true,
+  Locale locale = const Locale('en'),
 }) async {
   final flags = Flags(forced: {if (enabled) obR2Flag, shoppingRemindersFlag});
   addTearDown(flags.close);
   final o = await pumpOnboarding(
     tester,
     location: startPath,
-    locale: const Locale('en'),
+    locale: locale,
     draft: draft,
     session: session,
     flags: flags,
-    reminders: push.service(server),
+    reminders: pushConfigured ? push.service(server) : null,
   );
   o.analytics.installSignals = const InstallSignals(testFlight: true);
   return o;
@@ -60,6 +62,59 @@ void main() {
     expect(o.onboarding.state!.r2, isNull);
     expect(o.onboarding.state!.toJson(), isNot(contains('r2')));
   });
+  testWidgets('Weiter stays above the keyboard with large German text', (
+    tester,
+  ) async {
+    final o = await _start(
+      tester,
+      FakeReminderPush(),
+      FakeRemindersServer(),
+      locale: const Locale('de'),
+    );
+    await tapKey(tester, 'start-go');
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.enterText(
+      find.byType(TextField),
+      'Milch, Eier, Brot, Butter, Äpfel',
+    );
+    tester.view.viewInsets = const FakeViewPadding(bottom: 270);
+    await tester.pumpAndSettle();
+    final next = find.ancestor(
+      of: find.text('Weiter'),
+      matching: find.byType(MarketButton),
+    );
+    expect(tester.getBottomLeft(next).dy, lessThanOrEqualTo(568 - 270));
+    await tester.tap(next);
+    await tester.pump();
+    expect(o.onboarding.state!.r2, R2Step.partner);
+  });
+
+  testWidgets('guest saves the reminder draft without a push service', (
+    tester,
+  ) async {
+    final o = await _start(
+      tester,
+      FakeReminderPush(),
+      FakeRemindersServer(),
+      pushConfigured: false,
+      draft: const OnboardingDraft(
+        step: OnboardingStep.account,
+        r2: R2Step.consent,
+      ),
+    );
+    await _tap(tester, 'Decline');
+    await _tap(tester, 'Choose day and time');
+    await tapKey(tester, 'reminder-day-6');
+    await tapKey(tester, 'reminder-save');
+    await o.onboarding.saved;
+    final restored = await OnboardingCubit.load(o.onboardingStore);
+    addTearDown(restored.close);
+    expect(restored.state!.reminder, (weekday: 6, offset: -1, minute: 1140));
+    expect(restored.state!.r2, R2Step.list);
+  });
+
   for (final choice in ['Just me', 'Shop together', 'We take turns']) {
     testWidgets(
       '$choice sees setup, paywall, consent, reminder and guest list',
@@ -77,14 +132,18 @@ void main() {
         await tester.pumpAndSettle();
         await tester.pump();
         expect(o.onboarding.state!.r2, R2Step.paywall);
-        final close = tester.getSize(
-          find.ancestor(
-            of: find.text('Close'),
-            matching: find.byType(MarketButton),
-          ),
+        Finder action(String label) => find.ancestor(
+          of: find.text(label),
+          matching: find.byType(MarketButton),
         );
-        expect(close.width, greaterThanOrEqualTo(44));
-        expect(close.height, greaterThanOrEqualTo(44));
+        final close = action('Close');
+        final buy = action('Sign in to buy Premium');
+        expect(close.hitTestable(), findsOneWidget);
+        expect(tester.getSize(close).width, tester.getSize(buy).width);
+        for (final target in [close, buy]) {
+          expect(tester.widget<MarketButton>(target).role, MarketRole.primary);
+          expect(tester.getSize(target).height, greaterThanOrEqualTo(44));
+        }
         expect(find.text('Accept'), findsNothing);
         await _tap(tester, choice == 'Just me' ? 'Close' : 'Continue free');
         expect(o.onboarding.state!.r2, R2Step.consent);

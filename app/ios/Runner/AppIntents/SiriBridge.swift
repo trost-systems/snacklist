@@ -15,13 +15,15 @@ final class SiriBridge: NSObject, FlutterPlugin {
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
+    case "authorize":
+      SiriAuthorization.askIfUndetermined()
+      result(nil)
     case "store":
       guard let credential = SiriCredential(arguments: call.arguments) else {
         return result(FlutterError(code: "bad_args", message: "incomplete credential", details: nil))
       }
       do {
         try credentials.save(credential)
-        SiriAuthorization.askIfUndetermined()
         result(nil)
       } catch let failure as SiriCredentialStore.Failure {
         result(FlutterError(code: "keychain", message: "status \(failure.status)", details: nil))

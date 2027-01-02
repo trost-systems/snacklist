@@ -130,9 +130,14 @@ class _R2ScreenState() extends State<R2Screen> {
     }
   }
 
-  bool get _available =>
-      context.read<Flags>().isOn(shoppingRemindersFlag) &&
-      context.read<ShoppingReminders?>() != null;
+  bool get _remindersEnabled =>
+      context.read<Flags>().isOn(shoppingRemindersFlag);
+
+  // Guests only persist a draft. Delivery requires a configured push build.
+  bool get _canChooseReminder =>
+      _remindersEnabled &&
+      (_session.state is SignedOut ||
+          context.read<ShoppingReminders?>() != null);
 
   Future<void> _pick() async {
     final guest = _session.state is SignedOut;
@@ -241,7 +246,7 @@ class _R2ScreenState() extends State<R2Screen> {
       }
       if (_directChoice ?? d.reminder case final choice?) {
         final service = context.read<ShoppingReminders?>();
-        final result = service == null || !_available
+        final result = service == null || !_remindersEnabled
             ? ReminderSaved.failed
             : (await service.save(
                 ReminderSlot(
@@ -370,7 +375,7 @@ class _R2ScreenState() extends State<R2Screen> {
           ),
       ],
     );
-    Widget page(List<Widget> children) => Scaffold(
+    Widget page(List<Widget> children, {Widget? footer}) => Scaffold(
       bottomNavigationBar: step == R2Step.consent && !_scrollChoices(context)
           ? SafeArea(
               top: false,
@@ -385,22 +390,37 @@ class _R2ScreenState() extends State<R2Screen> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
-            child: SingleChildScrollView(
-              key: ValueKey((step, _prompt, _preview)),
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: MarketCharacter(MarketPreference.of(context)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    key: ValueKey((step, _prompt, _preview)),
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 16,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: MarketCharacter(MarketPreference.of(context)),
+                        ),
+                        if (_notice case final notice?)
+                          Semantics(liveRegion: true, child: note(notice)),
+                        ...children,
+                      ],
+                    ),
                   ),
-                  if (_notice case final notice?)
-                    Semantics(liveRegion: true, child: note(notice)),
-                  ...children,
-                ],
-              ),
+                ),
+                if (footer != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 8,
+                    ),
+                    child: footer,
+                  ),
+              ],
             ),
           ),
         ),
@@ -453,7 +473,7 @@ class _R2ScreenState() extends State<R2Screen> {
     if (step == R2Step.labor ||
         actor != null &&
             (step == R2Step.list || step == R2Step.paywall && !d.imported) ||
-        step == R2Step.reminder && !_available) {
+        step == R2Step.reminder && !_canChooseReminder) {
       if (!_busy) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _flow.state == d) {
@@ -486,10 +506,7 @@ class _R2ScreenState() extends State<R2Screen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: button(t.close, leave, primary: true),
-                      ),
+                      button(t.close, leave, primary: true),
                       Expanded(
                         child: actor == null
                             ? ListView(
@@ -566,7 +583,7 @@ class _R2ScreenState() extends State<R2Screen> {
         button(t.cancel, () => _go(_preview ? R2Step.list : R2Step.handoff)),
       ]);
     }
-    return page(switch (step) {
+    final children = switch (step) {
       R2Step.entry => [
         title(t.r2Entry),
         note(t.r2Split),
@@ -587,7 +604,6 @@ class _R2ScreenState() extends State<R2Screen> {
           }),
         ),
         for (final item in splitGroceries(_input.text)) note(item),
-        button(t.onboardingNext, _enter, primary: true),
         button(t.joinWithCode, () => _enter(join: true)),
       ],
       R2Step.partner => [
@@ -721,7 +737,13 @@ class _R2ScreenState() extends State<R2Screen> {
           button(t.r2Discard, () => setState(() => _confirmDiscard = true)),
       ],
       _ => const <Widget>[],
-    });
+    };
+    return page(
+      children,
+      footer: step == R2Step.entry
+          ? button(t.onboardingNext, _enter, primary: true)
+          : null,
+    );
   }
 
   bool _scrollChoices(BuildContext context) =>

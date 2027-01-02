@@ -165,6 +165,22 @@ void main() {
     await loadAppFonts();
   });
 
+  testWidgets('iOS asks for Siri once on entering the signed-in tabs', (
+    tester,
+  ) async {
+    const channel = MethodChannel('snacklist/siri');
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      calls.add(call.method);
+      return null;
+    });
+    await pumpShell(tester);
+    await tester.pumpAndSettle();
+    expect(calls.where((method) => method == 'authorize'), hasLength(1));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   final tabs = find.byKey(const ValueKey('tab-list'));
   final more = find.byKey(const ValueKey('tab-more'));
   final glide = find.byKey(const ValueKey('market-glide-indicator'));

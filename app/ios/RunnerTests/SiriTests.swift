@@ -1,3 +1,4 @@
+import Flutter
 import Intents
 import ObjectiveC
 import UIKit
@@ -1046,11 +1047,15 @@ final class SiriAuthorizationTests: XCTestCase {
     return asked
   }
 
-  func testComingForwardAsksWhileUnanswered() {
+  func testOnlyExplicitAuthorizationAsksWhileUnanswered() {
     let active = { NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil) }
-    XCTAssertTrue(asks(.notDetermined, when: active))
+    XCTAssertFalse(asks(.notDetermined, when: active))
+    let authorize = {
+      SiriBridge().handle(FlutterMethodCall(methodName: "authorize", arguments: nil)) { _ in }
+    }
+    XCTAssertTrue(asks(.notDetermined, when: authorize))
     for answered: INSiriAuthorizationStatus in [.authorized, .denied, .restricted] {
-      XCTAssertFalse(asks(answered, when: active), "status \(answered.rawValue)")
+      XCTAssertFalse(asks(answered, when: authorize), "status \(answered.rawValue)")
     }
   }
 }
