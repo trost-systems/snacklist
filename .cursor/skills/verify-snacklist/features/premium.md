@@ -1,6 +1,6 @@
 # Snacklist Premium
 
-**Internal OB-R2 pilot (off).** Every household option leads to Premium immediately after setup. Close and Continue free both lead to the answer question. A guest choosing to buy must sign in before seeing the live plans. Check yearly renewal text and the store purchase button with a simulated store. Last verified in Flutter tests on 2 January 2027 against `f6a12983` with app tree `1ab5b0e5c310`.
+**Internal OB-R2 pilot (off).** Every household option leads to Premium immediately after setup. On the guest screen, Close is visible immediately and has the same width and primary styling as the purchase button. Close and Continue free both lead to the answer question. A guest choosing to buy must sign in before seeing the live plans. Check yearly renewal text and the store purchase button with a simulated store. Last verified in Flutter tests on 2 January 2027 against `010e6de3`.
 
 **Unreleased · paid-live-sharing (off).** Check both languages on plans and in Help. Keep the free sharing wording until the server confirms the switch applies to this account. Accounts created before switch-on keep that wording. For newer accounts, the plans explain that Premium lets you create shared lists and invite people. Invited members can join and edit for free. Last verified in Flutter tests on 2 January 2027 against `f1483270`.
 

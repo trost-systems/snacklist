@@ -374,8 +374,8 @@ The fix:
   (`Runner.entitlements`, the App ID capability and match profiles from #221),
   `INIntentsSupported` and `NSSiriUsageDescription`. SiriKit routes intents only after the user
   allowed Siri for the app: `SiriAuthorization` (`SiriBridge.swift`) asks
-  (`INPreferences.requestSiriAuthorization`) each time the app becomes active while the answer is
-  undetermined, and when the app stores a new Siri credential (job 467, below). A list name Siri hands over
+  (`INPreferences.requestSiriAuthorization`) after the signed-in tabs appear if the answer is
+  undetermined. A list name Siri hands over
   (`targetTaskList`) goes to `voice` as `list` (job 207) and is matched like Alexa's list slot:
   in a legacy household "Einkaufsliste" or "Snacklist" mean the default list, an unknown name
   adds there. An independent list requires a match. Siri speaks
@@ -404,9 +404,10 @@ were there and the switch was off.
 Before job 467 the app asked for "Use with Siri" only when it stored a new Siri credential
 (`SiriBridge` `store`). An install that kept a valid credential, one whose credential call failed,
 or one that missed the question at sign-in was never asked again, and SiriKit's Lists fallback
-routes nothing until the user answers. Since job 467 `AppDelegate` asks on every
-`UIApplication.didBecomeActiveNotification` while `INPreferences.siriAuthorizationStatus()` is
-`.notDetermined`, from the first launch on; iOS shows the question once. A user who said no turns
+routes nothing until the user answers. Job 467 added a foreground observer that also asked
+during fresh onboarding. The signed-in app shell now calls `authorize` after its first frame,
+independent of credential storage. The bridge asks only while
+`INPreferences.siriAuthorizationStatus()` is `.notDetermined`. A user who said no turns
 it on in Settings › Apps › Snacklist › Siri. Whether "Use with Siri" is the same switch Siri's
 "Turn on shortcuts" question sets is not documented and is part of the retest
 (`docs/NEEDS_PETER.md`, "Job 467").

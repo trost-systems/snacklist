@@ -159,7 +159,7 @@ The app is called Snacklist. It used to be called Hummlist. The app, its Siri ph
 
 ## Getting started
 
-**Internal OB-R2 pilot (off).** Choose Get started. Type or paste groceries, or continue with the field empty. Try all three household options, including Just me. Share a live list, preview plain text, join with a code or decide later. After setup, leave Premium, decline answer use and skip the optional reminder. Add and check an item, then restart. Text sharing needs no sign-in. Live sharing, joining, a second device and purchasing offer account creation or sign-in. Import creates a private list and retries with the original IDs. Last verified in Flutter tests on 2 January 2027 against `f6a12983` with app tree `1ab5b0e5c310`.
+**Internal OB-R2 pilot (off).** Choose Get started. Type or paste groceries and check that Continue stays above the keyboard. You can also continue with the field empty. Try all three household options, including Just me. Share a live list, preview plain text, join with a code or decide later. After setup, leave Premium, decline answer use and skip the optional reminder. Add and check an item, then restart. Text sharing needs no sign-in. Live sharing, joining, a second device and purchasing offer account creation or sign-in. Import creates a private list and retries with the original IDs. Last verified in Flutter tests on 2 January 2027 against `010e6de3`.
 
 **Unreleased · paid-live-sharing (off).** Check the first-trip invitation detail and saved-list reminder in German and English. Keep the free wording for older accounts and during pending or failed reads. Only accounts created at or after switch-on see the Premium requirement for inviting. Saving a private list and joining remain free. Last verified in Flutter tests on 2 January 2027 against `f1483270`.
 
@@ -903,6 +903,8 @@ The permission page for older clients and the screens to create and revoke acces
 
 ## Siri
 
+The iPhone app requests Siri access after the signed-in tabs first appear if the user has yet to answer. Opening onboarding or saving credentials does not trigger the question. Flutter channel timing verified on 2 January 2027 at `010e6de3`. The iOS prompt still needs device verification.
+
 > **Market.** In Lists, use the menu beside a list to set it as the default for voice requests and shopping reminders. The open shopping list stays the same. The Siri examples are available in English and German in one sheet. Last verified in Flutter on 26 December 2026 at `46124b7b`.
 
 > **Independent lists.** „Als Standardliste festlegen“ / “Set as default list” chooses where an unnamed request goes. You can name another list, for example “Add milk to Groceries”. A missing or ambiguous destination adds nothing. If you lose your default, unnamed requests pause. Siri may transcribe the app name as „Snackliste“. A list with that exact name takes precedence. Otherwise the app name alone leaves the destination unchanged.
@@ -988,7 +990,7 @@ Since 10 November 2026 the skill is called Snacklist, with the invocation „sna
 
 ## Snacklist Premium
 
-**Internal OB-R2 pilot (off).** Every household option leads to Premium immediately after setup. Close and Continue free both lead to the answer question. A guest choosing to buy must sign in before seeing the live plans. Check yearly renewal text and the store purchase button with a simulated store. Last verified in Flutter tests on 2 January 2027 against `f6a12983` with app tree `1ab5b0e5c310`.
+**Internal OB-R2 pilot (off).** Every household option leads to Premium immediately after setup. On the guest screen, Close is visible immediately and has the same width and primary styling as the purchase button. Close and Continue free both lead to the answer question. A guest choosing to buy must sign in before seeing the live plans. Check yearly renewal text and the store purchase button with a simulated store. Last verified in Flutter tests on 2 January 2027 against `010e6de3`.
 
 **Unreleased · paid-live-sharing (off).** Check both languages on plans and in Help. Keep the free sharing wording until the server confirms the switch applies to this account. Accounts created before switch-on keep that wording. For newer accounts, the plans explain that Premium lets you create shared lists and invite people. Invited members can join and edit for free. Last verified in Flutter tests on 2 January 2027 against `f1483270`.
 
@@ -1062,7 +1064,7 @@ Choose one or more shopping days in More → Notifications & Reminders. The firs
 
 ## Shopping reminders
 
-**Internal OB-R2 pilot (off).** On a push-capable phone with `push-shopping-reminders`, skip after the answer question or pick the shopping day, offset and time. Remind me asks signed-in shoppers for permission. Refusing creates no reminder. Guests save a choice without permission. Try signing in to activate it, then edit under More → Notifications & Reminders. Delivery needs permission and a successful save. Last verified in Flutter tests on 2 January 2027 against `f6a12983` with app tree `1ab5b0e5c310`.
+**Internal OB-R2 pilot (off).** With `push-shopping-reminders`, skip after the answer question or pick the shopping day, offset and time. Remind me asks signed-in shoppers for permission. Refusing creates no reminder. Guests can save a draft without Firebase or permission. Signed-in delivery requires a configured push build. Try signing in to activate it, then edit under More → Notifications & Reminders. Delivery needs permission and a successful save. Last verified in Flutter tests on 2 January 2027 against `010e6de3`.
 
 > **Market.** The clock and typed time entry follow the selected colours. Confirm the time and then save the reminder. Last verified in Flutter on 26 December 2026 at `6ae6d2c7`.
 
