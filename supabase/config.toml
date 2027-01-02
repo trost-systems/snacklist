@@ -556,3 +556,8 @@ verify_jwt = false
 import_map = "./functions/deno.json"
 # Siri and the app send personal access tokens or session JWTs; the function checks them itself.
 verify_jwt = false
+
+[functions.onboarding-answers]
+import_map = "./functions/deno.json"
+# Receipt capability for guests, app session for linking, separate cron secret.
+verify_jwt = false

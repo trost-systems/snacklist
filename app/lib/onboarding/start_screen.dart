@@ -83,6 +83,7 @@ class const _MarketStart({
       > 19 => MarketType.cover,
       _ => short ? MarketType.cover : MarketType.story,
     };
+    final answers = context.read<OnboardingCubit>().answers;
     final content = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: HlSpace.s5,
@@ -121,6 +122,15 @@ class const _MarketStart({
           if (paste) const Align(child: PasteInvite()),
           const SizedBox(height: HlSpace.s2),
           const LegalFooter(),
+          ListenableBuilder(
+            listenable: answers,
+            builder: (context, _) => answers.granted
+                ? TextButton(
+                    onPressed: answers.withdraw,
+                    child: Text(t.r2Withdraw),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );

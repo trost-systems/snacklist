@@ -62,6 +62,27 @@ void main() {
     expect(o.onboarding.state!.r2, isNull);
     expect(o.onboarding.state!.toJson(), isNot(contains('r2')));
   });
+  testWidgets('withdrawal stays available on Start with the pilot off', (
+    tester,
+  ) async {
+    final o = await _start(
+      tester,
+      FakeReminderPush(),
+      FakeRemindersServer(),
+      enabled: false,
+    );
+    final answers = o.onboarding.answers;
+    await answers.decide(
+      accept: true,
+      guest: true,
+      shopper: Shopper.alone,
+      method: null,
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Withdraw onboarding answer consent');
+    expect(answers.granted, isFalse);
+    expect(find.text('Withdraw onboarding answer consent'), findsNothing);
+  });
   testWidgets('Weiter stays above the keyboard with large German text', (
     tester,
   ) async {
@@ -340,7 +361,7 @@ void main() {
   });
 
   test('consent limits codes and linking to one later account', () async {
-    final sent = <(String, Map<String, Object>)>[];
+    final sent = <(String?, Map<String, Object>)>[];
     final answers = OnboardingAnswers(
       null,
       send: (event, props) async => sent.add((event, props)),
@@ -357,14 +378,16 @@ void main() {
     expect(sent, isEmpty);
     await decide(true);
     expect(sent.single.$2, {
-      'distinct_id': isA<String>(),
+      'action': 'capture',
+      'proof': isA<String>(),
+      'link': isA<String>(),
       'household': 'just_me',
       'list_entry': 'pasted',
     });
     await answers.link('one');
     await answers.link('two');
-    expect(sent.last.$1, r'$identify');
-    expect(sent.last.$2['distinct_id'], 'ob-r2:one');
+    expect(sent.last.$1, 'one');
+    expect(sent.last.$2['action'], 'link');
     await decide(true);
     await answers.withdraw();
     await answers.link('three');
@@ -373,7 +396,7 @@ void main() {
     await answers.link('four');
     await decide(true, guest: false);
     await answers.link('five');
-    expect(sent.where((e) => e.$1 == r'$identify'), hasLength(1));
+    expect(sent.where((e) => e.$2['action'] == 'link'), hasLength(1));
     expect(
       () => checkEvent('onboarding_answers', {'list_entry': 'milk'}),
       throwsA(isA<RefusedEvent>()),

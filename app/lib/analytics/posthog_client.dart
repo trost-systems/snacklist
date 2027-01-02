@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:family_groceries/analytics/events.dart';
 import 'package:family_groceries/analytics/posthog_platform.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' show Client;
@@ -41,42 +40,6 @@ class PostHogClient({
 }) {
   final Client _http = http ?? Client();
   PostHogFeatureFlagsSubscription? _flagSubscription;
-
-  /// OB-R2 uses a separate identity. Never initialize or enqueue on the SDK.
-  Future<void> sendOnboarding(
-    String event,
-    Map<String, Object> properties,
-  ) async {
-    if (host != 'https://eu.i.posthog.com') {
-      return;
-    }
-    final fields = {...properties}..remove('distinct_id');
-    if (event == 'onboarding_answers') {
-      checkEvent(event, fields);
-    } else if (event != r'$identify' ||
-        fields.length != 1 ||
-        fields[r'$anon_distinct_id'] is! String) {
-      return;
-    }
-    final response = await _http
-        .post(
-          Uri.parse('$host/i/v0/e/'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'api_key': projectKey,
-            'event': event,
-            'properties': {
-              ...properties,
-              r'$geoip_disable': true,
-              'is_internal': true,
-            },
-          }),
-        )
-        .timeout(const Duration(seconds: 5));
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw StateError('PostHog refused onboarding event');
-    }
-  }
 
   /// Sets the SDK up, seeding [installId] as its distinct id when it has
   /// none stored, and returns the distinct id it uses. Every Dart-side event

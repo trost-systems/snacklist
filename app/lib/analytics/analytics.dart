@@ -313,12 +313,15 @@ class Analytics(
   OnboardingAnswers onboardingAnswers(AnswerReceiptStore? store) =>
       OnboardingAnswers(
         store,
-        send: (event, properties) async {
-          if (!isClosed &&
-              internalNow &&
-              flags.isOn(obR2Flag) &&
-              !_testAccount) {
-            await _posthog?.sendOnboarding(event, properties);
+        send: (account, body) async {
+          if (body['action'] == 'withdraw' ||
+              (store != null &&
+                  !isClosed &&
+                  _posthog?.host == 'https://eu.i.posthog.com' &&
+                  internalNow &&
+                  flags.isOn(obR2Flag) &&
+                  !_testAccount)) {
+            await sendAnswerRequest(account, body);
           }
         },
       );

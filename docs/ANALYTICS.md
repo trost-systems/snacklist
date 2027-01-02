@@ -175,27 +175,70 @@ Our guarantees sit on top of it (DECISIONS Job 44):
 | --- | --- | --- |
 | `onboarding_answers` | `household` = `turns`, `together`, `just_me` and `list_entry` = `pasted`, `typed`. Missing answers are omitted. | Accept on the separate post-paywall notice `ob-r2-1` |
 
-The ordinary analytics SDK and web allow-list reject this event. An internal
-install with `onboarding-ob-r2` uses an isolated EU capture request with
-a new random ID, geolocation disabled and the internal marker. No replay
-queue. The receipt contains only its version and ID. Pre-consent answers
-exist in memory and disappear at a decision, sign-out or process exit.
-The list draft is functional data. It never stores the household response
-or the entry method.
+The ordinary SDK and web allow-list reject this event. Only an internal
+install with `onboarding-ob-r2` on and separate consent may send it. The
+app and the EU `onboarding-answers` function both restrict the codes. The
+draft has no answers. No replay queue, device context, list contents, invite
+codes, store names or free text. The function sets the internal marker,
+disables geolocation and requests a person profile so deletion works.
 
-Only a guest who accepted and then initiated sign-in from this onboarding
-can link once. A live receipt check precedes the isolated PostHog identify
-to `ob-r2:<account UUID>`. Restoring a receipt allows withdrawal but does
-not authorize a new link. Signing in before acceptance produces no link.
-The separate control is on the guest list and under More → Usage data.
+The device saves a fresh random withdrawal proof before capture. The
+service-only table stores its hash and generates a different random PostHog
+ID. Only a guest who accepts and initiates sign-in in this same onboarding
+can link once. A second proof lives only in memory on the device. Sign-out,
+withdrawal and exit end link authority. The app checks the receipt and
+current account before linking. The server verifies the app session and
+commits the account reference before forwarding `$identify`. The linked ID
+is `ob-r2:` plus a hash of the account UUID and receipt digest. This scopes
+deletion to one consent even if two devices link to the same account.
+Signing in before acceptance produces no link.
 
-**Release blocker.** The client revokes locally on withdrawal or account
-deletion. There is no privileged selective erasure service. Before rollout
-implement and verify removal for both random and linked IDs on withdrawal,
-account deletion and after 12 months. Provide a verified withdrawal endpoint
-for guests as well as account holders and connect the client before clearing
-the receipt. Do not rely on ordinary analytics deletion or person removal to
-erase these events. No production targeting or retention setting changed.
+Withdrawal on the guest list, signed-out Start or More → Usage data stops
+linking immediately. One local write replaces consent with a pending
+request. Only the proof is retried, every minute while running and at
+startup, independent of flags, SDK or sign-in. Offline devices must reconnect
+to deliver it. Only a successful server acknowledgement clears the slot.
+An early withdrawal blocks an overtaken capture for a day. No client chooses
+a deletion target. Deleting the Auth user clears every linked foreign key
+in the deletion transaction, making all those rows due even after sign-out
+or deletion elsewhere. Unlinked answers have no account association.
+
+### Required before any internal rollout
+
+Keep the flag off. No production setup is part of this change.
+
+1. Use a dedicated EU PostHog project for answers only. Set **Project →
+   Product analytics → Events retention** to **12 months** (Free defaults to
+   one year). Check the effective setting against privacy § 9. PostHog
+   [retention](https://posthog.com/docs/data/events-retention) runs monthly
+   and leaves profiles. The worker independently requests erasure at 12
+   calendar months from capture registration, even without another app open.
+2. Apply `20270102120000_onboarding_erasure.sql` and deploy the Edge function
+   in EU Supabase. Set server-only `OB_POSTHOG_PROJECT_ID` (numeric),
+   `OB_POSTHOG_TOKEN` (capture token for that same project),
+   `OB_POSTHOG_PERSON_KEY` (personal API key restricted to that project,
+   `person:write`) and `OB_ERASURE_SECRET`. Mirror the latter in Supabase
+   Vault as `ob_erasure_secret`. Never log request bodies, headers, IDs or
+   answers. Rate-limit the public guest endpoint at the gateway.
+3. As database owner call `public.schedule_onboarding_erasure` with the EU
+   project reference. Verify pg_cron job `onboarding-erasure` checks every
+   five minutes and pg_net reaches the protected `/sweep` route. Keep it
+   running with all credentials even if the pilot stops. Monitor failed HTTP
+   responses and overdue row counts without exporting identifiers.
+4. Verify guest withdrawal, linked withdrawal, remote account deletion,
+   expiry and retry with synthetic staging grants. Confirm both IDs disappear
+   in the correct project and ordinary analytics remain intact. Retire
+   earlier direct-capture builds first. Their old IDs are public identifiers
+   and cannot authenticate withdrawal. Verify no prior pilot events exist
+   or have an operator erase those pilot events and profiles before rollout.
+
+The worker uses PostHog's [right to be forgotten API](https://posthog.com/docs/privacy/data-storage#right-to-be-forgotten),
+`POST /api/projects/{project_id}/persons/bulk_delete/` with both distinct IDs
+where linked and `delete_events: true`. This removes the entire answer person
+including identify events. Failures retry after 15 minutes. A 202 queues
+work. The worker repeats after a day to catch late ingestion and only
+removes bookkeeping after a subsequent empty match. PostHog processes
+event deletion asynchronously in batches. Its backup expiry is separate.
 
 ## Event catalog
 
