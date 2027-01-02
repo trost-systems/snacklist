@@ -1,6 +1,6 @@
 # Snacklist Premium
 
-**Unreleased · paid-live-sharing (off).** While the first switch read is pending or unavailable, check that plans never promise free sharing. With SP5 enabled, open plans from Invite. Check that the account line describes creating shared lists and inviting people with Premium. The help dialog explains that invited members join and edit for free. Check both languages. Last verified in Flutter tests on 1 January 2027 against `8409f53a3` with SP5 tree `8671632aff62`.
+**Unreleased · paid-live-sharing (off).** Check both languages on plans and in Help. Keep the free sharing wording until the server confirms the switch applies to this account. Accounts created before switch-on keep that wording. For newer accounts, the plans explain that Premium lets you create shared lists and invite people. Invited members can join and edit for free. Last verified in Flutter tests on 2 January 2027 against `f1483270`.
 
 The usual Premium page, billing warnings and refund help use the selected appearance. Verify both languages with simulated store plans and entitlements. On Market the unlocked status uses the Market mark. On an independent list a free unlock says it applies to this list. Last verified in Flutter tests on 23 December 2026.
 

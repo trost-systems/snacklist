@@ -410,6 +410,10 @@ void main() {
     app.invites.next = HouseholdProblem.sharingPremiumRequired;
     await _tap(tester, 'invite-new');
     expect(find.textContaining('You need Premium'), findsNothing);
+    expect(_key('invite-new'), findsOneWidget);
+    final notice = tester.widget<SnackBar>(find.byType(SnackBar));
+    await tester.pump(notice.duration);
+    await tester.pumpAndSettle();
     expect(_key('invites-problem'), findsNothing);
     expect(_key('sharing-plans'), findsNothing);
     await _tap(tester, 'invite-new');

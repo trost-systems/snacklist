@@ -1,6 +1,6 @@
 # Getting started
 
-**Unreleased · paid-live-sharing (off).** With SP5 enabled, check in German and English that sign-up only asks you to create an account. Verify that the first-trip invite row and the saved-list reminder both mention the Premium requirement for inviting others. Saving a private list and joining someone else’s list stay free. Last verified in Flutter tests on 1 January 2027 against `8409f53a3` with SP5 tree `8671632aff62`.
+**Unreleased · paid-live-sharing (off).** Check the first-trip invitation detail and saved-list reminder in German and English. Keep the free wording for older accounts and during pending or failed reads. Only accounts created at or after switch-on see the Premium requirement for inviting. Saving a private list and joining remain free. Last verified in Flutter tests on 2 January 2027 against `f1483270`.
 
 **Market.** Turn on Reduce Motion during a guided step. The progress bar immediately shows the current step. Turn it off again and progress should animate normally. This applies to the existing start flow independently of the first-trip experiment. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 

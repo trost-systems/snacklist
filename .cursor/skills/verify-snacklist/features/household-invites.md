@@ -1,6 +1,6 @@
 # Sharing a list
 
-**Unreleased · paid-live-sharing (off).** With SP5 enabled, only the person creating a shared list or sending an invitation needs account Premium. Check both private and shared lists. A paid admin can invite even if the owner has no Premium. Opening Invite refreshes the signed-in account’s entitlements on mobile and web. There is no separate owner check or admin permission poll. Check that creation controls stay hidden while the switch is unknown or the refresh is unresolved. A free manager can open plans. If anyone’s Premium ends, existing members keep editing, outstanding invitations still work, and managers can withdraw them. Joining by link, code, QR or contact offer is free. With the switch confirmed off, inviting is free.
+**Unreleased · paid-live-sharing (off).** Accounts created before switch-on can create shared lists and invite for free, even on their first share. The same controls remain visible while the switch is off, pending or unreadable, or the cutoff is missing. For accounts created at or after switch-on, check that Invite refreshes account Premium and shows new invitation controls only with Premium. A paid admin can invite without the owner having Premium. Joining, editing, using outstanding invitations and withdrawing them remain available after a lapse. Last verified in Flutter tests on 2 January 2027 against `f1483270`.
 
 Open the list picker, manage one list and choose „Einladen“ / “Invite”. An owner
 or admin can send one person a seven-day invitation as a link, code or QR.

@@ -157,7 +157,7 @@ The app is called Snacklist. It used to be called Hummlist. The app, its Siri ph
 
 ## Getting started
 
-**Unreleased · paid-live-sharing (off).** With SP5 enabled, check in German and English that sign-up only asks you to create an account. Verify that the first-trip invite row and the saved-list reminder both mention the Premium requirement for inviting others. Saving a private list and joining someone else’s list stay free. Last verified in Flutter tests on 1 January 2027 against `8409f53a3` with SP5 tree `8671632aff62`.
+**Unreleased · paid-live-sharing (off).** Check the first-trip invitation detail and saved-list reminder in German and English. Keep the free wording for older accounts and during pending or failed reads. Only accounts created at or after switch-on see the Premium requirement for inviting. Saving a private list and joining remain free. Last verified in Flutter tests on 2 January 2027 against `f1483270`.
 
 Choose **Get started**, then **New list** or **Join with a code**. On a
 signed-in account without lists the welcome screen offers the same choices.
@@ -183,7 +183,7 @@ Last verified on 29 December 2026 at local commit `edd81fbf` in Flutter tests an
 
 ## Sharing a list
 
-**Unreleased · paid-live-sharing (off).** With SP5 enabled, only the person creating a shared list or sending an invitation needs account Premium. Check both private and shared lists. A paid admin can invite even if the owner has no Premium. Opening Invite refreshes the signed-in account’s entitlements on mobile and web. There is no separate owner check or admin permission poll. Check that creation controls stay hidden while the switch is unknown or the refresh is unresolved. A free manager can open plans. If anyone’s Premium ends, existing members keep editing, outstanding invitations still work, and managers can withdraw them. Joining by link, code, QR or contact offer is free. With the switch confirmed off, inviting is free.
+**Unreleased · paid-live-sharing (off).** Accounts created before switch-on can create shared lists and invite for free, even on their first share. The same controls remain visible while the switch is off, pending or unreadable, or the cutoff is missing. For accounts created at or after switch-on, check that Invite refreshes account Premium and shows new invitation controls only with Premium. A paid admin can invite without the owner having Premium. Joining, editing, using outstanding invitations and withdrawing them remain available after a lapse. Last verified in Flutter tests on 2 January 2027 against `f1483270`.
 
 Open the list picker, manage one list and choose „Einladen“ / “Invite”. An owner
 or admin can send one person a seven-day invitation as a link, code or QR.
@@ -984,7 +984,7 @@ Since 10 November 2026 the skill is called Snacklist, with the invocation „sna
 
 ## Snacklist Premium
 
-**Unreleased · paid-live-sharing (off).** While the first switch read is pending or unavailable, check that plans never promise free sharing. With SP5 enabled, open plans from Invite. Check that the account line describes creating shared lists and inviting people with Premium. The help dialog explains that invited members join and edit for free. Check both languages. Last verified in Flutter tests on 1 January 2027 against `8409f53a3` with SP5 tree `8671632aff62`.
+**Unreleased · paid-live-sharing (off).** Check both languages on plans and in Help. Keep the free sharing wording until the server confirms the switch applies to this account. Accounts created before switch-on keep that wording. For newer accounts, the plans explain that Premium lets you create shared lists and invite people. Invited members can join and edit for free. Last verified in Flutter tests on 2 January 2027 against `f1483270`.
 
 Snacklist Premium covers all of your lists, private and shared. Sharing a list does not give other members your Premium benefits. An earlier unlock for one list stays with that list.
 
