@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
@@ -13,6 +14,7 @@ import 'package:family_groceries/household/invite_share.dart';
 import 'package:family_groceries/household/invites_cubit.dart';
 import 'package:family_groceries/household/list_contacts.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
+import 'package:family_groceries/household/sharing_access.dart';
 import 'package:family_groceries/household/sharing_sheet.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -74,8 +76,14 @@ class const InviteSheet({
       HlSpace.s4,
       HlSpace.s5,
     );
+    final user = context.select<SessionCubit, String?>(
+      (session) => switch (session.state) {
+        InHousehold(:final userId) => userId,
+        _ => null,
+      },
+    );
     final panel = InvitesScope(
-      key: ValueKey((current.id, current.role, current.listId)),
+      key: ValueKey((user, current.id, current.role, current.listId)),
       household: current,
       child: LayoutBuilder(
         builder: (context, bounds) => ListView(
@@ -175,7 +183,7 @@ class _InvitesScopeState() extends State<InvitesScope> {
 }
 
 /// Everything the invite sheet offers for [household]: what the join page
-/// shows, a person invite (any member), and the group link with who joined
+/// shows, person invites, and the group link with who joined
 /// (owner and admins).
 class const InvitePanel({
   required final Household household,
@@ -187,26 +195,35 @@ class const InvitePanel({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final market = marketColors(context);
-    final problem = context.select<InvitesCubit, HouseholdProblem?>(
-      (c) => c.state.problem,
-    );
-    final showGroup =
-        household.role.manages &&
-        (context.watch<InvitesCubit>().state.group is GroupLinkActive);
+    final state = context.watch<InvitesCubit>().state;
+    final problem = state.problem;
+    final flags = context.watch<Flags?>();
+    final paid = flags?.sharingRequiresPremium ?? false;
+    final showGroup = household.role.manages && state.group is GroupLinkActive;
     // Allow the one-person heading to settle just below the fixed header
     // after creation, even when the ticket is shorter than the viewport.
     final alignTicket =
-        !showGroup &&
-        problem == null &&
-        context.select<InvitesCubit, bool>((c) => c.state.people.isNotEmpty);
-    Widget codes(bool hasContacts) => ConstrainedBox(
-      constraints: BoxConstraints(minHeight: alignTicket ? viewport : 0),
-      child: PersonInviteSection(
-        household: household,
-        origin: origin,
-        hasContacts: hasContacts,
-      ),
-    );
+        !showGroup && problem == null && state.people.isNotEmpty;
+    Widget choices({required bool existingOnly}) {
+      Widget codes(bool hasContacts) => ConstrainedBox(
+        constraints: BoxConstraints(minHeight: alignTicket ? viewport : 0),
+        child: PersonInviteSection(
+          household: household,
+          origin: origin,
+          hasContacts: hasContacts,
+          existingOnly: existingOnly,
+        ),
+      );
+      return household.listId == null
+          ? codes(false)
+          : ListContacts(
+              key: ValueKey(household.listId),
+              list: household,
+              existingOnly: existingOnly,
+              alternatives: codes,
+            );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -228,14 +245,11 @@ class const InvitePanel({
           key: const ValueKey('list-sharing-warning'),
           style: MarketType.body.copyWith(color: market.text),
         ),
-        if (household.role.manages && household.listId != null)
-          ListContacts(
-            key: ValueKey(household.listId),
-            list: household,
-            alternatives: codes,
-          )
-        else if (household.role.manages)
-          codes(false),
+        if (household.role.manages)
+          if (paid)
+            _PaidInvites(choices: choices)
+          else
+            choices(existingOnly: false),
         if (showGroup) ...[
           GroupLinkSection(household: household, origin: origin),
           const InviteJoinsList(),
@@ -244,7 +258,7 @@ class const InvitePanel({
           Padding(
             padding: const EdgeInsets.only(top: HlSpace.s3),
             child: MarketRetryLine(
-              message: householdProblemText(l10n, problem),
+              message: householdProblemText(l10n, problem, paidSharing: paid),
               messageKey: const ValueKey('invites-problem'),
               retryKey: const ValueKey('invites-retry'),
               retry: () => unawaited(context.read<InvitesCubit>().reload()),
@@ -255,6 +269,51 @@ class const InvitePanel({
   }
 }
 
+class const _PaidInvites({
+  required final Widget Function({required bool existingOnly}) choices,
+}) extends StatefulWidget {
+  @override
+  State<_PaidInvites> createState() => _PaidInvitesState();
+}
+
+class _PaidInvitesState() extends State<_PaidInvites> {
+  late final _access = context.read<SharingAccess>();
+  late final _refresh = _access.refresh(context);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<void>(
+    future: _refresh,
+    builder: (context, result) {
+      final active =
+          result.connectionState == ConnectionState.done &&
+          !result.hasError &&
+          _access.watchPremium(context);
+      final t = AppLocalizations.of(context);
+      final market = marketColors(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (result.connectionState == ConnectionState.done && !active) ...[
+            const SizedBox(height: HlSpace.s3),
+            Text(
+              t.sharePremium,
+              style: MarketType.body.copyWith(color: market.text),
+            ),
+            const SizedBox(height: HlSpace.s3),
+            MarketButton(
+              key: const ValueKey('sharing-plans'),
+              colors: market,
+              label: t.firstPlans,
+              onPressed: () => openSharingPlans(context),
+            ),
+          ],
+          widget.choices(existingOnly: !active),
+        ],
+      );
+    },
+  );
+}
+
 /// A person invite: "Neue Einladung" makes one (the apps open the share
 /// sheet at once), and each open one shows as an [InviteCard] to share,
 /// copy or revoke.
@@ -262,6 +321,7 @@ class const PersonInviteSection({
   required final Household household,
   required final InviteContext origin,
   final bool hasContacts = false,
+  final bool existingOnly = false,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -279,7 +339,7 @@ class const PersonInviteSection({
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ...[
+        if (!existingOnly) ...[
           MarketSectionTitle(
             !canInviteByLink
                 ? l10n.marketInviteCodeWays
@@ -345,7 +405,18 @@ class const PersonInviteSection({
     Household household,
     InviteContext origin,
   ) async {
-    final invite = await section.read<InvitesCubit>().create();
+    final Invite? invite;
+    try {
+      invite = await section.read<InvitesCubit>().create();
+    } on HouseholdError catch (error) {
+      if (error.problem != HouseholdProblem.sharingPremiumRequired) {
+        rethrow;
+      }
+      if (section.mounted) {
+        await showSharingPremium(section);
+      }
+      return;
+    }
     // The new ticket follows the trigger. Keep the scope and the first
     // ticket together when the page outgrows the viewport.
     if (invite != null && section.mounted) {

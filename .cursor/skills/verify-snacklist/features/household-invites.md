@@ -1,5 +1,7 @@
 # Sharing a list
 
+**Unreleased · paid-live-sharing (off).** Accounts created before switch-on can create shared lists and invite for free, even on their first share. The same controls remain visible while the switch is off, pending or unreadable, or the cutoff is missing. For accounts created at or after switch-on, check that Invite refreshes account Premium and shows new invitation controls only with Premium. A paid admin can invite without the owner having Premium. Joining, editing, using outstanding invitations and withdrawing them remain available after a lapse. Last verified in Flutter tests on 2 January 2027 against `f1483270`.
+
 Open the list picker, manage one list and choose „Einladen“ / “Invite”. An owner
 or admin can send one person a seven-day invitation as a link, code or QR.
 All three forms represent the same invitation. Only that list is shared.

@@ -920,7 +920,7 @@ Future<Onboarding> pumpOnboarding(
           BlocProvider.value(value: analytics),
           BlocProvider.value(value: rows),
           BlocProvider.value(value: purchases),
-          BlocProvider.value(value: flags ?? Flags()),
+          BlocProvider.value(value: flags ?? (Flags()..sharingSwitch(false))),
           if (preference != null) BlocProvider.value(value: preference),
         ],
         child: MaterialApp.router(

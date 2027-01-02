@@ -161,7 +161,12 @@ class _CreateListScreenState() extends State<CreateListScreen> {
         ),
         if (problem != null)
           ProblemText(
-            householdProblemText(l10n, problem),
+            householdProblemText(
+              l10n,
+              problem,
+              paidSharing:
+                  context.watch<Flags?>()?.sharingRequiresPremium ?? false,
+            ),
             key: const ValueKey('create-problem'),
           ),
         const SizedBox(height: 24),

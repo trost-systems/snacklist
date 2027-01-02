@@ -1372,6 +1372,12 @@ const raised = (e: unknown): unknown =>
  */
 function refusedWrite(e: unknown, subject: 'list' | 'store'): ToolError | undefined {
   switch (raised(e)) {
+    case 'sharing_premium_required':
+      return new ToolError(
+        'Für eine neue geteilte Liste brauchst du Premium.',
+        'list_permission_denied',
+        'list',
+      );
     case 'independent_list':
       return new ToolError(
         'Erstelle die Liste in Snacklist und gib sie gezielt frei.',

@@ -66,6 +66,9 @@ abstract interface class PremiumServer() {
   /// Premium may be offered at all.
   Future<OfferSwitch> offerSwitch();
 
+  /// True only when the switch and cutoff apply to this account. Null retries.
+  Future<bool?> paidLiveSharing();
+
   /// Throws when it cannot be read.
   /// For [household] (job 169b); null asks about the default household.
   Future<MyYearlyPlan> myYearlyPlan({String? household});
@@ -80,6 +83,15 @@ abstract interface class PremiumServer() {
 
 class const SupabasePremiumServer(final SupabaseClient _client)
     implements PremiumServer {
+  @override
+  Future<bool?> paidLiveSharing() async {
+    try {
+      return await _client.rpc<bool>('paid_live_sharing');
+    } on Object {
+      return null;
+    }
+  }
+
   @override
   Future<OfferSwitch> offerSwitch() async {
     try {

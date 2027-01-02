@@ -1,14 +1,22 @@
+import 'dart:async';
+
+import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/household/invite_share.dart';
+import 'package:family_groceries/household/invite_sheet.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:family_groceries/more/more_screen.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/purchases/revenuecat_repository.dart';
 import 'package:family_groceries/purchases/store_prices.dart';
+import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../household/harness.dart' show FakeInvites;
 import '../more/more_harness.dart';
 import 'fake_revenuecat.dart';
 import 'fakes.dart';
@@ -124,6 +132,63 @@ void main() {
     expect(native.methods, ['setupPurchases', 'restorePurchases']);
     expect(native.calls.first.arguments, containsPair('appUserId', 'peter'));
   });
+
+  for (final web in [false, true]) {
+    for (final source in PremiumSource.values) {
+      testWidgets(
+        'SP5 cold start ${web ? "web" : "mobile"} ${source.name} invites',
+        (tester) async {
+          mockRevenueCat(native);
+          const home = Household(
+            id: 'home',
+            listId: 'weekly',
+            name: 'Camping',
+            role: HouseholdRole.owner,
+          );
+          final invites = FakeInvites();
+          final rows = FakeEntitlementsSource()
+            ..userRows['peter'] = [
+              switch (source) {
+                PremiumSource.yearly => yearlyRow(from: DateTime.now()),
+                PremiumSource.promotional => promotionalRow(),
+                PremiumSource.lifetime => {
+                  'kind': 'premium',
+                  'premium_source': 'lifetime',
+                  'source': 'purchase',
+                },
+              },
+            ];
+          await pumpMore(
+            tester,
+            initial: const InHousehold('peter', home, [home]),
+            flags: const {paidLiveSharingFlag},
+            invites: invites,
+            entitlements: rows,
+            sdk: web
+                ? const NoStoreRepository(PurchasesUnsupported())
+                : RevenueCatRepository('appl_public', native.noteCustomer),
+          );
+          await tester.pumpAndSettle();
+          rows.holdReads = true;
+          final context = tester.element(find.byType(MoreScreen));
+          unawaited(
+            showInviteSheet(context, home, from: InviteContext.settings),
+          );
+          await tester.pumpAndSettle();
+          expect(key('invite-new'), findsNothing);
+          rows.holdReads = false;
+          rows.heldReads.single.complete(await rows.unlocks('home', 'peter'));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(key('invite-new'));
+          await tester.tap(key('invite-new'));
+          await tester.pumpAndSettle();
+          expect(invites.created, hasLength(1));
+          expect(native.calls, isEmpty);
+          expect(native.notes, isEmpty);
+        },
+      );
+    }
+  }
 
   late FakeEntitlementsSource subscribedRows;
   Future<AppLocalizations> subscribed(

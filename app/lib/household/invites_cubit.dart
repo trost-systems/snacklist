@@ -177,6 +177,7 @@ class InvitesCubit(
     if (state.busy) {
       return null;
     }
+    final previousProblem = state.problem;
     emit(state.copyWith(busy: true));
     try {
       final invite = await _repository.create(_householdId);
@@ -195,6 +196,12 @@ class InvitesCubit(
       }
       return invite;
     } on HouseholdError catch (e) {
+      if (e.problem == HouseholdProblem.sharingPremiumRequired) {
+        if (!isClosed) {
+          emit(state.copyWith(problem: previousProblem));
+        }
+        rethrow;
+      }
       if (!isClosed) {
         emit(state.copyWith(problem: e.problem));
       }

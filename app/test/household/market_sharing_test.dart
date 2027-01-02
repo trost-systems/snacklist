@@ -18,6 +18,7 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,6 +51,7 @@ const _trip = Household(
 /// membership queries go to its partition.
 class _Shopper(super.initialState) extends TestSession {
   Household? offeredTrip;
+  var refuseContact = false;
 
   // Mirror the repository. A response is a snapshot, not a live view of
   // the mutable fake, especially while the route animates closed.
@@ -82,6 +84,9 @@ class _Shopper(super.initialState) extends TestSession {
 
   @override
   Future<void> inviteContact(String listId, String recipient) async {
+    if (refuseContact) {
+      throw HouseholdError.fromStatus('sharing_premium_required');
+    }
     await super.inviteContact(listId, recipient);
     final index = partners.indexWhere((p) => p.user == recipient);
     final contact = partners[index];
@@ -141,6 +146,7 @@ Future<SwitcherFixture> _pump(
   Set<String> flags = const {listDeclutterFlag, hideCategoriesFlag},
   bool incoming = false,
   bool returning = true,
+  bool premium = false,
 }) async {
   final preference = MarketPreference(PaletteCache(name: palette.name));
   addTearDown(preference.close);
@@ -199,6 +205,7 @@ Future<SwitcherFixture> _pump(
   final app = await pumpSwitcher(
     tester,
     households: households,
+    premium: premium,
     homeLists: [HouseholdList(id: a, name: home.name, position: 0)],
     clubLists: [HouseholdList(id: b, name: trip.name, position: 0)],
     seed: (home, club) {
@@ -340,6 +347,191 @@ Future<void> _film(
 void main() {
   setUpAll(loadListFonts);
   setUpAll(fakeSupabase);
+  const paid = {listDeclutterFlag, paidLiveSharingFlag};
+  for (final premium in [false, true]) {
+    testWidgets('SP5 post-cutoff account, Premium $premium', (tester) async {
+      final app = await _pump(tester, flags: paid, premium: premium);
+      await _invite(tester);
+      if (premium) {
+        await _tap(tester, 'invite-new');
+        expect(app.invites.created, isNotEmpty);
+      } else {
+        expect(_key('sharing-plans'), findsOneWidget);
+        expect(_key('invite-new'), findsNothing);
+        expect(find.text('Lea'), findsNothing);
+        expect(app.invites.created, isEmpty);
+      }
+    });
+  }
+  testWidgets('SP5 a paid admin can invite without checking the owner', (
+    tester,
+  ) async {
+    final app = await _pump(
+      tester,
+      flags: paid,
+      premium: true,
+      trip: const Household(
+        id: 'club',
+        listId: 'weekend',
+        name: 'Cabin trip',
+        role: HouseholdRole.admin,
+      ),
+    );
+    await _invite(tester);
+    await _tap(tester, 'invite-new');
+    expect(app.invites.created, hasLength(1));
+  });
+
+  testWidgets('SP5 contact denial leaves an unrelated error and retry intact', (
+    tester,
+  ) async {
+    final app = await _pump(tester, flags: paid, premium: true);
+    await _invite(tester);
+    app.invites.next = HouseholdProblem.offline;
+    await _tap(tester, 'invite-new');
+    final shopper = (app.session as _Shopper)..refuseContact = true;
+    await _tap(tester, 'list-contact-action-lea');
+    await _tap(tester, 'market-confirm');
+    expect(_key('sharing-plans'), findsOneWidget);
+    expect(shopper.offered, isEmpty);
+    await _tap(tester, 'market-cancel');
+    expect(_key('invites-problem'), findsOneWidget);
+    shopper.refuseContact = false;
+    await _tap(tester, 'list-contact-action-lea');
+    await _tap(tester, 'market-confirm');
+    expect(shopper.offered, [('weekend', 'lea')]);
+  });
+
+  testWidgets(
+    'SP5 pending and failed reads dismiss an open Premium explanation',
+    (tester) async {
+      final app = await _pump(tester, flags: paid, premium: true);
+      await _invite(tester);
+      final flags = tester.element(_key('invite-new')).read<Flags>();
+      app.invites.next = HouseholdProblem.sharingPremiumRequired;
+      await _tap(tester, 'invite-new');
+      final explanation = find.textContaining('You need Premium');
+      expect(explanation, findsOneWidget);
+
+      final read = Completer<bool?>();
+      final refresh = flags.refreshSharing(() => read.future);
+      await tester.pumpAndSettle();
+      expect(explanation, findsNothing);
+      expect(_key('sharing-plans'), findsNothing);
+      expect(_key('invite-new').hitTestable(), findsOneWidget);
+
+      read.complete(null);
+      await refresh;
+      await tester.pumpAndSettle();
+      expect(explanation, findsNothing);
+      flags.sharingSwitch(false);
+    },
+  );
+
+  testWidgets('SP5 code denial is transient even with a known off switch', (
+    tester,
+  ) async {
+    final app = await _pump(tester);
+    await _invite(tester);
+    app.invites.next = HouseholdProblem.sharingPremiumRequired;
+    await _tap(tester, 'invite-new');
+    expect(find.textContaining('You need Premium'), findsNothing);
+    expect(_key('invite-new'), findsOneWidget);
+    final notice = tester.widget<SnackBar>(find.byType(SnackBar));
+    await tester.pump(notice.duration);
+    await tester.pumpAndSettle();
+    expect(_key('invites-problem'), findsNothing);
+    expect(_key('sharing-plans'), findsNothing);
+    await _tap(tester, 'invite-new');
+    expect(app.invites.created, hasLength(1));
+  });
+
+  testWidgets('SP5 free managers can revoke existing codes and offers', (
+    tester,
+  ) async {
+    final app = await _pump(tester, flags: paid);
+    await app.invites.create('club');
+    app.session.partners[0] = (user: 'lea', name: 'Lea', offer: 'personal');
+    await _invite(tester);
+    expect(_key('invite-new'), findsNothing);
+    expect(_key('invite-qr'), findsOneWidget);
+    await _tap(tester, 'invite-revoke');
+    expect(app.invites.revoked, hasLength(1));
+    await _tap(tester, 'list-contact-action-lea');
+    expect(app.session.answered, [('personal', false)]);
+  });
+
+  testWidgets('SP5 pre-cutoff account can invite without Premium', (
+    tester,
+  ) async {
+    final app = await _pump(tester, flags: paid);
+    await _invite(tester);
+    final flags = tester.element(_key('sharing-plans')).read<Flags>();
+    await flags.refreshSharing(() async => false);
+    await tester.pumpAndSettle();
+    expect(_key('sharing-plans'), findsNothing);
+    await _tap(tester, 'invite-new');
+    expect(app.invites.created, hasLength(1));
+  });
+
+  testWidgets('SP5 off keeps free invitation creation', (tester) async {
+    final app = await _pump(tester);
+    await _invite(tester);
+    await _tap(tester, 'invite-new');
+    expect(app.invites.created, isNotEmpty);
+    expect(_key('sharing-plans'), findsNothing);
+  });
+  testWidgets(
+    'SP5 failed refresh excludes stale Premium and reopening retries',
+    (tester) async {
+      final app = await _pump(tester, flags: paid, premium: true);
+      app.rows.offline = true;
+      await _invite(tester);
+      expect(_key('invite-new'), findsNothing);
+      expect(_key('sharing-plans'), findsOneWidget);
+      await _tap(tester, 'switcher-back');
+      app.rows.offline = false;
+      await _tap(tester, 'switcher-members-invite');
+      expect(_key('invite-new'), findsOneWidget);
+      app.rows
+        ..unlockedNow = false
+        ..change();
+      await tester.pumpAndSettle();
+      expect(_key('invite-new'), findsNothing);
+    },
+  );
+
+  testWidgets('SP5 an open sheet recovers on a fresh account read', (
+    tester,
+  ) async {
+    final app = await _pump(tester, flags: paid, premium: true);
+    app.rows.offline = true;
+    await _invite(tester);
+    expect(_key('invite-new'), findsNothing);
+    app.rows
+      ..offline = false
+      ..change();
+    await tester.pumpAndSettle();
+    expect(_key('invite-new'), findsOneWidget);
+  });
+
+  testWidgets('SP5 free owners retain the list and members after lapse', (
+    tester,
+  ) async {
+    final app = await _pump(tester, flags: paid, premium: true);
+    await _open(tester);
+    await _tap(tester, 'manage-list-weekly');
+    expect(find.text('Lea'), findsWidgets);
+    await _tap(tester, 'switcher-members-invite');
+    expect(_key('invite-new'), findsOneWidget);
+    await _tap(tester, 'switcher-back');
+    app.rows.unlockedNow = false;
+    await _tap(tester, 'switcher-members-invite');
+    expect(_key('sharing-plans'), findsOneWidget);
+    expect(_key('invite-new'), findsNothing);
+    await _tap(tester, 'switcher-close');
+    expect(find.text('Bread'), findsOneWidget);
+  });
 
   testWidgets(
     'a 60-character list name leaves the sharing controls reachable',
@@ -635,6 +827,13 @@ void main() {
     name: 'Cabin trip',
     memberCount: 2,
   );
+  testWidgets('SP5 invited shoppers join for free', (tester) async {
+    await _pump(tester, flags: paid, incoming: true, trip: guest);
+    await _open(tester);
+    await _tap(tester, 'list-join-trip');
+    expect(find.text('Marshmallows'), findsOneWidget);
+    expect(_key('sharing-plans'), findsNothing);
+  });
   testWidgets('a tap opens a different list without moving the default', (
     tester,
   ) async {

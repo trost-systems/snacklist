@@ -576,7 +576,9 @@ class const _Hero({
             Semantics(
               container: true,
               child: Text(
-                l10n.premiumHeroBody,
+                (context.watch<Flags?>()?.sharingRequiresPremium ?? false)
+                    ? l10n.premiumSharingAccount
+                    : l10n.premiumHeroBody,
                 key: const ValueKey('premium-hero-body'),
                 textAlign: TextAlign.center,
               ),
@@ -634,6 +636,7 @@ class const _Plans({
     final cubit = context.read<PurchaseCubit>();
     final state = context.watch<PurchaseCubit>().state;
     final page = context.read<PremiumPageCubit>();
+    final flags = context.watch<Flags?>();
     final wanted = context.select<PremiumPageCubit, PremiumPlan>(
       (c) => c.state.picked,
     );
@@ -661,7 +664,9 @@ class const _Plans({
           // (N-350). The connection dialog is optional.
           const SizedBox(height: 8),
           Text(
-            l10n.premiumAccount,
+            (flags?.sharingRequiresPremium ?? false)
+                ? l10n.premiumSharingAccount
+                : l10n.premiumAccount,
             key: const ValueKey('premium-account'),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall,

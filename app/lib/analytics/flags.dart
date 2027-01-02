@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:family_groceries/analytics/posthog_client.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+/// SP5 uses the same server switch for copy and enforcement.
+const paidLiveSharingFlag = 'paid-live-sharing';
 
 /// The flag that offers the public REST API: its keys under Zugänge (job
 /// 73) and its line on the Premium page (job 87).
@@ -145,10 +150,51 @@ class Flags({
 
   /// Whether the flag [key] is on for this install; off when unknown.
   bool isOn(String key) =>
-      forced.contains(key) ||
+      (key != paidLiveSharingFlag && forced.contains(key)) ||
       (state[key] ?? false) ||
       key == hideCategoriesFlag;
 
   /// The values PostHog served; `Analytics` only.
-  void replace(Map<String, bool> values) => emit(Map.unmodifiable(values));
+  void replace(Map<String, bool> values) => emit(
+    Map.unmodifiable({
+      for (final entry in values.entries)
+        if (entry.key != paidLiveSharingFlag) entry.key: entry.value,
+      paidLiveSharingFlag: ?state[paidLiveSharingFlag],
+    }),
+  );
+
+  // Only the current account's successful RPC can turn on paid sharing.
+  var _sharingRead = 0;
+  Timer? _sharingRetry;
+  bool get sharingRequiresPremium => isOn(paidLiveSharingFlag);
+
+  Future<void> refreshSharing(Future<bool?> Function() read) async {
+    final request = ++_sharingRead;
+    sharingSwitch(false);
+    final enabled = await read();
+    if (isClosed || request != _sharingRead) {
+      return;
+    }
+    if (enabled != null) {
+      sharingSwitch(enabled);
+    } else {
+      _sharingRetry = Timer(
+        const Duration(seconds: 3),
+        () => unawaited(refreshSharing(read)),
+      );
+    }
+  }
+
+  @override
+  Future<void> close() {
+    _sharingRetry?.cancel();
+    return super.close();
+  }
+
+  void sharingSwitch(bool enabled) {
+    _sharingRetry?.cancel();
+    if (!isClosed && enabled != state[paidLiveSharingFlag]) {
+      emit(Map.unmodifiable({...state, paidLiveSharingFlag: enabled}));
+    }
+  }
 }

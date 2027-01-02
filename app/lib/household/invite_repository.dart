@@ -188,6 +188,8 @@ enum HouseholdProblem() {
   /// The account cannot safely receive a local private draft yet.
   privateListUnavailable,
 
+  sharingPremiumRequired,
+
   /// Anything else the server refused.
   other,
 }
@@ -197,6 +199,7 @@ final class const HouseholdError(final HouseholdProblem problem)
     implements ReportedError {
   /// The server's status or Postgres message, e.g. `invalid_invite`.
   factory fromStatus(String status) => HouseholdError(switch (status) {
+    'sharing_premium_required' => HouseholdProblem.sharingPremiumRequired,
     'invalid_invite' => HouseholdProblem.invalidInvite,
     'lists_unavailable' => HouseholdProblem.privateListUnavailable,
     'too_many_attempts' => HouseholdProblem.tooManyAttempts,

@@ -337,6 +337,32 @@ void main() {
     expect(run.prices.reads, 0);
     await shoot('invite');
   });
+  testWidgets('saved list keeps free sharing after a failed read', (
+    tester,
+  ) async {
+    final flags = Flags(forced: tripFlags);
+    await flags.refreshSharing(() async => null);
+    await pumpTrip(tester, switches: flags, hasStore: false);
+    for (final key in [
+      'first-trip-try',
+      'first-meal-toast',
+      'first-trip-next',
+      'first-trip-next',
+    ]) {
+      await tapFirst(tester, key);
+    }
+    final t = AppLocalizations.of(tester.element(find.byType(DinnerResult)));
+    expect(find.text(t.firstKept), findsOneWidget);
+    expect(find.text(t.firstKeptInfo), findsOneWidget);
+    expect(find.text(t.firstKeptSharing), findsNothing);
+    flags.sharingSwitch(false);
+    await tester.pumpAndSettle();
+    expect(find.text(t.firstKeptInfo), findsOneWidget);
+    flags.sharingSwitch(true);
+    await tester.pumpAndSettle();
+    expect(find.text(t.firstKeptSharing), findsOneWidget);
+  });
+
   for (final condition in [
     'no store',
     'seen',

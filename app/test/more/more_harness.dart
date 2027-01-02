@@ -34,6 +34,7 @@ import 'package:family_groceries/settings/account_repository.dart';
 import 'package:family_groceries/settings/integration_lock.dart';
 import 'package:family_groceries/settings/shopping_day.dart';
 import 'package:family_groceries/settings/shopping_reminders.dart';
+import 'package:family_groceries/shell/app.dart' show sharingProvider;
 import 'package:family_groceries/shell/list_scope.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter/services.dart';
@@ -246,6 +247,9 @@ Future<More> pumpMore(
   /// The PostHog flags that are on.
   Set<String> flags = const {},
 
+  /// Start before the first successful sharing switch read.
+  bool sharingPending = false,
+
   /// The store's rating prompt and listing.
   FakeStoreReview? storeReview,
 
@@ -319,6 +323,7 @@ Future<More> pumpMore(
   // The household sheet asks for fresh counts as it opens.
   when(session.refresh).thenAnswer((_) async {});
   when(session.listOffers).thenAnswer((_) async => []);
+  when(() => session.contacts(any())).thenAnswer((_) async => []);
   final purchases = TestPurchases(
     session: session,
     store: store,
@@ -384,6 +389,7 @@ Future<More> pumpMore(
   await tester.pumpWidget(
     MultiRepositoryProvider(
       providers: [
+        sharingProvider(),
         RepositoryProvider.value(value: cache),
         RepositoryProvider<AccountRepository>.value(
           value: account ?? FakeAccountRepository(),
@@ -429,7 +435,15 @@ Future<More> pumpMore(
           BlocProvider.value(value: purchases.entitlements),
           BlocProvider.value(value: purchases.purchases),
           BlocProvider.value(value: lock),
-          BlocProvider(create: (_) => Flags(forced: flags)),
+          BlocProvider(
+            create: (_) {
+              final switches = Flags(forced: flags);
+              if (!sharingPending) {
+                switches.sharingSwitch(flags.contains(paidLiveSharingFlag));
+              }
+              return switches;
+            },
+          ),
           if (householdAdd case final alert?) BlocProvider.value(value: alert),
         ],
         child: Builder(
