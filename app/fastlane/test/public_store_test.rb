@@ -259,6 +259,109 @@ class PublicStoreTest < Minitest::Test
     assert_equal 0, @version.requests
   end
 
+  def test_reuses_only_the_withdrawn_ios_version_and_replaces_its_build
+    @live.version_string = "1.0.9"
+    old = Struct.new(:id, :version).new("old", "1803")
+    draft = DraftVersion.new("v10", "1.0.10", "DEVELOPER_REJECTED", "AFTER_APPROVAL", old,
+                             [LocalText.new("en-US"), LocalText.new("de-DE")])
+    review = Review.new("new")
+    app = ReviewApp.new("app", draft, review, @live)
+    options = { version: "1.0.11", build: 1839, notes: { "app_store" => { "en" => "A fix", "de" => "Ein Fix" } } }
+    target = Struct.new(:id, :version).new("new-build", "1839")
+    client = Minitest::Mock.new
+    client.expect(:patch, nil) do |path, body|
+      assert_equal "v1/appStoreVersions/v10", path
+      data = body.fetch(:data)
+      assert_equal "appStoreVersions", data.fetch(:type)
+      assert_equal draft.id, data.fetch(:id)
+      assert_equal({ versionString: "1.0.11", releaseType: "MANUAL" }, data.fetch(:attributes))
+      assert_equal({ type: "builds", id: target.id }, data.dig(:relationships, :build, :data))
+      draft.version_string, draft.release_type, draft.build = "1.0.11", "MANUAL", target
+    end
+    items = Spaceship::ConnectAPI::Response.new(status: 200, body: page(review_item("appStoreVersion", draft.id)))
+    PublicStore.stub(:apple_build, target) do
+      assert_equal "draft", PublicStore.apple(app, **options, action: "inspect")[:state]
+      assert_equal "1.0.10", draft.version_string
+      assert_equal old, draft.build
+      data = { "type" => "builds", "id" => target.id, "attributes" => { "version" => target.version } }
+      Spaceship::ConnectAPI.stub(:tunes_request_client, client) do
+        with_draft_response({ "data" => data }, id: draft.id) do
+          Spaceship::ConnectAPI.stub(:get_review_submission_items, items) do
+            assert_equal "review", PublicStore.apple(app, **options, action: "submit")[:state]
+          end
+        end
+      end
+    end
+    client.verify
+    assert_equal "v10", review.version_id
+    assert review.submitted
+    assert_equal ["A fix", "Ein Fix"], draft.locales.map(&:whats_new)
+    assert_equal "1.0.9", @live.version_string
+  end
+
+  def test_staged_version_resumes_listing_and_notes_after_rename
+    draft = DraftVersion.new("v10", "1.0.10", "READY_FOR_REVIEW", "MANUAL", Build.new("1803"),
+                             [LocalText.new("en-US"), LocalText.new("de-DE")])
+    review = Review.new("ready")
+    app = ReviewApp.new("app", draft, review, @live, true)
+    package = Object.new
+    options = { version: "1.0.11", build: 1839, action: "submit", package: package, iap_ids: [],
+                notes: { "app_store" => { "en" => "A fix", "de" => "Ein Fix" } } }
+    target = Struct.new(:id, :version, :app_version, :processing_state, :expired).new("b11", "1839", "1.0.11", "VALID", false)
+    client = Minitest::Mock.new
+    client.expect(:patch, nil) do |path, body|
+      assert_equal "v1/appStoreVersions/v10", path
+      assert_equal target.id, body.dig(:data, :relationships, :build, :data, :id)
+      draft.version_string = body.dig(:data, :attributes, :versionString)
+      draft.build = target
+    end
+    assets = Minitest::Mock.new
+    assets.expect(:stage!, nil) { |_| raise "listing interrupted" }
+    assets.expect(:stage!, nil, [@live])
+    assets.expect(:verify!, nil)
+    listing = lambda do |actual_app, row, actual_package|
+      assert_same app, actual_app
+      assert_same draft, row
+      assert_same package, actual_package
+      assets
+    end
+    items = Spaceship::ConnectAPI::Response.new(status: 200, body: page(review_item("appStoreVersion", draft.id)))
+    data = { "type" => "builds", "id" => target.id, "attributes" => { "version" => target.version } }
+    Spaceship::ConnectAPI::Build.stub(:all, [target]) do
+      Spaceship::ConnectAPI.stub(:tunes_request_client, client) do
+        Spaceship::ConnectAPI.stub(:get_review_submission_items, items) do
+          with_draft_response({ "data" => data }, id: draft.id) do
+            AppleAssets.stub(:new, listing) do
+              error = assert_raises(RuntimeError) { PublicStore.apple(app, **options) }
+              assert_equal "listing interrupted", error.message
+              assert_equal "1.0.11", draft.version_string
+              refute review.submitted
+              assert_equal [nil, nil], draft.locales.map(&:whats_new)
+              assert_equal "review", PublicStore.apple(app, **options)[:state]
+            end
+          end
+        end
+      end
+    end
+    client.verify
+    assets.verify
+    assert_equal ["A fix", "Ein Fix"], draft.locales.map(&:whats_new)
+    assert_nil review.version_id
+    assert review.submitted
+  end
+
+  def test_absent_version_rejects_ambiguous_or_noneditable_open_versions
+    options = { version: "1.0.11", build: 1839, action: "submit", notes: {} }
+    draft = DraftVersion.new("v10", "1.0.10", "DEVELOPER_REJECTED")
+    app = Apple.new([@live, @version, draft])
+    assert_equal "another-version", PublicStore.apple(app, **options)[:reason]
+    @version.app_version_state = "PREPARE_FOR_SUBMISSION"
+    error = assert_raises(RuntimeError) { PublicStore.apple(app, **options) }
+    assert_match(/Multiple editable/, error.message)
+    draft.app_version_state = "IN_REVIEW"
+    assert_equal "another-version", PublicStore.apple(Apple.new([@live, draft]), **options)[:reason]
+  end
+
   def test_submit_selects_one_exact_processed_build_manual_release_and_verified_bilingual_text
     texts = { "app_store" => { "en" => "Fixed offline edits.", "de" => "Offline wieder da." } }
     locales = [LocalText.new("en-US"), LocalText.new("de-DE")]
@@ -280,8 +383,15 @@ class PublicStoreTest < Minitest::Test
       end
       Spaceship::ConnectAPI.stub(:get_review_submission_items, items) do
         with_draft_response({ "data" => nil }) do
-          Spaceship::ConnectAPI.stub(:post_app_store_version, nil) do
-            PublicStore.submit_apple(app, nil, "1.0.5", 1702, texts)
+          app.live = @live
+          app.version = nil
+          create = lambda do |app_id:, attributes:|
+            assert_equal app.id, app_id
+            assert_equal({ platform: "IOS", versionString: "1.0.5", releaseType: "MANUAL" }, attributes)
+            app.version = v
+          end
+          Spaceship::ConnectAPI.stub(:post_app_store_version, create) do
+            PublicStore.apple(app, version: "1.0.5", build: 1702, notes: texts, action: "submit")
           end
         end
       end
@@ -724,6 +834,16 @@ class PublicStoreTest < Minitest::Test
     end
   end
 
+  def test_withdrawn_subscription_versions_are_not_documented_draft_transitions
+    ["subscription:6854010581", "subscription:6854010581@#{MONTHLY}"].each do |ids|
+      pages = { "v1/subscriptions/6854010581/versions" => page(purchase_row(MONTHLY, 1, "DEVELOPER_REJECTED")) }
+      error = assert_raises(RuntimeError) { submit_review(ids, final: [], pages: pages) }
+      assert_equal "Expected one draft version for subscription:6854010581", error.message
+      assert_empty @tunes.posts
+      refute @review.submitted
+    end
+  end
+
   def test_missing_or_ambiguous_draft_across_pages_stops_before_writes
     path = "v1/subscriptions/6832759834/versions"
     missing = subscription_pages
@@ -819,7 +939,8 @@ class PublicStoreTest < Minitest::Test
     @version.app_version_state = "IN_REVIEW"
     assert_equal "review", apple("submit")[:state]
     @version.app_version_state = "REJECTED"
-    assert_equal "blocked", apple("submit")[:state]
+    other = { "type" => "builds", "id" => "other", "attributes" => { "version" => "1703" } }
+    with_draft_response({ "data" => other }) { assert_equal "another-build", apple("submit")[:reason] }
     @version.app_version_state = "PENDING_DEVELOPER_RELEASE"
     @version.release_type = "AFTER_APPROVAL"
     assert_equal "blocked", apple("release")[:state]

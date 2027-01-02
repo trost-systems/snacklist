@@ -6,6 +6,7 @@ require_relative "listing_package"
 # with the live version before modifying even the first localization. Apple
 # applies each request separately, so a failed run may leave a partial draft.
 class AppleAssets
+  EDITABLE = %w[PREPARE_FOR_SUBMISSION READY_FOR_REVIEW DEVELOPER_REJECTED REJECTED METADATA_REJECTED].freeze
   PREVIEW = "IPHONE_67"
   POSTER = ListingPackage::POSTER
   INFO = %i[name subtitle].freeze
@@ -22,9 +23,9 @@ class AppleAssets
 
   def stage!(live, pause: ->(seconds) { sleep(seconds) })
     raise "Expected a distinct editable App Store draft" unless @version.id != live.id &&
-      (@version.app_version_state || @version.app_store_state) == "PREPARE_FOR_SUBMISSION" && @version.release_type == "MANUAL"
+      EDITABLE.include?(@version.app_version_state || @version.app_store_state) && @version.release_type == "MANUAL"
 
-    current = inventory(@version, @app.fetch_edit_app_info)
+    current = inventory(@version, matching_info)
     baseline = inventory(live, @app.fetch_live_app_info)
     live_previews = baseline.values.flat_map { |row| assets(row[:sets][PREVIEW], PREVIEW).map(&:id) }
     changes = []
@@ -98,7 +99,7 @@ class AppleAssets
   # the next editable draft for the listing which Apple actually accepted.
   def matching_info
     state = @version.app_version_state || @version.app_store_state
-    return @app.fetch_edit_app_info if state == "PREPARE_FOR_SUBMISSION"
+    return @app.fetch_edit_app_info if EDITABLE.include?(state) && state != "READY_FOR_REVIEW"
 
     states = case state
              when "READY_FOR_REVIEW" then %w[READY_FOR_REVIEW PREPARE_FOR_SUBMISSION]

@@ -78,7 +78,7 @@ module PublicStore
   # Spaceship's get_build model helper raises "No data" before we can tell
   # that apart from a malformed response. Only a draft can be unassigned.
   def selected_build(version)
-    return version.get_build unless DRAFT.include?(apple_state(version))
+    return version.get_build unless AppleAssets::EDITABLE.include?(apple_state(version))
 
     response = Spaceship::ConnectAPI.get_build(app_store_version_id: version.id)
     body = response&.body
@@ -110,7 +110,7 @@ module PublicStore
     current = { live: live.version_string, live_build: Integer(installed.version.to_s, 10) }
     return current.merge(state: "blocked", reason: "another-build") if selected && selected.version.to_s != build.to_s
     return current.merge(state: "blocked", reason: "superseded") if Gem::Version.new(live.version_string) > Gem::Version.new(version)
-    if state != "ABSENT" && !DRAFT.include?(state)
+    if state != "ABSENT" && !AppleAssets::EDITABLE.include?(state)
       return current.merge(state: "blocked", reason: "missing-build") unless selected
       unless verified_notes?(notes, "app_store", v.get_app_store_version_localizations) { |l| [l.locale, l.whats_new] }
         return current.merge(state: "blocked", reason: "changed-release-notes")
@@ -139,8 +139,14 @@ module PublicStore
     end
 
     return current.merge(state: "blocked", reason: "busy") if app.get_in_progress_review_submission(platform: "IOS")
-    other = versions.any? { |x| x != v && (DRAFT + REVIEW + RELEASING + ["PENDING_DEVELOPER_RELEASE"]).include?(apple_state(x)) }
-    return current.merge(state: "blocked", reason: "another-version") if other
+    # Never let ensure_version! pick an unrelated version. Only reuse the sole
+    # open iOS row when the requested string is absent.
+    open_versions = versions.reject { |row| (APPLE_LIVE + ["REPLACED_WITH_NEW_VERSION"]).include?(apple_state(row)) }
+    editable = open_versions.select { |row| AppleAssets::EDITABLE.include?(apple_state(row)) }
+    raise "Multiple editable iOS App Store versions" if editable.size > 1
+
+    v ||= editable.first
+    return current.merge(state: "blocked", reason: "another-version") if open_versions.any? { |row| row != v }
     if action == "inspect"
       # Validate even before the initial approval request. The owner should
       # never be asked to approve a missing or unprocessed TestFlight build.
@@ -344,17 +350,32 @@ module PublicStore
     end
     app_staged = existing.include?(app_item)
     unless version_row
-      # Never use ensure_version! here. It can rename an unrelated editable version.
       Spaceship::ConnectAPI.post_app_store_version(app_id: app.id, attributes: {
         platform: "IOS", versionString: version, releaseType: "MANUAL"
       })
       version_row = app.get_app_store_versions(filter: { platform: "IOS" }, includes: nil).find { |v| v.version_string == version }
     end
-    raise "Version missing or no longer editable" unless version_row && DRAFT.include?(apple_state(version_row))
+    raise "Version missing or no longer editable" unless version_row && AppleAssets::EDITABLE.include?(apple_state(version_row))
+    reuse = version_row.version_string != version
+    if reuse
+      # Change the number and build together so a retry never sees the old
+      # build on the requested version and trips the exact-version guard.
+      Spaceship::ConnectAPI.tunes_request_client.patch("v1/appStoreVersions/#{version_row.id}", {
+        data: {
+          type: "appStoreVersions", id: version_row.id,
+          attributes: { versionString: version, releaseType: "MANUAL" },
+          relationships: { build: { data: { type: "builds", id: target.id } } }
+        }
+      })
+    end
     selected = selected_build(version_row)
     raise "Refusing to replace another build" if selected && selected.id != target.id
-    unless app_staged
-      version_row.update(attributes: { releaseType: "MANUAL" }) unless version_row.release_type == "MANUAL"
+    # A staged item survives a rename even if listing or notes preparation failed.
+    # On retry the version string already matches, so resume only on the exact manual build.
+    resume = app_staged && apple_state(version_row) == "READY_FOR_REVIEW" &&
+             version_row.release_type == "MANUAL" && selected&.id == target.id
+    if reuse || !app_staged || resume
+      version_row.update(attributes: { releaseType: "MANUAL" }) unless reuse || version_row.release_type == "MANUAL"
       if package
         fresh = app.get_app_store_versions(filter: { platform: "IOS" }, includes: nil).find { |v| v.id == version_row.id }
         raise "App Store draft changed" unless fresh && fresh.version_string == version && selected_build(fresh)&.id == selected&.id
@@ -364,11 +385,14 @@ module PublicStore
       locales = version_row.get_app_store_version_localizations
       raise "Localizations need review" unless locales.map(&:locale).sort == texts.keys.sort
 
-      locales.each { |l| l.update(attributes: { whatsNew: texts.fetch(l.locale) }) }
+      locales.each do |locale|
+        note = texts.fetch(locale.locale)
+        locale.update(attributes: { whatsNew: note }) unless locale.whats_new == note
+      end
       version_row.select_build(build_id: target.id) unless selected
     end
     verified = app.get_app_store_versions(filter: { platform: "IOS" }, includes: nil).find { |v| v.id == version_row.id }
-    unless verified && verified.release_type == "MANUAL" && verified.get_build&.id == target.id &&
+    unless verified && verified.version_string == version && verified.release_type == "MANUAL" && verified.get_build&.id == target.id &&
            verified_notes?(notes, "app_store", verified.get_app_store_version_localizations) { |l| [l.locale, l.whats_new] }
       raise "Apple metadata or selected build changed"
     end
