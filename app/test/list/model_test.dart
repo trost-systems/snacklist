@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:family_groceries/list/list_view/sections.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -292,15 +294,37 @@ void main() {
         properties: 'Bio',
       ),
       UnmergeItems('x', mergeId: 'm', kept: item('x'), merged: item('y')),
+      const MoveToList('x', listId: 'other'),
+      ClaimItem('x', userId: 'lea', at: at, quantity: '2'),
+      const UnclaimItem('x', userId: 'lea'),
+      const SetPrice('x', price: null, quantity: SetTo(null), restored: true),
       AddItem(item('x'), autoCategory: true),
       AddItem(item('x'), deviceParsed: true),
       AddItem(item('x'), restored: true),
       AddItem(item('x'), noStore: true),
     ];
     for (final op in ops) {
-      final back = ItemOp.fromJson(op.toJson());
+      final back = ItemOp.fromJson(
+        jsonDecode(jsonEncode(op.toJson())) as Map<String, Object?>,
+      );
       expect(back.runtimeType, op.runtimeType);
       expect(back.toJson(), op.toJson());
+      // Comparing JSON alone misses fields omitted by the writer.
+      switch ((op, back)) {
+        case (final MoveToList before, final MoveToList after):
+          expect(after.listId, before.listId);
+        case (final ClaimItem before, final ClaimItem after):
+          expect(after.userId, before.userId);
+          expect(after.quantity, before.quantity);
+          expect(after.at, before.at);
+        case (final UnclaimItem before, final UnclaimItem after):
+          expect(after.userId, before.userId);
+        case (final SetPrice before, final SetPrice after):
+          expect(after.quantity, before.quantity);
+          expect(after.restored, before.restored);
+        default:
+          break;
+      }
     }
     expect(
       (ItemOp.fromJson(ops[ops.length - 2].toJson()) as AddItem).restored,
