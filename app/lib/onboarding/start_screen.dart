@@ -28,9 +28,24 @@ class const StartScreen({super.key}) extends StatelessWidget {
     final jh2 = context.select<Flags?, bool>(
       (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
     );
-    void begin() => context.read<OnboardingCubit>().start(
-      askUsage: context.read<Analytics>().asksConsent,
-    );
+    final onboarding = context.watch<OnboardingCubit>();
+    final draft = onboarding.state;
+    if (draft?.r2 != null &&
+        (draft!.userId == null || r2OwnerMatches(context, draft.userId))) {
+      return const R2Screen();
+    }
+    void begin() {
+      if (onboarding.state?.r2 != null) {
+        goToSignIn(context);
+        return;
+      }
+      if (r2Enabled(context) && onboarding.state == null) {
+        onboarding.startR2();
+        return;
+      }
+      onboarding.start(askUsage: context.read<Analytics>().asksConsent);
+    }
+
     final signIn = jh2 ? l10n.jh2StartHaveAccount : l10n.startLogIn;
     final palette = MarketPreference.of(context);
 

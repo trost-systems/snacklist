@@ -44,13 +44,15 @@ void main() {
     await analytics.load();
     final session = FakeSession();
     whenListen(session, const Stream<Session>.empty(), initialState: state);
+    final onboarding = OnboardingCubit(cache);
+    addTearDown(onboarding.close);
     final router = buildRouter(
       session,
       analytics,
       PendingInvite(cache),
       ListLinks(),
       Popups(),
-      OnboardingCubit(cache),
+      onboarding,
       idleYourName(),
     )..go(location);
     addTearDown(router.dispose);
@@ -61,6 +63,7 @@ void main() {
         child: MultiBlocProvider(
           providers: [
             BlocProvider<SessionCubit>.value(value: session),
+            BlocProvider<OnboardingCubit>.value(value: onboarding),
             BlocProvider.value(value: analytics),
           ],
           child: MaterialApp.router(

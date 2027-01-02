@@ -6913,6 +6913,228 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Deine Liste ist noch auf diesem Gerät.'**
   String get marketSetupPaused;
+
+  /// No description provided for @r2Entry.
+  ///
+  /// In de, this message translates to:
+  /// **'Einkaufsliste erstellen'**
+  String get r2Entry;
+
+  /// No description provided for @r2Hint.
+  ///
+  /// In de, this message translates to:
+  /// **'z. B. 6 Eier, Milch, Brot'**
+  String get r2Hint;
+
+  /// No description provided for @r2Split.
+  ///
+  /// In de, this message translates to:
+  /// **'Tippe deine Liste ein oder füge sie aus WhatsApp oder Notizen ein. Trenne Artikel mit Kommas oder Zeilenumbrüchen. Du kannst auch leer starten.'**
+  String get r2Split;
+
+  /// No description provided for @r2Who.
+  ///
+  /// In de, this message translates to:
+  /// **'Wie kauft ihr ein?'**
+  String get r2Who;
+
+  /// No description provided for @r2Turns.
+  ///
+  /// In de, this message translates to:
+  /// **'Wir wechseln uns ab'**
+  String get r2Turns;
+
+  /// No description provided for @r2Together.
+  ///
+  /// In de, this message translates to:
+  /// **'Wir gehen zusammen'**
+  String get r2Together;
+
+  /// No description provided for @r2Me.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur ich'**
+  String get r2Me;
+
+  /// No description provided for @r2Handoff.
+  ///
+  /// In de, this message translates to:
+  /// **'Liste weitergeben?'**
+  String get r2Handoff;
+
+  /// No description provided for @r2Live.
+  ///
+  /// In de, this message translates to:
+  /// **'Live-Liste teilen'**
+  String get r2Live;
+
+  /// No description provided for @r2Text.
+  ///
+  /// In de, this message translates to:
+  /// **'Als Text teilen'**
+  String get r2Text;
+
+  /// No description provided for @r2Preview.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorschau zum Teilen'**
+  String get r2Preview;
+
+  /// No description provided for @r2Later.
+  ///
+  /// In de, this message translates to:
+  /// **'Später entscheiden'**
+  String get r2Later;
+
+  /// No description provided for @r2Share.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Teilen brauchst du ein Konto'**
+  String get r2Share;
+
+  /// No description provided for @r2Device.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf einem zweiten Gerät nutzen'**
+  String get r2Device;
+
+  /// No description provided for @r2Sync.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Liste bleibt auf allen verbundenen Handys aktuell.'**
+  String get r2Sync;
+
+  /// No description provided for @r2Account.
+  ///
+  /// In de, this message translates to:
+  /// **'Erstelle ein Konto oder melde dich an, um fortzufahren.'**
+  String get r2Account;
+
+  /// No description provided for @r2Setup.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Liste wird eingerichtet …'**
+  String get r2Setup;
+
+  /// No description provided for @r2Free.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiter kostenlos nutzen'**
+  String get r2Free;
+
+  /// No description provided for @r2Buy.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Premium-Kauf anmelden'**
+  String get r2Buy;
+
+  /// No description provided for @r2Assistant.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Assistent nicht enthalten. Externe KI ist separat und freiwillig.'**
+  String get r2Assistant;
+
+  /// No description provided for @r2Title.
+  ///
+  /// In de, this message translates to:
+  /// **'Dürfen wir deine Antworten nutzen, um den Einstieg zu verbessern?'**
+  String get r2Title;
+
+  /// No description provided for @r2Answers.
+  ///
+  /// In de, this message translates to:
+  /// **'Wir würden nur auswerten, wer bei euch einkauft und ob du eine Liste eingefügt oder eingetippt hast. Den Inhalt deiner Liste und Einladungscodes würden wir nicht verwenden.'**
+  String get r2Answers;
+
+  /// No description provided for @r2Policy.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit deiner Zustimmung senden wir diese Antworten unter einer zufälligen Kennung an PostHog in der EU. Die Kennung ist nicht anonym. Nur wenn du dich danach anmeldest und diese Zustimmung noch gilt, verknüpfen wir die Antworten mit deinem Konto. Wir speichern sie 12 Monate. Du kannst die Zustimmung jederzeit in den Einstellungen widerrufen. Dann senden wir nichts mehr und löschen diese Antworten.'**
+  String get r2Policy;
+
+  /// No description provided for @r2Refusal.
+  ///
+  /// In de, this message translates to:
+  /// **'Wenn du ablehnst, senden wir diese Antworten nicht und speichern sie nicht.'**
+  String get r2Refusal;
+
+  /// No description provided for @r2Yes.
+  ///
+  /// In de, this message translates to:
+  /// **'Zustimmen'**
+  String get r2Yes;
+
+  /// No description provided for @r2No.
+  ///
+  /// In de, this message translates to:
+  /// **'Ablehnen'**
+  String get r2No;
+
+  /// No description provided for @r2Withdraw.
+  ///
+  /// In de, this message translates to:
+  /// **'Zustimmung für Einstiegsantworten widerrufen'**
+  String get r2Withdraw;
+
+  /// No description provided for @r2Day.
+  ///
+  /// In de, this message translates to:
+  /// **'Wann machst du normalerweise deinen Wocheneinkauf?'**
+  String get r2Day;
+
+  /// No description provided for @r2Want.
+  ///
+  /// In de, this message translates to:
+  /// **'Möchtest du eine Erinnerung?'**
+  String get r2Want;
+
+  /// No description provided for @r2Pick.
+  ///
+  /// In de, this message translates to:
+  /// **'Tag und Uhrzeit auswählen'**
+  String get r2Pick;
+
+  /// No description provided for @r2Remind.
+  ///
+  /// In de, this message translates to:
+  /// **'Erinnere mich'**
+  String get r2Remind;
+
+  /// No description provided for @r2Save.
+  ///
+  /// In de, this message translates to:
+  /// **'Auswahl speichern'**
+  String get r2Save;
+
+  /// No description provided for @r2Pending.
+  ///
+  /// In de, this message translates to:
+  /// **'Auswahl gespeichert. Die Erinnerung startet, wenn du ein Konto erstellst und Mitteilungen erlaubst.'**
+  String get r2Pending;
+
+  /// No description provided for @r2Guest.
+  ///
+  /// In de, this message translates to:
+  /// **'Für Erinnerungen brauchst du ein Konto und die Erlaubnis für Mitteilungen.'**
+  String get r2Guest;
+
+  /// No description provided for @r2Import.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Liste zum angemeldeten Konto hinzufügen?'**
+  String get r2Import;
+
+  /// No description provided for @r2Discard.
+  ///
+  /// In de, this message translates to:
+  /// **'Liste verwerfen'**
+  String get r2Discard;
+
+  /// No description provided for @r2Empty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Artikel'**
+  String get r2Empty;
 }
 
 class _AppLocalizationsDelegate

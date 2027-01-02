@@ -31,8 +31,12 @@ import '../purchases/fakes.dart';
 /// Feed the server rows from guided setup into the normal list queue.
 class _Backend(final FakeRepository repository) extends FakeOnboardingBackend {
   @override
-  Future<void> addItems(String householdId, List<DraftItem> items) async {
-    await super.addItems(householdId, items);
+  Future<void> addItems(
+    String householdId,
+    List<DraftItem> items, {
+    String? guestOwner,
+  }) async {
+    await super.addItems(householdId, items, guestOwner: guestOwner);
     final now = DateTime.utc(2026, 12, 20);
     for (final item in items) {
       final entry = parseEntry(item.text);

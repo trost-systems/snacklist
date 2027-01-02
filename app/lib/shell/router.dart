@@ -31,12 +31,27 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/your_name.dart';
 import 'package:family_groceries/session/your_name_screen.dart';
 import 'package:family_groceries/shell/onboarding_paywall_page.dart';
+import 'package:family_groceries/shell/r2_screen.dart';
 import 'package:family_groceries/shell/shell.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sensors_plus/sensors_plus.dart';
+
+export 'package:family_groceries/shell/r2_screen.dart'
+    show R2Screen, r2Enabled, r2OwnerMatches;
+
+bool startSignedInR2(BuildContext context) {
+  final session = context.read<SessionCubit>().state;
+  if (session is! NeedsHousehold ||
+      !r2Enabled(context) ||
+      context.read<OnboardingCubit>().state != null) {
+    return false;
+  }
+  context.read<OnboardingCubit>().startR2(userId: session.userId);
+  return true;
+}
 
 const listPath = '/';
 
@@ -377,9 +392,31 @@ String? authRedirect(
           uri.queryParameters['next'],
           (next) => next.path == consentPath,
         );
+  if (draft?.r2 != null) {
+    final owner = draft!.userId;
+    final actor = switch (session) {
+      NeedsHousehold(:final userId) || InHousehold(:final userId) => userId,
+      _ => null,
+    };
+    if (session is SessionLoading) {
+      return null;
+    }
+    if (owner == null || owner == actor) {
+      if (session is SignedOut && (uri.path == loginPath || invite != null)) {
+        final target = invite == null
+            ? uri.toString()
+            : '$loginPath?invite=$invite';
+        return target == uri.toString() ? null : target;
+      }
+      final path = invite == null ? startPath : '$startPath?invite=$invite';
+      return uri.toString() == path ? null : path;
+    }
+    // Parked for another owner. Never feed an R2 draft to legacy setup.
+  }
   // A draft whose household exists is the invite step of that household
   // only; the cubit drops it for any other session.
   final pending = switch ((draft, session)) {
+    (OnboardingDraft(r2: != null), _) => null,
     // Parked by a sign-out (job 486): the start screen until „Los geht's“.
     (OnboardingDraft(parked: true), SignedOut()) => null,
     (final d?, _) when !d.created => d,
@@ -522,10 +559,15 @@ String? authRedirect(
 void goToSignIn(BuildContext context) =>
     context.go(_keepingNext(context, loginPath));
 
+void openR2Account(BuildContext context, {required bool create}) =>
+    context.go(create ? '$loginPath?create=1' : loginPath);
+
 /// The guided start's first screen, from the sign-in's „Neu bei
 /// Snacklist?“: with a draft, [authRedirect] resumes it.
-void goToStart(BuildContext context) =>
-    context.go(_keepingNext(context, startPath));
+void goToStart(BuildContext context) {
+  context.read<OnboardingCubit?>()?.cancelAccount();
+  context.go(_keepingNext(context, startPath));
+}
 
 /// [path] with the link or MCP authorization (`next`, vetted by the router)
 /// the sign-in or the guided start is on the way to. The consent page
@@ -780,7 +822,12 @@ List<RouteBase> appRoutes({
   ),
   GoRoute(
     path: loginPath,
-    builder: (_, state) => LoginScreen(
+    builder: (context, state) => LoginScreen(
+      onboardingIntent: context.read<OnboardingCubit>().linking
+          ? (state.uri.queryParameters['create'] == '1'
+                ? SignInIntent.create
+                : SignInIntent.signIn)
+          : null,
       invite: state.uri.queryParameters['invite'],
       next: state.uri.queryParameters['next'],
     ),

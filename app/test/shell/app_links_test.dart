@@ -50,13 +50,15 @@ void main() {
     whenListen(session, sessions.stream, initialState: state);
     links = ListLinks();
     addTearDown(links.dispose);
+    final onboarding = OnboardingCubit(cache);
+    addTearDown(onboarding.close);
     router = buildRouter(
       session,
       analytics,
       PendingInvite(cache),
       links,
       Popups(),
-      OnboardingCubit(cache),
+      onboarding,
       idleYourName(),
     );
     addTearDown(router.dispose);
@@ -87,6 +89,7 @@ void main() {
         child: MultiBlocProvider(
           providers: [
             BlocProvider<SessionCubit>.value(value: session),
+            BlocProvider<OnboardingCubit>.value(value: onboarding),
             BlocProvider.value(value: analytics),
             BlocProvider.value(value: language),
             BlocProvider.value(value: purchases.entitlements),

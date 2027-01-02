@@ -21,6 +21,7 @@ void main() {
 
   test('the catalog is the spec list, nothing more', () {
     expect(eventCatalog.keys.toSet(), {
+      'onboarding_answers',
       'first_open',
       'install_attribution',
       'app_opened',

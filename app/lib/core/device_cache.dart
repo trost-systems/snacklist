@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/events.dart' show JoinMethod;
+import 'package:family_groceries/analytics/onboarding_answers.dart';
 import 'package:family_groceries/core/anonymous_marker_io.dart'
     if (dart.library.js_interop) 'package:family_groceries/core/anonymous_marker_web.dart'
     as marker;
@@ -34,6 +35,7 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
         ItemIconsStore,
         CatalogStore,
         ReviewStore,
+        AnswerReceiptStore,
         OnboardingStore,
         OnboardingPaywallCache,
         NamePostponements,
@@ -136,6 +138,15 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   /// The store rating prompt's counters (job 155), one JSON value. Not
   /// under [forget]'s prefixes: they count this install's use.
   static const _reviewKey = 'review.state';
+
+  /// Separate from ordinary analytics consent. Never includes answers.
+  static const _receiptKey = 'onboarding.answerConsent';
+  @override
+  Future<String?> answerReceipt() => _prefs.getString(_receiptKey);
+  @override
+  Future<void> saveAnswerReceipt(String? receipt) => receipt == null
+      ? _prefs.remove(_receiptKey)
+      : _prefs.setString(_receiptKey, receipt);
 
   /// The guided start's draft (job 168b), one JSON value per device: it is
   /// written before there is a user. Not under [forget]'s prefixes: a
@@ -663,11 +674,9 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   Future<String?> onboardingDraft() => _readString(_onboardingKey);
 
   @override
-  Future<void> saveOnboardingDraft(String? json) => _write(
-    () => json == null
-        ? _prefs.remove(_onboardingKey)
-        : _prefs.setString(_onboardingKey, json),
-  );
+  Future<void> saveOnboardingDraft(String? json) => json == null
+      ? _prefs.remove(_onboardingKey)
+      : _prefs.setString(_onboardingKey, json);
 
   @override
   Future<bool> onboardingPaywallSeen(String userId) async =>

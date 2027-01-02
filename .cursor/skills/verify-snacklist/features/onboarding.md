@@ -1,5 +1,7 @@
 # Getting started
 
+**Internal OB-R2 pilot (off).** Choose Get started. Type or paste groceries and check that Continue stays above the keyboard. You can also continue with the field empty. Try all three household options, including Just me. Share a live list, preview plain text, join with a code or decide later. After setup, leave Premium, decline answer use and skip the optional reminder. Add and check an item, then restart. Text sharing needs no sign-in. Live sharing, joining, a second device and purchasing offer account creation or sign-in. Import creates a private list and retries with the original IDs. Last verified in Flutter tests on 2 January 2027 against `010e6de3`.
+
 **Unreleased · paid-live-sharing (off).** Check the first-trip invitation detail and saved-list reminder in German and English. Keep the free wording for older accounts and during pending or failed reads. Only accounts created at or after switch-on see the Premium requirement for inviting. Saving a private list and joining remain free. Last verified in Flutter tests on 2 January 2027 against `f1483270`.
 
 **Market.** Turn on Reduce Motion during a guided step. The progress bar immediately shows the current step. Turn it off again and progress should animate normally. This applies to the existing start flow independently of the first-trip experiment. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).

@@ -1,5 +1,7 @@
 # Shopping reminders
 
+**Internal OB-R2 pilot (off).** With `push-shopping-reminders`, skip after the answer question or pick the shopping day, offset and time. Remind me asks signed-in shoppers for permission. Refusing creates no reminder. Guests can save a draft without Firebase or permission. Signed-in delivery requires a configured push build. Try signing in to activate it, then edit under More → Notifications & Reminders. Delivery needs permission and a successful save. Last verified in Flutter tests on 2 January 2027 against `010e6de3`.
+
 **Market.** In dark Berry, choose a day, open the dial and switch to typing. Check the selected hour, minutes and AM/PM control use the current colours. Enter 6:30 PM. Check that OK returns to the editor and only Save writes the reminder.
 
 > **List access.** If a shopper loses their default list, reminders pause. Choosing a new default resumes the saved schedule for that list. A list they were invited to never takes over automatically.

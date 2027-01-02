@@ -328,6 +328,7 @@ class ShoppingReminders(
     ReminderSlot slot,
     String locale, {
     String? id,
+    bool Function()? stillCurrent,
   }) async {
     if (!await optInToPush()) {
       return (ReminderSaved.pushBlocked, null);
@@ -335,6 +336,9 @@ class ShoppingReminders(
     await _settle();
     try {
       final zone = await timeZone.name();
+      if (stillCurrent != null && !stillCurrent()) {
+        return (ReminderSaved.failed, null);
+      }
       final saved = await switch (id) {
         null => repository.add(slot, zone, locale),
         final id => repository.update(id, slot, zone, locale),
@@ -785,6 +789,22 @@ final class const _Delete() extends _SheetChoice;
 /// (on Android the Material dial). A new one starts at the day before, 19:00,
 /// and nothing is stored until Save. A slot the person has already is
 /// refused here, before it reaches the server.
+Future<ReminderSlot?> pickShoppingReminder(
+  BuildContext context,
+  String action,
+) async {
+  final choice = await showMarketForm<_SheetChoice>(
+    context,
+    _ReminderSheet(
+      editing: null,
+      taken: (_) => false,
+      now: DateTime.now(),
+      action: action,
+    ),
+  );
+  return choice is _Save ? choice.slot : null;
+}
+
 class const _ReminderSheet({
   required final ShoppingReminder? editing,
 
@@ -792,6 +812,7 @@ class const _ReminderSheet({
   /// that settled while the sheet was open count.
   required final bool Function(ReminderSlot slot) taken,
   required final DateTime now,
+  final String? action,
 }) extends StatefulWidget {
   @override
   State<_ReminderSheet> createState() => _ReminderSheetState();
@@ -1037,7 +1058,7 @@ class _ReminderSheetState() extends State<_ReminderSheet> {
       done: MarketButton(
         key: const ValueKey('reminder-save'),
         colors: c,
-        label: l10n.save,
+        label: widget.action ?? l10n.save,
         onPressed: save,
       ),
     );

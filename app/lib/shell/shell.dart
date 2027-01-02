@@ -19,7 +19,8 @@ import 'package:family_groceries/list/list_repository.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/list_scope.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:family_groceries/siri/siri_channel.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -126,6 +127,20 @@ class const AppShell({
 
 class _AppShellState() extends State<AppShell> {
   final _sheetOpen = SheetOpenNotifier();
+
+  @override
+  void initState() {
+    super.initState();
+    // Credentials can arrive during onboarding. Wait for the signed-in tabs.
+    if (siriChannelFor(web: kIsWeb, platform: defaultTargetPlatform)
+        case final siri?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          siri.authorize().ignore();
+        }
+      });
+    }
+  }
 
   /// The page under the tab band, which takes the wheel over the band.
   final _page = GlobalKey(debugLabel: 'shell-page');

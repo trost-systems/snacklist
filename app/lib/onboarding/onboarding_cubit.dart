@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:family_groceries/analytics/analytics.dart';
+import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/analytics/onboarding_answers.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/list_repository.dart';
@@ -27,18 +29,39 @@ abstract interface class OnboardingStore() {
 abstract interface class OnboardingBackend() {
   /// Adds [items] to [householdId]'s list, each under its own id, so a
   /// second run adds nothing twice.
-  Future<void> addItems(String householdId, List<DraftItem> items);
+  Future<void> addItems(
+    String householdId,
+    List<DraftItem> items, {
+    String? guestOwner,
+  });
 }
+
+/// Keep the draft until the shopper explicitly removes an invalid row.
+final class const InvalidGuestItem(final DraftItem item) implements Exception;
 
 class SupabaseOnboardingBackend(final SupabaseClient _client)
     implements OnboardingBackend {
   @override
-  Future<void> addItems(String householdId, List<DraftItem> items) async {
+  Future<void> addItems(
+    String householdId,
+    List<DraftItem> items, {
+    String? guestOwner,
+  }) async {
     final repository = SupabaseListRepository(_client, householdId);
+    final storeIds = <String, String>{};
+    if (items.any((i) => i.store != null)) {
+      final catalog = await householdCall(repository.fetchCatalog);
+      for (final store in catalog.stores) {
+        storeIds[store.name] = store.id;
+      }
+    }
     for (final item in items) {
+      if (guestOwner != null && _client.auth.currentUser?.id != guestOwner) {
+        throw const HouseholdError(HouseholdProblem.other);
+      }
       final entry = parseEntry(item.text);
       final now = DateTime.now();
-      await householdCall(() async {
+      final accepted = await householdCall(() async {
         try {
           await repository.send(
             // Split as an offline add is: the server reads brand and details
@@ -48,7 +71,8 @@ class SupabaseOnboardingBackend(final SupabaseClient _client)
                 id: item.id,
                 name: entry.name,
                 quantity: entry.quantity,
-                status: ItemStatus.active,
+                storeId: storeIds[item.store],
+                status: item.bought ? ItemStatus.bought : ItemStatus.active,
                 createdAt: now,
                 updatedAt: now,
               ),
@@ -56,11 +80,16 @@ class SupabaseOnboardingBackend(final SupabaseClient _client)
               autoCategory: true,
             ),
           );
+          return true;
         } on RejectedOp {
-          // The server refuses this one for good (a name it cannot take):
-          // the others still go on the list.
+          return false;
         }
       });
+      // Legacy setup skips invalid names. A persistent guest list must
+      // retain the row and allow explicit removal before retrying.
+      if (!accepted && guestOwner != null) {
+        throw InvalidGuestItem(item);
+      }
     }
   }
 }
@@ -83,14 +112,42 @@ class OnboardingCubit(
   }) async {
     final json = await store.onboardingDraft();
     OnboardingDraft? draft;
+    OnboardingDraft? suspended;
     try {
-      draft = json == null
-          ? null
-          : OnboardingDraft.fromJson(jsonDecode(json) as Object?);
+      final value = json == null ? null : jsonDecode(json) as Object?;
+      draft = OnboardingDraft.fromJson(value);
+      if (value case {'suspended_r2': final pending}) {
+        suspended = OnboardingDraft.fromJson(pending);
+      }
+      if (draft?.r2 != null &&
+          analytics != null &&
+          (!analytics.internalNow || !analytics.flags.isOn(obR2Flag))) {
+        suspended = draft;
+        draft = null;
+      }
     } on FormatException {
       draft = null;
     }
-    return OnboardingCubit(store, initial: draft, analytics: analytics);
+    final cubit = OnboardingCubit(store, initial: draft, analytics: analytics)
+      .._suspended = suspended;
+    await cubit.answers.load().catchError((Object _) {});
+    return cubit;
+  }
+
+  // A disabled pilot must neither enroll the shopper nor lose the guest
+  // list. Keep it in the same JSON if a legacy setup runs in the meantime.
+  OnboardingDraft? _suspended;
+
+  late final answers =
+      analytics?.onboardingAnswers(
+        _store is AnswerReceiptStore ? _store as AnswerReceiptStore : null,
+      ) ??
+      OnboardingAnswers(null, send: (_, _) async {});
+  Shopper? shopper;
+  EntryMethod? method;
+  void forgetAnswers() {
+    shopper = null;
+    method = null;
   }
 
   /// Saves run one after the other, so the last change is the one kept.
@@ -172,6 +229,55 @@ class OnboardingCubit(
     }
   }
 
+  void startR2({String? userId}) {
+    if (state != null) {
+      return;
+    }
+    if (_suspended case final draft?) {
+      _suspended = null;
+      emit(draft);
+      return;
+    }
+    emit(
+      OnboardingDraft(
+        step: OnboardingStep.account,
+        r2: R2Step.entry,
+        privateList: true,
+        userId: userId,
+        requestId: const Uuid().v4(),
+      ),
+    );
+  }
+
+  var _linkRequested = false;
+  void requestAccount(AccountPurpose purpose) {
+    _linkRequested = true;
+    update((d) => d.copyWith(purpose: () => purpose));
+  }
+
+  bool get linking => _linkRequested;
+
+  void cancelAccount() {
+    if (_linkRequested && state?.userId == null) {
+      _linkRequested = false;
+      update((d) => d.copyWith(purpose: () => null));
+    }
+  }
+
+  /// A completed login can resume after the process has been replaced.
+  void bindGuest(String owner) {
+    update(
+      (d) => d.copyWith(
+        userId: owner,
+        r2: switch (d.r2) {
+          R2Step.entry when d.purpose == AccountPurpose.join => R2Step.partner,
+          R2Step.handoff when d.purpose != null => R2Step.labor,
+          _ => d.r2,
+        },
+      ),
+    );
+  }
+
   /// Applies [change] to the draft under way.
   void update(OnboardingDraft Function(OnboardingDraft draft) change) {
     if (state case final draft?) {
@@ -198,11 +304,24 @@ class OnboardingCubit(
               privateList: privateList || d.privateList,
               items: [
                 ...d.items,
-                DraftItem(id: const Uuid().v4(), text: trimmed),
+                DraftItem(
+                  id: const Uuid().v4(),
+                  text: trimmed,
+                  store: d.r2 == null ? null : d.stores.firstOrNull?.name,
+                ),
               ],
             ),
     );
   }
+
+  void editGuestItem(DraftItem item) => update(
+    (d) => d.copyWith(
+      items: [
+        for (final i in d.items)
+          if (i.id == item.id) item else i,
+      ],
+    ),
+  );
 
   void removeItem(String text) => update(
     (d) => d.copyWith(items: [...d.items.where((i) => !_same(i.text, text))]),
@@ -215,7 +334,11 @@ class OnboardingCubit(
       a.trim().toLowerCase() == b.trim().toLowerCase();
 
   /// The user dropped the guided start, or it is done.
-  void discard() => emit(null);
+  void discard() {
+    forgetAnswers();
+    _linkRequested = false;
+    emit(null);
+  }
 
   static String? _account(Session session) => switch (session) {
     NeedsHousehold(:final userId) || InHousehold(:final userId) => userId,
@@ -236,6 +359,18 @@ class OnboardingCubit(
     if (draft == null) {
       return;
     }
+    if (draft.r2 != null) {
+      if (draft.imported ||
+          draft.userId == null ||
+          draft.userId != _account(session.state)) {
+        return;
+      }
+      // Persist the owner and request ID before sending.
+      await saved;
+      if (state != draft || draft.userId != _account(session.state)) {
+        return;
+      }
+    }
     // A legacy draft may be moved to private storage during this call.
     // Enrollment depends on the choice at the start of setup.
     final personal = firstTrip && draft.privateList;
@@ -248,7 +383,9 @@ class OnboardingCubit(
     final create = switch (session.state) {
       NeedsHousehold() => true,
       InHousehold(:final userId) =>
-        draft.ownFor(userId) || (!draft.created && draft.items.isNotEmpty),
+        draft.ownFor(userId) ||
+            (draft.r2 != null && !draft.created) ||
+            (!draft.created && draft.items.isNotEmpty),
       _ => false,
     };
     if (create && (!draft.beforeSignIn || (session.state is InHousehold))) {
@@ -308,8 +445,23 @@ class OnboardingCubit(
     if (!stillCurrent(draft)) {
       return;
     }
-    await backend.addItems(household.id, draft.items);
+    if (draft.r2 != null) {
+      await saved;
+      if (!stillCurrent(draft)) {
+        return;
+      }
+    }
+    await backend.addItems(
+      household.id,
+      draft.items,
+      guestOwner: draft.r2 == null ? null : actor,
+    );
     if (!stillCurrent(draft)) {
+      return;
+    }
+    if (draft.r2 != null) {
+      emit(draft.copyWith(imported: true, items: const []));
+      await saved;
       return;
     }
     if (household.listId case final listId?
@@ -363,17 +515,40 @@ class OnboardingCubit(
   void sessionChanged(Session session) {
     final draft = state;
     final signedOut = _signedIn && session is SignedOut;
-    _signedIn = session is NeedsHousehold || session is InHousehold;
+    if (session is! SessionLoading || state?.r2 == null) {
+      _signedIn = session is NeedsHousehold || session is InHousehold;
+    }
     if (_firstTrip case final trip?
         when session is! SessionLoading && !trip.matches(session)) {
       _firstTrip = null;
       _receipt = null;
       _offerPaywall = false;
     }
+    if (session is SignedOut && session.deleted != null) {
+      answers.withdraw().ignore();
+    }
+    if (signedOut || session is SignedOut && session.deleted != null) {
+      answers.stopLinking();
+      forgetAnswers();
+    }
     if (signedOut) {
       _offerPaywall = false;
     }
     if (draft == null) {
+      return;
+    }
+    if (draft.r2 != null) {
+      if (signedOut ||
+          (_signedIn &&
+              draft.userId != null &&
+              draft.userId != _account(session))) {
+        _linkRequested = false;
+        answers.stopLinking();
+        forgetAnswers();
+      }
+      if (_signedIn && draft.userId == null && _linkRequested) {
+        bindGuest(_account(session)!);
+      }
       return;
     }
     if (!draft.created) {
@@ -397,11 +572,29 @@ class OnboardingCubit(
   @override
   void onChange(Change<OnboardingDraft?> change) {
     super.onChange(change);
-    final json = switch (change.nextState) {
-      final draft? => jsonEncode(draft.toJson()),
-      null => null,
+    _persist(change.nextState);
+  }
+
+  /// A failed local write can be retried even if the state did not change.
+  Future<void> persistAgain() {
+    _persist(state);
+    return saved;
+  }
+
+  void _persist(OnboardingDraft? value) {
+    final json = switch (value) {
+      final draft? => jsonEncode({
+        ...draft.toJson(),
+        'suspended_r2': ?_suspended?.toJson(),
+      }),
+      null => _suspended == null ? null : jsonEncode(_suspended!.toJson()),
     };
-    _saving = _saving.then((_) => _store.saveOnboardingDraft(json));
+    _saving = _saving.then(
+      (_) => _store.saveOnboardingDraft(json),
+      onError: (Object _) => _store.saveOnboardingDraft(json),
+    );
+    // Keep the queue usable. Migration awaits the original throwing future.
+    _saving.ignore();
   }
 
   /// Waits for the saves so far; for tests.
@@ -409,6 +602,9 @@ class OnboardingCubit(
 
   @override
   Future<void> close() {
+    answers
+      ..stopLinking()
+      ..dispose();
     paywallOfferListenable.dispose();
     return super.close();
   }

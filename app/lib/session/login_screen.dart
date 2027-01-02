@@ -28,6 +28,7 @@ class const LoginScreen({
 
   /// Carried through so a magic link lands back on the invite.
   final String? invite,
+  final SignInIntent? onboardingIntent,
 
   /// A consent URL or an app link's location to return to after sign-in,
   /// already vetted by the router.
@@ -39,7 +40,7 @@ class const LoginScreen({
 
 class _LoginScreenState() extends State<LoginScreen> {
   /// What the invite sheet chose; today's sign-in without one.
-  var _intent = SignInIntent.signIn;
+  late var _intent = widget.onboardingIntent ?? SignInIntent.signIn;
   // Reparent the existing form if the preview arrives while typing.
   final _panel = GlobalKey();
 
@@ -133,7 +134,9 @@ class _LoginScreenState() extends State<LoginScreen> {
             TextButton(
               key: const ValueKey('login-new'),
               onPressed: () => goToStart(context),
-              child: Text(l10n.loginNew),
+              child: Text(
+                widget.onboardingIntent == null ? l10n.loginNew : l10n.cancel,
+              ),
             ),
             const SizedBox(height: HlSpace.s2),
           ],

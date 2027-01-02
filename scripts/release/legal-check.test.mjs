@@ -2321,6 +2321,17 @@ const appShell = 'app/lib/shell/app.dart';
 const settingsRouter = 'app/lib/shell/router.dart';
 const driver = 'app/test_driver/paywall_review.dart';
 const tabs = 'app/lib/shell/shell.dart';
+// Pin the reviewed main snapshot for both the fixture and its mutations.
+// A missing Git object must fail the test, never substitute candidate files.
+const localizationBase = 'f6a12983ec11a81c106d2ac1ec2614f2c357e899';
+const localizationSources = new Map();
+function localizationSource(path) {
+  if (!localizationSources.has(path)) {
+    localizationSources.set(path, gitText('cat-file', 'blob', localizationBase + ':' + path));
+  }
+  return localizationSources.get(path);
+}
+
 function localizationFixture(t, extra = {}, realSDK = false) {
   const files = [settingsRouter, driver, tabs, 'app/widgetbook/lib/src/market/navigation.dart', delegateConfig, appShell, 'app/lib/feedback/annotator.dart', 'app/test/l10n/arb_parity_test.dart',
     widget, 'app/lib/more/more_screen.dart', 'app/lib/trip/detection.dart',
@@ -2329,7 +2340,7 @@ function localizationFixture(t, extra = {}, realSDK = false) {
     'app/pubspec.yaml', 'app/pubspec.lock', 'app/l10n.yaml', '.fvmrc'];
   const original = generatedFiles(localized('Anzeige', 'Listen beim Start eingeklappt', 'Alle Abschnitte beim App-Start einklappen.'),
     localized('Display', 'Start with lists collapsed', 'Fold all sections when the app starts.'));
-  const fixture = exactFixture(t, { ...Object.fromEntries(files.map(path => [path, readFileSync(path)])), ...original, ...extra });
+  const fixture = exactFixture(t, { ...Object.fromEntries(files.map(path => [path, localizationSource(path)])), ...original, ...extra });
   if (realSDK) return fixture;
   fixture.tool('flutter', 'set -eu\nif [ "$1" = --version ]; then echo \'{"frameworkVersion":"3.50.0"}\'; exit; fi\n' +
     '[ "$1" = gen-l10n ] && [ -s l10n.yaml ] && [ ! -e lib/l10n/app_localizations.dart ] || exit 1\n' +
@@ -2367,7 +2378,7 @@ test('X7 checks use and section placement even when the change is already on mai
   for (const key of ['settingsDisplay', 'startListsCollapsed', 'startListsCollapsedDetail']) {
     localizationFixture(t, { 'app/lib/other.dart': 'final copy = t.' + key + ';' }).check(translated);
   }
-  const source = readFileSync(widget, 'utf8');
+  const source = localizationSource(widget);
   for (const edit of [source.replace('section: t.settingsDisplay', 'section: t.other'),
     source.replace('value: on,', 'extra: OtherItem(), value: on,')]) {
     localizationFixture(t, { [widget]: edit }).check(translated);
@@ -2380,7 +2391,7 @@ test('X7 rejects an unheaded control after Display even without another key refe
     ['app/lib/trip/detection.dart', 'section: l10n.settingsTrips', "section: ''"],
     ['app/lib/design/market_menu.dart', 'header: true', 'header: false'],
   ]) {
-    const source = readFileSync(path, 'utf8');
+    const source = localizationSource(path);
     const changed = source.replace(from, to);
     assert.notEqual(changed, source);
     localizationFixture(t, { [path]: changed }).check(translated);
@@ -2403,7 +2414,7 @@ function extraSettingsRoute(router) {
 }
 
 test('X7 checks indirect More routes and callers already on main', t => {
-  const router = readFileSync(settingsRouter, 'utf8');
+  const router = localizationSource(settingsRouter);
   for (const changed of [extraSettingsRoute(router), router.replace("path: 'settings',", "path: 'other',"),
     router.replace('routes: moreTabRoutes()', 'routes: [...moreTabRoutes(), ...moreTabRoutes()]')]) {
     assert.notEqual(changed, router);
@@ -2428,7 +2439,7 @@ test('X7 binds the List and More branches, tab indices and review driver on main
     [tabs, 'goBranch(\n      branch,', 'goBranch(\n      1 - branch,'],
     [driver, route, "      GoRoute(path: '/extra', builder: (_, _) => const MoreScreen(page: MorePage.settings)),\n" + route],
   ]) {
-    const source = readFileSync(path, 'utf8');
+    const source = localizationSource(path);
     assert.ok(source.includes(before));
     localizationFixture(t, { [path]: source.replace(before, after) }).check(translated);
   }
@@ -2442,8 +2453,8 @@ test('X9 rejects pre-existing drift in any generated file even if the head repai
 });
 
 test('X7 checks runtime delegates and heading overrides already on main', t => {
-  const config = readFileSync(delegateConfig, 'utf8');
-  const shell = readFileSync(appShell, 'utf8');
+  const config = localizationSource(delegateConfig);
+  const shell = localizationSource(appShell);
   const override = "class BlankTrips extends AppLocalizationsEn {\n  @override\n  String get settingsTrips => '';\n}\n";
   const custom = "import 'package:family_groceries/l10n/app_localizations_en.dart';\n" +
     config.replace('  AppLocalizations.delegate,', '  const CustomDelegate(),\n  AppLocalizations.delegate,') +
@@ -2463,10 +2474,10 @@ test('X7 checks runtime delegates and heading overrides already on main', t => {
 });
 
 test('X9 preserves main’s inline German metadata and rejects duplicates at every depth', t => {
-  const source = readFileSync(arbDe, 'utf8');
+  const source = localizationSource(arbDe);
   const inline = '  "@heardAboutTitle": {"description": "Optional first-list referral question, Title."},';
   assert.ok(source.includes(inline));
-  const english = readFileSync(arbEn, 'utf8');
+  const english = localizationSource(arbEn);
   const snapshot = (a, b) => ({
     [arbDe]: a, [arbEn]: b, [generated + '.dart']: a,
     [generated + '_de.dart']: a, [generated + '_en.dart']: b,
@@ -2496,7 +2507,7 @@ test('X9 preserves main’s inline German metadata and rejects duplicates at eve
 test('X7/X9 real SDK verifies both snapshots and rejects drift, extra routes and extra bytes',
   { skip: process.env.GS2_TEST_FLUTTER !== '1' }, t => {
     const paths = [arbDe, arbEn, ...['', '_de', '_en'].map(suffix => generated + suffix + '.dart')];
-    const files = Object.fromEntries(paths.map(path => [path, readFileSync(path, 'utf8')]));
+    const files = Object.fromEntries(paths.map(path => [path, localizationSource(path)]));
     const { check } = localizationFixture(t, files, true);
     const edits = {
       [arbDe]: files[arbDe].replace('"settingsDisplay": "Anzeige"', '"settingsDisplay": "Darstellung"'),
@@ -2510,6 +2521,6 @@ test('X7/X9 real SDK verifies both snapshots and rejects drift, extra routes and
     const stale = files[paths[4]].replace("settingsTrips => 'Shopping trips'", "settingsTrips => ''");
     assert.notEqual(stale, files[paths[4]]);
     localizationFixture(t, { ...files, [paths[4]]: stale }, true).check(edits);
-    const router = readFileSync(settingsRouter, 'utf8');
+    const router = localizationSource(settingsRouter);
     localizationFixture(t, { ...files, [settingsRouter]: extraSettingsRoute(router) }, true).check(edits);
   });

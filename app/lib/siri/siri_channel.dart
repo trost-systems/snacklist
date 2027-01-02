@@ -76,13 +76,15 @@ const maxSiriSuggestions = 50;
 const siriTipViewType = 'snacklist/siri-tip';
 
 /// The channel on iOS, null on the web, Android and Linux.
-SiriChannel? siriChannelFor({
+MethodSiriChannel? siriChannelFor({
   required bool web,
   required TargetPlatform platform,
 }) => !web && platform == TargetPlatform.iOS ? const MethodSiriChannel() : null;
 
 class const MethodSiriChannel() implements SiriChannel {
   static const _channel = MethodChannel('snacklist/siri');
+
+  Future<void> authorize() => _channel.invokeMethod<void>('authorize');
 
   @override
   Future<SiriKeychainEntry?> read() async =>

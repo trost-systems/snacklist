@@ -199,6 +199,10 @@ const retailerCountries = {
 /// Event name to its allowed properties. An event not in here is refused;
 /// so is a property not listed for it.
 final eventCatalog = <String, Map<String, PropertyRule>>{
+  'onboarding_answers': {
+    'household': const OneOf({'turns', 'together', 'just_me'}),
+    'list_entry': const OneOf({'typed', 'pasted'}),
+  },
   'first_open': const {},
   'install_attribution': {
     'utm_content': const OneOf(postSlots),
@@ -457,7 +461,8 @@ const exceptionKeys = {r'$exception_list', r'$exception_level'};
 // Only Android sends install attribution. Its UTM keys must never be
 // available to posthog-js, even on unrelated events.
 final _webEvents = eventCatalog.entries.where(
-  (entry) => entry.key != 'install_attribution',
+  (entry) =>
+      entry.key != 'install_attribution' && entry.key != 'onboarding_answers',
 );
 
 /// Event names allowed through the web filter, including error reports.

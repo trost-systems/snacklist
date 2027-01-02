@@ -198,3 +198,6 @@ class Flags({
     }
   }
 }
+
+/// OB-R2 also requires Analytics.internalNow.
+const obR2Flag = 'onboarding-ob-r2';
