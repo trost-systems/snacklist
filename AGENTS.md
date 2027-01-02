@@ -87,6 +87,62 @@ using repeatedly and paying for. Existing permissions and release rules apply.
   `app/lib` and runs chosen tests against each mutant (`run`), and shows new tests kill the
   survivors (`prove`). `hotpaths.tsv` is the list, sync and entitlements spec (`docs/done/448.md`).
 
+## Generated files
+
+Never read generated files whole or hand-edit them. Use headers or targeted
+searches, edit the source and run the generator. Check `git check-attr
+linguist-generated -- <path>` for the exact rules in `.gitattributes`.
+When adding tracked output, mark only fully generated files there and list
+the source and command here. Keep mixed files and generators visible.
+
+- `app/lib/l10n/app_localizations*.dart` comes from `app/l10n/app_*.arb`
+  and `app/l10n.yaml`. Run `cd app && flutter gen-l10n`.
+- `app/lib/list/catalog/catalog_index.g.dart` comes from the migrated local
+  DB. Run `supabase/classifier/client_catalog.sh` after the local reset.
+- `node tool/item_icons/build.mjs` uses the icon and classifier TSVs to write
+  `item_icons.g.dart`, `site/public/data/item-icons.v1.json` and `classifier-sweep.tsv`.
+- From `supabase/retailers/retailers.json`, run `deno run --config scripts/deno.json
+  --allow-read --allow-write scripts/retailers.ts` with `--dart` for
+  `retailer_registry.g.dart`, `--coverage` for `coverage.md` or `--migration`
+  for a new data migration. Some retailer SQL has handwritten sections.
+- In `supabase/classifier`, run `deno run --allow-read --allow-write generate.ts
+  <new-migration.sql>` for dictionary TSVs, `generate_synonyms.ts` for synonyms
+  or `generate_brands.ts` for brands. Never rewrite migrations on main.
+- `node design/tokens/build.mjs` turns `snacklist.tokens.json` into `tokens.g.dart`
+  and both `tokens.css` files. `node design/studio/type/build.mjs --update-flutter`
+  builds `market.g.dart` and `market_type.g.dart` from the palette and type scale.
+  Follow the [kit handoff](design/studio/review/README.md) for the Market
+  foundations CSS, JSON and contrast CSV. Keep the archive's `SHA256SUMS` with it.
+  `node design/widget/build.mjs` exports the Pickle palette to Kotlin and Swift.
+- `node design/studio/products/build.mjs` turns drawings and names into
+  `product_art.g.dart`, `goods-*.webp`, `products.txt` and `sheets.json`.
+  For Market PNGs run Node on `design/studio/controls/assets.cjs` and the
+  `entry/` exporters (`assistant/export.cjs`, `journey/export.cjs`, `last-drop.cjs`).
+- Follow [platform staging](design/studio/platform/STAGE.md) for `design/app-icon/market/`.
+  `node design/app-icon/build.mjs` uses it, the art module and tokens for native
+  and web icons and splash assets, brand marks, email, Alexa and store icons.
+- Run Node on `site/scripts/generate-post-slots.mjs` (store links to `post_slots.dart`),
+  `market-assets.mjs` (brand kit to site and MCP CSS and dinner SVG) or
+  `copy-needed.mjs` (landing YAML to `site/COPY_NEEDED.md`).
+  `cd emails && npm run build` renders React Email into `supabase/templates/*.html`.
+- Prototype builds under `docs/design/` come from the adjacent Vite sandboxes
+  (`npm run build`). The icon tables use Flutter's Material font (prices-trip
+  uses `python3 scripts/icons.py`). Historical store screenshot reports and
+  checksums came from `marketing/store-screenshots/compose.mjs` and `marketing/store-assets/collect.sh`.
+- Regenerate ast-grep snapshots from rule tests with `scripts/ast-grep.sh test -U`
+  and Flutter goldens from widget tests with `cd app && flutter test --update-goldens`.
+  Review image changes. The guide index fixture comes from the site build.
+  For `suggest_parity.json` run `suggest_parity_integration_test.ts` against
+  the local test DB with `FG_DB_TEST=1 SUGGEST_PARITY_WRITE=1` and write access.
+- Under `tool/hillclimb/`, run Python on `hc-backend-perf/gen-fixture.py`
+  (YAML and adds JSON), `hc-suggest-cpu/gen_fixture.py` (suggest_fixture TXT)
+  or `hc-tests/mutate.py generate` (mutants TSV for the current source revision).
+- `scripts/posthog-js.sh <version>` takes the npm distribution of posthog-js
+  and refreshes the bundled `app/web/posthog/array.js` and `VERSION` checksum.
+- Flutter manages `app/.metadata` and Linux plugin files (`flutter pub get`).
+  Resolve manifests with `flutter pub get`, `npm install`, `deno install`,
+  `bundle install` or Xcode for pubspec, npm, Deno, Gemfile and Swift locks.
+
 ## Conventions
 
 - Prove behavior with the verify-family-groceries skill

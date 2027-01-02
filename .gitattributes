@@ -6,3 +6,94 @@ docs/NEEDS_LEAD.md merge=append-log
 docs/NEEDS_PETER.md merge=append-log
 docs/hillclimb/fable-improvement-2026-11.md merge=append-log
 /DONE_SUMMARY.md merge=append-log
+
+# Flutter and catalog outputs
+app/lib/l10n/app_localizations*.dart linguist-generated=true
+app/lib/design/*.g.dart linguist-generated=true
+app/lib/list/catalog/catalog_index.g.dart linguist-generated=true
+app/lib/list/list_view/item_icons.g.dart linguist-generated=true
+app/lib/list/retailer_registry.g.dart linguist-generated=true
+app/lib/analytics/post_slots.dart linguist-generated=true
+app/linux/flutter/generated_plugin_registrant.* linguist-generated=true
+app/linux/flutter/generated_plugins.cmake linguist-generated=true
+app/.metadata linguist-generated=true
+site/public/data/item-icons.v1.json linguist-generated=true
+tool/item_icons/classifier-sweep.tsv linguist-generated=true
+supabase/retailers/coverage.md linguist-generated=true
+supabase/migrations/*_classifier_dictionary*.sql linguist-generated=true
+supabase/migrations/*_classifier_synonyms*.sql linguist-generated=true
+supabase/migrations/*_classifier_brands.sql linguist-generated=true
+supabase/migrations/20261121063121_retailers_data.sql linguist-generated=true
+supabase/migrations/20261122213336_retailers_data.sql linguist-generated=true
+supabase/migrations/20261123062939_retailers_data.sql linguist-generated=true
+supabase/migrations/20261123073745_retailers_data.sql linguist-generated=true
+
+# Design and platform builds
+app/android/app/src/main/kotlin/com/snacklist/app/widget/Pickle.kt linguist-generated=true
+app/ios/HomeWidget/Pickle.swift linguist-generated=true
+app/web/join/tokens.css linguist-generated=true
+site/public/tokens.css linguist-generated=true
+design/brand/market/foundations/market.css linguist-generated=true
+design/brand/market/foundations/market.tokens.json linguist-generated=true
+design/studio/products/sheets.json linguist-generated=true
+app/assets/market/products.txt linguist-generated=true
+app/assets/market/goods-*.webp linguist-generated=true
+app/assets/market/*.png linguist-generated=true
+app/widgetbook/assets/market/*.png linguist-generated=true
+design/app-icon/market/** linguist-generated=true
+app/android/app/src/main/res/drawable/ic_launcher_*.xml linguist-generated=true
+app/android/app/src/main/res/drawable*/splash_mark.xml linguist-generated=true
+app/android/app/src/main/res/mipmap-*/ic_launcher*.* linguist-generated=true
+app/android/app/src/main/res/values*/colors.xml linguist-generated=true
+app/ios/Runner/AppIcon.icon/** linguist-generated=true
+app/ios/Runner/Assets.xcassets/AppIcon.appiconset/* linguist-generated=true
+app/ios/Runner/Assets.xcassets/LaunchBackground.colorset/Contents.json linguist-generated=true
+app/ios/Runner/Assets.xcassets/LaunchImage.imageset/* linguist-generated=true
+app/assets/brand/**/mark-*.png linguist-generated=true
+app/web/favicon.* linguist-generated=true
+app/web/icons/*.png linguist-generated=true
+app/web/splash/mark-*.svg linguist-generated=true
+app/web/splash.css linguist-generated=true
+site/public/email/snacklist-icon-96.png linguist-generated=true
+alexa/skill-package/assets/images/de-DE_*IconUri.png linguist-generated=true
+marketing/store-icons/*.png linguist-generated=true
+
+# Site, email and prototype builds
+site/COPY_NEEDED.md linguist-generated=true
+site/public/market.css linguist-generated=true
+site/public/market-controls.css linguist-generated=true
+site/public/market/dinner.svg linguist-generated=true
+mcp-proxy/public/static/market.css linguist-generated=true
+supabase/templates/*.html linguist-generated=true
+marketing/store-assets/SHA256SUMS linguist-generated=true
+marketing/store-assets/screenshots/manifest.json linguist-generated=true
+marketing/store-assets/screenshots/summary.md linguist-generated=true
+marketing/store-assets/screenshots/CAPTIONS.md linguist-generated=true
+docs/design/grocery-log/icons.js linguist-generated=true
+docs/design/prices-trip/sandbox/src/generated/icons.ts linguist-generated=true
+docs/design/prices-trip/dist/** linguist-generated=true
+docs/design/h-satz-final/h-dist/** linguist-generated=true
+docs/design/h-satz-final/r2-dist/** linguist-generated=true
+
+# Test snapshots and reproducible fixtures
+ast-grep/tests/__snapshots__/*-snapshot.yml linguist-generated=true
+app/test/*/goldens/*.png linguist-generated=true
+app/test/guides/fixtures/index.json linguist-generated=true
+app/test/list/suggest_fixture/*.txt linguist-generated=true
+supabase/tests/suggest_parity.json linguist-generated=true
+tool/hillclimb/hc-backend-perf/hc-backend-perf.yaml linguist-generated=true
+tool/hillclimb/hc-backend-perf/adds.json linguist-generated=true
+tool/hillclimb/hc-tests/mutants*.tsv linguist-generated=true
+
+# Dependency locks
+deno.lock linguist-generated=true
+package-lock.json linguist-generated=true
+pubspec.lock linguist-generated=true
+app/Gemfile.lock linguist-generated=true
+app/ios/**/swiftpm/Package.resolved linguist-generated=true
+
+# Pinned exports and checksums
+design/brand/market/foundations/contrast.csv linguist-generated=true
+design/brand/market/SHA256SUMS linguist-generated=true
+app/web/posthog/array.js linguist-generated=true
+app/web/posthog/VERSION linguist-generated=true
