@@ -328,6 +328,10 @@ values ('00000000-0000-4000-8000-0000000b0281', now());
 insert into public.shopping_day_reminders (user_id, weekdays, time_zone, locale)
 select id, array[4]::smallint[], 'Europe/Berlin', 'de' from auth.users where email = 'lea@backup.test';
 
+-- A linked onboarding receipt must keep its account reference through restore.
+insert into public.onboarding_erasure (proof_hash, account_id, linked_id)
+select repeat('a', 64), id, 'ob-r2:' || repeat('b', 64) from auth.users where email = 'lea@backup.test';
+
 -- The adopted list and its exact grants must survive. OAuth consents are
 -- session state outside the dump. A pending invite is short lived too.
 insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,client_type,token_endpoint_auth_method)
