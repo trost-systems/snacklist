@@ -89,9 +89,10 @@ using repeatedly and paying for. Existing permissions and release rules apply.
 
 ## Generated files
 
-Agents MUST read generated files whenever required for Legal, privacy or
-security review, in full when needed. Generated status never limits review.
-Otherwise, never read generated files whole. Use headers or targeted searches.
+Full inspection is always allowed whenever needed, including for Legal,
+privacy, security, visual or debugging review. Read generated files in full
+when review requires it. Review image changes. Avoid unnecessary reads by
+starting with headers or targeted searches when they suffice.
 Never hand-edit outputs. Edit the source and rerun the generator.
 Check `git check-attr linguist-generated -- <path>`. Add exact paths for new
 fully generated files to `.gitattributes` and document regeneration here.
@@ -141,9 +142,8 @@ Keep mixed files and generators visible. Commands start at the repo root.
   font. For prices-trip run `python3 scripts/icons.py` there with fontTools
   and Flutter at `~/flutter`. Historical store reports and checksums came from
   `marketing/store-screenshots/compose.mjs` and `marketing/store-assets/collect.sh`.
-- Regenerate ast-grep snapshots from rule tests with `scripts/ast-grep.sh test -U`
-  and Flutter goldens with `(cd app && flutter test --update-goldens)`.
-  Review image changes. For `supabase/tests/suggest_parity.json`, export
+- Regenerate ast-grep snapshots from rule tests with `scripts/ast-grep.sh test -U`.
+- For `supabase/tests/suggest_parity.json`, export
   `SUPABASE_DB_URL` to the migrated local test DB as in `scripts/gates/db.sh`.
   In `supabase/functions` run `FG_DB_TEST=1 SUGGEST_PARITY_WRITE=1 deno test
   --allow-env --allow-net --allow-read --allow-write=../tests/suggest_parity.json
@@ -154,8 +154,6 @@ Keep mixed files and generators visible. Commands start at the repo root.
   for the current mutants TSV. To reproduce the committed backend fixtures
   use the dictionary at `97c6218a`. For `mutants.tsv` use app sources at
   `45a40cbe`. Newer inputs yield different samples.
-- `scripts/posthog-js.sh <version>` takes the npm distribution of posthog-js
-  and refreshes the bundled `app/web/posthog/array.js` and `VERSION` checksum.
 - Flutter maintains `app/.metadata` during project migrations. Refresh Linux
   plugin files with `(cd app && flutter pub get)`. In each package directory,
   resolve manifests with `flutter pub get`, `npm install`, `deno install`,
